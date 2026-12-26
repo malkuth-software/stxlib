@@ -12,6 +12,11 @@ extern "C" {
 #endif
 #define err_none 0
 #define ERR_SUCCESS 0
+#define err_system(x) ( ( signed ) ( ( ( ( unsigned ) ( x ) ) & 0x3f ) << 26 ) )
+#define err_sub(x) ( ( ( x ) & 0xfff ) << 14 )
+#define err_get_system(err) ( ( ( err ) >> 26 ) & 0x3f )
+#define err_get_sub(err) ( ( ( err ) >> 14 ) & 0xfff )
+#define err_get_code(err) ( ( err ) & 0x3fff )
 #define system_emask (-67108864)
 #define sub_emask 0x3ffc000
 #define code_emask 16383
@@ -25,6 +30,7 @@ extern "C" {
 #define err_local (-134217728)
 #define err_ipc_compat (-67108864)
 #define err_max_system 63
+#define unix_err(errno) ( err_system ( 0x0 ) | err_sub ( 3 ) | errno )
 typedef kern_return_t mach_error_t;
 #ifdef __cplusplus
 }

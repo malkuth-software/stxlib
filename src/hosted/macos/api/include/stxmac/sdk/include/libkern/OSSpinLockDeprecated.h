@@ -13,6 +13,8 @@
 extern "C" {
 #endif
 #define OSSPINLOCK_DEPRECATED 1
+#define OSSPINLOCK_DEPRECATED_MSG(_r) "Use " # _r "() from <os/lock.h> instead"
+#define OSSPINLOCK_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use " "_r" "() from <os/lock.h> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use " "_r" "() from <os/lock.h> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use " "_r" "() from <os/lock.h> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use " "_r" "() from <os/lock.h> instead" ) ) )
 #ifdef __cplusplus
 }
 #endif

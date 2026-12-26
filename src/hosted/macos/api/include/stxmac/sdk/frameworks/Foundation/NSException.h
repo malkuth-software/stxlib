@@ -51,6 +51,19 @@ extern "C" {
 + (void)raise:(NSExceptionName __strong)arg0 format:(NSString * __strong)arg1 arguments:(va_list)arg2;
 @end
 #endif
+#if defined(__OBJC__)
+#define NS_VALUERETURN(v, t) return ( v )
+#endif
+#if defined(__OBJC__)
+@class NSAssertionHandler;
+#endif
+#if defined(__OBJC__)
+@interface NSAssertionHandler : NSObject
+@property (class, readonly, strong, atomic) NSAssertionHandler *currentHandler;
+- (void)handleFailureInFunction:(NSString * __strong)arg0 file:(NSString * __strong)arg1 lineNumber:(NSInteger)arg2 description:(NSString * __strong)arg3, ...;
+- (void)handleFailureInMethod:(SEL)arg0 object:(id __strong)arg1 file:(NSString * __strong)arg2 lineNumber:(NSInteger)arg3 description:(NSString * __strong)arg4, ...;
+@end
+#endif
 #ifdef __cplusplus
 }
 #endif

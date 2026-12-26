@@ -11,6 +11,9 @@
 extern "C" {
 #endif
 #define _REGEX_H_
+#if !defined(__OBJC__)
+#define __REGEX_H_
+#endif
 #ifdef __cplusplus
 }
 #endif

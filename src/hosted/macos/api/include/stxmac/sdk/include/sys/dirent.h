@@ -33,6 +33,8 @@ struct dirent {
 #define DT_LNK 10
 #define DT_SOCK 12
 #define DT_WHT 14
+#define IFTODT(mode) ( ( ( mode ) & 0170000 ) >> 12 )
+#define DTTOIF(dirtype) ( ( dirtype ) << 12 )
 #ifdef __cplusplus
 }
 #endif

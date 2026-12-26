@@ -263,6 +263,24 @@ extern void dispatch_barrier_async_and_wait_f(dispatch_queue_t, void *, dispatch
 #elif defined(__OBJC__) && !defined(__cplusplus)
 extern void dispatch_barrier_async_and_wait_f(dispatch_queue_t __strong, void *, dispatch_function_t);
 #endif
+#if defined(__OBJC__)
+extern void dispatch_assert_queue(dispatch_queue_t __strong) __asm__("_dispatch_assert_queue$V2");
+#elif !defined(__OBJC__)
+extern void dispatch_assert_queue(dispatch_queue_t) __asm__("_dispatch_assert_queue$V2");
+#endif
+#if defined(__OBJC__)
+extern void dispatch_assert_queue_barrier(dispatch_queue_t __strong);
+#elif !defined(__OBJC__)
+extern void dispatch_assert_queue_barrier(dispatch_queue_t);
+#endif
+#if defined(__OBJC__)
+extern void dispatch_assert_queue_not(dispatch_queue_t __strong) __asm__("_dispatch_assert_queue_not$V2");
+#elif !defined(__OBJC__)
+extern void dispatch_assert_queue_not(dispatch_queue_t) __asm__("_dispatch_assert_queue_not$V2");
+#endif
+#define dispatch_assert_queue_debug(q) dispatch_assert_queue ( q )
+#define dispatch_assert_queue_barrier_debug(q) dispatch_assert_queue_barrier ( q )
+#define dispatch_assert_queue_not_debug(q) dispatch_assert_queue_not ( q )
 #ifdef __cplusplus
 }
 #endif

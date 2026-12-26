@@ -38,6 +38,15 @@ struct kevent {
     void *udata;
 };
 #pragma pack(pop)
+struct kevent64_s {
+    uint64_t ident;
+    int16_t filter;
+    uint16_t flags;
+    uint32_t fflags;
+    int64_t data;
+    uint64_t udata;
+    uint64_t ext[2];
+};
 #define EV_SET(stxmac_p, stxmac_a0, stxmac_a1, stxmac_a2, stxmac_a3, stxmac_a4, stxmac_a5) do { struct kevent *stxmac_q = (stxmac_p); (*stxmac_q).ident = (stxmac_a0); (*stxmac_q).filter = (stxmac_a1); (*stxmac_q).flags = (stxmac_a2); (*stxmac_q).fflags = (stxmac_a3); (*stxmac_q).data = (stxmac_a4); (*stxmac_q).udata = (stxmac_a5); } while (0)
 #define KEVENT_FLAG_NONE 0
 #define KEVENT_FLAG_IMMEDIATE 1

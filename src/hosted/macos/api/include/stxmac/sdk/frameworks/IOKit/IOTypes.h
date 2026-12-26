@@ -30,7 +30,13 @@ typedef UInt32 IOOptionBits;
 #define PRIIOByteCount "u"
 #endif
 #if defined(__aarch64__)
+#define IOPhysical32(hi, lo) ( ( UInt64 ) lo + ( ( UInt64 ) ( hi ) << 32 ) )
+#endif
+#if defined(__aarch64__)
 #define IOPhysSize 64
+#endif
+#if defined(__x86_64__)
+#define IOPhysical32(hi, lo) ( lo )
 #endif
 #if defined(__x86_64__)
 #define IOPhysSize 32

@@ -17,6 +17,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define CA_GNUC(major, minor) ( 4 > ( major ) || ( 4 == ( major ) && 2 >= ( minor ) ) )
 #define CA_WARN_DEPRECATED 1
 extern CFTimeInterval CACurrentMediaTime(void);
 #ifdef __cplusplus

@@ -23,6 +23,7 @@ extern "C" {
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define _CF_TYPED_ALLOC(override, type_param_pos)
 #define CF_HAS_TYPED_ALLOCATOR 0
 #if defined(__OBJC__)
 @class NSArray<__covariant ObjectType>;
@@ -60,6 +61,11 @@ extern "C" {
 #if defined(__OBJC__)
 @class NSURL;
 #endif
+#define CF_BRIDGED_TYPE(T) __attribute__ ( ( objc_bridge ( T ) ) )
+#define CF_BRIDGED_MUTABLE_TYPE(T) __attribute__ ( ( objc_bridge_mutable ( T ) ) )
+#define CF_RELATED_TYPE(T, C, I) __attribute__ ( ( objc_bridge_related ( T , C , I ) ) )
+#define CF_SWIFT_NAME(_name) __attribute__ ( ( swift_name ( # _name ) ) )
+#define CF_SWIFT_UNAVAILABLE_FROM_ASYNC(msg) __attribute__ ( ( __swift_attr__ ( "@_unavailableFromAsync(message: \"" msg "\")" ) ) )
 #define kCFCoreFoundationVersionNumber10_0 (0x1.88ccccccccccdp+7)
 #define kCFCoreFoundationVersionNumber10_0_3 (0x1.8900000000000p+7)
 #define kCFCoreFoundationVersionNumber10_1 (0x1.c400000000000p+7)

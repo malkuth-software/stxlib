@@ -17,6 +17,7 @@ enum xdr_op {
     XDR_FREE = 2,
 };
 #define BYTES_PER_XDR_UNIT 4
+#define RNDUP(x) ( ( ( ( x ) + ( 4 ) - 1 ) / ( 4 ) ) * ( 4 ) )
 struct __rpc_xdr {
     enum xdr_op x_op;
     const struct xdr_ops *x_ops;
@@ -40,7 +41,36 @@ struct xdr_ops {
     int (*x_control)(struct __rpc_xdr *, int, void *);
 };
 typedef struct __rpc_xdr XDR;
+#define XDR_GETLONG(xdrs, longp) ( * ( xdrs ) -> x_ops -> x_getlong ) ( xdrs , longp )
+#define xdr_getlong(xdrs, longp) ( * ( xdrs ) -> x_ops -> x_getlong ) ( xdrs , longp )
+#define XDR_PUTLONG(xdrs, longp) ( * ( xdrs ) -> x_ops -> x_putlong ) ( xdrs , longp )
+#define xdr_putlong(xdrs, longp) ( * ( xdrs ) -> x_ops -> x_putlong ) ( xdrs , longp )
+#define XDR_GETBYTES(xdrs, addr, len) ( * ( xdrs ) -> x_ops -> x_getbytes ) ( xdrs , addr , len )
+#define xdr_getbytes(xdrs, addr, len) ( * ( xdrs ) -> x_ops -> x_getbytes ) ( xdrs , addr , len )
+#define XDR_PUTBYTES(xdrs, addr, len) ( * ( xdrs ) -> x_ops -> x_putbytes ) ( xdrs , addr , len )
+#define xdr_putbytes(xdrs, addr, len) ( * ( xdrs ) -> x_ops -> x_putbytes ) ( xdrs , addr , len )
+#define XDR_GETPOS(xdrs) ( * ( xdrs ) -> x_ops -> x_getpostn ) ( xdrs )
+#define xdr_getpos(xdrs) ( * ( xdrs ) -> x_ops -> x_getpostn ) ( xdrs )
+#define XDR_SETPOS(xdrs, pos) ( * ( xdrs ) -> x_ops -> x_setpostn ) ( xdrs , pos )
+#define xdr_setpos(xdrs, pos) ( * ( xdrs ) -> x_ops -> x_setpostn ) ( xdrs , pos )
+#define XDR_INLINE(xdrs, len) ( * ( xdrs ) -> x_ops -> x_inline ) ( xdrs , len )
+#define xdr_inline(xdrs, len) ( * ( xdrs ) -> x_ops -> x_inline ) ( xdrs , len )
+#define XDR_DESTROY(xdrs) if ( ( xdrs ) -> x_ops -> x_destroy ) ( * ( xdrs ) -> x_ops -> x_destroy ) ( xdrs )
 #define xdr_destroy(xdrs) if ( ( xdrs ) -> x_ops -> x_destroy ) ( * ( xdrs ) -> x_ops -> x_destroy ) ( xdrs )
+#define XDR_CONTROL(xdrs, req, op) if ( ( xdrs ) -> x_ops -> x_control ) ( * ( xdrs ) -> x_ops -> x_control ) ( xdrs , req , op )
+#define xdr_control(xdrs, req, op) XDR_CONTROL ( xdrs , req , op )
+#define IXDR_GET_U_INT32(buf) ( ( u_int32_t ) IXDR_GET_INT32 ( buf ) )
+#define IXDR_PUT_U_INT32(buf, v) IXDR_PUT_INT32 ( ( buf ) , ( ( int32_t ) ( v ) ) )
+#define IXDR_GET_BOOL(buf) ( ( int ) IXDR_GET_LONG ( buf ) )
+#define IXDR_GET_ENUM(buf, t) ( ( t ) IXDR_GET_LONG ( buf ) )
+#define IXDR_GET_U_LONG(buf) ( ( unsigned int ) IXDR_GET_LONG ( buf ) )
+#define IXDR_GET_SHORT(buf) ( ( short ) IXDR_GET_LONG ( buf ) )
+#define IXDR_GET_U_SHORT(buf) ( ( unsigned short ) IXDR_GET_LONG ( buf ) )
+#define IXDR_PUT_BOOL(buf, v) IXDR_PUT_LONG ( ( buf ) , ( v ) )
+#define IXDR_PUT_ENUM(buf, v) IXDR_PUT_LONG ( ( buf ) , ( v ) )
+#define IXDR_PUT_U_LONG(buf, v) IXDR_PUT_LONG ( ( buf ) , ( v ) )
+#define IXDR_PUT_SHORT(buf, v) IXDR_PUT_LONG ( ( buf ) , ( v ) )
+#define IXDR_PUT_U_SHORT(buf, v) IXDR_PUT_LONG ( ( buf ) , ( v ) )
 extern int xdr_int(XDR *, int *);
 extern int xdr_u_int(XDR *, unsigned int *);
 extern int xdr_long(XDR *, int *);

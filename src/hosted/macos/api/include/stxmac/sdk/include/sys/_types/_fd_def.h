@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if !defined(__OBJC__)
+#define _FD_SET
+#endif
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/include/machine/types.h>
 #include <Availability.h>
 #ifdef __cplusplus
@@ -14,10 +23,17 @@ extern "C" {
 #define __DARWIN_FD_SETSIZE 1024
 #define __DARWIN_NBBY 8
 #define __DARWIN_NFDBITS 32ul
+#define __DARWIN_howmany(x, y) ( ( ( ( x ) % ( y ) ) == 0 ) ? ( ( x ) / ( y ) ) : ( ( ( x ) / ( y ) ) + 1 ) )
 struct fd_set {
     __int32_t fds_bits[32];
 };
 typedef struct fd_set fd_set;
+#define __DARWIN_FD_ZERO(p) __builtin_bzero ( p , sizeof ( * ( p ) ) )
+#if defined(__cplusplus)
+#define __DARWIN_FD_COPY(f, t) bcopy ( f , t , sizeof ( * ( f ) ) )
+#elif !defined(__cplusplus)
+#define __DARWIN_FD_COPY(f, t) __builtin___memmove_chk ( t , f , sizeof ( * ( f ) ) , __builtin_object_size ( t , 0 ) )
+#endif
 #ifdef __cplusplus
 }
 #endif

@@ -32,6 +32,8 @@ extern "C" {
 extern "C" {
 #endif
 #define XPC_API_VERSION 0x1343ca2
+struct _xpc_type_s;
+#define XPC_TYPE(type) const struct _xpc_type_s type
 #if defined(__OBJC__)
 @protocol OS_xpc_object <NSObject>
 @optional
@@ -40,8 +42,20 @@ extern "C" {
 #if defined(__OBJC__)
 typedef NSObject<OS_xpc_object> *xpc_object_t;
 #endif
+#if defined(__OBJC__)
+#define XPC_DECL(name) typedef xpc_object_t name ## _t
+#endif
+#if defined(__OBJC__)
+#define XPC_GLOBAL_OBJECT(object) ( ( __bridge xpc_object_t ) & ( object ) )
+#endif
 #if !defined(__OBJC__)
 typedef void *xpc_object_t;
+#endif
+#if !defined(__OBJC__)
+#define XPC_DECL(name) typedef struct _ ## name ## _s * name ## _t
+#endif
+#if !defined(__OBJC__)
+#define XPC_GLOBAL_OBJECT(object) ( & ( object ) )
 #endif
 #if defined(__OBJC__)
 typedef void (^xpc_handler_t)(xpc_object_t __strong);

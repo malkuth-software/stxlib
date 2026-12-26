@@ -75,6 +75,7 @@ extern "C" {
 #endif
 #define NBBY 8
 #define NFDBITS 32ul
+#define howmany(x, y) __DARWIN_howmany ( x , y )
 #ifdef __cplusplus
 }
 #endif

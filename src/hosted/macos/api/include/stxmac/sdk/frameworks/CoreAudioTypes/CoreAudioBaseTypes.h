@@ -191,6 +191,22 @@ enum {
 };
 #endif
 #if (defined(__OBJC__) || defined(__cplusplus))
+enum : AudioFormatFlags {
+    kAudioFormatFlagsNativeEndian = 0,
+    kAudioFormatFlagsCanonical = 9,
+    kAudioFormatFlagsAudioUnitCanonical = 41,
+    kAudioFormatFlagsNativeFloatPacked = 9,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kAudioFormatFlagsNativeEndian = 0,
+    kAudioFormatFlagsCanonical = 9,
+    kAudioFormatFlagsAudioUnitCanonical = 41,
+    kAudioFormatFlagsNativeFloatPacked = 9,
+};
+#endif
+#define TestAudioFormatNativeEndian(f) ( ( f . mFormatID == kAudioFormatLinearPCM ) && ( ( f . mFormatFlags & kAudioFormatFlagIsBigEndian ) == kAudioFormatFlagsNativeEndian ) )
+#if (defined(__OBJC__) || defined(__cplusplus))
 enum SMPTETimeType : UInt32;
 #endif
 #if (defined(__OBJC__) || defined(__cplusplus))

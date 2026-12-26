@@ -7,7 +7,12 @@
 format = 1
 root = ".."
 scanned = ["include", "src", "runtime", "appliance", "tools"]
-excluded = ["third_party"]
+# Never read: third_party (vendored code), and the generated macOS SDK
+# fragments (src/hosted/macos/api/include/stxmac/sdk): Apple's declarations
+# as tools/macos_api/generate.py writes them, regenerated and never edited,
+# so their casts are the SDK's, not ours. The rest of the API tree (the
+# public wrappers, system.h, frameworks.h, supplement.h, check/) stays in.
+excluded = ["third_party", "src/hosted/macos/api/include/stxmac/sdk"]
 helpers = ["include/stxlib/casts.hpp"]
 # The host surface: the interface modules, the appliance's own runtime and
 # kernel shim (the only places that call the host or the kernel, AGENTS.md),

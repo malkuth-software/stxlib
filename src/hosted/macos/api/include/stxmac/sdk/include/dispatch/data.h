@@ -35,6 +35,7 @@ typedef NSObject<OS_dispatch_data> *dispatch_data_t;
 typedef struct dispatch_data_s *dispatch_data_t;
 #endif
 #define DISPATCH_DATA_DESTRUCTOR_DEFAULT 0l
+#define DISPATCH_DATA_DESTRUCTOR_TYPE_DECL(name) extern __attribute__ ( ( visibility ( "default" ) ) ) const dispatch_block_t _dispatch_data_destructor_ ## name
 #define DISPATCH_DATA_DESTRUCTOR_FREE _dispatch_data_destructor_free
 #if defined(__OBJC__)
 extern const dispatch_block_t __strong _dispatch_data_destructor_free;

@@ -7,6 +7,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if !defined(__OBJC__)
+#define __STRINGS_H_
+#endif
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/include/_bounds.h>
 #include <stxmac/sdk/include/_types.h>
 #include <sys/cdefs.h>
@@ -16,6 +25,7 @@
 extern "C" {
 #endif
 extern int bcmp(const void *, const void *, size_t);
+extern void bcopy(const void *, void *, size_t);
 extern void bzero(void *, size_t);
 extern char *index(const char *, int);
 extern int strcasecmp(const char *, const char *);

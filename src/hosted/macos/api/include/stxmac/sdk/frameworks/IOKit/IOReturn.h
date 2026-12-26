@@ -47,6 +47,9 @@ typedef kern_return_t IOReturn;
 #define sub_iokit_appleppm 0x828000
 #define sub_iokit_vendor_specific 0x3ff8000
 #define sub_iokit_reserved 0x3ffc000
+#define iokit_common_err(return) ( err_system ( 0x38 ) | err_sub ( 0 ) | return )
+#define iokit_family_err(sub, return) ( err_system ( 0x38 ) | sub | return )
+#define iokit_vendor_specific_err(return) ( err_system ( 0x38 ) | err_sub ( - 2 ) | return )
 #define kIOReturnSuccess 0
 #define kIOReturnError (-536870212)
 #define kIOReturnNoMemory (-536870211)

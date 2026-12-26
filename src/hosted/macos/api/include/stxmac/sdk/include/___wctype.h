@@ -9,7 +9,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#if !defined(__OBJC__)
+#define __WCTYPE_H_
+#endif
 #define ___WCTYPE_H_
+#if !defined(__OBJC__)
+#define ___WCTYPE_H_
+#endif
 #ifdef __cplusplus
 }
 #endif

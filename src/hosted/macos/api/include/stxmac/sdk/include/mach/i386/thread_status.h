@@ -31,6 +31,12 @@ extern "C" {
 #define THREAD_MACHINE_STATE_MAX 1296
 #endif
 #if defined(__x86_64__)
+#define FLAVOR_MODIFIES_CORE_CPU_REGISTERS(x) ( ( x == 7 ) || ( x == x86_THREAD_STATE32 ) || ( x == x86_THREAD_STATE64 ) || ( x == 23 ) )
+#endif
+#if defined(__x86_64__)
+#define VALID_THREAD_STATE_FLAVOR(x) ( ( x == x86_THREAD_STATE32 ) || ( x == 2 ) || ( x == 3 ) || ( x == 10 ) || ( x == x86_THREAD_STATE64 ) || ( x == 23 ) || ( x == 5 ) || ( x == 6 ) || ( x == 11 ) || ( x == 7 ) || ( x == 8 ) || ( x == 9 ) || ( x == 12 ) || ( x == 16 ) || ( x == ( 16 + 1 ) ) || ( x == ( 16 + 2 ) ) || ( x == 19 ) || ( x == ( 19 + 1 ) ) || ( x == ( 19 + 2 ) ) || ( x == 22 ) || ( x == 24 ) || ( x == 25 ) || ( x == 13 ) )
+#endif
+#if defined(__x86_64__)
 typedef struct __darwin_i386_thread_state x86_thread_state32_t;
 #endif
 #if defined(__x86_64__)

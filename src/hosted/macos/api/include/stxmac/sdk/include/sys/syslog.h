@@ -21,6 +21,8 @@ extern "C" {
 #define LOG_INFO 6
 #define LOG_DEBUG 7
 #define LOG_PRIMASK 7
+#define LOG_PRI(p) ( ( p ) & 0x07 )
+#define LOG_MAKEPRI(fac, pri) ( ( fac ) | ( pri ) )
 #define LOG_KERN 0
 #define LOG_USER 8
 #define LOG_MAIL 16
@@ -48,6 +50,9 @@ extern "C" {
 #define LOG_LAUNCHD 192
 #define LOG_NFACILITIES 25
 #define LOG_FACMASK 1016
+#define LOG_FAC(p) ( ( ( p ) & 0x03f8 ) >> 3 )
+#define LOG_MASK(pri) ( 1 << ( pri ) )
+#define LOG_UPTO(pri) ( ( 1 << ( ( pri ) + 1 ) ) - 1 )
 #define LOG_PID 1
 #define LOG_CONS 2
 #define LOG_ODELAY 4
