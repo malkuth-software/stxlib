@@ -3688,6 +3688,7 @@ int main(void) {
     stxmac_u("form:MB_CUR_MAX", (__UINT64_TYPE__)MB_CUR_MAX, 0);
     stxmac_u("form:MB_CUR_MAX_L", (__UINT64_TYPE__)MB_CUR_MAX_L((locale_t)0), 0);
     stxmac_u("form:Nil", (__UINT64_TYPE__)(((const void *)(Nil) == 0) | (sizeof(Nil) << 1) | ((__UINT64_TYPE__)__is_same(__typeof__(Nil), decltype(nullptr)) << 8)), 0);
+    stxmac_u("form:__DARWIN_NULL", (__UINT64_TYPE__)(((const void *)(__DARWIN_NULL) == 0) | (sizeof(__DARWIN_NULL) << 1) | ((__UINT64_TYPE__)__is_same(__typeof__(__DARWIN_NULL), decltype(nullptr)) << 8)), 0);
     stxmac_u("form:nil", (__UINT64_TYPE__)(((const void *)(nil) == 0) | (sizeof(nil) << 1) | ((__UINT64_TYPE__)__is_same(__typeof__(nil), decltype(nullptr)) << 8)), 0);
     stxmac_u("macro:ABDAY_1", (__UINT64_TYPE__)(ABDAY_1), (ABDAY_1) < 0);
     stxmac_u("macro:ABDAY_2", (__UINT64_TYPE__)(ABDAY_2), (ABDAY_2) < 0);
@@ -7928,7 +7929,6 @@ int main(void) {
     stxmac_u("macro:__DARWIN_NBBY", (__UINT64_TYPE__)(__DARWIN_NBBY), (__DARWIN_NBBY) < 0);
     stxmac_u("macro:__DARWIN_NFDBITS", (__UINT64_TYPE__)(__DARWIN_NFDBITS), (__DARWIN_NFDBITS) < 0);
     stxmac_u("macro:__DARWIN_NSIG", (__UINT64_TYPE__)(__DARWIN_NSIG), (__DARWIN_NSIG) < 0);
-    stxmac_u("macro:__DARWIN_NULL", (__UINT64_TYPE__)(__DARWIN_NULL), (__DARWIN_NULL) < 0);
     stxmac_u("macro:__DARWIN_ONLY_64_BIT_INO_T", (__UINT64_TYPE__)(__DARWIN_ONLY_64_BIT_INO_T), (__DARWIN_ONLY_64_BIT_INO_T) < 0);
     stxmac_u("macro:__DARWIN_UNIX03", (__UINT64_TYPE__)(__DARWIN_UNIX03), (__DARWIN_UNIX03) < 0);
     stxmac_u("macro:__DARWIN_WCHAR_MAX", (__UINT64_TYPE__)(__DARWIN_WCHAR_MAX), (__DARWIN_WCHAR_MAX) < 0);

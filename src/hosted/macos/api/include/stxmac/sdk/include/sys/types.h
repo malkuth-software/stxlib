@@ -56,7 +56,7 @@ typedef int32_t segsz_t;
 extern "C" {
 #endif
 #if !defined(__cplusplus)
-#define makedev
+#define makedev(x, y) ( ( dev_t ) ( ( ( x ) << 24 ) | ( y ) ) )
 #endif
 #ifdef __cplusplus
 }

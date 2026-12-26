@@ -895,7 +895,8 @@ def guard_failures(files: dict, graphs: dict) -> list:
                 continue
             for holder in holders:
                 text = files.get('include/' + fragment_path(holder), '')
-                if not re.search(r'^#define %s(\s|$)' % re.escape(macro), text, re.MULTILINE):
+                # Object-like or function-like (makedev, a holder of its own name's test).
+                if not re.search(r'^#define %s(\s|\(|$)' % re.escape(macro), text, re.MULTILINE):
                     failures.add('condition on %s: the fragment of %s does not define it' % (macro, label(holder)))
     return sorted(failures)
 
@@ -1268,26 +1269,55 @@ def condition_splits(placed: dict) -> list:
 
 def macro_text(graph: Graph, file: str, line: int, macro: str) -> str:
     """A holder's definition of a macro a condition tests, at its SDK line, in our form: its integer
-    value where the SDK's body is one (`#define ATSFONTREF_DEFINED 1`), else the bare definition a
-    `defined` test reads (a folded condition reads no other macro as a value: conditions.Fault).
-    Never the SDK's body."""
+    value where the SDK's body is one (`#define ATSFONTREF_DEFINED 1`), the bare definition where
+    the SDK's body is empty, else the definition's meaning, its preprocessing tokens normalized (no
+    comments, no formatting), as expansion.py writes it. Never an empty body for a body that is
+    not (sys/_types/_null.h's NULL, tested by `#ifndef NULL`, was written `#define NULL`):
+    empty_body_failures."""
     digest = next((digest for at, name, digest in graph.defines.get(file, []) if (at, name) == (line, macro)), None)
     parameters, body = graph.bodies.get(digest, ('', ''))
-    if macro in graph.value_read:
-        # Read as a value where its definitions differ between orders: the definition's meaning,
-        # its preprocessing tokens normalized (no comments, no formatting), as expansion.py writes it.
-        import expansion
-        names = expansion.parameters_of(parameters) if parameters.strip() else []
-        head = '%s(%s)' % (macro, ', '.join('...' if name == '__VA_ARGS__' else name for name in names)) \
-            if parameters.strip() else macro
-        return ('#define %s %s' % (head, ' '.join(expansion.tokens(body)))).rstrip()
+    import expansion
+    names = expansion.parameters_of(parameters) if parameters.strip() else []
+    head = '%s(%s)' % (macro, ', '.join('...' if name == '__VA_ARGS__' else name for name in names)) \
+        if parameters.strip() else macro
     number = re.fullmatch(r'\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?', body.strip())
-    if number and not parameters:
+    if number and not parameters and macro not in graph.value_read:
         digits = number.group(1)
         value = int(digits, 16) if digits[1:2] in ('x', 'X') else int(digits, 8) if digits.startswith('0') and \
             len(digits) > 1 else int(digits)
         return '#define %s %d' % (macro, value)
-    return '#define %s' % macro
+    return ('#define %s %s' % (head, ' '.join(expansion.tokens(body)))).rstrip()
+
+
+EMPTY_DEFINE = re.compile(r'#define ([A-Za-z_][A-Za-z0-9_]*)')
+
+
+def empty_body_failures(graphs: dict, placed: dict, variant_blocks: dict) -> list:
+    """Every object-like macro a fragment writes with an empty body at an SDK line whose own body
+    is not empty, in any variant: a definition that drops the SDK's value (`#define NULL` for
+    `#define NULL __DARWIN_NULL`) compiles wherever no expression uses it, so it is a fault here.
+    A macro whose SDK body is empty (an include guard, `#define __BEGIN_DECLS` in C) is not."""
+    found = set()
+    for variant, files in placed.items():
+        graph = graphs[variant]
+        for file, items in files.items():
+            sdk = {(line, name): graph.bodies.get(digest, ('', ''))[1].strip()
+                   for line, name, digest in graph.defines.get(file, [])}
+            for item in items:
+                if item[1] == 'define':
+                    text = macro_text(graph, file, item[0], item[2])
+                elif item[1] == 'include':
+                    continue
+                else:
+                    block = variant_blocks.get(variant, {}).get(item[2])
+                    if block is None:
+                        continue
+                    text = block.site_texts.get((file, item[0]), block.text)
+                written = EMPTY_DEFINE.fullmatch(text.strip())
+                if written and sdk.get((item[0], written.group(1))):
+                    found.add('macro %s at line %d of %s: the SDK\'s body is not empty and ours is (%s %s)'
+                              % (written.group(1), item[0], label(file), variant[0], variant[1]))
+    return sorted(found)
 
 
 def guard_name(path: str) -> str:

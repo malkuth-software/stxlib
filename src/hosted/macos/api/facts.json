@@ -14294,6 +14294,10 @@
     "bytes",
     "9067cc4cccad954f19a1573508c591d5abfdcee7aac6412cb7d9ead355838114"
    ],
+   "form:__DARWIN_NULL": [
+    "int",
+    17
+   ],
    "form:__darwin_arm_thread_state64_get_fp": [
     "int",
     30
@@ -32837,10 +32841,6 @@
    "macro:__DARWIN_NSIG": [
     "int",
     32
-   ],
-   "macro:__DARWIN_NULL": [
-    "int",
-    0
    ],
    "macro:__DARWIN_ONLY_64_BIT_INO_T": [
     "int",
@@ -61017,10 +61017,6 @@
    "domain": "system",
    "kind": "int"
   },
-  "__DARWIN_NULL": {
-   "domain": "system",
-   "kind": "int"
-  },
   "__DARWIN_ONLY_64_BIT_INO_T": {
    "domain": "system",
    "kind": "int"
@@ -78403,6 +78399,10 @@
    "form:WTERMSIG": [
     "bytes",
     "9067cc4cccad954f19a1573508c591d5abfdcee7aac6412cb7d9ead355838114"
+   ],
+   "form:__DARWIN_NULL": [
+    "int",
+    17
    ],
    "form:isfinite": [
     "bytes",
@@ -96935,10 +96935,6 @@
    "macro:__DARWIN_NSIG": [
     "int",
     32
-   ],
-   "macro:__DARWIN_NULL": [
-    "int",
-    0
    ],
    "macro:__DARWIN_ONLY_64_BIT_INO_T": [
     "int",

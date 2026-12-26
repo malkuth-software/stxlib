@@ -20,10 +20,10 @@ extern "C" {
 extern "C" {
 #endif
 #if defined(__cplusplus)
-#define NULL
+#define NULL __null
 #endif
 #if !defined(__cplusplus)
-#define NULL
+#define NULL ( ( void * ) 0 )
 #endif
 #ifdef __cplusplus
 }

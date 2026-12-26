@@ -597,6 +597,13311 @@ _Static_assert(_Alignof(xpc_handler_t) == 8, "alignment");
 _Static_assert(_Alignof(xpc_object_t) == 8, "alignment");
 _Static_assert(_Alignof(z_stream) == 8, "alignment");
 _Static_assert(_Alignof(z_streamp) == 8, "alignment");
+#ifdef ABDAY_1
+_Static_assert((ABDAY_1) == 14, "macro value");
+#endif
+#ifdef ABDAY_2
+_Static_assert((ABDAY_2) == 15, "macro value");
+#endif
+#ifdef ABDAY_3
+_Static_assert((ABDAY_3) == 16, "macro value");
+#endif
+#ifdef ABDAY_4
+_Static_assert((ABDAY_4) == 17, "macro value");
+#endif
+#ifdef ABDAY_5
+_Static_assert((ABDAY_5) == 18, "macro value");
+#endif
+#ifdef ABDAY_6
+_Static_assert((ABDAY_6) == 19, "macro value");
+#endif
+#ifdef ABDAY_7
+_Static_assert((ABDAY_7) == 20, "macro value");
+#endif
+#ifdef ABMON_1
+_Static_assert((ABMON_1) == 33, "macro value");
+#endif
+#ifdef ABMON_10
+_Static_assert((ABMON_10) == 42, "macro value");
+#endif
+#ifdef ABMON_11
+_Static_assert((ABMON_11) == 43, "macro value");
+#endif
+#ifdef ABMON_12
+_Static_assert((ABMON_12) == 44, "macro value");
+#endif
+#ifdef ABMON_2
+_Static_assert((ABMON_2) == 34, "macro value");
+#endif
+#ifdef ABMON_3
+_Static_assert((ABMON_3) == 35, "macro value");
+#endif
+#ifdef ABMON_4
+_Static_assert((ABMON_4) == 36, "macro value");
+#endif
+#ifdef ABMON_5
+_Static_assert((ABMON_5) == 37, "macro value");
+#endif
+#ifdef ABMON_6
+_Static_assert((ABMON_6) == 38, "macro value");
+#endif
+#ifdef ABMON_7
+_Static_assert((ABMON_7) == 39, "macro value");
+#endif
+#ifdef ABMON_8
+_Static_assert((ABMON_8) == 40, "macro value");
+#endif
+#ifdef ABMON_9
+_Static_assert((ABMON_9) == 41, "macro value");
+#endif
+#ifdef ACCESSPERMS
+_Static_assert((ACCESSPERMS) == 511, "macro value");
+#endif
+#ifdef ACCESSX_MAX_DESCRIPTORS
+_Static_assert((ACCESSX_MAX_DESCRIPTORS) == 100, "macro value");
+#endif
+#ifdef ACCESSX_MAX_TABLESIZE
+_Static_assert((ACCESSX_MAX_TABLESIZE) == 16384, "macro value");
+#endif
+#ifdef ACCOUNTING
+_Static_assert((ACCOUNTING) == 9, "macro value");
+#endif
+#ifdef AF_APPLETALK
+_Static_assert((AF_APPLETALK) == 16, "macro value");
+#endif
+#ifdef AF_CCITT
+_Static_assert((AF_CCITT) == 10, "macro value");
+#endif
+#ifdef AF_CHAOS
+_Static_assert((AF_CHAOS) == 5, "macro value");
+#endif
+#ifdef AF_CNT
+_Static_assert((AF_CNT) == 21, "macro value");
+#endif
+#ifdef AF_COIP
+_Static_assert((AF_COIP) == 20, "macro value");
+#endif
+#ifdef AF_DATAKIT
+_Static_assert((AF_DATAKIT) == 9, "macro value");
+#endif
+#ifdef AF_DECnet
+_Static_assert((AF_DECnet) == 12, "macro value");
+#endif
+#ifdef AF_DLI
+_Static_assert((AF_DLI) == 13, "macro value");
+#endif
+#ifdef AF_E164
+_Static_assert((AF_E164) == 28, "macro value");
+#endif
+#ifdef AF_ECMA
+_Static_assert((AF_ECMA) == 8, "macro value");
+#endif
+#ifdef AF_HYLINK
+_Static_assert((AF_HYLINK) == 15, "macro value");
+#endif
+#ifdef AF_IEEE80211
+_Static_assert((AF_IEEE80211) == 37, "macro value");
+#endif
+#ifdef AF_IMPLINK
+_Static_assert((AF_IMPLINK) == 3, "macro value");
+#endif
+#ifdef AF_INET
+_Static_assert((AF_INET) == 2, "macro value");
+#endif
+#ifdef AF_INET6
+_Static_assert((AF_INET6) == 30, "macro value");
+#endif
+#ifdef AF_IPX
+_Static_assert((AF_IPX) == 23, "macro value");
+#endif
+#ifdef AF_ISDN
+_Static_assert((AF_ISDN) == 28, "macro value");
+#endif
+#ifdef AF_ISO
+_Static_assert((AF_ISO) == 7, "macro value");
+#endif
+#ifdef AF_LAT
+_Static_assert((AF_LAT) == 14, "macro value");
+#endif
+#ifdef AF_LINK
+_Static_assert((AF_LINK) == 18, "macro value");
+#endif
+#ifdef AF_LOCAL
+_Static_assert((AF_LOCAL) == 1, "macro value");
+#endif
+#ifdef AF_MAX
+_Static_assert((AF_MAX) == 41, "macro value");
+#endif
+#ifdef AF_NATM
+_Static_assert((AF_NATM) == 31, "macro value");
+#endif
+#ifdef AF_NDRV
+_Static_assert((AF_NDRV) == 27, "macro value");
+#endif
+#ifdef AF_NETBIOS
+_Static_assert((AF_NETBIOS) == 33, "macro value");
+#endif
+#ifdef AF_NS
+_Static_assert((AF_NS) == 6, "macro value");
+#endif
+#ifdef AF_OSI
+_Static_assert((AF_OSI) == 7, "macro value");
+#endif
+#ifdef AF_PPP
+_Static_assert((AF_PPP) == 34, "macro value");
+#endif
+#ifdef AF_PUP
+_Static_assert((AF_PUP) == 4, "macro value");
+#endif
+#ifdef AF_RESERVED_36
+_Static_assert((AF_RESERVED_36) == 36, "macro value");
+#endif
+#ifdef AF_ROUTE
+_Static_assert((AF_ROUTE) == 17, "macro value");
+#endif
+#ifdef AF_SIP
+_Static_assert((AF_SIP) == 24, "macro value");
+#endif
+#ifdef AF_SNA
+_Static_assert((AF_SNA) == 11, "macro value");
+#endif
+#ifdef AF_SYSTEM
+_Static_assert((AF_SYSTEM) == 32, "macro value");
+#endif
+#ifdef AF_UNIX
+_Static_assert((AF_UNIX) == 1, "macro value");
+#endif
+#ifdef AF_UNSPEC
+_Static_assert((AF_UNSPEC) == 0, "macro value");
+#endif
+#ifdef AF_UTUN
+_Static_assert((AF_UTUN) == 38, "macro value");
+#endif
+#ifdef AF_VSOCK
+_Static_assert((AF_VSOCK) == 40, "macro value");
+#endif
+#ifdef AI_ADDRCONFIG
+_Static_assert((AI_ADDRCONFIG) == 1024, "macro value");
+#endif
+#ifdef AI_ALL
+_Static_assert((AI_ALL) == 256, "macro value");
+#endif
+#ifdef AI_CANONNAME
+_Static_assert((AI_CANONNAME) == 2, "macro value");
+#endif
+#ifdef AI_DEFAULT
+_Static_assert((AI_DEFAULT) == 1536, "macro value");
+#endif
+#ifdef AI_MASK
+_Static_assert((AI_MASK) == 5127, "macro value");
+#endif
+#ifdef AI_NUMERICHOST
+_Static_assert((AI_NUMERICHOST) == 4, "macro value");
+#endif
+#ifdef AI_NUMERICSERV
+_Static_assert((AI_NUMERICSERV) == 4096, "macro value");
+#endif
+#ifdef AI_PASSIVE
+_Static_assert((AI_PASSIVE) == 1, "macro value");
+#endif
+#ifdef AI_UNUSABLE
+_Static_assert((AI_UNUSABLE) == 268435456, "macro value");
+#endif
+#ifdef AI_V4MAPPED
+_Static_assert((AI_V4MAPPED) == 2048, "macro value");
+#endif
+#ifdef AI_V4MAPPED_CFG
+_Static_assert((AI_V4MAPPED_CFG) == 512, "macro value");
+#endif
+#ifdef ALARM_NULL
+_Static_assert((ALARM_NULL) == 0, "macro value");
+#endif
+#ifdef ALLOW_OBSOLETE_CARBON_MACMEMORY
+_Static_assert((ALLOW_OBSOLETE_CARBON_MACMEMORY) == 0, "macro value");
+#endif
+#ifdef ALLOW_OBSOLETE_CARBON_OSUTILS
+_Static_assert((ALLOW_OBSOLETE_CARBON_OSUTILS) == 0, "macro value");
+#endif
+#ifdef ALLPERMS
+_Static_assert((ALLPERMS) == 4095, "macro value");
+#endif
+#ifdef ALTWERASE
+_Static_assert((ALTWERASE) == 512, "macro value");
+#endif
+#ifdef ALT_DIGITS
+_Static_assert((ALT_DIGITS) == 49, "macro value");
+#endif
+#ifdef AM_STR
+_Static_assert((AM_STR) == 5, "macro value");
+#endif
+#ifdef ARCADE_REG_NULL
+_Static_assert((ARCADE_REG_NULL) == 0, "macro value");
+#endif
+#ifdef ARPHRD_ETHER
+_Static_assert((ARPHRD_ETHER) == 1, "macro value");
+#endif
+#ifdef ARPHRD_FRELAY
+_Static_assert((ARPHRD_FRELAY) == 15, "macro value");
+#endif
+#ifdef ARPHRD_IEEE1394
+_Static_assert((ARPHRD_IEEE1394) == 24, "macro value");
+#endif
+#ifdef ARPHRD_IEEE1394_EUI64
+_Static_assert((ARPHRD_IEEE1394_EUI64) == 27, "macro value");
+#endif
+#ifdef ARPHRD_IEEE802
+_Static_assert((ARPHRD_IEEE802) == 6, "macro value");
+#endif
+#ifdef ARPOP_INVREPLY
+_Static_assert((ARPOP_INVREPLY) == 9, "macro value");
+#endif
+#ifdef ARPOP_INVREQUEST
+_Static_assert((ARPOP_INVREQUEST) == 8, "macro value");
+#endif
+#ifdef ARPOP_REPLY
+_Static_assert((ARPOP_REPLY) == 2, "macro value");
+#endif
+#ifdef ARPOP_REQUEST
+_Static_assert((ARPOP_REQUEST) == 1, "macro value");
+#endif
+#ifdef ARPOP_REVREPLY
+_Static_assert((ARPOP_REVREPLY) == 4, "macro value");
+#endif
+#ifdef ARPOP_REVREQUEST
+_Static_assert((ARPOP_REVREQUEST) == 3, "macro value");
+#endif
+#ifdef ASL_API_VERSION
+_Static_assert((ASL_API_VERSION) == 20150225, "macro value");
+#endif
+#ifdef ASL_ENCODE_ASL
+_Static_assert((ASL_ENCODE_ASL) == 2, "macro value");
+#endif
+#ifdef ASL_ENCODE_NONE
+_Static_assert((ASL_ENCODE_NONE) == 0, "macro value");
+#endif
+#ifdef ASL_ENCODE_SAFE
+_Static_assert((ASL_ENCODE_SAFE) == 1, "macro value");
+#endif
+#ifdef ASL_ENCODE_XML
+_Static_assert((ASL_ENCODE_XML) == 3, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_ALERT
+_Static_assert((ASL_FILTER_MASK_ALERT) == 2, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_CRIT
+_Static_assert((ASL_FILTER_MASK_CRIT) == 4, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_DEBUG
+_Static_assert((ASL_FILTER_MASK_DEBUG) == 128, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_EMERG
+_Static_assert((ASL_FILTER_MASK_EMERG) == 1, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_ERR
+_Static_assert((ASL_FILTER_MASK_ERR) == 8, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_INFO
+_Static_assert((ASL_FILTER_MASK_INFO) == 64, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_NOTICE
+_Static_assert((ASL_FILTER_MASK_NOTICE) == 32, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_WARNING
+_Static_assert((ASL_FILTER_MASK_WARNING) == 16, "macro value");
+#endif
+#ifdef ASL_LEVEL_ALERT
+_Static_assert((ASL_LEVEL_ALERT) == 1, "macro value");
+#endif
+#ifdef ASL_LEVEL_CRIT
+_Static_assert((ASL_LEVEL_CRIT) == 2, "macro value");
+#endif
+#ifdef ASL_LEVEL_DEBUG
+_Static_assert((ASL_LEVEL_DEBUG) == 7, "macro value");
+#endif
+#ifdef ASL_LEVEL_EMERG
+_Static_assert((ASL_LEVEL_EMERG) == 0, "macro value");
+#endif
+#ifdef ASL_LEVEL_ERR
+_Static_assert((ASL_LEVEL_ERR) == 3, "macro value");
+#endif
+#ifdef ASL_LEVEL_INFO
+_Static_assert((ASL_LEVEL_INFO) == 6, "macro value");
+#endif
+#ifdef ASL_LEVEL_NOTICE
+_Static_assert((ASL_LEVEL_NOTICE) == 5, "macro value");
+#endif
+#ifdef ASL_LEVEL_WARNING
+_Static_assert((ASL_LEVEL_WARNING) == 4, "macro value");
+#endif
+#ifdef ASL_LOG_DESCRIPTOR_READ
+_Static_assert((ASL_LOG_DESCRIPTOR_READ) == 1, "macro value");
+#endif
+#ifdef ASL_LOG_DESCRIPTOR_WRITE
+_Static_assert((ASL_LOG_DESCRIPTOR_WRITE) == 2, "macro value");
+#endif
+#ifdef ASL_MATCH_DIRECTION_FORWARD
+_Static_assert((ASL_MATCH_DIRECTION_FORWARD) == 1, "macro value");
+#endif
+#ifdef ASL_MATCH_DIRECTION_REVERSE
+_Static_assert((ASL_MATCH_DIRECTION_REVERSE) == -1, "macro value");
+#endif
+#ifdef ASL_OPT_CREATE_STORE
+_Static_assert((ASL_OPT_CREATE_STORE) == 2, "macro value");
+#endif
+#ifdef ASL_OPT_NO_DELAY
+_Static_assert((ASL_OPT_NO_DELAY) == 2, "macro value");
+#endif
+#ifdef ASL_OPT_NO_REMOTE
+_Static_assert((ASL_OPT_NO_REMOTE) == 4, "macro value");
+#endif
+#ifdef ASL_OPT_OPEN_WRITE
+_Static_assert((ASL_OPT_OPEN_WRITE) == 1, "macro value");
+#endif
+#ifdef ASL_OPT_STDERR
+_Static_assert((ASL_OPT_STDERR) == 1, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_CASEFOLD
+_Static_assert((ASL_QUERY_OP_CASEFOLD) == 16, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_EQUAL
+_Static_assert((ASL_QUERY_OP_EQUAL) == 1, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_GREATER
+_Static_assert((ASL_QUERY_OP_GREATER) == 2, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_GREATER_EQUAL
+_Static_assert((ASL_QUERY_OP_GREATER_EQUAL) == 3, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_LESS
+_Static_assert((ASL_QUERY_OP_LESS) == 4, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_LESS_EQUAL
+_Static_assert((ASL_QUERY_OP_LESS_EQUAL) == 5, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_NOT_EQUAL
+_Static_assert((ASL_QUERY_OP_NOT_EQUAL) == 6, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_NUMERIC
+_Static_assert((ASL_QUERY_OP_NUMERIC) == 128, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_PREFIX
+_Static_assert((ASL_QUERY_OP_PREFIX) == 32, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_REGEX
+_Static_assert((ASL_QUERY_OP_REGEX) == 256, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_SUBSTRING
+_Static_assert((ASL_QUERY_OP_SUBSTRING) == 96, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_SUFFIX
+_Static_assert((ASL_QUERY_OP_SUFFIX) == 64, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_TRUE
+_Static_assert((ASL_QUERY_OP_TRUE) == 7, "macro value");
+#endif
+#ifdef ASL_TYPE_CLIENT
+_Static_assert((ASL_TYPE_CLIENT) == 5, "macro value");
+#endif
+#ifdef ASL_TYPE_FILE
+_Static_assert((ASL_TYPE_FILE) == 3, "macro value");
+#endif
+#ifdef ASL_TYPE_LIST
+_Static_assert((ASL_TYPE_LIST) == 2, "macro value");
+#endif
+#ifdef ASL_TYPE_MSG
+_Static_assert((ASL_TYPE_MSG) == 0, "macro value");
+#endif
+#ifdef ASL_TYPE_QUERY
+_Static_assert((ASL_TYPE_QUERY) == 1, "macro value");
+#endif
+#ifdef ASL_TYPE_STORE
+_Static_assert((ASL_TYPE_STORE) == 4, "macro value");
+#endif
+#ifdef ASL_TYPE_UNDEF
+_Static_assert((ASL_TYPE_UNDEF) == 4294967295ll, "macro value");
+#endif
+#ifdef ATF_COM
+_Static_assert((ATF_COM) == 2, "macro value");
+#endif
+#ifdef ATF_INUSE
+_Static_assert((ATF_INUSE) == 1, "macro value");
+#endif
+#ifdef ATF_PERM
+_Static_assert((ATF_PERM) == 4, "macro value");
+#endif
+#ifdef ATF_PUBL
+_Static_assert((ATF_PUBL) == 8, "macro value");
+#endif
+#ifdef ATF_USETRAILERS
+_Static_assert((ATF_USETRAILERS) == 16, "macro value");
+#endif
+#ifdef ATTRIBUTION_NAME_MAX
+_Static_assert((ATTRIBUTION_NAME_MAX) == 255, "macro value");
+#endif
+#ifdef AT_EACCESS
+_Static_assert((AT_EACCESS) == 16, "macro value");
+#endif
+#ifdef AT_FDCWD
+_Static_assert((AT_FDCWD) == -2, "macro value");
+#endif
+#ifdef AT_FDONLY
+_Static_assert((AT_FDONLY) == 1024, "macro value");
+#endif
+#ifdef AT_REALDEV
+_Static_assert((AT_REALDEV) == 512, "macro value");
+#endif
+#ifdef AT_REMOVEDIR
+_Static_assert((AT_REMOVEDIR) == 128, "macro value");
+#endif
+#ifdef AT_SYMLINK_FOLLOW
+_Static_assert((AT_SYMLINK_FOLLOW) == 64, "macro value");
+#endif
+#ifdef AT_SYMLINK_NOFOLLOW
+_Static_assert((AT_SYMLINK_NOFOLLOW) == 32, "macro value");
+#endif
+#ifdef AT_SYMLINK_NOFOLLOW_ANY
+_Static_assert((AT_SYMLINK_NOFOLLOW_ANY) == 2048, "macro value");
+#endif
+#ifdef AUTH_OPEN_NOAUTHFD
+_Static_assert((AUTH_OPEN_NOAUTHFD) == -1, "macro value");
+#endif
+#ifdef AU_SUPPORT_INTERAPP_AUDIO
+_Static_assert((AU_SUPPORT_INTERAPP_AUDIO) == 1, "macro value");
+#endif
+#ifdef B0
+_Static_assert((B0) == 0, "macro value");
+#endif
+#ifdef B110
+_Static_assert((B110) == 110, "macro value");
+#endif
+#ifdef B115200
+_Static_assert((B115200) == 115200, "macro value");
+#endif
+#ifdef B1200
+_Static_assert((B1200) == 1200, "macro value");
+#endif
+#ifdef B134
+_Static_assert((B134) == 134, "macro value");
+#endif
+#ifdef B14400
+_Static_assert((B14400) == 14400, "macro value");
+#endif
+#ifdef B150
+_Static_assert((B150) == 150, "macro value");
+#endif
+#ifdef B1800
+_Static_assert((B1800) == 1800, "macro value");
+#endif
+#ifdef B19200
+_Static_assert((B19200) == 19200, "macro value");
+#endif
+#ifdef B200
+_Static_assert((B200) == 200, "macro value");
+#endif
+#ifdef B230400
+_Static_assert((B230400) == 230400, "macro value");
+#endif
+#ifdef B2400
+_Static_assert((B2400) == 2400, "macro value");
+#endif
+#ifdef B28800
+_Static_assert((B28800) == 28800, "macro value");
+#endif
+#ifdef B300
+_Static_assert((B300) == 300, "macro value");
+#endif
+#ifdef B38400
+_Static_assert((B38400) == 38400, "macro value");
+#endif
+#ifdef B4800
+_Static_assert((B4800) == 4800, "macro value");
+#endif
+#ifdef B50
+_Static_assert((B50) == 50, "macro value");
+#endif
+#ifdef B57600
+_Static_assert((B57600) == 57600, "macro value");
+#endif
+#ifdef B600
+_Static_assert((B600) == 600, "macro value");
+#endif
+#ifdef B7200
+_Static_assert((B7200) == 7200, "macro value");
+#endif
+#ifdef B75
+_Static_assert((B75) == 75, "macro value");
+#endif
+#ifdef B76800
+_Static_assert((B76800) == 76800, "macro value");
+#endif
+#ifdef B9600
+_Static_assert((B9600) == 9600, "macro value");
+#endif
+#ifdef BIG_ENDIAN
+_Static_assert((BIG_ENDIAN) == 4321, "macro value");
+#endif
+#ifdef BIND_IMMEDIATE_MASK
+_Static_assert((BIND_IMMEDIATE_MASK) == 15, "macro value");
+#endif
+#ifdef BIND_OPCODE_ADD_ADDR_ULEB
+_Static_assert((BIND_OPCODE_ADD_ADDR_ULEB) == 128, "macro value");
+#endif
+#ifdef BIND_OPCODE_DONE
+_Static_assert((BIND_OPCODE_DONE) == 0, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND
+_Static_assert((BIND_OPCODE_DO_BIND) == 144, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED
+_Static_assert((BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED) == 176, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB
+_Static_assert((BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB) == 160, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB
+_Static_assert((BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB) == 192, "macro value");
+#endif
+#ifdef BIND_OPCODE_MASK
+_Static_assert((BIND_OPCODE_MASK) == 240, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_ADDEND_SLEB
+_Static_assert((BIND_OPCODE_SET_ADDEND_SLEB) == 96, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_ORDINAL_IMM
+_Static_assert((BIND_OPCODE_SET_DYLIB_ORDINAL_IMM) == 16, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB
+_Static_assert((BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB) == 32, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_SPECIAL_IMM
+_Static_assert((BIND_OPCODE_SET_DYLIB_SPECIAL_IMM) == 48, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB
+_Static_assert((BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB) == 112, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM
+_Static_assert((BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM) == 64, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_TYPE_IMM
+_Static_assert((BIND_OPCODE_SET_TYPE_IMM) == 80, "macro value");
+#endif
+#ifdef BIND_OPCODE_THREADED
+_Static_assert((BIND_OPCODE_THREADED) == 208, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_FLAT_LOOKUP
+_Static_assert((BIND_SPECIAL_DYLIB_FLAT_LOOKUP) == -2, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE
+_Static_assert((BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE) == -1, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_SELF
+_Static_assert((BIND_SPECIAL_DYLIB_SELF) == 0, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_WEAK_LOOKUP
+_Static_assert((BIND_SPECIAL_DYLIB_WEAK_LOOKUP) == -3, "macro value");
+#endif
+#ifdef BIND_SUBOPCODE_THREADED_APPLY
+_Static_assert((BIND_SUBOPCODE_THREADED_APPLY) == 1, "macro value");
+#endif
+#ifdef BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB
+_Static_assert((BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB) == 0, "macro value");
+#endif
+#ifdef BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION
+_Static_assert((BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION) == 8, "macro value");
+#endif
+#ifdef BIND_SYMBOL_FLAGS_WEAK_IMPORT
+_Static_assert((BIND_SYMBOL_FLAGS_WEAK_IMPORT) == 1, "macro value");
+#endif
+#ifdef BIND_TYPE_POINTER
+_Static_assert((BIND_TYPE_POINTER) == 1, "macro value");
+#endif
+#ifdef BIND_TYPE_TEXT_ABSOLUTE32
+_Static_assert((BIND_TYPE_TEXT_ABSOLUTE32) == 2, "macro value");
+#endif
+#ifdef BIND_TYPE_TEXT_PCREL32
+_Static_assert((BIND_TYPE_TEXT_PCREL32) == 3, "macro value");
+#endif
+#ifdef BOOT_TIME
+_Static_assert((BOOT_TIME) == 2, "macro value");
+#endif
+#ifdef BRKINT
+_Static_assert((BRKINT) == 2, "macro value");
+#endif
+#ifdef BS0
+_Static_assert((BS0) == 0, "macro value");
+#endif
+#ifdef BS1
+_Static_assert((BS1) == 32768, "macro value");
+#endif
+#ifdef BSDLY
+_Static_assert((BSDLY) == 32768, "macro value");
+#endif
+#ifdef BUFSIZ
+_Static_assert((BUFSIZ) == 1024, "macro value");
+#endif
+#ifdef BUS_ADRALN
+_Static_assert((BUS_ADRALN) == 1, "macro value");
+#endif
+#ifdef BUS_ADRERR
+_Static_assert((BUS_ADRERR) == 2, "macro value");
+#endif
+#ifdef BUS_NOOP
+_Static_assert((BUS_NOOP) == 0, "macro value");
+#endif
+#ifdef BUS_OBJERR
+_Static_assert((BUS_OBJERR) == 3, "macro value");
+#endif
+#ifdef BYTES_PER_XDR_UNIT
+_Static_assert((BYTES_PER_XDR_UNIT) == 4, "macro value");
+#endif
+#ifdef BYTE_ORDER
+_Static_assert((BYTE_ORDER) == 1234, "macro value");
+#endif
+#ifdef B_ADAPTORMASK
+_Static_assert((B_ADAPTORMASK) == 15, "macro value");
+#endif
+#ifdef B_ADAPTORSHIFT
+_Static_assert((B_ADAPTORSHIFT) == 24, "macro value");
+#endif
+#ifdef B_CONTROLLERMASK
+_Static_assert((B_CONTROLLERMASK) == 15, "macro value");
+#endif
+#ifdef B_CONTROLLERSHIFT
+_Static_assert((B_CONTROLLERSHIFT) == 20, "macro value");
+#endif
+#ifdef B_DEVMAGIC
+_Static_assert((B_DEVMAGIC) == 2684354560ll, "macro value");
+#endif
+#ifdef B_MAGICMASK
+_Static_assert((B_MAGICMASK) == 4026531840ll, "macro value");
+#endif
+#ifdef B_PARTITIONMASK
+_Static_assert((B_PARTITIONMASK) == 255, "macro value");
+#endif
+#ifdef B_PARTITIONSHIFT
+_Static_assert((B_PARTITIONSHIFT) == 8, "macro value");
+#endif
+#ifdef B_TYPEMASK
+_Static_assert((B_TYPEMASK) == 255, "macro value");
+#endif
+#ifdef B_TYPESHIFT
+_Static_assert((B_TYPESHIFT) == 0, "macro value");
+#endif
+#ifdef B_UNITMASK
+_Static_assert((B_UNITMASK) == 255, "macro value");
+#endif
+#ifdef B_UNITSHIFT
+_Static_assert((B_UNITSHIFT) == 16, "macro value");
+#endif
+#ifdef CAP_BIT_AdvSIMD
+_Static_assert((CAP_BIT_AdvSIMD) == 49, "macro value");
+#endif
+#ifdef CAP_BIT_CRC32
+_Static_assert((CAP_BIT_CRC32) == 51, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_BF16
+_Static_assert((CAP_BIT_FEAT_BF16) == 24, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_BTI
+_Static_assert((CAP_BIT_FEAT_BTI) == 36, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DIT
+_Static_assert((CAP_BIT_FEAT_DIT) == 33, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DPB
+_Static_assert((CAP_BIT_FEAT_DPB) == 22, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DPB2
+_Static_assert((CAP_BIT_FEAT_DPB2) == 23, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DotProd
+_Static_assert((CAP_BIT_FEAT_DotProd) == 3, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FCMA
+_Static_assert((CAP_BIT_FEAT_FCMA) == 17, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FHM
+_Static_assert((CAP_BIT_FEAT_FHM) == 2, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FP16
+_Static_assert((CAP_BIT_FEAT_FP16) == 34, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FRINTTS
+_Static_assert((CAP_BIT_FEAT_FRINTTS) == 14, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FlagM
+_Static_assert((CAP_BIT_FEAT_FlagM) == 0, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FlagM2
+_Static_assert((CAP_BIT_FEAT_FlagM2) == 1, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_I8MM
+_Static_assert((CAP_BIT_FEAT_I8MM) == 25, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_JSCVT
+_Static_assert((CAP_BIT_FEAT_JSCVT) == 18, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LRCPC
+_Static_assert((CAP_BIT_FEAT_LRCPC) == 15, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LRCPC2
+_Static_assert((CAP_BIT_FEAT_LRCPC2) == 16, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LSE
+_Static_assert((CAP_BIT_FEAT_LSE) == 6, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_PMULL
+_Static_assert((CAP_BIT_FEAT_PMULL) == 11, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_RDM
+_Static_assert((CAP_BIT_FEAT_RDM) == 5, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SB
+_Static_assert((CAP_BIT_FEAT_SB) == 13, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SHA256
+_Static_assert((CAP_BIT_FEAT_SHA256) == 7, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SHA3
+_Static_assert((CAP_BIT_FEAT_SHA3) == 4, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME
+_Static_assert((CAP_BIT_FEAT_SME) == 40, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME2
+_Static_assert((CAP_BIT_FEAT_SME2) == 41, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME_F64F64
+_Static_assert((CAP_BIT_FEAT_SME_F64F64) == 42, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME_I16I64
+_Static_assert((CAP_BIT_FEAT_SME_I16I64) == 43, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SSBS
+_Static_assert((CAP_BIT_FEAT_SSBS) == 35, "macro value");
+#endif
+#ifdef CAP_BIT_NB
+_Static_assert((CAP_BIT_NB) == 74, "macro value");
+#endif
+#ifdef CA_WARN_DEPRECATED
+_Static_assert((CA_WARN_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef CCAR_OFLOW
+_Static_assert((CCAR_OFLOW) == 1048576, "macro value");
+#endif
+#ifdef CCTS_OFLOW
+_Static_assert((CCTS_OFLOW) == 65536, "macro value");
+#endif
+#ifdef CDSR_OFLOW
+_Static_assert((CDSR_OFLOW) == 524288, "macro value");
+#endif
+#ifdef CDTR_IFLOW
+_Static_assert((CDTR_IFLOW) == 262144, "macro value");
+#endif
+#ifdef CF_HAS_TYPED_ALLOCATOR
+_Static_assert((CF_HAS_TYPED_ALLOCATOR) == 0, "macro value");
+#endif
+#ifdef CGEventNoErr
+_Static_assert((CGEventNoErr) == 0, "macro value");
+#endif
+#ifdef CGFLOAT_DEFINED
+_Static_assert((CGFLOAT_DEFINED) == 1, "macro value");
+#endif
+#ifdef CGFLOAT_IS_DOUBLE
+_Static_assert((CGFLOAT_IS_DOUBLE) == 1, "macro value");
+#endif
+#ifdef CGVECTOR_DEFINED
+_Static_assert((CGVECTOR_DEFINED) == 1, "macro value");
+#endif
+#ifdef CG_HDR_BT_2100
+_Static_assert((CG_HDR_BT_2100) == 1, "macro value");
+#endif
+#ifdef CIGNORE
+_Static_assert((CIGNORE) == 1, "macro value");
+#endif
+#ifdef CLD_CONTINUED
+_Static_assert((CLD_CONTINUED) == 6, "macro value");
+#endif
+#ifdef CLD_DUMPED
+_Static_assert((CLD_DUMPED) == 3, "macro value");
+#endif
+#ifdef CLD_EXITED
+_Static_assert((CLD_EXITED) == 1, "macro value");
+#endif
+#ifdef CLD_KILLED
+_Static_assert((CLD_KILLED) == 2, "macro value");
+#endif
+#ifdef CLD_NOOP
+_Static_assert((CLD_NOOP) == 0, "macro value");
+#endif
+#ifdef CLD_STOPPED
+_Static_assert((CLD_STOPPED) == 5, "macro value");
+#endif
+#ifdef CLD_TRAPPED
+_Static_assert((CLD_TRAPPED) == 4, "macro value");
+#endif
+#ifdef CLOCAL
+_Static_assert((CLOCAL) == 32768, "macro value");
+#endif
+#ifdef CLOCKS_PER_SEC
+_Static_assert((CLOCKS_PER_SEC) == 1000000, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC
+_Static_assert((CLOCK_MONOTONIC) == 6, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC_RAW
+_Static_assert((CLOCK_MONOTONIC_RAW) == 4, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC_RAW_APPROX
+_Static_assert((CLOCK_MONOTONIC_RAW_APPROX) == 5, "macro value");
+#endif
+#ifdef CLOCK_NULL
+_Static_assert((CLOCK_NULL) == 0, "macro value");
+#endif
+#ifdef CLOCK_PROCESS_CPUTIME_ID
+_Static_assert((CLOCK_PROCESS_CPUTIME_ID) == 12, "macro value");
+#endif
+#ifdef CLOCK_REALTIME
+_Static_assert((CLOCK_REALTIME) == 0, "macro value");
+#endif
+#ifdef CLOCK_THREAD_CPUTIME_ID
+_Static_assert((CLOCK_THREAD_CPUTIME_ID) == 16, "macro value");
+#endif
+#ifdef CLOCK_UPTIME_RAW
+_Static_assert((CLOCK_UPTIME_RAW) == 8, "macro value");
+#endif
+#ifdef CLOCK_UPTIME_RAW_APPROX
+_Static_assert((CLOCK_UPTIME_RAW_APPROX) == 9, "macro value");
+#endif
+#ifdef COALITION_NULL
+_Static_assert((COALITION_NULL) == 0, "macro value");
+#endif
+#ifdef CODESET
+_Static_assert((CODESET) == 0, "macro value");
+#endif
+#ifdef COMAPT_MAXLOGNAME
+_Static_assert((COMAPT_MAXLOGNAME) == 12, "macro value");
+#endif
+#ifdef CONNECT_DATA_AUTHENTICATED
+_Static_assert((CONNECT_DATA_AUTHENTICATED) == 4, "macro value");
+#endif
+#ifdef CONNECT_DATA_IDEMPOTENT
+_Static_assert((CONNECT_DATA_IDEMPOTENT) == 2, "macro value");
+#endif
+#ifdef CONNECT_RESUME_ON_READ_WRITE
+_Static_assert((CONNECT_RESUME_ON_READ_WRITE) == 1, "macro value");
+#endif
+#ifdef COPYFILE_ACL
+_Static_assert((COPYFILE_ACL) == 1, "macro value");
+#endif
+#ifdef COPYFILE_ALL
+_Static_assert((COPYFILE_ALL) == 15, "macro value");
+#endif
+#ifdef COPYFILE_CHECK
+_Static_assert((COPYFILE_CHECK) == 65536, "macro value");
+#endif
+#ifdef COPYFILE_CLONE
+_Static_assert((COPYFILE_CLONE) == 16777216, "macro value");
+#endif
+#ifdef COPYFILE_CLONE_FORCE
+_Static_assert((COPYFILE_CLONE_FORCE) == 33554432, "macro value");
+#endif
+#ifdef COPYFILE_CONTINUE
+_Static_assert((COPYFILE_CONTINUE) == 0, "macro value");
+#endif
+#ifdef COPYFILE_COPY_DATA
+_Static_assert((COPYFILE_COPY_DATA) == 4, "macro value");
+#endif
+#ifdef COPYFILE_COPY_XATTR
+_Static_assert((COPYFILE_COPY_XATTR) == 5, "macro value");
+#endif
+#ifdef COPYFILE_DATA
+_Static_assert((COPYFILE_DATA) == 8, "macro value");
+#endif
+#ifdef COPYFILE_DATA_SPARSE
+_Static_assert((COPYFILE_DATA_SPARSE) == 134217728, "macro value");
+#endif
+#ifdef COPYFILE_ERR
+_Static_assert((COPYFILE_ERR) == 3, "macro value");
+#endif
+#ifdef COPYFILE_EXCL
+_Static_assert((COPYFILE_EXCL) == 131072, "macro value");
+#endif
+#ifdef COPYFILE_FINISH
+_Static_assert((COPYFILE_FINISH) == 2, "macro value");
+#endif
+#ifdef COPYFILE_METADATA
+_Static_assert((COPYFILE_METADATA) == 7, "macro value");
+#endif
+#ifdef COPYFILE_MOVE
+_Static_assert((COPYFILE_MOVE) == 1048576, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW
+_Static_assert((COPYFILE_NOFOLLOW) == 786432, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW_DST
+_Static_assert((COPYFILE_NOFOLLOW_DST) == 524288, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW_SRC
+_Static_assert((COPYFILE_NOFOLLOW_SRC) == 262144, "macro value");
+#endif
+#ifdef COPYFILE_PACK
+_Static_assert((COPYFILE_PACK) == 4194304, "macro value");
+#endif
+#ifdef COPYFILE_PRESERVE_DST_TRACKED
+_Static_assert((COPYFILE_PRESERVE_DST_TRACKED) == 268435456, "macro value");
+#endif
+#ifdef COPYFILE_PROGRESS
+_Static_assert((COPYFILE_PROGRESS) == 4, "macro value");
+#endif
+#ifdef COPYFILE_QUIT
+_Static_assert((COPYFILE_QUIT) == 2, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_DIR
+_Static_assert((COPYFILE_RECURSE_DIR) == 2, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_DIR_CLEANUP
+_Static_assert((COPYFILE_RECURSE_DIR_CLEANUP) == 3, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_ERROR
+_Static_assert((COPYFILE_RECURSE_ERROR) == 0, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_FILE
+_Static_assert((COPYFILE_RECURSE_FILE) == 1, "macro value");
+#endif
+#ifdef COPYFILE_RECURSIVE
+_Static_assert((COPYFILE_RECURSIVE) == 32768, "macro value");
+#endif
+#ifdef COPYFILE_RUN_IN_PLACE
+_Static_assert((COPYFILE_RUN_IN_PLACE) == 67108864, "macro value");
+#endif
+#ifdef COPYFILE_SECURITY
+_Static_assert((COPYFILE_SECURITY) == 3, "macro value");
+#endif
+#ifdef COPYFILE_SKIP
+_Static_assert((COPYFILE_SKIP) == 1, "macro value");
+#endif
+#ifdef COPYFILE_START
+_Static_assert((COPYFILE_START) == 1, "macro value");
+#endif
+#ifdef COPYFILE_STAT
+_Static_assert((COPYFILE_STAT) == 2, "macro value");
+#endif
+#ifdef COPYFILE_STATE_BSIZE
+_Static_assert((COPYFILE_STATE_BSIZE) == 13, "macro value");
+#endif
+#ifdef COPYFILE_STATE_COPIED
+_Static_assert((COPYFILE_STATE_COPIED) == 8, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_BSIZE
+_Static_assert((COPYFILE_STATE_DST_BSIZE) == 12, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_FD
+_Static_assert((COPYFILE_STATE_DST_FD) == 3, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_FILENAME
+_Static_assert((COPYFILE_STATE_DST_FILENAME) == 4, "macro value");
+#endif
+#ifdef COPYFILE_STATE_FORBID_CROSS_MOUNT
+_Static_assert((COPYFILE_STATE_FORBID_CROSS_MOUNT) == 14, "macro value");
+#endif
+#ifdef COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS
+_Static_assert((COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS) == 18, "macro value");
+#endif
+#ifdef COPYFILE_STATE_NOCPROTECT
+_Static_assert((COPYFILE_STATE_NOCPROTECT) == 15, "macro value");
+#endif
+#ifdef COPYFILE_STATE_PRESERVE_SUID
+_Static_assert((COPYFILE_STATE_PRESERVE_SUID) == 16, "macro value");
+#endif
+#ifdef COPYFILE_STATE_QUARANTINE
+_Static_assert((COPYFILE_STATE_QUARANTINE) == 5, "macro value");
+#endif
+#ifdef COPYFILE_STATE_RECURSIVE_SRC_FTSENT
+_Static_assert((COPYFILE_STATE_RECURSIVE_SRC_FTSENT) == 17, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_BSIZE
+_Static_assert((COPYFILE_STATE_SRC_BSIZE) == 11, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_FD
+_Static_assert((COPYFILE_STATE_SRC_FD) == 1, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_FILENAME
+_Static_assert((COPYFILE_STATE_SRC_FILENAME) == 2, "macro value");
+#endif
+#ifdef COPYFILE_STATE_STATUS_CB
+_Static_assert((COPYFILE_STATE_STATUS_CB) == 6, "macro value");
+#endif
+#ifdef COPYFILE_STATE_STATUS_CTX
+_Static_assert((COPYFILE_STATE_STATUS_CTX) == 7, "macro value");
+#endif
+#ifdef COPYFILE_STATE_WAS_CLONED
+_Static_assert((COPYFILE_STATE_WAS_CLONED) == 10, "macro value");
+#endif
+#ifdef COPYFILE_STATE_XATTRNAME
+_Static_assert((COPYFILE_STATE_XATTRNAME) == 9, "macro value");
+#endif
+#ifdef COPYFILE_UNLINK
+_Static_assert((COPYFILE_UNLINK) == 2097152, "macro value");
+#endif
+#ifdef COPYFILE_UNPACK
+_Static_assert((COPYFILE_UNPACK) == 8388608, "macro value");
+#endif
+#ifdef COPYFILE_VERBOSE
+_Static_assert((COPYFILE_VERBOSE) == 1073741824, "macro value");
+#endif
+#ifdef COPYFILE_XATTR
+_Static_assert((COPYFILE_XATTR) == 4, "macro value");
+#endif
+#ifdef COREAUDIOTYPES_VERSION
+_Static_assert((COREAUDIOTYPES_VERSION) == 20211130, "macro value");
+#endif
+#ifdef CPF_IGNORE_MODE
+_Static_assert((CPF_IGNORE_MODE) == 2, "macro value");
+#endif
+#ifdef CPF_MASK
+_Static_assert((CPF_MASK) == 3, "macro value");
+#endif
+#ifdef CPF_OVERWRITE
+_Static_assert((CPF_OVERWRITE) == 1, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_11
+_Static_assert((CPUFAMILY_ARM_11) == 2415272152ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_12
+_Static_assert((CPUFAMILY_ARM_12) == 3172666089ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_13
+_Static_assert((CPUFAMILY_ARM_13) == 214503012, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_14
+_Static_assert((CPUFAMILY_ARM_14) == 2517073649ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_15
+_Static_assert((CPUFAMILY_ARM_15) == 2823887818ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_9
+_Static_assert((CPUFAMILY_ARM_9) == 3878847406ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_BLIZZARD_AVALANCHE
+_Static_assert((CPUFAMILY_ARM_BLIZZARD_AVALANCHE) == 3660830781ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_BRAVA
+_Static_assert((CPUFAMILY_ARM_BRAVA) == 399882554, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_COLL
+_Static_assert((CPUFAMILY_ARM_COLL) == 678884789, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_CYCLONE
+_Static_assert((CPUFAMILY_ARM_CYCLONE) == 933271106, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_DONAN
+_Static_assert((CPUFAMILY_ARM_DONAN) == 1867590060, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_EVEREST_SAWTOOTH
+_Static_assert((CPUFAMILY_ARM_EVEREST_SAWTOOTH) == 2271604202ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_FIRESTORM_ICESTORM
+_Static_assert((CPUFAMILY_ARM_FIRESTORM_ICESTORM) == 458787763, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_HURRICANE
+_Static_assert((CPUFAMILY_ARM_HURRICANE) == 1741614739, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_IBIZA
+_Static_assert((CPUFAMILY_ARM_IBIZA) == 4197663070ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_LIGHTNING_THUNDER
+_Static_assert((CPUFAMILY_ARM_LIGHTNING_THUNDER) == 1176831186, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_LOBOS
+_Static_assert((CPUFAMILY_ARM_LOBOS) == 1598941843, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_MONSOON_MISTRAL
+_Static_assert((CPUFAMILY_ARM_MONSOON_MISTRAL) == 3894312694ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_PALMA
+_Static_assert((CPUFAMILY_ARM_PALMA) == 1912690738, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_SWIFT
+_Static_assert((CPUFAMILY_ARM_SWIFT) == 506291073, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TAHITI
+_Static_assert((CPUFAMILY_ARM_TAHITI) == 1976872121, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TUPAI
+_Static_assert((CPUFAMILY_ARM_TUPAI) == 541402832, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TWISTER
+_Static_assert((CPUFAMILY_ARM_TWISTER) == 2465937352ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TYPHOON
+_Static_assert((CPUFAMILY_ARM_TYPHOON) == 747742334, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_VORTEX_TEMPEST
+_Static_assert((CPUFAMILY_ARM_VORTEX_TEMPEST) == 131287967, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_XSCALE
+_Static_assert((CPUFAMILY_ARM_XSCALE) == 1404044789, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_13
+_Static_assert((CPUFAMILY_INTEL_6_13) == 2855483691ll, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_23
+_Static_assert((CPUFAMILY_INTEL_6_23) == 2028621756, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_26
+_Static_assert((CPUFAMILY_INTEL_6_26) == 1801080018, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_BROADWELL
+_Static_assert((CPUFAMILY_INTEL_BROADWELL) == 1479463068, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_COMETLAKE
+_Static_assert((CPUFAMILY_INTEL_COMETLAKE) == 486055998, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_HASWELL
+_Static_assert((CPUFAMILY_INTEL_HASWELL) == 280134364, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_ICELAKE
+_Static_assert((CPUFAMILY_INTEL_ICELAKE) == 943936839, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_IVYBRIDGE
+_Static_assert((CPUFAMILY_INTEL_IVYBRIDGE) == 526772277, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_KABYLAKE
+_Static_assert((CPUFAMILY_INTEL_KABYLAKE) == 260141638, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_NEHALEM
+_Static_assert((CPUFAMILY_INTEL_NEHALEM) == 1801080018, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_PENRYN
+_Static_assert((CPUFAMILY_INTEL_PENRYN) == 2028621756, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_SANDYBRIDGE
+_Static_assert((CPUFAMILY_INTEL_SANDYBRIDGE) == 1418770316, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_SKYLAKE
+_Static_assert((CPUFAMILY_INTEL_SKYLAKE) == 939270559, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_WESTMERE
+_Static_assert((CPUFAMILY_INTEL_WESTMERE) == 1463508716, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G3
+_Static_assert((CPUFAMILY_POWERPC_G3) == 3471054153ll, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G4
+_Static_assert((CPUFAMILY_POWERPC_G4) == 2009171118, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G5
+_Static_assert((CPUFAMILY_POWERPC_G5) == 3983988906ll, "macro value");
+#endif
+#ifdef CPUFAMILY_UNKNOWN
+_Static_assert((CPUFAMILY_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef CPUMON_MAKE_FATAL
+_Static_assert((CPUMON_MAKE_FATAL) == 4096, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HA
+_Static_assert((CPUSUBFAMILY_ARM_HA) == 6, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HC_HD
+_Static_assert((CPUSUBFAMILY_ARM_HC_HD) == 5, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HG
+_Static_assert((CPUSUBFAMILY_ARM_HG) == 2, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HP
+_Static_assert((CPUSUBFAMILY_ARM_HP) == 1, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HS
+_Static_assert((CPUSUBFAMILY_ARM_HS) == 4, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_M
+_Static_assert((CPUSUBFAMILY_ARM_M) == 3, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_UNKNOWN
+_Static_assert((CPUSUBFAMILY_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef CPU_ARCH_ABI64
+_Static_assert((CPU_ARCH_ABI64) == 16777216, "macro value");
+#endif
+#ifdef CPU_ARCH_ABI64_32
+_Static_assert((CPU_ARCH_ABI64_32) == 33554432, "macro value");
+#endif
+#ifdef CPU_ARCH_MASK
+_Static_assert((CPU_ARCH_MASK) == 4278190080ll, "macro value");
+#endif
+#ifdef CPU_STATE_IDLE
+_Static_assert((CPU_STATE_IDLE) == 2, "macro value");
+#endif
+#ifdef CPU_STATE_MAX
+_Static_assert((CPU_STATE_MAX) == 4, "macro value");
+#endif
+#ifdef CPU_STATE_NICE
+_Static_assert((CPU_STATE_NICE) == 3, "macro value");
+#endif
+#ifdef CPU_STATE_SYSTEM
+_Static_assert((CPU_STATE_SYSTEM) == 1, "macro value");
+#endif
+#ifdef CPU_STATE_USER
+_Static_assert((CPU_STATE_USER) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_386
+_Static_assert((CPU_SUBTYPE_386) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_486
+_Static_assert((CPU_SUBTYPE_486) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_486SX
+_Static_assert((CPU_SUBTYPE_486SX) == 132, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_586
+_Static_assert((CPU_SUBTYPE_586) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ANY
+_Static_assert((CPU_SUBTYPE_ANY) == -1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64E
+_Static_assert((CPU_SUBTYPE_ARM64E) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_32_ALL
+_Static_assert((CPU_SUBTYPE_ARM64_32_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_32_V8
+_Static_assert((CPU_SUBTYPE_ARM64_32_V8) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_ALL
+_Static_assert((CPU_SUBTYPE_ARM64_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_PTR_AUTH_MASK
+_Static_assert((CPU_SUBTYPE_ARM64_PTR_AUTH_MASK) == 251658240, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_V8
+_Static_assert((CPU_SUBTYPE_ARM64_V8) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_ALL
+_Static_assert((CPU_SUBTYPE_ARM_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V4T
+_Static_assert((CPU_SUBTYPE_ARM_V4T) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V5TEJ
+_Static_assert((CPU_SUBTYPE_ARM_V5TEJ) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V6
+_Static_assert((CPU_SUBTYPE_ARM_V6) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V6M
+_Static_assert((CPU_SUBTYPE_ARM_V6M) == 14, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7
+_Static_assert((CPU_SUBTYPE_ARM_V7) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7EM
+_Static_assert((CPU_SUBTYPE_ARM_V7EM) == 16, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7F
+_Static_assert((CPU_SUBTYPE_ARM_V7F) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7K
+_Static_assert((CPU_SUBTYPE_ARM_V7K) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7M
+_Static_assert((CPU_SUBTYPE_ARM_V7M) == 15, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7S
+_Static_assert((CPU_SUBTYPE_ARM_V7S) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V8
+_Static_assert((CPU_SUBTYPE_ARM_V8) == 13, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V8M
+_Static_assert((CPU_SUBTYPE_ARM_V8M) == 17, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_XSCALE
+_Static_assert((CPU_SUBTYPE_ARM_XSCALE) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_BIG_ENDIAN
+_Static_assert((CPU_SUBTYPE_BIG_ENDIAN) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_CELERON
+_Static_assert((CPU_SUBTYPE_CELERON) == 103, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_CELERON_MOBILE
+_Static_assert((CPU_SUBTYPE_CELERON_MOBILE) == 119, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_7100
+_Static_assert((CPU_SUBTYPE_HPPA_7100) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_7100LC
+_Static_assert((CPU_SUBTYPE_HPPA_7100LC) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_ALL
+_Static_assert((CPU_SUBTYPE_HPPA_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I386_ALL
+_Static_assert((CPU_SUBTYPE_I386_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I860_860
+_Static_assert((CPU_SUBTYPE_I860_860) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I860_ALL
+_Static_assert((CPU_SUBTYPE_I860_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_INTEL_FAMILY_MAX
+_Static_assert((CPU_SUBTYPE_INTEL_FAMILY_MAX) == 15, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_INTEL_MODEL_ALL
+_Static_assert((CPU_SUBTYPE_INTEL_MODEL_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ITANIUM
+_Static_assert((CPU_SUBTYPE_ITANIUM) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ITANIUM_2
+_Static_assert((CPU_SUBTYPE_ITANIUM_2) == 27, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_LIB64
+_Static_assert((CPU_SUBTYPE_LIB64) == 2147483648ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_LITTLE_ENDIAN
+_Static_assert((CPU_SUBTYPE_LITTLE_ENDIAN) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MASK
+_Static_assert((CPU_SUBTYPE_MASK) == 4278190080ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68030
+_Static_assert((CPU_SUBTYPE_MC68030) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68030_ONLY
+_Static_assert((CPU_SUBTYPE_MC68030_ONLY) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68040
+_Static_assert((CPU_SUBTYPE_MC68040) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC680x0_ALL
+_Static_assert((CPU_SUBTYPE_MC680x0_ALL) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88000_ALL
+_Static_assert((CPU_SUBTYPE_MC88000_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88100
+_Static_assert((CPU_SUBTYPE_MC88100) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88110
+_Static_assert((CPU_SUBTYPE_MC88110) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC98000_ALL
+_Static_assert((CPU_SUBTYPE_MC98000_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC98601
+_Static_assert((CPU_SUBTYPE_MC98601) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_ALL
+_Static_assert((CPU_SUBTYPE_MIPS_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2000
+_Static_assert((CPU_SUBTYPE_MIPS_R2000) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2000a
+_Static_assert((CPU_SUBTYPE_MIPS_R2000a) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2300
+_Static_assert((CPU_SUBTYPE_MIPS_R2300) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2600
+_Static_assert((CPU_SUBTYPE_MIPS_R2600) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2800
+_Static_assert((CPU_SUBTYPE_MIPS_R2800) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R3000
+_Static_assert((CPU_SUBTYPE_MIPS_R3000) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R3000a
+_Static_assert((CPU_SUBTYPE_MIPS_R3000a) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MULTIPLE
+_Static_assert((CPU_SUBTYPE_MULTIPLE) == -1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENT
+_Static_assert((CPU_SUBTYPE_PENT) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTII_M3
+_Static_assert((CPU_SUBTYPE_PENTII_M3) == 54, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTII_M5
+_Static_assert((CPU_SUBTYPE_PENTII_M5) == 86, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3
+_Static_assert((CPU_SUBTYPE_PENTIUM_3) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_3_M) == 24, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3_XEON
+_Static_assert((CPU_SUBTYPE_PENTIUM_3_XEON) == 40, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_4
+_Static_assert((CPU_SUBTYPE_PENTIUM_4) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_4_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_4_M) == 26, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_M) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTPRO
+_Static_assert((CPU_SUBTYPE_PENTPRO) == 22, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_601
+_Static_assert((CPU_SUBTYPE_POWERPC_601) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_602
+_Static_assert((CPU_SUBTYPE_POWERPC_602) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603
+_Static_assert((CPU_SUBTYPE_POWERPC_603) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603e
+_Static_assert((CPU_SUBTYPE_POWERPC_603e) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603ev
+_Static_assert((CPU_SUBTYPE_POWERPC_603ev) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_604
+_Static_assert((CPU_SUBTYPE_POWERPC_604) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_604e
+_Static_assert((CPU_SUBTYPE_POWERPC_604e) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_620
+_Static_assert((CPU_SUBTYPE_POWERPC_620) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_7400
+_Static_assert((CPU_SUBTYPE_POWERPC_7400) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_7450
+_Static_assert((CPU_SUBTYPE_POWERPC_7450) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_750
+_Static_assert((CPU_SUBTYPE_POWERPC_750) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_970
+_Static_assert((CPU_SUBTYPE_POWERPC_970) == 100, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_ALL
+_Static_assert((CPU_SUBTYPE_POWERPC_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PTRAUTH_ABI
+_Static_assert((CPU_SUBTYPE_PTRAUTH_ABI) == 2147483648ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_SPARC_ALL
+_Static_assert((CPU_SUBTYPE_SPARC_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXI
+_Static_assert((CPU_SUBTYPE_UVAXI) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXII
+_Static_assert((CPU_SUBTYPE_UVAXII) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXIII
+_Static_assert((CPU_SUBTYPE_UVAXIII) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX730
+_Static_assert((CPU_SUBTYPE_VAX730) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX750
+_Static_assert((CPU_SUBTYPE_VAX750) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX780
+_Static_assert((CPU_SUBTYPE_VAX780) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX785
+_Static_assert((CPU_SUBTYPE_VAX785) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8200
+_Static_assert((CPU_SUBTYPE_VAX8200) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8500
+_Static_assert((CPU_SUBTYPE_VAX8500) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8600
+_Static_assert((CPU_SUBTYPE_VAX8600) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8650
+_Static_assert((CPU_SUBTYPE_VAX8650) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8800
+_Static_assert((CPU_SUBTYPE_VAX8800) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX_ALL
+_Static_assert((CPU_SUBTYPE_VAX_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_64_ALL
+_Static_assert((CPU_SUBTYPE_X86_64_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_64_H
+_Static_assert((CPU_SUBTYPE_X86_64_H) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_ALL
+_Static_assert((CPU_SUBTYPE_X86_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_ARCH1
+_Static_assert((CPU_SUBTYPE_X86_ARCH1) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_XEON
+_Static_assert((CPU_SUBTYPE_XEON) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_XEON_MP
+_Static_assert((CPU_SUBTYPE_XEON_MP) == 28, "macro value");
+#endif
+#ifdef CPU_THREADTYPE_INTEL_HTT
+_Static_assert((CPU_THREADTYPE_INTEL_HTT) == 1, "macro value");
+#endif
+#ifdef CPU_THREADTYPE_NONE
+_Static_assert((CPU_THREADTYPE_NONE) == 0, "macro value");
+#endif
+#ifdef CPU_TYPE_ANY
+_Static_assert((CPU_TYPE_ANY) == -1, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM
+_Static_assert((CPU_TYPE_ARM) == 12, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM64
+_Static_assert((CPU_TYPE_ARM64) == 16777228, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM64_32
+_Static_assert((CPU_TYPE_ARM64_32) == 33554444, "macro value");
+#endif
+#ifdef CPU_TYPE_HPPA
+_Static_assert((CPU_TYPE_HPPA) == 11, "macro value");
+#endif
+#ifdef CPU_TYPE_I386
+_Static_assert((CPU_TYPE_I386) == 7, "macro value");
+#endif
+#ifdef CPU_TYPE_I860
+_Static_assert((CPU_TYPE_I860) == 15, "macro value");
+#endif
+#ifdef CPU_TYPE_MC680x0
+_Static_assert((CPU_TYPE_MC680x0) == 6, "macro value");
+#endif
+#ifdef CPU_TYPE_MC88000
+_Static_assert((CPU_TYPE_MC88000) == 13, "macro value");
+#endif
+#ifdef CPU_TYPE_MC98000
+_Static_assert((CPU_TYPE_MC98000) == 10, "macro value");
+#endif
+#ifdef CPU_TYPE_POWERPC
+_Static_assert((CPU_TYPE_POWERPC) == 18, "macro value");
+#endif
+#ifdef CPU_TYPE_POWERPC64
+_Static_assert((CPU_TYPE_POWERPC64) == 16777234, "macro value");
+#endif
+#ifdef CPU_TYPE_SPARC
+_Static_assert((CPU_TYPE_SPARC) == 14, "macro value");
+#endif
+#ifdef CPU_TYPE_VAX
+_Static_assert((CPU_TYPE_VAX) == 1, "macro value");
+#endif
+#ifdef CPU_TYPE_X86
+_Static_assert((CPU_TYPE_X86) == 7, "macro value");
+#endif
+#ifdef CPU_TYPE_X86_64
+_Static_assert((CPU_TYPE_X86_64) == 16777223, "macro value");
+#endif
+#ifdef CR0
+_Static_assert((CR0) == 0, "macro value");
+#endif
+#ifdef CR1
+_Static_assert((CR1) == 4096, "macro value");
+#endif
+#ifdef CR2
+_Static_assert((CR2) == 8192, "macro value");
+#endif
+#ifdef CR3
+_Static_assert((CR3) == 12288, "macro value");
+#endif
+#ifdef CRDLY
+_Static_assert((CRDLY) == 12288, "macro value");
+#endif
+#ifdef CREAD
+_Static_assert((CREAD) == 2048, "macro value");
+#endif
+#ifdef CRF_MAC_ENFORCE
+_Static_assert((CRF_MAC_ENFORCE) == 2, "macro value");
+#endif
+#ifdef CRF_NOMEMBERD
+_Static_assert((CRF_NOMEMBERD) == 1, "macro value");
+#endif
+#ifdef CRNCYSTR
+_Static_assert((CRNCYSTR) == 56, "macro value");
+#endif
+#ifdef CRTSCTS
+_Static_assert((CRTSCTS) == 196608, "macro value");
+#endif
+#ifdef CRTS_IFLOW
+_Static_assert((CRTS_IFLOW) == 131072, "macro value");
+#endif
+#ifdef CRYPTEX_AUTH_STRUCT_VERSION
+_Static_assert((CRYPTEX_AUTH_STRUCT_VERSION) == 2, "macro value");
+#endif
+#ifdef CS5
+_Static_assert((CS5) == 0, "macro value");
+#endif
+#ifdef CS6
+_Static_assert((CS6) == 256, "macro value");
+#endif
+#ifdef CS7
+_Static_assert((CS7) == 512, "macro value");
+#endif
+#ifdef CS8
+_Static_assert((CS8) == 768, "macro value");
+#endif
+#ifdef CSIZE
+_Static_assert((CSIZE) == 768, "macro value");
+#endif
+#ifdef CSTOPB
+_Static_assert((CSTOPB) == 1024, "macro value");
+#endif
+#ifdef CTLFLAG_ANYBODY
+_Static_assert((CTLFLAG_ANYBODY) == 268435456, "macro value");
+#endif
+#ifdef CTLFLAG_EXPERIMENT
+_Static_assert((CTLFLAG_EXPERIMENT) == 1048576, "macro value");
+#endif
+#ifdef CTLFLAG_KERN
+_Static_assert((CTLFLAG_KERN) == 16777216, "macro value");
+#endif
+#ifdef CTLFLAG_LOCKED
+_Static_assert((CTLFLAG_LOCKED) == 8388608, "macro value");
+#endif
+#ifdef CTLFLAG_MASKED
+_Static_assert((CTLFLAG_MASKED) == 67108864, "macro value");
+#endif
+#ifdef CTLFLAG_NOAUTO
+_Static_assert((CTLFLAG_NOAUTO) == 33554432, "macro value");
+#endif
+#ifdef CTLFLAG_NOLOCK
+_Static_assert((CTLFLAG_NOLOCK) == 536870912, "macro value");
+#endif
+#ifdef CTLFLAG_OID2
+_Static_assert((CTLFLAG_OID2) == 4194304, "macro value");
+#endif
+#ifdef CTLFLAG_RD
+_Static_assert((CTLFLAG_RD) == 2147483648ll, "macro value");
+#endif
+#ifdef CTLFLAG_RW
+_Static_assert((CTLFLAG_RW) == 3221225472ll, "macro value");
+#endif
+#ifdef CTLFLAG_SECURE
+_Static_assert((CTLFLAG_SECURE) == 134217728, "macro value");
+#endif
+#ifdef CTLFLAG_WR
+_Static_assert((CTLFLAG_WR) == 1073741824, "macro value");
+#endif
+#ifdef CTLTYPE
+_Static_assert((CTLTYPE) == 15, "macro value");
+#endif
+#ifdef CTLTYPE_INT
+_Static_assert((CTLTYPE_INT) == 2, "macro value");
+#endif
+#ifdef CTLTYPE_NODE
+_Static_assert((CTLTYPE_NODE) == 1, "macro value");
+#endif
+#ifdef CTLTYPE_OPAQUE
+_Static_assert((CTLTYPE_OPAQUE) == 5, "macro value");
+#endif
+#ifdef CTLTYPE_QUAD
+_Static_assert((CTLTYPE_QUAD) == 4, "macro value");
+#endif
+#ifdef CTLTYPE_STRING
+_Static_assert((CTLTYPE_STRING) == 3, "macro value");
+#endif
+#ifdef CTLTYPE_STRUCT
+_Static_assert((CTLTYPE_STRUCT) == 5, "macro value");
+#endif
+#ifdef CTL_DEBUG
+_Static_assert((CTL_DEBUG) == 5, "macro value");
+#endif
+#ifdef CTL_DEBUG_MAXID
+_Static_assert((CTL_DEBUG_MAXID) == 20, "macro value");
+#endif
+#ifdef CTL_DEBUG_NAME
+_Static_assert((CTL_DEBUG_NAME) == 0, "macro value");
+#endif
+#ifdef CTL_DEBUG_VALUE
+_Static_assert((CTL_DEBUG_VALUE) == 1, "macro value");
+#endif
+#ifdef CTL_HW
+_Static_assert((CTL_HW) == 6, "macro value");
+#endif
+#ifdef CTL_KERN
+_Static_assert((CTL_KERN) == 1, "macro value");
+#endif
+#ifdef CTL_MACHDEP
+_Static_assert((CTL_MACHDEP) == 7, "macro value");
+#endif
+#ifdef CTL_MAXID
+_Static_assert((CTL_MAXID) == 9, "macro value");
+#endif
+#ifdef CTL_MAXNAME
+_Static_assert((CTL_MAXNAME) == 12, "macro value");
+#endif
+#ifdef CTL_NET
+_Static_assert((CTL_NET) == 4, "macro value");
+#endif
+#ifdef CTL_UNSPEC
+_Static_assert((CTL_UNSPEC) == 0, "macro value");
+#endif
+#ifdef CTL_USER
+_Static_assert((CTL_USER) == 8, "macro value");
+#endif
+#ifdef CTL_VFS
+_Static_assert((CTL_VFS) == 3, "macro value");
+#endif
+#ifdef CTL_VM
+_Static_assert((CTL_VM) == 2, "macro value");
+#endif
+#ifdef DAY_1
+_Static_assert((DAY_1) == 7, "macro value");
+#endif
+#ifdef DAY_2
+_Static_assert((DAY_2) == 8, "macro value");
+#endif
+#ifdef DAY_3
+_Static_assert((DAY_3) == 9, "macro value");
+#endif
+#ifdef DAY_4
+_Static_assert((DAY_4) == 10, "macro value");
+#endif
+#ifdef DAY_5
+_Static_assert((DAY_5) == 11, "macro value");
+#endif
+#ifdef DAY_6
+_Static_assert((DAY_6) == 12, "macro value");
+#endif
+#ifdef DAY_7
+_Static_assert((DAY_7) == 13, "macro value");
+#endif
+#ifdef DEAD_PROCESS
+_Static_assert((DEAD_PROCESS) == 8, "macro value");
+#endif
+#ifdef DECSTROUTLEN
+_Static_assert((DECSTROUTLEN) == 80, "macro value");
+#endif
+#ifdef DEFFILEMODE
+_Static_assert((DEFFILEMODE) == 438, "macro value");
+#endif
+#ifdef DICE_KIND_ABS_JUMP_TABLE32
+_Static_assert((DICE_KIND_ABS_JUMP_TABLE32) == 5, "macro value");
+#endif
+#ifdef DICE_KIND_DATA
+_Static_assert((DICE_KIND_DATA) == 1, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE16
+_Static_assert((DICE_KIND_JUMP_TABLE16) == 3, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE32
+_Static_assert((DICE_KIND_JUMP_TABLE32) == 4, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE8
+_Static_assert((DICE_KIND_JUMP_TABLE8) == 2, "macro value");
+#endif
+#ifdef DIRBLKSIZ
+_Static_assert((DIRBLKSIZ) == 1024, "macro value");
+#endif
+#ifdef DISPATCH_APPLY_AUTO_AVAILABLE
+_Static_assert((DISPATCH_APPLY_AUTO_AVAILABLE) == 1, "macro value");
+#endif
+#ifdef DISPATCH_CURRENT_QUEUE_LABEL
+_Static_assert((DISPATCH_CURRENT_QUEUE_LABEL) == 0, "macro value");
+#endif
+#ifdef DISPATCH_DATA_DESTRUCTOR_DEFAULT
+_Static_assert((DISPATCH_DATA_DESTRUCTOR_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_IO_RANDOM
+_Static_assert((DISPATCH_IO_RANDOM) == 1, "macro value");
+#endif
+#ifdef DISPATCH_IO_STOP
+_Static_assert((DISPATCH_IO_STOP) == 1, "macro value");
+#endif
+#ifdef DISPATCH_IO_STREAM
+_Static_assert((DISPATCH_IO_STREAM) == 0, "macro value");
+#endif
+#ifdef DISPATCH_IO_STRICT_INTERVAL
+_Static_assert((DISPATCH_IO_STRICT_INTERVAL) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MACH_SEND_DEAD
+_Static_assert((DISPATCH_MACH_SEND_DEAD) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_CRITICAL
+_Static_assert((DISPATCH_MEMORYPRESSURE_CRITICAL) == 4, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_NORMAL
+_Static_assert((DISPATCH_MEMORYPRESSURE_NORMAL) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_WARN
+_Static_assert((DISPATCH_MEMORYPRESSURE_WARN) == 2, "macro value");
+#endif
+#ifdef DISPATCH_ONCE_INLINE_FASTPATH
+_Static_assert((DISPATCH_ONCE_INLINE_FASTPATH) == 1, "macro value");
+#endif
+#ifdef DISPATCH_PROC_EXEC
+_Static_assert((DISPATCH_PROC_EXEC) == 536870912, "macro value");
+#endif
+#ifdef DISPATCH_PROC_EXIT
+_Static_assert((DISPATCH_PROC_EXIT) == 2147483648ll, "macro value");
+#endif
+#ifdef DISPATCH_PROC_FORK
+_Static_assert((DISPATCH_PROC_FORK) == 1073741824, "macro value");
+#endif
+#ifdef DISPATCH_PROC_SIGNAL
+_Static_assert((DISPATCH_PROC_SIGNAL) == 134217728, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_BACKGROUND
+_Static_assert((DISPATCH_QUEUE_PRIORITY_BACKGROUND) == -32768, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_DEFAULT
+_Static_assert((DISPATCH_QUEUE_PRIORITY_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_HIGH
+_Static_assert((DISPATCH_QUEUE_PRIORITY_HIGH) == 2, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_LOW
+_Static_assert((DISPATCH_QUEUE_PRIORITY_LOW) == -2, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_SERIAL
+_Static_assert((DISPATCH_QUEUE_SERIAL) == 0, "macro value");
+#endif
+#ifdef DISPATCH_SWIFT3_OVERLAY
+_Static_assert((DISPATCH_SWIFT3_OVERLAY) == 0, "macro value");
+#endif
+#ifdef DISPATCH_TARGET_QUEUE_DEFAULT
+_Static_assert((DISPATCH_TARGET_QUEUE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_TIMER_STRICT
+_Static_assert((DISPATCH_TIMER_STRICT) == 1, "macro value");
+#endif
+#ifdef DISPATCH_TIME_FOREVER
+_Static_assert((DISPATCH_TIME_FOREVER) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef DISPATCH_TIME_NOW
+_Static_assert((DISPATCH_TIME_NOW) == 0, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_ATTRIB
+_Static_assert((DISPATCH_VNODE_ATTRIB) == 8, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_DELETE
+_Static_assert((DISPATCH_VNODE_DELETE) == 1, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_EXTEND
+_Static_assert((DISPATCH_VNODE_EXTEND) == 4, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_FUNLOCK
+_Static_assert((DISPATCH_VNODE_FUNLOCK) == 256, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_LINK
+_Static_assert((DISPATCH_VNODE_LINK) == 16, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_RENAME
+_Static_assert((DISPATCH_VNODE_RENAME) == 32, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_REVOKE
+_Static_assert((DISPATCH_VNODE_REVOKE) == 64, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_WRITE
+_Static_assert((DISPATCH_VNODE_WRITE) == 2, "macro value");
+#endif
+#ifdef DOMAIN
+_Static_assert((DOMAIN) == 1, "macro value");
+#endif
+#ifdef DST_AUST
+_Static_assert((DST_AUST) == 2, "macro value");
+#endif
+#ifdef DST_CAN
+_Static_assert((DST_CAN) == 6, "macro value");
+#endif
+#ifdef DST_EET
+_Static_assert((DST_EET) == 5, "macro value");
+#endif
+#ifdef DST_MET
+_Static_assert((DST_MET) == 4, "macro value");
+#endif
+#ifdef DST_NONE
+_Static_assert((DST_NONE) == 0, "macro value");
+#endif
+#ifdef DST_USA
+_Static_assert((DST_USA) == 1, "macro value");
+#endif
+#ifdef DST_WET
+_Static_assert((DST_WET) == 3, "macro value");
+#endif
+#ifdef DTF_HIDEW
+_Static_assert((DTF_HIDEW) == 1, "macro value");
+#endif
+#ifdef DTF_NODUP
+_Static_assert((DTF_NODUP) == 2, "macro value");
+#endif
+#ifdef DTF_REWIND
+_Static_assert((DTF_REWIND) == 4, "macro value");
+#endif
+#ifdef DT_BLK
+_Static_assert((DT_BLK) == 6, "macro value");
+#endif
+#ifdef DT_CHR
+_Static_assert((DT_CHR) == 2, "macro value");
+#endif
+#ifdef DT_DIR
+_Static_assert((DT_DIR) == 4, "macro value");
+#endif
+#ifdef DT_FIFO
+_Static_assert((DT_FIFO) == 1, "macro value");
+#endif
+#ifdef DT_LNK
+_Static_assert((DT_LNK) == 10, "macro value");
+#endif
+#ifdef DT_REG
+_Static_assert((DT_REG) == 8, "macro value");
+#endif
+#ifdef DT_SOCK
+_Static_assert((DT_SOCK) == 12, "macro value");
+#endif
+#ifdef DT_UNKNOWN
+_Static_assert((DT_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef DT_WHT
+_Static_assert((DT_WHT) == 14, "macro value");
+#endif
+#ifdef DYLIB_USE_DELAYED_INIT
+_Static_assert((DYLIB_USE_DELAYED_INIT) == 8, "macro value");
+#endif
+#ifdef DYLIB_USE_MARKER
+_Static_assert((DYLIB_USE_MARKER) == 443815936, "macro value");
+#endif
+#ifdef DYLIB_USE_REEXPORT
+_Static_assert((DYLIB_USE_REEXPORT) == 2, "macro value");
+#endif
+#ifdef DYLIB_USE_UPWARD
+_Static_assert((DYLIB_USE_UPWARD) == 4, "macro value");
+#endif
+#ifdef DYLIB_USE_WEAK_LINK
+_Static_assert((DYLIB_USE_WEAK_LINK) == 1, "macro value");
+#endif
+#ifdef D_FMT
+_Static_assert((D_FMT) == 2, "macro value");
+#endif
+#ifdef D_MD_ORDER
+_Static_assert((D_MD_ORDER) == 57, "macro value");
+#endif
+#ifdef D_T_FMT
+_Static_assert((D_T_FMT) == 1, "macro value");
+#endif
+#ifdef E2BIG
+_Static_assert((E2BIG) == 7, "macro value");
+#endif
+#ifdef EACCES
+_Static_assert((EACCES) == 13, "macro value");
+#endif
+#ifdef EADDRINUSE
+_Static_assert((EADDRINUSE) == 48, "macro value");
+#endif
+#ifdef EADDRNOTAVAIL
+_Static_assert((EADDRNOTAVAIL) == 49, "macro value");
+#endif
+#ifdef EAFNOSUPPORT
+_Static_assert((EAFNOSUPPORT) == 47, "macro value");
+#endif
+#ifdef EAGAIN
+_Static_assert((EAGAIN) == 35, "macro value");
+#endif
+#ifdef EAI_ADDRFAMILY
+_Static_assert((EAI_ADDRFAMILY) == 1, "macro value");
+#endif
+#ifdef EAI_AGAIN
+_Static_assert((EAI_AGAIN) == 2, "macro value");
+#endif
+#ifdef EAI_BADFLAGS
+_Static_assert((EAI_BADFLAGS) == 3, "macro value");
+#endif
+#ifdef EAI_BADHINTS
+_Static_assert((EAI_BADHINTS) == 12, "macro value");
+#endif
+#ifdef EAI_FAIL
+_Static_assert((EAI_FAIL) == 4, "macro value");
+#endif
+#ifdef EAI_FAMILY
+_Static_assert((EAI_FAMILY) == 5, "macro value");
+#endif
+#ifdef EAI_MAX
+_Static_assert((EAI_MAX) == 15, "macro value");
+#endif
+#ifdef EAI_MEMORY
+_Static_assert((EAI_MEMORY) == 6, "macro value");
+#endif
+#ifdef EAI_NODATA
+_Static_assert((EAI_NODATA) == 7, "macro value");
+#endif
+#ifdef EAI_NONAME
+_Static_assert((EAI_NONAME) == 8, "macro value");
+#endif
+#ifdef EAI_OVERFLOW
+_Static_assert((EAI_OVERFLOW) == 14, "macro value");
+#endif
+#ifdef EAI_PROTOCOL
+_Static_assert((EAI_PROTOCOL) == 13, "macro value");
+#endif
+#ifdef EAI_SERVICE
+_Static_assert((EAI_SERVICE) == 9, "macro value");
+#endif
+#ifdef EAI_SOCKTYPE
+_Static_assert((EAI_SOCKTYPE) == 10, "macro value");
+#endif
+#ifdef EAI_SYSTEM
+_Static_assert((EAI_SYSTEM) == 11, "macro value");
+#endif
+#ifdef EALREADY
+_Static_assert((EALREADY) == 37, "macro value");
+#endif
+#ifdef EAUTH
+_Static_assert((EAUTH) == 80, "macro value");
+#endif
+#ifdef EBADARCH
+_Static_assert((EBADARCH) == 86, "macro value");
+#endif
+#ifdef EBADEXEC
+_Static_assert((EBADEXEC) == 85, "macro value");
+#endif
+#ifdef EBADF
+_Static_assert((EBADF) == 9, "macro value");
+#endif
+#ifdef EBADMACHO
+_Static_assert((EBADMACHO) == 88, "macro value");
+#endif
+#ifdef EBADMSG
+_Static_assert((EBADMSG) == 94, "macro value");
+#endif
+#ifdef EBADRPC
+_Static_assert((EBADRPC) == 72, "macro value");
+#endif
+#ifdef EBUSY
+_Static_assert((EBUSY) == 16, "macro value");
+#endif
+#ifdef ECANCELED
+_Static_assert((ECANCELED) == 89, "macro value");
+#endif
+#ifdef ECHILD
+_Static_assert((ECHILD) == 10, "macro value");
+#endif
+#ifdef ECHO
+_Static_assert((ECHO) == 8, "macro value");
+#endif
+#ifdef ECHOCTL
+_Static_assert((ECHOCTL) == 64, "macro value");
+#endif
+#ifdef ECHOE
+_Static_assert((ECHOE) == 2, "macro value");
+#endif
+#ifdef ECHOK
+_Static_assert((ECHOK) == 4, "macro value");
+#endif
+#ifdef ECHOKE
+_Static_assert((ECHOKE) == 1, "macro value");
+#endif
+#ifdef ECHONL
+_Static_assert((ECHONL) == 16, "macro value");
+#endif
+#ifdef ECHOPRT
+_Static_assert((ECHOPRT) == 32, "macro value");
+#endif
+#ifdef ECONNABORTED
+_Static_assert((ECONNABORTED) == 53, "macro value");
+#endif
+#ifdef ECONNREFUSED
+_Static_assert((ECONNREFUSED) == 61, "macro value");
+#endif
+#ifdef ECONNRESET
+_Static_assert((ECONNRESET) == 54, "macro value");
+#endif
+#ifdef EDEADLK
+_Static_assert((EDEADLK) == 11, "macro value");
+#endif
+#ifdef EDESTADDRREQ
+_Static_assert((EDESTADDRREQ) == 39, "macro value");
+#endif
+#ifdef EDEVERR
+_Static_assert((EDEVERR) == 83, "macro value");
+#endif
+#ifdef EDOM
+_Static_assert((EDOM) == 33, "macro value");
+#endif
+#ifdef EDQUOT
+_Static_assert((EDQUOT) == 69, "macro value");
+#endif
+#ifdef EEXIST
+_Static_assert((EEXIST) == 17, "macro value");
+#endif
+#ifdef EFAULT
+_Static_assert((EFAULT) == 14, "macro value");
+#endif
+#ifdef EFBIG
+_Static_assert((EFBIG) == 27, "macro value");
+#endif
+#ifdef EFTYPE
+_Static_assert((EFTYPE) == 79, "macro value");
+#endif
+#ifdef EF_IS_PURGEABLE
+_Static_assert((EF_IS_PURGEABLE) == 8, "macro value");
+#endif
+#ifdef EF_IS_SPARSE
+_Static_assert((EF_IS_SPARSE) == 16, "macro value");
+#endif
+#ifdef EF_IS_SYNC_ROOT
+_Static_assert((EF_IS_SYNC_ROOT) == 4, "macro value");
+#endif
+#ifdef EF_IS_SYNTHETIC
+_Static_assert((EF_IS_SYNTHETIC) == 32, "macro value");
+#endif
+#ifdef EF_MAY_SHARE_BLOCKS
+_Static_assert((EF_MAY_SHARE_BLOCKS) == 1, "macro value");
+#endif
+#ifdef EF_NO_XATTRS
+_Static_assert((EF_NO_XATTRS) == 2, "macro value");
+#endif
+#ifdef EF_SHARES_ALL_BLOCKS
+_Static_assert((EF_SHARES_ALL_BLOCKS) == 64, "macro value");
+#endif
+#ifdef EHOSTDOWN
+_Static_assert((EHOSTDOWN) == 64, "macro value");
+#endif
+#ifdef EHOSTUNREACH
+_Static_assert((EHOSTUNREACH) == 65, "macro value");
+#endif
+#ifdef EIDRM
+_Static_assert((EIDRM) == 90, "macro value");
+#endif
+#ifdef EILSEQ
+_Static_assert((EILSEQ) == 92, "macro value");
+#endif
+#ifdef EINPROGRESS
+_Static_assert((EINPROGRESS) == 36, "macro value");
+#endif
+#ifdef EINTR
+_Static_assert((EINTR) == 4, "macro value");
+#endif
+#ifdef EINVAL
+_Static_assert((EINVAL) == 22, "macro value");
+#endif
+#ifdef EIO
+_Static_assert((EIO) == 5, "macro value");
+#endif
+#ifdef EISCONN
+_Static_assert((EISCONN) == 56, "macro value");
+#endif
+#ifdef EISDIR
+_Static_assert((EISDIR) == 21, "macro value");
+#endif
+#ifdef ELAST
+_Static_assert((ELAST) == 106, "macro value");
+#endif
+#ifdef ELOOP
+_Static_assert((ELOOP) == 62, "macro value");
+#endif
+#ifdef EMFILE
+_Static_assert((EMFILE) == 24, "macro value");
+#endif
+#ifdef EMLINK
+_Static_assert((EMLINK) == 31, "macro value");
+#endif
+#ifdef EMPTY
+_Static_assert((EMPTY) == 0, "macro value");
+#endif
+#ifdef EMSGSIZE
+_Static_assert((EMSGSIZE) == 40, "macro value");
+#endif
+#ifdef EMULTIHOP
+_Static_assert((EMULTIHOP) == 95, "macro value");
+#endif
+#ifdef ENAMETOOLONG
+_Static_assert((ENAMETOOLONG) == 63, "macro value");
+#endif
+#ifdef ENEEDAUTH
+_Static_assert((ENEEDAUTH) == 81, "macro value");
+#endif
+#ifdef ENETDOWN
+_Static_assert((ENETDOWN) == 50, "macro value");
+#endif
+#ifdef ENETRESET
+_Static_assert((ENETRESET) == 52, "macro value");
+#endif
+#ifdef ENETUNREACH
+_Static_assert((ENETUNREACH) == 51, "macro value");
+#endif
+#ifdef ENFILE
+_Static_assert((ENFILE) == 23, "macro value");
+#endif
+#ifdef ENOATTR
+_Static_assert((ENOATTR) == 93, "macro value");
+#endif
+#ifdef ENOBUFS
+_Static_assert((ENOBUFS) == 55, "macro value");
+#endif
+#ifdef ENODATA
+_Static_assert((ENODATA) == 96, "macro value");
+#endif
+#ifdef ENODEV
+_Static_assert((ENODEV) == 19, "macro value");
+#endif
+#ifdef ENOENT
+_Static_assert((ENOENT) == 2, "macro value");
+#endif
+#ifdef ENOEXEC
+_Static_assert((ENOEXEC) == 8, "macro value");
+#endif
+#ifdef ENOLCK
+_Static_assert((ENOLCK) == 77, "macro value");
+#endif
+#ifdef ENOLINK
+_Static_assert((ENOLINK) == 97, "macro value");
+#endif
+#ifdef ENOMEM
+_Static_assert((ENOMEM) == 12, "macro value");
+#endif
+#ifdef ENOMSG
+_Static_assert((ENOMSG) == 91, "macro value");
+#endif
+#ifdef ENOPOLICY
+_Static_assert((ENOPOLICY) == 103, "macro value");
+#endif
+#ifdef ENOPROTOOPT
+_Static_assert((ENOPROTOOPT) == 42, "macro value");
+#endif
+#ifdef ENOSPC
+_Static_assert((ENOSPC) == 28, "macro value");
+#endif
+#ifdef ENOSR
+_Static_assert((ENOSR) == 98, "macro value");
+#endif
+#ifdef ENOSTR
+_Static_assert((ENOSTR) == 99, "macro value");
+#endif
+#ifdef ENOSYS
+_Static_assert((ENOSYS) == 78, "macro value");
+#endif
+#ifdef ENOTBLK
+_Static_assert((ENOTBLK) == 15, "macro value");
+#endif
+#ifdef ENOTCONN
+_Static_assert((ENOTCONN) == 57, "macro value");
+#endif
+#ifdef ENOTDIR
+_Static_assert((ENOTDIR) == 20, "macro value");
+#endif
+#ifdef ENOTEMPTY
+_Static_assert((ENOTEMPTY) == 66, "macro value");
+#endif
+#ifdef ENOTRECOVERABLE
+_Static_assert((ENOTRECOVERABLE) == 104, "macro value");
+#endif
+#ifdef ENOTSOCK
+_Static_assert((ENOTSOCK) == 38, "macro value");
+#endif
+#ifdef ENOTSUP
+_Static_assert((ENOTSUP) == 45, "macro value");
+#endif
+#ifdef ENOTTY
+_Static_assert((ENOTTY) == 25, "macro value");
+#endif
+#ifdef ENVIRONMENT_SLOT
+_Static_assert((ENVIRONMENT_SLOT) == 1, "macro value");
+#endif
+#ifdef ENXIO
+_Static_assert((ENXIO) == 6, "macro value");
+#endif
+#ifdef EOF
+_Static_assert((EOF) == -1, "macro value");
+#endif
+#ifdef EOPNOTSUPP
+_Static_assert((EOPNOTSUPP) == 102, "macro value");
+#endif
+#ifdef EOVERFLOW
+_Static_assert((EOVERFLOW) == 84, "macro value");
+#endif
+#ifdef EOWNERDEAD
+_Static_assert((EOWNERDEAD) == 105, "macro value");
+#endif
+#ifdef EPERM
+_Static_assert((EPERM) == 1, "macro value");
+#endif
+#ifdef EPFNOSUPPORT
+_Static_assert((EPFNOSUPPORT) == 46, "macro value");
+#endif
+#ifdef EPIPE
+_Static_assert((EPIPE) == 32, "macro value");
+#endif
+#ifdef EPROCLIM
+_Static_assert((EPROCLIM) == 67, "macro value");
+#endif
+#ifdef EPROCUNAVAIL
+_Static_assert((EPROCUNAVAIL) == 76, "macro value");
+#endif
+#ifdef EPROC_CTTY
+_Static_assert((EPROC_CTTY) == 1, "macro value");
+#endif
+#ifdef EPROC_SLEADER
+_Static_assert((EPROC_SLEADER) == 2, "macro value");
+#endif
+#ifdef EPROGMISMATCH
+_Static_assert((EPROGMISMATCH) == 75, "macro value");
+#endif
+#ifdef EPROGUNAVAIL
+_Static_assert((EPROGUNAVAIL) == 74, "macro value");
+#endif
+#ifdef EPROTO
+_Static_assert((EPROTO) == 100, "macro value");
+#endif
+#ifdef EPROTONOSUPPORT
+_Static_assert((EPROTONOSUPPORT) == 43, "macro value");
+#endif
+#ifdef EPROTOTYPE
+_Static_assert((EPROTOTYPE) == 41, "macro value");
+#endif
+#ifdef EPWROFF
+_Static_assert((EPWROFF) == 82, "macro value");
+#endif
+#ifdef EQFULL
+_Static_assert((EQFULL) == 106, "macro value");
+#endif
+#ifdef ERA
+_Static_assert((ERA) == 45, "macro value");
+#endif
+#ifdef ERANGE
+_Static_assert((ERANGE) == 34, "macro value");
+#endif
+#ifdef ERA_D_FMT
+_Static_assert((ERA_D_FMT) == 46, "macro value");
+#endif
+#ifdef ERA_D_T_FMT
+_Static_assert((ERA_D_T_FMT) == 47, "macro value");
+#endif
+#ifdef ERA_T_FMT
+_Static_assert((ERA_T_FMT) == 48, "macro value");
+#endif
+#ifdef EREMOTE
+_Static_assert((EREMOTE) == 71, "macro value");
+#endif
+#ifdef EROFS
+_Static_assert((EROFS) == 30, "macro value");
+#endif
+#ifdef ERPCMISMATCH
+_Static_assert((ERPCMISMATCH) == 73, "macro value");
+#endif
+#ifdef ERR_SUCCESS
+_Static_assert((ERR_SUCCESS) == 0, "macro value");
+#endif
+#ifdef ESHLIBVERS
+_Static_assert((ESHLIBVERS) == 87, "macro value");
+#endif
+#ifdef ESHUTDOWN
+_Static_assert((ESHUTDOWN) == 58, "macro value");
+#endif
+#ifdef ESOCKTNOSUPPORT
+_Static_assert((ESOCKTNOSUPPORT) == 44, "macro value");
+#endif
+#ifdef ESPIPE
+_Static_assert((ESPIPE) == 29, "macro value");
+#endif
+#ifdef ESRCH
+_Static_assert((ESRCH) == 3, "macro value");
+#endif
+#ifdef ESTALE
+_Static_assert((ESTALE) == 70, "macro value");
+#endif
+#ifdef ETHERMIN
+_Static_assert((ETHERMIN) == 46, "macro value");
+#endif
+#ifdef ETHERMTU
+_Static_assert((ETHERMTU) == 1500, "macro value");
+#endif
+#ifdef ETHERTYPE_ARP
+_Static_assert((ETHERTYPE_ARP) == 2054, "macro value");
+#endif
+#ifdef ETHERTYPE_IP
+_Static_assert((ETHERTYPE_IP) == 2048, "macro value");
+#endif
+#ifdef ETHERTYPE_IPV6
+_Static_assert((ETHERTYPE_IPV6) == 34525, "macro value");
+#endif
+#ifdef ETHERTYPE_LOOPBACK
+_Static_assert((ETHERTYPE_LOOPBACK) == 36864, "macro value");
+#endif
+#ifdef ETHERTYPE_NTRAILER
+_Static_assert((ETHERTYPE_NTRAILER) == 16, "macro value");
+#endif
+#ifdef ETHERTYPE_PAE
+_Static_assert((ETHERTYPE_PAE) == 34958, "macro value");
+#endif
+#ifdef ETHERTYPE_PTP
+_Static_assert((ETHERTYPE_PTP) == 35063, "macro value");
+#endif
+#ifdef ETHERTYPE_PUP
+_Static_assert((ETHERTYPE_PUP) == 512, "macro value");
+#endif
+#ifdef ETHERTYPE_REVARP
+_Static_assert((ETHERTYPE_REVARP) == 32821, "macro value");
+#endif
+#ifdef ETHERTYPE_RSN_PREAUTH
+_Static_assert((ETHERTYPE_RSN_PREAUTH) == 35015, "macro value");
+#endif
+#ifdef ETHERTYPE_TRAIL
+_Static_assert((ETHERTYPE_TRAIL) == 4096, "macro value");
+#endif
+#ifdef ETHERTYPE_VLAN
+_Static_assert((ETHERTYPE_VLAN) == 33024, "macro value");
+#endif
+#ifdef ETHER_ADDR_LEN
+_Static_assert((ETHER_ADDR_LEN) == 6, "macro value");
+#endif
+#ifdef ETHER_ALIGN
+_Static_assert((ETHER_ALIGN) == 2, "macro value");
+#endif
+#ifdef ETHER_CRC_LEN
+_Static_assert((ETHER_CRC_LEN) == 4, "macro value");
+#endif
+#ifdef ETHER_HDR_LEN
+_Static_assert((ETHER_HDR_LEN) == 14, "macro value");
+#endif
+#ifdef ETHER_MAX_LEN
+_Static_assert((ETHER_MAX_LEN) == 1518, "macro value");
+#endif
+#ifdef ETHER_MIN_LEN
+_Static_assert((ETHER_MIN_LEN) == 64, "macro value");
+#endif
+#ifdef ETHER_TYPE_LEN
+_Static_assert((ETHER_TYPE_LEN) == 2, "macro value");
+#endif
+#ifdef ETIME
+_Static_assert((ETIME) == 101, "macro value");
+#endif
+#ifdef ETIMEDOUT
+_Static_assert((ETIMEDOUT) == 60, "macro value");
+#endif
+#ifdef ETOOMANYREFS
+_Static_assert((ETOOMANYREFS) == 59, "macro value");
+#endif
+#ifdef ETXTBSY
+_Static_assert((ETXTBSY) == 26, "macro value");
+#endif
+#ifdef EUSERS
+_Static_assert((EUSERS) == 68, "macro value");
+#endif
+#ifdef EVFILT_AIO
+_Static_assert((EVFILT_AIO) == -3, "macro value");
+#endif
+#ifdef EVFILT_EXCEPT
+_Static_assert((EVFILT_EXCEPT) == -15, "macro value");
+#endif
+#ifdef EVFILT_FS
+_Static_assert((EVFILT_FS) == -9, "macro value");
+#endif
+#ifdef EVFILT_MACHPORT
+_Static_assert((EVFILT_MACHPORT) == -8, "macro value");
+#endif
+#ifdef EVFILT_PROC
+_Static_assert((EVFILT_PROC) == -5, "macro value");
+#endif
+#ifdef EVFILT_READ
+_Static_assert((EVFILT_READ) == -1, "macro value");
+#endif
+#ifdef EVFILT_SIGNAL
+_Static_assert((EVFILT_SIGNAL) == -6, "macro value");
+#endif
+#ifdef EVFILT_SYSCOUNT
+_Static_assert((EVFILT_SYSCOUNT) == 18, "macro value");
+#endif
+#ifdef EVFILT_THREADMARKER
+_Static_assert((EVFILT_THREADMARKER) == 18, "macro value");
+#endif
+#ifdef EVFILT_TIMER
+_Static_assert((EVFILT_TIMER) == -7, "macro value");
+#endif
+#ifdef EVFILT_USER
+_Static_assert((EVFILT_USER) == -10, "macro value");
+#endif
+#ifdef EVFILT_VM
+_Static_assert((EVFILT_VM) == -12, "macro value");
+#endif
+#ifdef EVFILT_VNODE
+_Static_assert((EVFILT_VNODE) == -4, "macro value");
+#endif
+#ifdef EVFILT_WRITE
+_Static_assert((EVFILT_WRITE) == -2, "macro value");
+#endif
+#ifdef EV_ADD
+_Static_assert((EV_ADD) == 1, "macro value");
+#endif
+#ifdef EV_CLEAR
+_Static_assert((EV_CLEAR) == 32, "macro value");
+#endif
+#ifdef EV_DELETE
+_Static_assert((EV_DELETE) == 2, "macro value");
+#endif
+#ifdef EV_DISABLE
+_Static_assert((EV_DISABLE) == 8, "macro value");
+#endif
+#ifdef EV_DISPATCH
+_Static_assert((EV_DISPATCH) == 128, "macro value");
+#endif
+#ifdef EV_DISPATCH2
+_Static_assert((EV_DISPATCH2) == 384, "macro value");
+#endif
+#ifdef EV_ENABLE
+_Static_assert((EV_ENABLE) == 4, "macro value");
+#endif
+#ifdef EV_EOF
+_Static_assert((EV_EOF) == 32768, "macro value");
+#endif
+#ifdef EV_ERROR
+_Static_assert((EV_ERROR) == 16384, "macro value");
+#endif
+#ifdef EV_FLAG0
+_Static_assert((EV_FLAG0) == 4096, "macro value");
+#endif
+#ifdef EV_FLAG1
+_Static_assert((EV_FLAG1) == 8192, "macro value");
+#endif
+#ifdef EV_ONESHOT
+_Static_assert((EV_ONESHOT) == 16, "macro value");
+#endif
+#ifdef EV_OOBAND
+_Static_assert((EV_OOBAND) == 8192, "macro value");
+#endif
+#ifdef EV_POLL
+_Static_assert((EV_POLL) == 4096, "macro value");
+#endif
+#ifdef EV_RECEIPT
+_Static_assert((EV_RECEIPT) == 64, "macro value");
+#endif
+#ifdef EV_SYSFLAGS
+_Static_assert((EV_SYSFLAGS) == 61440, "macro value");
+#endif
+#ifdef EV_UDATA_SPECIFIC
+_Static_assert((EV_UDATA_SPECIFIC) == 256, "macro value");
+#endif
+#ifdef EV_VANISHED
+_Static_assert((EV_VANISHED) == 512, "macro value");
+#endif
+#ifdef EWOULDBLOCK
+_Static_assert((EWOULDBLOCK) == 35, "macro value");
+#endif
+#ifdef EXDEV
+_Static_assert((EXDEV) == 18, "macro value");
+#endif
+#ifdef EXIT_FAILURE
+_Static_assert((EXIT_FAILURE) == 1, "macro value");
+#endif
+#ifdef EXIT_SUCCESS
+_Static_assert((EXIT_SUCCESS) == 0, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE) == 2, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_MASK
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_MASK) == 3, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_REGULAR
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_REGULAR) == 0, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL) == 1, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_REEXPORT
+_Static_assert((EXPORT_SYMBOL_FLAGS_REEXPORT) == 8, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER
+_Static_assert((EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER) == 32, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER
+_Static_assert((EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER) == 16, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION
+_Static_assert((EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION) == 4, "macro value");
+#endif
+#ifdef EXTA
+_Static_assert((EXTA) == 19200, "macro value");
+#endif
+#ifdef EXTB
+_Static_assert((EXTB) == 38400, "macro value");
+#endif
+#ifdef EXTPROC
+_Static_assert((EXTPROC) == 2048, "macro value");
+#endif
+#ifdef E_ABORT
+_Static_assert((E_ABORT) == -2147483641, "macro value");
+#endif
+#ifdef E_ACCESSDENIED
+_Static_assert((E_ACCESSDENIED) == -2147483639, "macro value");
+#endif
+#ifdef E_FAIL
+_Static_assert((E_FAIL) == -2147483640, "macro value");
+#endif
+#ifdef E_HANDLE
+_Static_assert((E_HANDLE) == -2147483642, "macro value");
+#endif
+#ifdef E_INVALIDARG
+_Static_assert((E_INVALIDARG) == -2147483645, "macro value");
+#endif
+#ifdef E_NOINTERFACE
+_Static_assert((E_NOINTERFACE) == -2147483644, "macro value");
+#endif
+#ifdef E_NOTIMPL
+_Static_assert((E_NOTIMPL) == -2147483647, "macro value");
+#endif
+#ifdef E_OUTOFMEMORY
+_Static_assert((E_OUTOFMEMORY) == -2147483646, "macro value");
+#endif
+#ifdef E_POINTER
+_Static_assert((E_POINTER) == -2147483643, "macro value");
+#endif
+#ifdef E_UNEXPECTED
+_Static_assert((E_UNEXPECTED) == -2147418113, "macro value");
+#endif
+#ifdef FAPPEND
+_Static_assert((FAPPEND) == 8, "macro value");
+#endif
+#ifdef FASYNC
+_Static_assert((FASYNC) == 64, "macro value");
+#endif
+#ifdef FCNTL_FS_SPECIFIC_BASE
+_Static_assert((FCNTL_FS_SPECIFIC_BASE) == 65536, "macro value");
+#endif
+#ifdef FD_CLOEXEC
+_Static_assert((FD_CLOEXEC) == 1, "macro value");
+#endif
+#ifdef FE_ALL_EXCEPT
+_Static_assert((FE_ALL_EXCEPT) == 159, "macro value");
+#endif
+#ifdef FE_DIVBYZERO
+_Static_assert((FE_DIVBYZERO) == 2, "macro value");
+#endif
+#ifdef FE_DOWNWARD
+_Static_assert((FE_DOWNWARD) == 8388608, "macro value");
+#endif
+#ifdef FE_INEXACT
+_Static_assert((FE_INEXACT) == 16, "macro value");
+#endif
+#ifdef FE_INVALID
+_Static_assert((FE_INVALID) == 1, "macro value");
+#endif
+#ifdef FE_OVERFLOW
+_Static_assert((FE_OVERFLOW) == 4, "macro value");
+#endif
+#ifdef FE_TONEAREST
+_Static_assert((FE_TONEAREST) == 0, "macro value");
+#endif
+#ifdef FE_TOWARDZERO
+_Static_assert((FE_TOWARDZERO) == 12582912, "macro value");
+#endif
+#ifdef FE_UNDERFLOW
+_Static_assert((FE_UNDERFLOW) == 8, "macro value");
+#endif
+#ifdef FE_UPWARD
+_Static_assert((FE_UPWARD) == 4194304, "macro value");
+#endif
+#ifdef FF0
+_Static_assert((FF0) == 0, "macro value");
+#endif
+#ifdef FF1
+_Static_assert((FF1) == 16384, "macro value");
+#endif
+#ifdef FFDLY
+_Static_assert((FFDLY) == 16384, "macro value");
+#endif
+#ifdef FFDSYNC
+_Static_assert((FFDSYNC) == 4194304, "macro value");
+#endif
+#ifdef FFSYNC
+_Static_assert((FFSYNC) == 128, "macro value");
+#endif
+#ifdef FILENAME_MAX
+_Static_assert((FILENAME_MAX) == 1024, "macro value");
+#endif
+#ifdef FILESEC_GUID
+_Static_assert((FILESEC_GUID) == 3, "macro value");
+#endif
+#ifdef FIOASYNC
+_Static_assert((FIOASYNC) == 2147772029ll, "macro value");
+#endif
+#ifdef FIOCLEX
+_Static_assert((FIOCLEX) == 536897025, "macro value");
+#endif
+#ifdef FIOGETOWN
+_Static_assert((FIOGETOWN) == 1074030203, "macro value");
+#endif
+#ifdef FIONBIO
+_Static_assert((FIONBIO) == 2147772030ll, "macro value");
+#endif
+#ifdef FIONCLEX
+_Static_assert((FIONCLEX) == 536897026, "macro value");
+#endif
+#ifdef FIOSETOWN
+_Static_assert((FIOSETOWN) == 2147772028ll, "macro value");
+#endif
+#ifdef FIXEDDECIMAL
+_Static_assert((FIXEDDECIMAL) == 1, "macro value");
+#endif
+#ifdef FLOATDECIMAL
+_Static_assert((FLOATDECIMAL) == 0, "macro value");
+#endif
+#ifdef FLUSHO
+_Static_assert((FLUSHO) == 8388608, "macro value");
+#endif
+#ifdef FNDELAY
+_Static_assert((FNDELAY) == 4, "macro value");
+#endif
+#ifdef FNONBLOCK
+_Static_assert((FNONBLOCK) == 4, "macro value");
+#endif
+#ifdef FOOTPRINT_INTERVAL_RESET
+_Static_assert((FOOTPRINT_INTERVAL_RESET) == 1, "macro value");
+#endif
+#ifdef FOPEN_MAX
+_Static_assert((FOPEN_MAX) == 20, "macro value");
+#endif
+#ifdef FPARSELN_UNESCALL
+_Static_assert((FPARSELN_UNESCALL) == 15, "macro value");
+#endif
+#ifdef FPARSELN_UNESCCOMM
+_Static_assert((FPARSELN_UNESCCOMM) == 4, "macro value");
+#endif
+#ifdef FPARSELN_UNESCCONT
+_Static_assert((FPARSELN_UNESCCONT) == 2, "macro value");
+#endif
+#ifdef FPARSELN_UNESCESC
+_Static_assert((FPARSELN_UNESCESC) == 1, "macro value");
+#endif
+#ifdef FPARSELN_UNESCREST
+_Static_assert((FPARSELN_UNESCREST) == 8, "macro value");
+#endif
+#ifdef FPE_FLTDIV
+_Static_assert((FPE_FLTDIV) == 1, "macro value");
+#endif
+#ifdef FPE_FLTINV
+_Static_assert((FPE_FLTINV) == 5, "macro value");
+#endif
+#ifdef FPE_FLTOVF
+_Static_assert((FPE_FLTOVF) == 2, "macro value");
+#endif
+#ifdef FPE_FLTRES
+_Static_assert((FPE_FLTRES) == 4, "macro value");
+#endif
+#ifdef FPE_FLTSUB
+_Static_assert((FPE_FLTSUB) == 6, "macro value");
+#endif
+#ifdef FPE_FLTUND
+_Static_assert((FPE_FLTUND) == 3, "macro value");
+#endif
+#ifdef FPE_INTDIV
+_Static_assert((FPE_INTDIV) == 7, "macro value");
+#endif
+#ifdef FPE_INTOVF
+_Static_assert((FPE_INTOVF) == 8, "macro value");
+#endif
+#ifdef FPE_NOOP
+_Static_assert((FPE_NOOP) == 0, "macro value");
+#endif
+#ifdef FP_ILOGB0
+_Static_assert((FP_ILOGB0) == -2147483648ll, "macro value");
+#endif
+#ifdef FP_ILOGBNAN
+_Static_assert((FP_ILOGBNAN) == -2147483648ll, "macro value");
+#endif
+#ifdef FP_INFINITE
+_Static_assert((FP_INFINITE) == 2, "macro value");
+#endif
+#ifdef FP_NAN
+_Static_assert((FP_NAN) == 1, "macro value");
+#endif
+#ifdef FP_NORMAL
+_Static_assert((FP_NORMAL) == 4, "macro value");
+#endif
+#ifdef FP_QNAN
+_Static_assert((FP_QNAN) == 1, "macro value");
+#endif
+#ifdef FP_SNAN
+_Static_assert((FP_SNAN) == 1, "macro value");
+#endif
+#ifdef FP_SUBNORMAL
+_Static_assert((FP_SUBNORMAL) == 5, "macro value");
+#endif
+#ifdef FP_SUPERNORMAL
+_Static_assert((FP_SUPERNORMAL) == 6, "macro value");
+#endif
+#ifdef FP_ZERO
+_Static_assert((FP_ZERO) == 3, "macro value");
+#endif
+#ifdef FREAD
+_Static_assert((FREAD) == 1, "macro value");
+#endif
+#ifdef FTS_AGAIN
+_Static_assert((FTS_AGAIN) == 1, "macro value");
+#endif
+#ifdef FTS_BLOCK_COMPAR
+_Static_assert((FTS_BLOCK_COMPAR) == 2147483648ll, "macro value");
+#endif
+#ifdef FTS_CHDIRFD
+_Static_assert((FTS_CHDIRFD) == 8, "macro value");
+#endif
+#ifdef FTS_COMFOLLOW
+_Static_assert((FTS_COMFOLLOW) == 1, "macro value");
+#endif
+#ifdef FTS_COMFOLLOWDIR
+_Static_assert((FTS_COMFOLLOWDIR) == 1024, "macro value");
+#endif
+#ifdef FTS_D
+_Static_assert((FTS_D) == 1, "macro value");
+#endif
+#ifdef FTS_DC
+_Static_assert((FTS_DC) == 2, "macro value");
+#endif
+#ifdef FTS_DEFAULT
+_Static_assert((FTS_DEFAULT) == 3, "macro value");
+#endif
+#ifdef FTS_DNR
+_Static_assert((FTS_DNR) == 4, "macro value");
+#endif
+#ifdef FTS_DONTCHDIR
+_Static_assert((FTS_DONTCHDIR) == 1, "macro value");
+#endif
+#ifdef FTS_DOT
+_Static_assert((FTS_DOT) == 5, "macro value");
+#endif
+#ifdef FTS_DP
+_Static_assert((FTS_DP) == 6, "macro value");
+#endif
+#ifdef FTS_ERR
+_Static_assert((FTS_ERR) == 7, "macro value");
+#endif
+#ifdef FTS_F
+_Static_assert((FTS_F) == 8, "macro value");
+#endif
+#ifdef FTS_FOLLOW
+_Static_assert((FTS_FOLLOW) == 2, "macro value");
+#endif
+#ifdef FTS_INIT
+_Static_assert((FTS_INIT) == 9, "macro value");
+#endif
+#ifdef FTS_ISW
+_Static_assert((FTS_ISW) == 4, "macro value");
+#endif
+#ifdef FTS_LOGICAL
+_Static_assert((FTS_LOGICAL) == 2, "macro value");
+#endif
+#ifdef FTS_MAXLEVEL
+_Static_assert((FTS_MAXLEVEL) == 2147483647, "macro value");
+#endif
+#ifdef FTS_NAMEONLY
+_Static_assert((FTS_NAMEONLY) == 256, "macro value");
+#endif
+#ifdef FTS_NOCHDIR
+_Static_assert((FTS_NOCHDIR) == 4, "macro value");
+#endif
+#ifdef FTS_NOINSTR
+_Static_assert((FTS_NOINSTR) == 3, "macro value");
+#endif
+#ifdef FTS_NOSTAT
+_Static_assert((FTS_NOSTAT) == 8, "macro value");
+#endif
+#ifdef FTS_NOSTAT_TYPE
+_Static_assert((FTS_NOSTAT_TYPE) == 2048, "macro value");
+#endif
+#ifdef FTS_NS
+_Static_assert((FTS_NS) == 10, "macro value");
+#endif
+#ifdef FTS_NSOK
+_Static_assert((FTS_NSOK) == 11, "macro value");
+#endif
+#ifdef FTS_OPTIONMASK
+_Static_assert((FTS_OPTIONMASK) == 3327, "macro value");
+#endif
+#ifdef FTS_PHYSICAL
+_Static_assert((FTS_PHYSICAL) == 16, "macro value");
+#endif
+#ifdef FTS_ROOTLEVEL
+_Static_assert((FTS_ROOTLEVEL) == 0, "macro value");
+#endif
+#ifdef FTS_ROOTPARENTLEVEL
+_Static_assert((FTS_ROOTPARENTLEVEL) == -1, "macro value");
+#endif
+#ifdef FTS_SEEDOT
+_Static_assert((FTS_SEEDOT) == 32, "macro value");
+#endif
+#ifdef FTS_SKIP
+_Static_assert((FTS_SKIP) == 4, "macro value");
+#endif
+#ifdef FTS_SL
+_Static_assert((FTS_SL) == 12, "macro value");
+#endif
+#ifdef FTS_SLNONE
+_Static_assert((FTS_SLNONE) == 13, "macro value");
+#endif
+#ifdef FTS_STOP
+_Static_assert((FTS_STOP) == 512, "macro value");
+#endif
+#ifdef FTS_SYMFOLLOW
+_Static_assert((FTS_SYMFOLLOW) == 2, "macro value");
+#endif
+#ifdef FTS_THREAD_FCHDIR
+_Static_assert((FTS_THREAD_FCHDIR) == 1024, "macro value");
+#endif
+#ifdef FTS_W
+_Static_assert((FTS_W) == 14, "macro value");
+#endif
+#ifdef FTS_WHITEOUT
+_Static_assert((FTS_WHITEOUT) == 128, "macro value");
+#endif
+#ifdef FTS_XDEV
+_Static_assert((FTS_XDEV) == 64, "macro value");
+#endif
+#ifdef FTW_CHDIR
+_Static_assert((FTW_CHDIR) == 8, "macro value");
+#endif
+#ifdef FTW_D
+_Static_assert((FTW_D) == 1, "macro value");
+#endif
+#ifdef FTW_DEPTH
+_Static_assert((FTW_DEPTH) == 4, "macro value");
+#endif
+#ifdef FTW_DNR
+_Static_assert((FTW_DNR) == 2, "macro value");
+#endif
+#ifdef FTW_DP
+_Static_assert((FTW_DP) == 3, "macro value");
+#endif
+#ifdef FTW_F
+_Static_assert((FTW_F) == 0, "macro value");
+#endif
+#ifdef FTW_MOUNT
+_Static_assert((FTW_MOUNT) == 2, "macro value");
+#endif
+#ifdef FTW_NS
+_Static_assert((FTW_NS) == 4, "macro value");
+#endif
+#ifdef FTW_PHYS
+_Static_assert((FTW_PHYS) == 1, "macro value");
+#endif
+#ifdef FTW_SL
+_Static_assert((FTW_SL) == 5, "macro value");
+#endif
+#ifdef FTW_SLN
+_Static_assert((FTW_SLN) == 6, "macro value");
+#endif
+#ifdef FWRITE
+_Static_assert((FWRITE) == 2, "macro value");
+#endif
+#ifdef F_ADDFILESIGS
+_Static_assert((F_ADDFILESIGS) == 61, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_FOR_DYLD_SIM
+_Static_assert((F_ADDFILESIGS_FOR_DYLD_SIM) == 83, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_INFO
+_Static_assert((F_ADDFILESIGS_INFO) == 103, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_RETURN
+_Static_assert((F_ADDFILESIGS_RETURN) == 97, "macro value");
+#endif
+#ifdef F_ADDFILESUPPL
+_Static_assert((F_ADDFILESUPPL) == 104, "macro value");
+#endif
+#ifdef F_ADDSIGS
+_Static_assert((F_ADDSIGS) == 59, "macro value");
+#endif
+#ifdef F_ADDSIGS_MAIN_BINARY
+_Static_assert((F_ADDSIGS_MAIN_BINARY) == 113, "macro value");
+#endif
+#ifdef F_ALLOCATEALL
+_Static_assert((F_ALLOCATEALL) == 4, "macro value");
+#endif
+#ifdef F_ALLOCATECONTIG
+_Static_assert((F_ALLOCATECONTIG) == 2, "macro value");
+#endif
+#ifdef F_ALLOCATEPERSIST
+_Static_assert((F_ALLOCATEPERSIST) == 8, "macro value");
+#endif
+#ifdef F_ATTRIBUTION_TAG
+_Static_assert((F_ATTRIBUTION_TAG) == 111, "macro value");
+#endif
+#ifdef F_BARRIERFSYNC
+_Static_assert((F_BARRIERFSYNC) == 85, "macro value");
+#endif
+#ifdef F_CHECK_LV
+_Static_assert((F_CHECK_LV) == 98, "macro value");
+#endif
+#ifdef F_CHKCLEAN
+_Static_assert((F_CHKCLEAN) == 41, "macro value");
+#endif
+#ifdef F_CREATE_TAG
+_Static_assert((F_CREATE_TAG) == 1, "macro value");
+#endif
+#ifdef F_DELETE_TAG
+_Static_assert((F_DELETE_TAG) == 2, "macro value");
+#endif
+#ifdef F_DUPFD
+_Static_assert((F_DUPFD) == 0, "macro value");
+#endif
+#ifdef F_DUPFD_CLOEXEC
+_Static_assert((F_DUPFD_CLOEXEC) == 67, "macro value");
+#endif
+#ifdef F_FINDSIGS
+_Static_assert((F_FINDSIGS) == 78, "macro value");
+#endif
+#ifdef F_FLUSH_DATA
+_Static_assert((F_FLUSH_DATA) == 40, "macro value");
+#endif
+#ifdef F_FREEZE_FS
+_Static_assert((F_FREEZE_FS) == 53, "macro value");
+#endif
+#ifdef F_FULLFSYNC
+_Static_assert((F_FULLFSYNC) == 51, "macro value");
+#endif
+#ifdef F_GETCODEDIR
+_Static_assert((F_GETCODEDIR) == 72, "macro value");
+#endif
+#ifdef F_GETFD
+_Static_assert((F_GETFD) == 1, "macro value");
+#endif
+#ifdef F_GETFL
+_Static_assert((F_GETFL) == 3, "macro value");
+#endif
+#ifdef F_GETLEASE
+_Static_assert((F_GETLEASE) == 107, "macro value");
+#endif
+#ifdef F_GETLK
+_Static_assert((F_GETLK) == 7, "macro value");
+#endif
+#ifdef F_GETLKPID
+_Static_assert((F_GETLKPID) == 66, "macro value");
+#endif
+#ifdef F_GETNOSIGPIPE
+_Static_assert((F_GETNOSIGPIPE) == 74, "macro value");
+#endif
+#ifdef F_GETOWN
+_Static_assert((F_GETOWN) == 5, "macro value");
+#endif
+#ifdef F_GETPATH
+_Static_assert((F_GETPATH) == 50, "macro value");
+#endif
+#ifdef F_GETPATH_MTMINFO
+_Static_assert((F_GETPATH_MTMINFO) == 71, "macro value");
+#endif
+#ifdef F_GETPATH_NOFIRMLINK
+_Static_assert((F_GETPATH_NOFIRMLINK) == 102, "macro value");
+#endif
+#ifdef F_GETPROTECTIONCLASS
+_Static_assert((F_GETPROTECTIONCLASS) == 63, "macro value");
+#endif
+#ifdef F_GETPROTECTIONLEVEL
+_Static_assert((F_GETPROTECTIONLEVEL) == 77, "macro value");
+#endif
+#ifdef F_GETSIGSINFO
+_Static_assert((F_GETSIGSINFO) == 105, "macro value");
+#endif
+#ifdef F_GLOBAL_NOCACHE
+_Static_assert((F_GLOBAL_NOCACHE) == 55, "macro value");
+#endif
+#ifdef F_LOCK
+_Static_assert((F_LOCK) == 1, "macro value");
+#endif
+#ifdef F_LOG2PHYS
+_Static_assert((F_LOG2PHYS) == 49, "macro value");
+#endif
+#ifdef F_LOG2PHYS_EXT
+_Static_assert((F_LOG2PHYS_EXT) == 65, "macro value");
+#endif
+#ifdef F_NOCACHE
+_Static_assert((F_NOCACHE) == 48, "macro value");
+#endif
+#ifdef F_NODIRECT
+_Static_assert((F_NODIRECT) == 62, "macro value");
+#endif
+#ifdef F_OFD_GETLK
+_Static_assert((F_OFD_GETLK) == 92, "macro value");
+#endif
+#ifdef F_OFD_SETLK
+_Static_assert((F_OFD_SETLK) == 90, "macro value");
+#endif
+#ifdef F_OFD_SETLKW
+_Static_assert((F_OFD_SETLKW) == 91, "macro value");
+#endif
+#ifdef F_OFD_SETLKWTIMEOUT
+_Static_assert((F_OFD_SETLKWTIMEOUT) == 93, "macro value");
+#endif
+#ifdef F_OK
+_Static_assert((F_OK) == 0, "macro value");
+#endif
+#ifdef F_PATHPKG_CHECK
+_Static_assert((F_PATHPKG_CHECK) == 52, "macro value");
+#endif
+#ifdef F_PEOFPOSMODE
+_Static_assert((F_PEOFPOSMODE) == 3, "macro value");
+#endif
+#ifdef F_PREALLOCATE
+_Static_assert((F_PREALLOCATE) == 42, "macro value");
+#endif
+#ifdef F_PUNCHHOLE
+_Static_assert((F_PUNCHHOLE) == 99, "macro value");
+#endif
+#ifdef F_QUERY_TAG
+_Static_assert((F_QUERY_TAG) == 4, "macro value");
+#endif
+#ifdef F_RDADVISE
+_Static_assert((F_RDADVISE) == 44, "macro value");
+#endif
+#ifdef F_RDAHEAD
+_Static_assert((F_RDAHEAD) == 45, "macro value");
+#endif
+#ifdef F_RDLCK
+_Static_assert((F_RDLCK) == 1, "macro value");
+#endif
+#ifdef F_SETBACKINGSTORE
+_Static_assert((F_SETBACKINGSTORE) == 70, "macro value");
+#endif
+#ifdef F_SETFD
+_Static_assert((F_SETFD) == 2, "macro value");
+#endif
+#ifdef F_SETFL
+_Static_assert((F_SETFL) == 4, "macro value");
+#endif
+#ifdef F_SETLEASE
+_Static_assert((F_SETLEASE) == 106, "macro value");
+#endif
+#ifdef F_SETLK
+_Static_assert((F_SETLK) == 8, "macro value");
+#endif
+#ifdef F_SETLKW
+_Static_assert((F_SETLKW) == 9, "macro value");
+#endif
+#ifdef F_SETLKWTIMEOUT
+_Static_assert((F_SETLKWTIMEOUT) == 10, "macro value");
+#endif
+#ifdef F_SETNOSIGPIPE
+_Static_assert((F_SETNOSIGPIPE) == 73, "macro value");
+#endif
+#ifdef F_SETOWN
+_Static_assert((F_SETOWN) == 6, "macro value");
+#endif
+#ifdef F_SETPROTECTIONCLASS
+_Static_assert((F_SETPROTECTIONCLASS) == 64, "macro value");
+#endif
+#ifdef F_SETSIZE
+_Static_assert((F_SETSIZE) == 43, "macro value");
+#endif
+#ifdef F_SINGLE_WRITER
+_Static_assert((F_SINGLE_WRITER) == 76, "macro value");
+#endif
+#ifdef F_SPECULATIVE_READ
+_Static_assert((F_SPECULATIVE_READ) == 101, "macro value");
+#endif
+#ifdef F_TEST
+_Static_assert((F_TEST) == 3, "macro value");
+#endif
+#ifdef F_THAW_FS
+_Static_assert((F_THAW_FS) == 54, "macro value");
+#endif
+#ifdef F_TLOCK
+_Static_assert((F_TLOCK) == 2, "macro value");
+#endif
+#ifdef F_TRANSCODEKEY
+_Static_assert((F_TRANSCODEKEY) == 75, "macro value");
+#endif
+#ifdef F_TRANSFEREXTENTS
+_Static_assert((F_TRANSFEREXTENTS) == 110, "macro value");
+#endif
+#ifdef F_TRIM_ACTIVE_FILE
+_Static_assert((F_TRIM_ACTIVE_FILE) == 100, "macro value");
+#endif
+#ifdef F_ULOCK
+_Static_assert((F_ULOCK) == 0, "macro value");
+#endif
+#ifdef F_UNLCK
+_Static_assert((F_UNLCK) == 2, "macro value");
+#endif
+#ifdef F_VOLPOSMODE
+_Static_assert((F_VOLPOSMODE) == 4, "macro value");
+#endif
+#ifdef F_WRLCK
+_Static_assert((F_WRLCK) == 3, "macro value");
+#endif
+#ifdef GETSIGSINFO_PLATFORM_BINARY
+_Static_assert((GETSIGSINFO_PLATFORM_BINARY) == 1, "macro value");
+#endif
+#ifdef GLOB_ABEND
+_Static_assert((GLOB_ABEND) == -2, "macro value");
+#endif
+#ifdef GLOB_ABORTED
+_Static_assert((GLOB_ABORTED) == -2, "macro value");
+#endif
+#ifdef GLOB_ALTDIRFUNC
+_Static_assert((GLOB_ALTDIRFUNC) == 64, "macro value");
+#endif
+#ifdef GLOB_APPEND
+_Static_assert((GLOB_APPEND) == 1, "macro value");
+#endif
+#ifdef GLOB_BRACE
+_Static_assert((GLOB_BRACE) == 128, "macro value");
+#endif
+#ifdef GLOB_DOOFFS
+_Static_assert((GLOB_DOOFFS) == 2, "macro value");
+#endif
+#ifdef GLOB_ERR
+_Static_assert((GLOB_ERR) == 4, "macro value");
+#endif
+#ifdef GLOB_LIMIT
+_Static_assert((GLOB_LIMIT) == 4096, "macro value");
+#endif
+#ifdef GLOB_MAGCHAR
+_Static_assert((GLOB_MAGCHAR) == 256, "macro value");
+#endif
+#ifdef GLOB_MARK
+_Static_assert((GLOB_MARK) == 8, "macro value");
+#endif
+#ifdef GLOB_MAXPATH
+_Static_assert((GLOB_MAXPATH) == 4096, "macro value");
+#endif
+#ifdef GLOB_NOCHECK
+_Static_assert((GLOB_NOCHECK) == 16, "macro value");
+#endif
+#ifdef GLOB_NOESCAPE
+_Static_assert((GLOB_NOESCAPE) == 8192, "macro value");
+#endif
+#ifdef GLOB_NOMAGIC
+_Static_assert((GLOB_NOMAGIC) == 512, "macro value");
+#endif
+#ifdef GLOB_NOMATCH
+_Static_assert((GLOB_NOMATCH) == -3, "macro value");
+#endif
+#ifdef GLOB_NOSORT
+_Static_assert((GLOB_NOSORT) == 32, "macro value");
+#endif
+#ifdef GLOB_NOSPACE
+_Static_assert((GLOB_NOSPACE) == -1, "macro value");
+#endif
+#ifdef GLOB_NOSYS
+_Static_assert((GLOB_NOSYS) == -4, "macro value");
+#endif
+#ifdef GLOB_QUOTE
+_Static_assert((GLOB_QUOTE) == 1024, "macro value");
+#endif
+#ifdef GLOB_TILDE
+_Static_assert((GLOB_TILDE) == 2048, "macro value");
+#endif
+#ifdef GUARD_TYPE_MACH_PORT
+_Static_assert((GUARD_TYPE_MACH_PORT) == 1, "macro value");
+#endif
+#ifdef HOST_NOT_FOUND
+_Static_assert((HOST_NOT_FOUND) == 1, "macro value");
+#endif
+#ifdef HOST_NULL
+_Static_assert((HOST_NULL) == 0, "macro value");
+#endif
+#ifdef HOST_PRIV_NULL
+_Static_assert((HOST_PRIV_NULL) == 0, "macro value");
+#endif
+#ifdef HOST_SECURITY_NULL
+_Static_assert((HOST_SECURITY_NULL) == 0, "macro value");
+#endif
+#ifdef HUPCL
+_Static_assert((HUPCL) == 16384, "macro value");
+#endif
+#ifdef HW_AVAILCPU
+_Static_assert((HW_AVAILCPU) == 25, "macro value");
+#endif
+#ifdef HW_BUS_FREQ
+_Static_assert((HW_BUS_FREQ) == 14, "macro value");
+#endif
+#ifdef HW_BYTEORDER
+_Static_assert((HW_BYTEORDER) == 4, "macro value");
+#endif
+#ifdef HW_CACHELINE
+_Static_assert((HW_CACHELINE) == 16, "macro value");
+#endif
+#ifdef HW_CPU_FREQ
+_Static_assert((HW_CPU_FREQ) == 15, "macro value");
+#endif
+#ifdef HW_DISKNAMES
+_Static_assert((HW_DISKNAMES) == 8, "macro value");
+#endif
+#ifdef HW_DISKSTATS
+_Static_assert((HW_DISKSTATS) == 9, "macro value");
+#endif
+#ifdef HW_EPOCH
+_Static_assert((HW_EPOCH) == 10, "macro value");
+#endif
+#ifdef HW_FLOATINGPT
+_Static_assert((HW_FLOATINGPT) == 11, "macro value");
+#endif
+#ifdef HW_L1DCACHESIZE
+_Static_assert((HW_L1DCACHESIZE) == 18, "macro value");
+#endif
+#ifdef HW_L1ICACHESIZE
+_Static_assert((HW_L1ICACHESIZE) == 17, "macro value");
+#endif
+#ifdef HW_L2CACHESIZE
+_Static_assert((HW_L2CACHESIZE) == 20, "macro value");
+#endif
+#ifdef HW_L2SETTINGS
+_Static_assert((HW_L2SETTINGS) == 19, "macro value");
+#endif
+#ifdef HW_L3CACHESIZE
+_Static_assert((HW_L3CACHESIZE) == 22, "macro value");
+#endif
+#ifdef HW_L3SETTINGS
+_Static_assert((HW_L3SETTINGS) == 21, "macro value");
+#endif
+#ifdef HW_MACHINE
+_Static_assert((HW_MACHINE) == 1, "macro value");
+#endif
+#ifdef HW_MACHINE_ARCH
+_Static_assert((HW_MACHINE_ARCH) == 12, "macro value");
+#endif
+#ifdef HW_MAXID
+_Static_assert((HW_MAXID) == 28, "macro value");
+#endif
+#ifdef HW_MEMSIZE
+_Static_assert((HW_MEMSIZE) == 24, "macro value");
+#endif
+#ifdef HW_MODEL
+_Static_assert((HW_MODEL) == 2, "macro value");
+#endif
+#ifdef HW_NCPU
+_Static_assert((HW_NCPU) == 3, "macro value");
+#endif
+#ifdef HW_PAGESIZE
+_Static_assert((HW_PAGESIZE) == 7, "macro value");
+#endif
+#ifdef HW_PHYSMEM
+_Static_assert((HW_PHYSMEM) == 5, "macro value");
+#endif
+#ifdef HW_PRODUCT
+_Static_assert((HW_PRODUCT) == 27, "macro value");
+#endif
+#ifdef HW_TARGET
+_Static_assert((HW_TARGET) == 26, "macro value");
+#endif
+#ifdef HW_TB_FREQ
+_Static_assert((HW_TB_FREQ) == 23, "macro value");
+#endif
+#ifdef HW_USERMEM
+_Static_assert((HW_USERMEM) == 6, "macro value");
+#endif
+#ifdef HW_VECTORUNIT
+_Static_assert((HW_VECTORUNIT) == 13, "macro value");
+#endif
+#ifdef ICANON
+_Static_assert((ICANON) == 256, "macro value");
+#endif
+#ifdef ICMP6_FILTER
+_Static_assert((ICMP6_FILTER) == 18, "macro value");
+#endif
+#ifdef ICMPV6CTL_ND6_ONLINKNSRFC4861
+_Static_assert((ICMPV6CTL_ND6_ONLINKNSRFC4861) == 50, "macro value");
+#endif
+#ifdef ICRNL
+_Static_assert((ICRNL) == 256, "macro value");
+#endif
+#ifdef IEXTEN
+_Static_assert((IEXTEN) == 1024, "macro value");
+#endif
+#ifdef IFCAP_AV
+_Static_assert((IFCAP_AV) == 256, "macro value");
+#endif
+#ifdef IFCAP_CSUM_PARTIAL
+_Static_assert((IFCAP_CSUM_PARTIAL) == 8192, "macro value");
+#endif
+#ifdef IFCAP_CSUM_ZERO_INVERT
+_Static_assert((IFCAP_CSUM_ZERO_INVERT) == 16384, "macro value");
+#endif
+#ifdef IFCAP_HWCSUM
+_Static_assert((IFCAP_HWCSUM) == 3, "macro value");
+#endif
+#ifdef IFCAP_HW_TIMESTAMP
+_Static_assert((IFCAP_HW_TIMESTAMP) == 2048, "macro value");
+#endif
+#ifdef IFCAP_JUMBO_MTU
+_Static_assert((IFCAP_JUMBO_MTU) == 16, "macro value");
+#endif
+#ifdef IFCAP_LRO
+_Static_assert((IFCAP_LRO) == 128, "macro value");
+#endif
+#ifdef IFCAP_LRO_NUM_SEG
+_Static_assert((IFCAP_LRO_NUM_SEG) == 32768, "macro value");
+#endif
+#ifdef IFCAP_RXCSUM
+_Static_assert((IFCAP_RXCSUM) == 1, "macro value");
+#endif
+#ifdef IFCAP_SKYWALK
+_Static_assert((IFCAP_SKYWALK) == 1024, "macro value");
+#endif
+#ifdef IFCAP_SW_TIMESTAMP
+_Static_assert((IFCAP_SW_TIMESTAMP) == 4096, "macro value");
+#endif
+#ifdef IFCAP_TSO
+_Static_assert((IFCAP_TSO) == 96, "macro value");
+#endif
+#ifdef IFCAP_TSO4
+_Static_assert((IFCAP_TSO4) == 32, "macro value");
+#endif
+#ifdef IFCAP_TSO6
+_Static_assert((IFCAP_TSO6) == 64, "macro value");
+#endif
+#ifdef IFCAP_TXCSUM
+_Static_assert((IFCAP_TXCSUM) == 2, "macro value");
+#endif
+#ifdef IFCAP_TXSTATUS
+_Static_assert((IFCAP_TXSTATUS) == 512, "macro value");
+#endif
+#ifdef IFCAP_VALID
+_Static_assert((IFCAP_VALID) == 65535, "macro value");
+#endif
+#ifdef IFCAP_VLAN_HWTAGGING
+_Static_assert((IFCAP_VLAN_HWTAGGING) == 8, "macro value");
+#endif
+#ifdef IFCAP_VLAN_MTU
+_Static_assert((IFCAP_VLAN_MTU) == 4, "macro value");
+#endif
+#ifdef IFF_ALLMULTI
+_Static_assert((IFF_ALLMULTI) == 512, "macro value");
+#endif
+#ifdef IFF_ALTPHYS
+_Static_assert((IFF_ALTPHYS) == 16384, "macro value");
+#endif
+#ifdef IFF_BROADCAST
+_Static_assert((IFF_BROADCAST) == 2, "macro value");
+#endif
+#ifdef IFF_DEBUG
+_Static_assert((IFF_DEBUG) == 4, "macro value");
+#endif
+#ifdef IFF_LINK0
+_Static_assert((IFF_LINK0) == 4096, "macro value");
+#endif
+#ifdef IFF_LINK1
+_Static_assert((IFF_LINK1) == 8192, "macro value");
+#endif
+#ifdef IFF_LINK2
+_Static_assert((IFF_LINK2) == 16384, "macro value");
+#endif
+#ifdef IFF_LOOPBACK
+_Static_assert((IFF_LOOPBACK) == 8, "macro value");
+#endif
+#ifdef IFF_MULTICAST
+_Static_assert((IFF_MULTICAST) == 32768, "macro value");
+#endif
+#ifdef IFF_NOARP
+_Static_assert((IFF_NOARP) == 128, "macro value");
+#endif
+#ifdef IFF_NOTRAILERS
+_Static_assert((IFF_NOTRAILERS) == 32, "macro value");
+#endif
+#ifdef IFF_OACTIVE
+_Static_assert((IFF_OACTIVE) == 1024, "macro value");
+#endif
+#ifdef IFF_POINTOPOINT
+_Static_assert((IFF_POINTOPOINT) == 16, "macro value");
+#endif
+#ifdef IFF_PROMISC
+_Static_assert((IFF_PROMISC) == 256, "macro value");
+#endif
+#ifdef IFF_RUNNING
+_Static_assert((IFF_RUNNING) == 64, "macro value");
+#endif
+#ifdef IFF_SIMPLEX
+_Static_assert((IFF_SIMPLEX) == 2048, "macro value");
+#endif
+#ifdef IFF_UP
+_Static_assert((IFF_UP) == 1, "macro value");
+#endif
+#ifdef IFNAMSIZ
+_Static_assert((IFNAMSIZ) == 16, "macro value");
+#endif
+#ifdef IFNET_SLOWHZ
+_Static_assert((IFNET_SLOWHZ) == 1, "macro value");
+#endif
+#ifdef IFQ_DEF_C_TARGET_DELAY
+_Static_assert((IFQ_DEF_C_TARGET_DELAY) == 10000000, "macro value");
+#endif
+#ifdef IFQ_DEF_C_UPDATE_INTERVAL
+_Static_assert((IFQ_DEF_C_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_TARGET_DELAY
+_Static_assert((IFQ_DEF_L4S_TARGET_DELAY) == 2000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_UPDATE_INTERVAL
+_Static_assert((IFQ_DEF_L4S_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_WIRELESS_TARGET_DELAY
+_Static_assert((IFQ_DEF_L4S_WIRELESS_TARGET_DELAY) == 15000000, "macro value");
+#endif
+#ifdef IFQ_LL_C_TARGET_DELAY
+_Static_assert((IFQ_LL_C_TARGET_DELAY) == 10000000, "macro value");
+#endif
+#ifdef IFQ_LL_C_UPDATE_INTERVAL
+_Static_assert((IFQ_LL_C_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_TARGET_DELAY
+_Static_assert((IFQ_LL_L4S_TARGET_DELAY) == 2000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_UPDATE_INTERVAL
+_Static_assert((IFQ_LL_L4S_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_WIRELESS_TARGET_DELAY
+_Static_assert((IFQ_LL_L4S_WIRELESS_TARGET_DELAY) == 15000000, "macro value");
+#endif
+#ifdef IFQ_MAXLEN
+_Static_assert((IFQ_MAXLEN) == 128, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_CELLULAR
+_Static_assert((IFRTYPE_FUNCTIONAL_CELLULAR) == 5, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_COMPANIONLINK
+_Static_assert((IFRTYPE_FUNCTIONAL_COMPANIONLINK) == 7, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_INTCOPROC
+_Static_assert((IFRTYPE_FUNCTIONAL_INTCOPROC) == 6, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_LAST
+_Static_assert((IFRTYPE_FUNCTIONAL_LAST) == 8, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_LOOPBACK
+_Static_assert((IFRTYPE_FUNCTIONAL_LOOPBACK) == 1, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_MANAGEMENT
+_Static_assert((IFRTYPE_FUNCTIONAL_MANAGEMENT) == 8, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_UNKNOWN
+_Static_assert((IFRTYPE_FUNCTIONAL_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIFI_AWDL
+_Static_assert((IFRTYPE_FUNCTIONAL_WIFI_AWDL) == 4, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIFI_INFRA
+_Static_assert((IFRTYPE_FUNCTIONAL_WIFI_INFRA) == 3, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIRED
+_Static_assert((IFRTYPE_FUNCTIONAL_WIRED) == 2, "macro value");
+#endif
+#ifdef IFSTATMAX
+_Static_assert((IFSTATMAX) == 800, "macro value");
+#endif
+#ifdef IFT_ETHER
+_Static_assert((IFT_ETHER) == 6, "macro value");
+#endif
+#ifdef IF_NAMESIZE
+_Static_assert((IF_NAMESIZE) == 16, "macro value");
+#endif
+#ifdef IF_WAKE_ON_MAGIC_PACKET
+_Static_assert((IF_WAKE_ON_MAGIC_PACKET) == 1, "macro value");
+#endif
+#ifdef IGNBRK
+_Static_assert((IGNBRK) == 1, "macro value");
+#endif
+#ifdef IGNCR
+_Static_assert((IGNCR) == 128, "macro value");
+#endif
+#ifdef IGNPAR
+_Static_assert((IGNPAR) == 4, "macro value");
+#endif
+#ifdef ILL_BADSTK
+_Static_assert((ILL_BADSTK) == 8, "macro value");
+#endif
+#ifdef ILL_COPROC
+_Static_assert((ILL_COPROC) == 7, "macro value");
+#endif
+#ifdef ILL_ILLADR
+_Static_assert((ILL_ILLADR) == 5, "macro value");
+#endif
+#ifdef ILL_ILLOPC
+_Static_assert((ILL_ILLOPC) == 1, "macro value");
+#endif
+#ifdef ILL_ILLOPN
+_Static_assert((ILL_ILLOPN) == 4, "macro value");
+#endif
+#ifdef ILL_ILLTRP
+_Static_assert((ILL_ILLTRP) == 2, "macro value");
+#endif
+#ifdef ILL_NOOP
+_Static_assert((ILL_NOOP) == 0, "macro value");
+#endif
+#ifdef ILL_PRVOPC
+_Static_assert((ILL_PRVOPC) == 3, "macro value");
+#endif
+#ifdef ILL_PRVREG
+_Static_assert((ILL_PRVREG) == 6, "macro value");
+#endif
+#ifdef IMAXBEL
+_Static_assert((IMAXBEL) == 8192, "macro value");
+#endif
+#ifdef INADDR_ALLHOSTS_GROUP
+_Static_assert((INADDR_ALLHOSTS_GROUP) == 3758096385ll, "macro value");
+#endif
+#ifdef INADDR_ALLMDNS_GROUP
+_Static_assert((INADDR_ALLMDNS_GROUP) == 3758096635ll, "macro value");
+#endif
+#ifdef INADDR_ALLRPTS_GROUP
+_Static_assert((INADDR_ALLRPTS_GROUP) == 3758096406ll, "macro value");
+#endif
+#ifdef INADDR_ALLRTRS_GROUP
+_Static_assert((INADDR_ALLRTRS_GROUP) == 3758096386ll, "macro value");
+#endif
+#ifdef INADDR_ANY
+_Static_assert((INADDR_ANY) == 0, "macro value");
+#endif
+#ifdef INADDR_BROADCAST
+_Static_assert((INADDR_BROADCAST) == 4294967295ll, "macro value");
+#endif
+#ifdef INADDR_CARP_GROUP
+_Static_assert((INADDR_CARP_GROUP) == 3758096402ll, "macro value");
+#endif
+#ifdef INADDR_LOOPBACK
+_Static_assert((INADDR_LOOPBACK) == 2130706433, "macro value");
+#endif
+#ifdef INADDR_MAX_LOCAL_GROUP
+_Static_assert((INADDR_MAX_LOCAL_GROUP) == 3758096639ll, "macro value");
+#endif
+#ifdef INADDR_NONE
+_Static_assert((INADDR_NONE) == 4294967295ll, "macro value");
+#endif
+#ifdef INADDR_PFSYNC_GROUP
+_Static_assert((INADDR_PFSYNC_GROUP) == 3758096624ll, "macro value");
+#endif
+#ifdef INADDR_UNSPEC_GROUP
+_Static_assert((INADDR_UNSPEC_GROUP) == 3758096384ll, "macro value");
+#endif
+#ifdef INDIRECT_SYMBOL_ABS
+_Static_assert((INDIRECT_SYMBOL_ABS) == 1073741824, "macro value");
+#endif
+#ifdef INDIRECT_SYMBOL_LOCAL
+_Static_assert((INDIRECT_SYMBOL_LOCAL) == 2147483648ll, "macro value");
+#endif
+#ifdef INET6_ADDRSTRLEN
+_Static_assert((INET6_ADDRSTRLEN) == 46, "macro value");
+#endif
+#ifdef INET_ADDRSTRLEN
+_Static_assert((INET_ADDRSTRLEN) == 16, "macro value");
+#endif
+#ifdef INIT_PROCESS
+_Static_assert((INIT_PROCESS) == 5, "macro value");
+#endif
+#ifdef INLCR
+_Static_assert((INLCR) == 64, "macro value");
+#endif
+#ifdef INPCK
+_Static_assert((INPCK) == 16, "macro value");
+#endif
+#ifdef INT16_MAX
+_Static_assert((INT16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT16_MIN
+_Static_assert((INT16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT32_MAX
+_Static_assert((INT32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT32_MIN
+_Static_assert((INT32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT64_MAX
+_Static_assert((INT64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT64_MIN
+_Static_assert((INT64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT8_MAX
+_Static_assert((INT8_MAX) == 127, "macro value");
+#endif
+#ifdef INT8_MIN
+_Static_assert((INT8_MIN) == -128, "macro value");
+#endif
+#ifdef INTMAX_MAX
+_Static_assert((INTMAX_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INTMAX_MIN
+_Static_assert((INTMAX_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INTPTR_MAX
+_Static_assert((INTPTR_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INTPTR_MIN
+_Static_assert((INTPTR_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_FAST16_MAX
+_Static_assert((INT_FAST16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT_FAST16_MIN
+_Static_assert((INT_FAST16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT_FAST32_MAX
+_Static_assert((INT_FAST32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT_FAST32_MIN
+_Static_assert((INT_FAST32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT_FAST64_MAX
+_Static_assert((INT_FAST64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT_FAST64_MIN
+_Static_assert((INT_FAST64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_FAST8_MAX
+_Static_assert((INT_FAST8_MAX) == 127, "macro value");
+#endif
+#ifdef INT_FAST8_MIN
+_Static_assert((INT_FAST8_MIN) == -128, "macro value");
+#endif
+#ifdef INT_LEAST16_MAX
+_Static_assert((INT_LEAST16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT_LEAST16_MIN
+_Static_assert((INT_LEAST16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT_LEAST32_MAX
+_Static_assert((INT_LEAST32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT_LEAST32_MIN
+_Static_assert((INT_LEAST32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT_LEAST64_MAX
+_Static_assert((INT_LEAST64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT_LEAST64_MIN
+_Static_assert((INT_LEAST64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_LEAST8_MAX
+_Static_assert((INT_LEAST8_MAX) == 127, "macro value");
+#endif
+#ifdef INT_LEAST8_MIN
+_Static_assert((INT_LEAST8_MIN) == -128, "macro value");
+#endif
+#ifdef IN_CLASSA_HOST
+_Static_assert((IN_CLASSA_HOST) == 16777215, "macro value");
+#endif
+#ifdef IN_CLASSA_MAX
+_Static_assert((IN_CLASSA_MAX) == 128, "macro value");
+#endif
+#ifdef IN_CLASSA_NET
+_Static_assert((IN_CLASSA_NET) == 4278190080ll, "macro value");
+#endif
+#ifdef IN_CLASSA_NSHIFT
+_Static_assert((IN_CLASSA_NSHIFT) == 24, "macro value");
+#endif
+#ifdef IN_CLASSB_HOST
+_Static_assert((IN_CLASSB_HOST) == 65535, "macro value");
+#endif
+#ifdef IN_CLASSB_MAX
+_Static_assert((IN_CLASSB_MAX) == 65536, "macro value");
+#endif
+#ifdef IN_CLASSB_NET
+_Static_assert((IN_CLASSB_NET) == 4294901760ll, "macro value");
+#endif
+#ifdef IN_CLASSB_NSHIFT
+_Static_assert((IN_CLASSB_NSHIFT) == 16, "macro value");
+#endif
+#ifdef IN_CLASSC_HOST
+_Static_assert((IN_CLASSC_HOST) == 255, "macro value");
+#endif
+#ifdef IN_CLASSC_NET
+_Static_assert((IN_CLASSC_NET) == 4294967040ll, "macro value");
+#endif
+#ifdef IN_CLASSC_NSHIFT
+_Static_assert((IN_CLASSC_NSHIFT) == 8, "macro value");
+#endif
+#ifdef IN_CLASSD_HOST
+_Static_assert((IN_CLASSD_HOST) == 268435455, "macro value");
+#endif
+#ifdef IN_CLASSD_NET
+_Static_assert((IN_CLASSD_NET) == 4026531840ll, "macro value");
+#endif
+#ifdef IN_CLASSD_NSHIFT
+_Static_assert((IN_CLASSD_NSHIFT) == 28, "macro value");
+#endif
+#ifdef IN_LINKLOCALNETNUM
+_Static_assert((IN_LINKLOCALNETNUM) == 2851995648ll, "macro value");
+#endif
+#ifdef IN_LOOPBACKNET
+_Static_assert((IN_LOOPBACKNET) == 127, "macro value");
+#endif
+#ifdef IOC_DIRMASK
+_Static_assert((IOC_DIRMASK) == 3758096384ll, "macro value");
+#endif
+#ifdef IOKIT
+_Static_assert((IOKIT) == 1, "macro value");
+#endif
+#ifdef IOPOL_APPLICATION
+_Static_assert((IOPOL_APPLICATION) == 5, "macro value");
+#endif
+#ifdef IOPOL_ATIME_UPDATES_DEFAULT
+_Static_assert((IOPOL_ATIME_UPDATES_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_ATIME_UPDATES_OFF
+_Static_assert((IOPOL_ATIME_UPDATES_OFF) == 1, "macro value");
+#endif
+#ifdef IOPOL_DEFAULT
+_Static_assert((IOPOL_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_IMPORTANT
+_Static_assert((IOPOL_IMPORTANT) == 1, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_DEFAULT
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_OFF
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 1, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_ON
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_ON) == 2, "macro value");
+#endif
+#ifdef IOPOL_NORMAL
+_Static_assert((IOPOL_NORMAL) == 1, "macro value");
+#endif
+#ifdef IOPOL_PASSIVE
+_Static_assert((IOPOL_PASSIVE) == 2, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_DARWIN_BG
+_Static_assert((IOPOL_SCOPE_DARWIN_BG) == 2, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_PROCESS
+_Static_assert((IOPOL_SCOPE_PROCESS) == 0, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_THREAD
+_Static_assert((IOPOL_SCOPE_THREAD) == 1, "macro value");
+#endif
+#ifdef IOPOL_STANDARD
+_Static_assert((IOPOL_STANDARD) == 5, "macro value");
+#endif
+#ifdef IOPOL_THROTTLE
+_Static_assert((IOPOL_THROTTLE) == 3, "macro value");
+#endif
+#ifdef IOPOL_TYPE_DISK
+_Static_assert((IOPOL_TYPE_DISK) == 0, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_ALLOW_LOW_SPACE_WRITES
+_Static_assert((IOPOL_TYPE_VFS_ALLOW_LOW_SPACE_WRITES) == 9, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_ATIME_UPDATES
+_Static_assert((IOPOL_TYPE_VFS_ATIME_UPDATES) == 2, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY
+_Static_assert((IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY) == 10, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_IGNORE_CONTENT_PROTECTION
+_Static_assert((IOPOL_TYPE_VFS_IGNORE_CONTENT_PROTECTION) == 6, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_IGNORE_PERMISSIONS
+_Static_assert((IOPOL_TYPE_VFS_IGNORE_PERMISSIONS) == 7, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
+_Static_assert((IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES) == 3, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_SKIP_MTIME_UPDATE
+_Static_assert((IOPOL_TYPE_VFS_SKIP_MTIME_UPDATE) == 8, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_STATFS_NO_DATA_VOLUME
+_Static_assert((IOPOL_TYPE_VFS_STATFS_NO_DATA_VOLUME) == 4, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_TRIGGER_RESOLVE
+_Static_assert((IOPOL_TYPE_VFS_TRIGGER_RESOLVE) == 5, "macro value");
+#endif
+#ifdef IOPOL_UTILITY
+_Static_assert((IOPOL_UTILITY) == 4, "macro value");
+#endif
+#ifdef IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_OFF
+_Static_assert((IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_ON
+_Static_assert((IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_CONTENT_PROTECTION_DEFAULT
+_Static_assert((IOPOL_VFS_CONTENT_PROTECTION_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_CONTENT_PROTECTION_IGNORE
+_Static_assert((IOPOL_VFS_CONTENT_PROTECTION_IGNORE) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_DEFAULT
+_Static_assert((IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_ON
+_Static_assert((IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_IGNORE_PERMISSIONS_OFF
+_Static_assert((IOPOL_VFS_IGNORE_PERMISSIONS_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_IGNORE_PERMISSIONS_ON
+_Static_assert((IOPOL_VFS_IGNORE_PERMISSIONS_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_DEFAULT
+_Static_assert((IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_ON
+_Static_assert((IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_IGNORE
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_IGNORE) == 2, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_OFF
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_ON
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_STATFS_FORCE_NO_DATA_VOLUME
+_Static_assert((IOPOL_VFS_STATFS_FORCE_NO_DATA_VOLUME) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_STATFS_NO_DATA_VOLUME_DEFAULT
+_Static_assert((IOPOL_VFS_STATFS_NO_DATA_VOLUME_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_TRIGGER_RESOLVE_DEFAULT
+_Static_assert((IOPOL_VFS_TRIGGER_RESOLVE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_TRIGGER_RESOLVE_OFF
+_Static_assert((IOPOL_VFS_TRIGGER_RESOLVE_OFF) == 1, "macro value");
+#endif
+#ifdef IOPhysSize
+_Static_assert((IOPhysSize) == 64, "macro value");
+#endif
+#ifdef IO_NUM_PRIORITIES
+_Static_assert((IO_NUM_PRIORITIES) == 4, "macro value");
+#endif
+#ifdef IO_OBJECT_NULL
+_Static_assert((IO_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef IPCTL_ACCEPTSOURCEROUTE
+_Static_assert((IPCTL_ACCEPTSOURCEROUTE) == 13, "macro value");
+#endif
+#ifdef IPCTL_DEFTTL
+_Static_assert((IPCTL_DEFTTL) == 3, "macro value");
+#endif
+#ifdef IPCTL_DIRECTEDBROADCAST
+_Static_assert((IPCTL_DIRECTEDBROADCAST) == 9, "macro value");
+#endif
+#ifdef IPCTL_FASTFORWARDING
+_Static_assert((IPCTL_FASTFORWARDING) == 14, "macro value");
+#endif
+#ifdef IPCTL_FORWARDING
+_Static_assert((IPCTL_FORWARDING) == 1, "macro value");
+#endif
+#ifdef IPCTL_GIF_TTL
+_Static_assert((IPCTL_GIF_TTL) == 16, "macro value");
+#endif
+#ifdef IPCTL_INTRQDROPS
+_Static_assert((IPCTL_INTRQDROPS) == 11, "macro value");
+#endif
+#ifdef IPCTL_INTRQMAXLEN
+_Static_assert((IPCTL_INTRQMAXLEN) == 10, "macro value");
+#endif
+#ifdef IPCTL_KEEPFAITH
+_Static_assert((IPCTL_KEEPFAITH) == 15, "macro value");
+#endif
+#ifdef IPCTL_MAXID
+_Static_assert((IPCTL_MAXID) == 17, "macro value");
+#endif
+#ifdef IPCTL_RTEXPIRE
+_Static_assert((IPCTL_RTEXPIRE) == 5, "macro value");
+#endif
+#ifdef IPCTL_RTMAXCACHE
+_Static_assert((IPCTL_RTMAXCACHE) == 7, "macro value");
+#endif
+#ifdef IPCTL_RTMINEXPIRE
+_Static_assert((IPCTL_RTMINEXPIRE) == 6, "macro value");
+#endif
+#ifdef IPCTL_SENDREDIRECTS
+_Static_assert((IPCTL_SENDREDIRECTS) == 2, "macro value");
+#endif
+#ifdef IPCTL_SOURCEROUTE
+_Static_assert((IPCTL_SOURCEROUTE) == 8, "macro value");
+#endif
+#ifdef IPCTL_STATS
+_Static_assert((IPCTL_STATS) == 12, "macro value");
+#endif
+#ifdef IPC_CREAT
+_Static_assert((IPC_CREAT) == 512, "macro value");
+#endif
+#ifdef IPC_EVENTLINK_NULL
+_Static_assert((IPC_EVENTLINK_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_EXCL
+_Static_assert((IPC_EXCL) == 1024, "macro value");
+#endif
+#ifdef IPC_M
+_Static_assert((IPC_M) == 4096, "macro value");
+#endif
+#ifdef IPC_NOWAIT
+_Static_assert((IPC_NOWAIT) == 2048, "macro value");
+#endif
+#ifdef IPC_PRIVATE
+_Static_assert((IPC_PRIVATE) == 0, "macro value");
+#endif
+#ifdef IPC_R
+_Static_assert((IPC_R) == 256, "macro value");
+#endif
+#ifdef IPC_RMID
+_Static_assert((IPC_RMID) == 0, "macro value");
+#endif
+#ifdef IPC_SET
+_Static_assert((IPC_SET) == 1, "macro value");
+#endif
+#ifdef IPC_SPACE_INSPECT_NULL
+_Static_assert((IPC_SPACE_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_SPACE_NULL
+_Static_assert((IPC_SPACE_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_SPACE_READ_NULL
+_Static_assert((IPC_SPACE_READ_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_STAT
+_Static_assert((IPC_STAT) == 2, "macro value");
+#endif
+#ifdef IPC_W
+_Static_assert((IPC_W) == 128, "macro value");
+#endif
+#ifdef IPDEFTTL
+_Static_assert((IPDEFTTL) == 64, "macro value");
+#endif
+#ifdef IPFRAGTTL
+_Static_assert((IPFRAGTTL) == 30, "macro value");
+#endif
+#ifdef IPOPT_CONTROL
+_Static_assert((IPOPT_CONTROL) == 0, "macro value");
+#endif
+#ifdef IPOPT_DEBMEAS
+_Static_assert((IPOPT_DEBMEAS) == 64, "macro value");
+#endif
+#ifdef IPOPT_EOL
+_Static_assert((IPOPT_EOL) == 0, "macro value");
+#endif
+#ifdef IPOPT_LSRR
+_Static_assert((IPOPT_LSRR) == 131, "macro value");
+#endif
+#ifdef IPOPT_MINOFF
+_Static_assert((IPOPT_MINOFF) == 4, "macro value");
+#endif
+#ifdef IPOPT_NOP
+_Static_assert((IPOPT_NOP) == 1, "macro value");
+#endif
+#ifdef IPOPT_OFFSET
+_Static_assert((IPOPT_OFFSET) == 2, "macro value");
+#endif
+#ifdef IPOPT_OLEN
+_Static_assert((IPOPT_OLEN) == 1, "macro value");
+#endif
+#ifdef IPOPT_OPTVAL
+_Static_assert((IPOPT_OPTVAL) == 0, "macro value");
+#endif
+#ifdef IPOPT_RA
+_Static_assert((IPOPT_RA) == 148, "macro value");
+#endif
+#ifdef IPOPT_RESERVED1
+_Static_assert((IPOPT_RESERVED1) == 32, "macro value");
+#endif
+#ifdef IPOPT_RESERVED2
+_Static_assert((IPOPT_RESERVED2) == 96, "macro value");
+#endif
+#ifdef IPOPT_RR
+_Static_assert((IPOPT_RR) == 7, "macro value");
+#endif
+#ifdef IPOPT_SATID
+_Static_assert((IPOPT_SATID) == 136, "macro value");
+#endif
+#ifdef IPOPT_SECURITY
+_Static_assert((IPOPT_SECURITY) == 130, "macro value");
+#endif
+#ifdef IPOPT_SECUR_CONFID
+_Static_assert((IPOPT_SECUR_CONFID) == 61749, "macro value");
+#endif
+#ifdef IPOPT_SECUR_EFTO
+_Static_assert((IPOPT_SECUR_EFTO) == 30874, "macro value");
+#endif
+#ifdef IPOPT_SECUR_MMMM
+_Static_assert((IPOPT_SECUR_MMMM) == 48205, "macro value");
+#endif
+#ifdef IPOPT_SECUR_RESTR
+_Static_assert((IPOPT_SECUR_RESTR) == 44819, "macro value");
+#endif
+#ifdef IPOPT_SECUR_SECRET
+_Static_assert((IPOPT_SECUR_SECRET) == 55176, "macro value");
+#endif
+#ifdef IPOPT_SECUR_TOPSECRET
+_Static_assert((IPOPT_SECUR_TOPSECRET) == 27589, "macro value");
+#endif
+#ifdef IPOPT_SECUR_UNCLASS
+_Static_assert((IPOPT_SECUR_UNCLASS) == 0, "macro value");
+#endif
+#ifdef IPOPT_SSRR
+_Static_assert((IPOPT_SSRR) == 137, "macro value");
+#endif
+#ifdef IPOPT_TS
+_Static_assert((IPOPT_TS) == 68, "macro value");
+#endif
+#ifdef IPOPT_TS_PRESPEC
+_Static_assert((IPOPT_TS_PRESPEC) == 3, "macro value");
+#endif
+#ifdef IPOPT_TS_TSANDADDR
+_Static_assert((IPOPT_TS_TSANDADDR) == 1, "macro value");
+#endif
+#ifdef IPOPT_TS_TSONLY
+_Static_assert((IPOPT_TS_TSONLY) == 0, "macro value");
+#endif
+#ifdef IPPORT_HIFIRSTAUTO
+_Static_assert((IPPORT_HIFIRSTAUTO) == 49152, "macro value");
+#endif
+#ifdef IPPORT_HILASTAUTO
+_Static_assert((IPPORT_HILASTAUTO) == 65535, "macro value");
+#endif
+#ifdef IPPORT_RESERVED
+_Static_assert((IPPORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef IPPORT_RESERVEDSTART
+_Static_assert((IPPORT_RESERVEDSTART) == 600, "macro value");
+#endif
+#ifdef IPPORT_USERRESERVED
+_Static_assert((IPPORT_USERRESERVED) == 5000, "macro value");
+#endif
+#ifdef IPPROTO_3PC
+_Static_assert((IPPROTO_3PC) == 34, "macro value");
+#endif
+#ifdef IPPROTO_ADFS
+_Static_assert((IPPROTO_ADFS) == 68, "macro value");
+#endif
+#ifdef IPPROTO_AH
+_Static_assert((IPPROTO_AH) == 51, "macro value");
+#endif
+#ifdef IPPROTO_AHIP
+_Static_assert((IPPROTO_AHIP) == 61, "macro value");
+#endif
+#ifdef IPPROTO_APES
+_Static_assert((IPPROTO_APES) == 99, "macro value");
+#endif
+#ifdef IPPROTO_ARGUS
+_Static_assert((IPPROTO_ARGUS) == 13, "macro value");
+#endif
+#ifdef IPPROTO_AX25
+_Static_assert((IPPROTO_AX25) == 93, "macro value");
+#endif
+#ifdef IPPROTO_BHA
+_Static_assert((IPPROTO_BHA) == 49, "macro value");
+#endif
+#ifdef IPPROTO_BLT
+_Static_assert((IPPROTO_BLT) == 30, "macro value");
+#endif
+#ifdef IPPROTO_BRSATMON
+_Static_assert((IPPROTO_BRSATMON) == 76, "macro value");
+#endif
+#ifdef IPPROTO_CFTP
+_Static_assert((IPPROTO_CFTP) == 62, "macro value");
+#endif
+#ifdef IPPROTO_CHAOS
+_Static_assert((IPPROTO_CHAOS) == 16, "macro value");
+#endif
+#ifdef IPPROTO_CMTP
+_Static_assert((IPPROTO_CMTP) == 38, "macro value");
+#endif
+#ifdef IPPROTO_CPHB
+_Static_assert((IPPROTO_CPHB) == 73, "macro value");
+#endif
+#ifdef IPPROTO_CPNX
+_Static_assert((IPPROTO_CPNX) == 72, "macro value");
+#endif
+#ifdef IPPROTO_DDP
+_Static_assert((IPPROTO_DDP) == 37, "macro value");
+#endif
+#ifdef IPPROTO_DGP
+_Static_assert((IPPROTO_DGP) == 86, "macro value");
+#endif
+#ifdef IPPROTO_DIVERT
+_Static_assert((IPPROTO_DIVERT) == 254, "macro value");
+#endif
+#ifdef IPPROTO_DONE
+_Static_assert((IPPROTO_DONE) == 257, "macro value");
+#endif
+#ifdef IPPROTO_DSTOPTS
+_Static_assert((IPPROTO_DSTOPTS) == 60, "macro value");
+#endif
+#ifdef IPPROTO_EGP
+_Static_assert((IPPROTO_EGP) == 8, "macro value");
+#endif
+#ifdef IPPROTO_EMCON
+_Static_assert((IPPROTO_EMCON) == 14, "macro value");
+#endif
+#ifdef IPPROTO_ENCAP
+_Static_assert((IPPROTO_ENCAP) == 98, "macro value");
+#endif
+#ifdef IPPROTO_EON
+_Static_assert((IPPROTO_EON) == 80, "macro value");
+#endif
+#ifdef IPPROTO_ESP
+_Static_assert((IPPROTO_ESP) == 50, "macro value");
+#endif
+#ifdef IPPROTO_ETHERIP
+_Static_assert((IPPROTO_ETHERIP) == 97, "macro value");
+#endif
+#ifdef IPPROTO_FRAGMENT
+_Static_assert((IPPROTO_FRAGMENT) == 44, "macro value");
+#endif
+#ifdef IPPROTO_GGP
+_Static_assert((IPPROTO_GGP) == 3, "macro value");
+#endif
+#ifdef IPPROTO_GMTP
+_Static_assert((IPPROTO_GMTP) == 100, "macro value");
+#endif
+#ifdef IPPROTO_GRE
+_Static_assert((IPPROTO_GRE) == 47, "macro value");
+#endif
+#ifdef IPPROTO_HELLO
+_Static_assert((IPPROTO_HELLO) == 63, "macro value");
+#endif
+#ifdef IPPROTO_HMP
+_Static_assert((IPPROTO_HMP) == 20, "macro value");
+#endif
+#ifdef IPPROTO_HOPOPTS
+_Static_assert((IPPROTO_HOPOPTS) == 0, "macro value");
+#endif
+#ifdef IPPROTO_ICMP
+_Static_assert((IPPROTO_ICMP) == 1, "macro value");
+#endif
+#ifdef IPPROTO_ICMPV6
+_Static_assert((IPPROTO_ICMPV6) == 58, "macro value");
+#endif
+#ifdef IPPROTO_IDP
+_Static_assert((IPPROTO_IDP) == 22, "macro value");
+#endif
+#ifdef IPPROTO_IDPR
+_Static_assert((IPPROTO_IDPR) == 35, "macro value");
+#endif
+#ifdef IPPROTO_IDRP
+_Static_assert((IPPROTO_IDRP) == 45, "macro value");
+#endif
+#ifdef IPPROTO_IGMP
+_Static_assert((IPPROTO_IGMP) == 2, "macro value");
+#endif
+#ifdef IPPROTO_IGP
+_Static_assert((IPPROTO_IGP) == 85, "macro value");
+#endif
+#ifdef IPPROTO_IGRP
+_Static_assert((IPPROTO_IGRP) == 88, "macro value");
+#endif
+#ifdef IPPROTO_IL
+_Static_assert((IPPROTO_IL) == 40, "macro value");
+#endif
+#ifdef IPPROTO_INLSP
+_Static_assert((IPPROTO_INLSP) == 52, "macro value");
+#endif
+#ifdef IPPROTO_INP
+_Static_assert((IPPROTO_INP) == 32, "macro value");
+#endif
+#ifdef IPPROTO_IP
+_Static_assert((IPPROTO_IP) == 0, "macro value");
+#endif
+#ifdef IPPROTO_IPCOMP
+_Static_assert((IPPROTO_IPCOMP) == 108, "macro value");
+#endif
+#ifdef IPPROTO_IPCV
+_Static_assert((IPPROTO_IPCV) == 71, "macro value");
+#endif
+#ifdef IPPROTO_IPEIP
+_Static_assert((IPPROTO_IPEIP) == 94, "macro value");
+#endif
+#ifdef IPPROTO_IPIP
+_Static_assert((IPPROTO_IPIP) == 4, "macro value");
+#endif
+#ifdef IPPROTO_IPPC
+_Static_assert((IPPROTO_IPPC) == 67, "macro value");
+#endif
+#ifdef IPPROTO_IPV4
+_Static_assert((IPPROTO_IPV4) == 4, "macro value");
+#endif
+#ifdef IPPROTO_IPV6
+_Static_assert((IPPROTO_IPV6) == 41, "macro value");
+#endif
+#ifdef IPPROTO_IRTP
+_Static_assert((IPPROTO_IRTP) == 28, "macro value");
+#endif
+#ifdef IPPROTO_KRYPTOLAN
+_Static_assert((IPPROTO_KRYPTOLAN) == 65, "macro value");
+#endif
+#ifdef IPPROTO_LARP
+_Static_assert((IPPROTO_LARP) == 91, "macro value");
+#endif
+#ifdef IPPROTO_LEAF1
+_Static_assert((IPPROTO_LEAF1) == 25, "macro value");
+#endif
+#ifdef IPPROTO_LEAF2
+_Static_assert((IPPROTO_LEAF2) == 26, "macro value");
+#endif
+#ifdef IPPROTO_MAX
+_Static_assert((IPPROTO_MAX) == 256, "macro value");
+#endif
+#ifdef IPPROTO_MAXID
+_Static_assert((IPPROTO_MAXID) == 52, "macro value");
+#endif
+#ifdef IPPROTO_MEAS
+_Static_assert((IPPROTO_MEAS) == 19, "macro value");
+#endif
+#ifdef IPPROTO_MHRP
+_Static_assert((IPPROTO_MHRP) == 48, "macro value");
+#endif
+#ifdef IPPROTO_MICP
+_Static_assert((IPPROTO_MICP) == 95, "macro value");
+#endif
+#ifdef IPPROTO_MTP
+_Static_assert((IPPROTO_MTP) == 92, "macro value");
+#endif
+#ifdef IPPROTO_MUX
+_Static_assert((IPPROTO_MUX) == 18, "macro value");
+#endif
+#ifdef IPPROTO_ND
+_Static_assert((IPPROTO_ND) == 77, "macro value");
+#endif
+#ifdef IPPROTO_NHRP
+_Static_assert((IPPROTO_NHRP) == 54, "macro value");
+#endif
+#ifdef IPPROTO_NONE
+_Static_assert((IPPROTO_NONE) == 59, "macro value");
+#endif
+#ifdef IPPROTO_NSP
+_Static_assert((IPPROTO_NSP) == 31, "macro value");
+#endif
+#ifdef IPPROTO_NVPII
+_Static_assert((IPPROTO_NVPII) == 11, "macro value");
+#endif
+#ifdef IPPROTO_OSPFIGP
+_Static_assert((IPPROTO_OSPFIGP) == 89, "macro value");
+#endif
+#ifdef IPPROTO_PGM
+_Static_assert((IPPROTO_PGM) == 113, "macro value");
+#endif
+#ifdef IPPROTO_PIGP
+_Static_assert((IPPROTO_PIGP) == 9, "macro value");
+#endif
+#ifdef IPPROTO_PIM
+_Static_assert((IPPROTO_PIM) == 103, "macro value");
+#endif
+#ifdef IPPROTO_PRM
+_Static_assert((IPPROTO_PRM) == 21, "macro value");
+#endif
+#ifdef IPPROTO_PUP
+_Static_assert((IPPROTO_PUP) == 12, "macro value");
+#endif
+#ifdef IPPROTO_PVP
+_Static_assert((IPPROTO_PVP) == 75, "macro value");
+#endif
+#ifdef IPPROTO_RAW
+_Static_assert((IPPROTO_RAW) == 255, "macro value");
+#endif
+#ifdef IPPROTO_RCCMON
+_Static_assert((IPPROTO_RCCMON) == 10, "macro value");
+#endif
+#ifdef IPPROTO_RDP
+_Static_assert((IPPROTO_RDP) == 27, "macro value");
+#endif
+#ifdef IPPROTO_ROUTING
+_Static_assert((IPPROTO_ROUTING) == 43, "macro value");
+#endif
+#ifdef IPPROTO_RSVP
+_Static_assert((IPPROTO_RSVP) == 46, "macro value");
+#endif
+#ifdef IPPROTO_RVD
+_Static_assert((IPPROTO_RVD) == 66, "macro value");
+#endif
+#ifdef IPPROTO_SATEXPAK
+_Static_assert((IPPROTO_SATEXPAK) == 64, "macro value");
+#endif
+#ifdef IPPROTO_SATMON
+_Static_assert((IPPROTO_SATMON) == 69, "macro value");
+#endif
+#ifdef IPPROTO_SCCSP
+_Static_assert((IPPROTO_SCCSP) == 96, "macro value");
+#endif
+#ifdef IPPROTO_SCTP
+_Static_assert((IPPROTO_SCTP) == 132, "macro value");
+#endif
+#ifdef IPPROTO_SDRP
+_Static_assert((IPPROTO_SDRP) == 42, "macro value");
+#endif
+#ifdef IPPROTO_SEP
+_Static_assert((IPPROTO_SEP) == 33, "macro value");
+#endif
+#ifdef IPPROTO_SRPC
+_Static_assert((IPPROTO_SRPC) == 90, "macro value");
+#endif
+#ifdef IPPROTO_ST
+_Static_assert((IPPROTO_ST) == 7, "macro value");
+#endif
+#ifdef IPPROTO_SVMTP
+_Static_assert((IPPROTO_SVMTP) == 82, "macro value");
+#endif
+#ifdef IPPROTO_SWIPE
+_Static_assert((IPPROTO_SWIPE) == 53, "macro value");
+#endif
+#ifdef IPPROTO_TCF
+_Static_assert((IPPROTO_TCF) == 87, "macro value");
+#endif
+#ifdef IPPROTO_TCP
+_Static_assert((IPPROTO_TCP) == 6, "macro value");
+#endif
+#ifdef IPPROTO_TP
+_Static_assert((IPPROTO_TP) == 29, "macro value");
+#endif
+#ifdef IPPROTO_TPXX
+_Static_assert((IPPROTO_TPXX) == 39, "macro value");
+#endif
+#ifdef IPPROTO_TRUNK1
+_Static_assert((IPPROTO_TRUNK1) == 23, "macro value");
+#endif
+#ifdef IPPROTO_TRUNK2
+_Static_assert((IPPROTO_TRUNK2) == 24, "macro value");
+#endif
+#ifdef IPPROTO_TTP
+_Static_assert((IPPROTO_TTP) == 84, "macro value");
+#endif
+#ifdef IPPROTO_UDP
+_Static_assert((IPPROTO_UDP) == 17, "macro value");
+#endif
+#ifdef IPPROTO_VINES
+_Static_assert((IPPROTO_VINES) == 83, "macro value");
+#endif
+#ifdef IPPROTO_VISA
+_Static_assert((IPPROTO_VISA) == 70, "macro value");
+#endif
+#ifdef IPPROTO_VMTP
+_Static_assert((IPPROTO_VMTP) == 81, "macro value");
+#endif
+#ifdef IPPROTO_WBEXPAK
+_Static_assert((IPPROTO_WBEXPAK) == 79, "macro value");
+#endif
+#ifdef IPPROTO_WBMON
+_Static_assert((IPPROTO_WBMON) == 78, "macro value");
+#endif
+#ifdef IPPROTO_WSN
+_Static_assert((IPPROTO_WSN) == 74, "macro value");
+#endif
+#ifdef IPPROTO_XNET
+_Static_assert((IPPROTO_XNET) == 15, "macro value");
+#endif
+#ifdef IPPROTO_XTP
+_Static_assert((IPPROTO_XTP) == 36, "macro value");
+#endif
+#ifdef IPTOS_CE
+_Static_assert((IPTOS_CE) == 1, "macro value");
+#endif
+#ifdef IPTOS_DSCP_SHIFT
+_Static_assert((IPTOS_DSCP_SHIFT) == 2, "macro value");
+#endif
+#ifdef IPTOS_ECN_CE
+_Static_assert((IPTOS_ECN_CE) == 3, "macro value");
+#endif
+#ifdef IPTOS_ECN_ECT0
+_Static_assert((IPTOS_ECN_ECT0) == 2, "macro value");
+#endif
+#ifdef IPTOS_ECN_ECT1
+_Static_assert((IPTOS_ECN_ECT1) == 1, "macro value");
+#endif
+#ifdef IPTOS_ECN_MASK
+_Static_assert((IPTOS_ECN_MASK) == 3, "macro value");
+#endif
+#ifdef IPTOS_ECN_NOTECT
+_Static_assert((IPTOS_ECN_NOTECT) == 0, "macro value");
+#endif
+#ifdef IPTOS_ECT
+_Static_assert((IPTOS_ECT) == 2, "macro value");
+#endif
+#ifdef IPTOS_LOWDELAY
+_Static_assert((IPTOS_LOWDELAY) == 16, "macro value");
+#endif
+#ifdef IPTOS_MINCOST
+_Static_assert((IPTOS_MINCOST) == 2, "macro value");
+#endif
+#ifdef IPTOS_PREC_CRITIC_ECP
+_Static_assert((IPTOS_PREC_CRITIC_ECP) == 160, "macro value");
+#endif
+#ifdef IPTOS_PREC_FLASH
+_Static_assert((IPTOS_PREC_FLASH) == 96, "macro value");
+#endif
+#ifdef IPTOS_PREC_FLASHOVERRIDE
+_Static_assert((IPTOS_PREC_FLASHOVERRIDE) == 128, "macro value");
+#endif
+#ifdef IPTOS_PREC_IMMEDIATE
+_Static_assert((IPTOS_PREC_IMMEDIATE) == 64, "macro value");
+#endif
+#ifdef IPTOS_PREC_INTERNETCONTROL
+_Static_assert((IPTOS_PREC_INTERNETCONTROL) == 192, "macro value");
+#endif
+#ifdef IPTOS_PREC_NETCONTROL
+_Static_assert((IPTOS_PREC_NETCONTROL) == 224, "macro value");
+#endif
+#ifdef IPTOS_PREC_PRIORITY
+_Static_assert((IPTOS_PREC_PRIORITY) == 32, "macro value");
+#endif
+#ifdef IPTOS_PREC_ROUTINE
+_Static_assert((IPTOS_PREC_ROUTINE) == 0, "macro value");
+#endif
+#ifdef IPTOS_RELIABILITY
+_Static_assert((IPTOS_RELIABILITY) == 4, "macro value");
+#endif
+#ifdef IPTOS_THROUGHPUT
+_Static_assert((IPTOS_THROUGHPUT) == 8, "macro value");
+#endif
+#ifdef IPTTLDEC
+_Static_assert((IPTTLDEC) == 1, "macro value");
+#endif
+#ifdef IPV6CTL_ACCEPT_RTADV
+_Static_assert((IPV6CTL_ACCEPT_RTADV) == 12, "macro value");
+#endif
+#ifdef IPV6CTL_ADDRCTLPOLICY
+_Static_assert((IPV6CTL_ADDRCTLPOLICY) == 38, "macro value");
+#endif
+#ifdef IPV6CTL_AUTO_FLOWLABEL
+_Static_assert((IPV6CTL_AUTO_FLOWLABEL) == 17, "macro value");
+#endif
+#ifdef IPV6CTL_AUTO_LINKLOCAL
+_Static_assert((IPV6CTL_AUTO_LINKLOCAL) == 35, "macro value");
+#endif
+#ifdef IPV6CTL_DAD_COUNT
+_Static_assert((IPV6CTL_DAD_COUNT) == 16, "macro value");
+#endif
+#ifdef IPV6CTL_DEFHLIM
+_Static_assert((IPV6CTL_DEFHLIM) == 3, "macro value");
+#endif
+#ifdef IPV6CTL_DEFMCASTHLIM
+_Static_assert((IPV6CTL_DEFMCASTHLIM) == 18, "macro value");
+#endif
+#ifdef IPV6CTL_FORWARDING
+_Static_assert((IPV6CTL_FORWARDING) == 1, "macro value");
+#endif
+#ifdef IPV6CTL_FORWSRCRT
+_Static_assert((IPV6CTL_FORWSRCRT) == 5, "macro value");
+#endif
+#ifdef IPV6CTL_GIF_HLIM
+_Static_assert((IPV6CTL_GIF_HLIM) == 19, "macro value");
+#endif
+#ifdef IPV6CTL_HDRNESTLIMIT
+_Static_assert((IPV6CTL_HDRNESTLIMIT) == 15, "macro value");
+#endif
+#ifdef IPV6CTL_KAME_VERSION
+_Static_assert((IPV6CTL_KAME_VERSION) == 20, "macro value");
+#endif
+#ifdef IPV6CTL_KEEPFAITH
+_Static_assert((IPV6CTL_KEEPFAITH) == 13, "macro value");
+#endif
+#ifdef IPV6CTL_LOG_INTERVAL
+_Static_assert((IPV6CTL_LOG_INTERVAL) == 14, "macro value");
+#endif
+#ifdef IPV6CTL_MAXDYNROUTES
+_Static_assert((IPV6CTL_MAXDYNROUTES) == 49, "macro value");
+#endif
+#ifdef IPV6CTL_MAXFRAGPACKETS
+_Static_assert((IPV6CTL_MAXFRAGPACKETS) == 9, "macro value");
+#endif
+#ifdef IPV6CTL_MAXFRAGS
+_Static_assert((IPV6CTL_MAXFRAGS) == 41, "macro value");
+#endif
+#ifdef IPV6CTL_MAXID
+_Static_assert((IPV6CTL_MAXID) == 51, "macro value");
+#endif
+#ifdef IPV6CTL_MAXIFDEFROUTERS
+_Static_assert((IPV6CTL_MAXIFDEFROUTERS) == 48, "macro value");
+#endif
+#ifdef IPV6CTL_MAXIFPREFIXES
+_Static_assert((IPV6CTL_MAXIFPREFIXES) == 47, "macro value");
+#endif
+#ifdef IPV6CTL_MCAST_PMTU
+_Static_assert((IPV6CTL_MCAST_PMTU) == 44, "macro value");
+#endif
+#ifdef IPV6CTL_MRTPROTO
+_Static_assert((IPV6CTL_MRTPROTO) == 8, "macro value");
+#endif
+#ifdef IPV6CTL_MRTSTATS
+_Static_assert((IPV6CTL_MRTSTATS) == 7, "macro value");
+#endif
+#ifdef IPV6CTL_NEIGHBORGCTHRESH
+_Static_assert((IPV6CTL_NEIGHBORGCTHRESH) == 46, "macro value");
+#endif
+#ifdef IPV6CTL_PREFER_TEMPADDR
+_Static_assert((IPV6CTL_PREFER_TEMPADDR) == 37, "macro value");
+#endif
+#ifdef IPV6CTL_RIP6STATS
+_Static_assert((IPV6CTL_RIP6STATS) == 36, "macro value");
+#endif
+#ifdef IPV6CTL_RR_PRUNE
+_Static_assert((IPV6CTL_RR_PRUNE) == 22, "macro value");
+#endif
+#ifdef IPV6CTL_RTEXPIRE
+_Static_assert((IPV6CTL_RTEXPIRE) == 25, "macro value");
+#endif
+#ifdef IPV6CTL_RTMAXCACHE
+_Static_assert((IPV6CTL_RTMAXCACHE) == 27, "macro value");
+#endif
+#ifdef IPV6CTL_RTMINEXPIRE
+_Static_assert((IPV6CTL_RTMINEXPIRE) == 26, "macro value");
+#endif
+#ifdef IPV6CTL_SENDREDIRECTS
+_Static_assert((IPV6CTL_SENDREDIRECTS) == 2, "macro value");
+#endif
+#ifdef IPV6CTL_SOURCECHECK
+_Static_assert((IPV6CTL_SOURCECHECK) == 10, "macro value");
+#endif
+#ifdef IPV6CTL_SOURCECHECK_LOGINT
+_Static_assert((IPV6CTL_SOURCECHECK_LOGINT) == 11, "macro value");
+#endif
+#ifdef IPV6CTL_STATS
+_Static_assert((IPV6CTL_STATS) == 6, "macro value");
+#endif
+#ifdef IPV6CTL_TEMPPLTIME
+_Static_assert((IPV6CTL_TEMPPLTIME) == 33, "macro value");
+#endif
+#ifdef IPV6CTL_TEMPVLTIME
+_Static_assert((IPV6CTL_TEMPVLTIME) == 34, "macro value");
+#endif
+#ifdef IPV6CTL_ULA_USETEMPADDR
+_Static_assert((IPV6CTL_ULA_USETEMPADDR) == 51, "macro value");
+#endif
+#ifdef IPV6CTL_USETEMPADDR
+_Static_assert((IPV6CTL_USETEMPADDR) == 32, "macro value");
+#endif
+#ifdef IPV6CTL_USE_DEFAULTZONE
+_Static_assert((IPV6CTL_USE_DEFAULTZONE) == 39, "macro value");
+#endif
+#ifdef IPV6CTL_USE_DEPRECATED
+_Static_assert((IPV6CTL_USE_DEPRECATED) == 21, "macro value");
+#endif
+#ifdef IPV6CTL_V6ONLY
+_Static_assert((IPV6CTL_V6ONLY) == 24, "macro value");
+#endif
+#ifdef IPV6PORT_ANONMAX
+_Static_assert((IPV6PORT_ANONMAX) == 65535, "macro value");
+#endif
+#ifdef IPV6PORT_ANONMIN
+_Static_assert((IPV6PORT_ANONMIN) == 49152, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVED
+_Static_assert((IPV6PORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVEDMAX
+_Static_assert((IPV6PORT_RESERVEDMAX) == 1023, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVEDMIN
+_Static_assert((IPV6PORT_RESERVEDMIN) == 600, "macro value");
+#endif
+#ifdef IPV6PROTO_MAXID
+_Static_assert((IPV6PROTO_MAXID) == 104, "macro value");
+#endif
+#ifdef IPV6_2292DSTOPTS
+_Static_assert((IPV6_2292DSTOPTS) == 23, "macro value");
+#endif
+#ifdef IPV6_2292HOPLIMIT
+_Static_assert((IPV6_2292HOPLIMIT) == 20, "macro value");
+#endif
+#ifdef IPV6_2292HOPOPTS
+_Static_assert((IPV6_2292HOPOPTS) == 22, "macro value");
+#endif
+#ifdef IPV6_2292NEXTHOP
+_Static_assert((IPV6_2292NEXTHOP) == 21, "macro value");
+#endif
+#ifdef IPV6_2292PKTINFO
+_Static_assert((IPV6_2292PKTINFO) == 19, "macro value");
+#endif
+#ifdef IPV6_2292PKTOPTIONS
+_Static_assert((IPV6_2292PKTOPTIONS) == 25, "macro value");
+#endif
+#ifdef IPV6_2292RTHDR
+_Static_assert((IPV6_2292RTHDR) == 24, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_PREFIX
+_Static_assert((IPV6_ADDR_MC_FLAGS_PREFIX) == 32, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_TRANSIENT
+_Static_assert((IPV6_ADDR_MC_FLAGS_TRANSIENT) == 16, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_UNICAST_BASED
+_Static_assert((IPV6_ADDR_MC_FLAGS_UNICAST_BASED) == 48, "macro value");
+#endif
+#ifdef IPV6_BINDV6ONLY
+_Static_assert((IPV6_BINDV6ONLY) == 27, "macro value");
+#endif
+#ifdef IPV6_BOUND_IF
+_Static_assert((IPV6_BOUND_IF) == 125, "macro value");
+#endif
+#ifdef IPV6_CHECKSUM
+_Static_assert((IPV6_CHECKSUM) == 26, "macro value");
+#endif
+#ifdef IPV6_DEFAULT_MULTICAST_HOPS
+_Static_assert((IPV6_DEFAULT_MULTICAST_HOPS) == 1, "macro value");
+#endif
+#ifdef IPV6_DEFAULT_MULTICAST_LOOP
+_Static_assert((IPV6_DEFAULT_MULTICAST_LOOP) == 1, "macro value");
+#endif
+#ifdef IPV6_FAITH
+_Static_assert((IPV6_FAITH) == 29, "macro value");
+#endif
+#ifdef IPV6_FW_ADD
+_Static_assert((IPV6_FW_ADD) == 30, "macro value");
+#endif
+#ifdef IPV6_FW_DEL
+_Static_assert((IPV6_FW_DEL) == 31, "macro value");
+#endif
+#ifdef IPV6_FW_FLUSH
+_Static_assert((IPV6_FW_FLUSH) == 32, "macro value");
+#endif
+#ifdef IPV6_FW_GET
+_Static_assert((IPV6_FW_GET) == 34, "macro value");
+#endif
+#ifdef IPV6_FW_ZERO
+_Static_assert((IPV6_FW_ZERO) == 33, "macro value");
+#endif
+#ifdef IPV6_IPSEC_POLICY
+_Static_assert((IPV6_IPSEC_POLICY) == 28, "macro value");
+#endif
+#ifdef IPV6_JOIN_GROUP
+_Static_assert((IPV6_JOIN_GROUP) == 12, "macro value");
+#endif
+#ifdef IPV6_LEAVE_GROUP
+_Static_assert((IPV6_LEAVE_GROUP) == 13, "macro value");
+#endif
+#ifdef IPV6_MAX_GROUP_SRC_FILTER
+_Static_assert((IPV6_MAX_GROUP_SRC_FILTER) == 512, "macro value");
+#endif
+#ifdef IPV6_MAX_MEMBERSHIPS
+_Static_assert((IPV6_MAX_MEMBERSHIPS) == 4095, "macro value");
+#endif
+#ifdef IPV6_MAX_SOCK_SRC_FILTER
+_Static_assert((IPV6_MAX_SOCK_SRC_FILTER) == 128, "macro value");
+#endif
+#ifdef IPV6_MIN_MEMBERSHIPS
+_Static_assert((IPV6_MIN_MEMBERSHIPS) == 31, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_HOPS
+_Static_assert((IPV6_MULTICAST_HOPS) == 10, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_IF
+_Static_assert((IPV6_MULTICAST_IF) == 9, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_LOOP
+_Static_assert((IPV6_MULTICAST_LOOP) == 11, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE
+_Static_assert((IPV6_PORTRANGE) == 14, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_DEFAULT
+_Static_assert((IPV6_PORTRANGE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_HIGH
+_Static_assert((IPV6_PORTRANGE_HIGH) == 1, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_LOW
+_Static_assert((IPV6_PORTRANGE_LOW) == 2, "macro value");
+#endif
+#ifdef IPV6_RECVTCLASS
+_Static_assert((IPV6_RECVTCLASS) == 35, "macro value");
+#endif
+#ifdef IPV6_RTHDR_LOOSE
+_Static_assert((IPV6_RTHDR_LOOSE) == 0, "macro value");
+#endif
+#ifdef IPV6_RTHDR_STRICT
+_Static_assert((IPV6_RTHDR_STRICT) == 1, "macro value");
+#endif
+#ifdef IPV6_RTHDR_TYPE_0
+_Static_assert((IPV6_RTHDR_TYPE_0) == 0, "macro value");
+#endif
+#ifdef IPV6_SOCKOPT_RESERVED1
+_Static_assert((IPV6_SOCKOPT_RESERVED1) == 3, "macro value");
+#endif
+#ifdef IPV6_TCLASS
+_Static_assert((IPV6_TCLASS) == 36, "macro value");
+#endif
+#ifdef IPV6_UNICAST_HOPS
+_Static_assert((IPV6_UNICAST_HOPS) == 4, "macro value");
+#endif
+#ifdef IPV6_V6ONLY
+_Static_assert((IPV6_V6ONLY) == 27, "macro value");
+#endif
+#ifdef IPVERSION
+_Static_assert((IPVERSION) == 4, "macro value");
+#endif
+#ifdef IP_ADD_MEMBERSHIP
+_Static_assert((IP_ADD_MEMBERSHIP) == 12, "macro value");
+#endif
+#ifdef IP_ADD_SOURCE_MEMBERSHIP
+_Static_assert((IP_ADD_SOURCE_MEMBERSHIP) == 70, "macro value");
+#endif
+#ifdef IP_BLOCK_SOURCE
+_Static_assert((IP_BLOCK_SOURCE) == 72, "macro value");
+#endif
+#ifdef IP_BOUND_IF
+_Static_assert((IP_BOUND_IF) == 25, "macro value");
+#endif
+#ifdef IP_DEFAULT_MULTICAST_LOOP
+_Static_assert((IP_DEFAULT_MULTICAST_LOOP) == 1, "macro value");
+#endif
+#ifdef IP_DEFAULT_MULTICAST_TTL
+_Static_assert((IP_DEFAULT_MULTICAST_TTL) == 1, "macro value");
+#endif
+#ifdef IP_DF
+_Static_assert((IP_DF) == 16384, "macro value");
+#endif
+#ifdef IP_DONTFRAG
+_Static_assert((IP_DONTFRAG) == 28, "macro value");
+#endif
+#ifdef IP_DROP_MEMBERSHIP
+_Static_assert((IP_DROP_MEMBERSHIP) == 13, "macro value");
+#endif
+#ifdef IP_DROP_SOURCE_MEMBERSHIP
+_Static_assert((IP_DROP_SOURCE_MEMBERSHIP) == 71, "macro value");
+#endif
+#ifdef IP_DUMMYNET_CONFIGURE
+_Static_assert((IP_DUMMYNET_CONFIGURE) == 60, "macro value");
+#endif
+#ifdef IP_DUMMYNET_DEL
+_Static_assert((IP_DUMMYNET_DEL) == 61, "macro value");
+#endif
+#ifdef IP_DUMMYNET_FLUSH
+_Static_assert((IP_DUMMYNET_FLUSH) == 62, "macro value");
+#endif
+#ifdef IP_DUMMYNET_GET
+_Static_assert((IP_DUMMYNET_GET) == 64, "macro value");
+#endif
+#ifdef IP_FAITH
+_Static_assert((IP_FAITH) == 22, "macro value");
+#endif
+#ifdef IP_FW_ADD
+_Static_assert((IP_FW_ADD) == 40, "macro value");
+#endif
+#ifdef IP_FW_DEL
+_Static_assert((IP_FW_DEL) == 41, "macro value");
+#endif
+#ifdef IP_FW_FLUSH
+_Static_assert((IP_FW_FLUSH) == 42, "macro value");
+#endif
+#ifdef IP_FW_GET
+_Static_assert((IP_FW_GET) == 44, "macro value");
+#endif
+#ifdef IP_FW_RESETLOG
+_Static_assert((IP_FW_RESETLOG) == 45, "macro value");
+#endif
+#ifdef IP_FW_ZERO
+_Static_assert((IP_FW_ZERO) == 43, "macro value");
+#endif
+#ifdef IP_HDRINCL
+_Static_assert((IP_HDRINCL) == 2, "macro value");
+#endif
+#ifdef IP_IPSEC_POLICY
+_Static_assert((IP_IPSEC_POLICY) == 21, "macro value");
+#endif
+#ifdef IP_MAXPACKET
+_Static_assert((IP_MAXPACKET) == 65535, "macro value");
+#endif
+#ifdef IP_MAX_GROUP_SRC_FILTER
+_Static_assert((IP_MAX_GROUP_SRC_FILTER) == 512, "macro value");
+#endif
+#ifdef IP_MAX_MEMBERSHIPS
+_Static_assert((IP_MAX_MEMBERSHIPS) == 4095, "macro value");
+#endif
+#ifdef IP_MAX_SOCK_MUTE_FILTER
+_Static_assert((IP_MAX_SOCK_MUTE_FILTER) == 128, "macro value");
+#endif
+#ifdef IP_MAX_SOCK_SRC_FILTER
+_Static_assert((IP_MAX_SOCK_SRC_FILTER) == 128, "macro value");
+#endif
+#ifdef IP_MF
+_Static_assert((IP_MF) == 8192, "macro value");
+#endif
+#ifdef IP_MIN_MEMBERSHIPS
+_Static_assert((IP_MIN_MEMBERSHIPS) == 31, "macro value");
+#endif
+#ifdef IP_MSFILTER
+_Static_assert((IP_MSFILTER) == 74, "macro value");
+#endif
+#ifdef IP_MSS
+_Static_assert((IP_MSS) == 576, "macro value");
+#endif
+#ifdef IP_MULTICAST_IF
+_Static_assert((IP_MULTICAST_IF) == 9, "macro value");
+#endif
+#ifdef IP_MULTICAST_IFINDEX
+_Static_assert((IP_MULTICAST_IFINDEX) == 66, "macro value");
+#endif
+#ifdef IP_MULTICAST_LOOP
+_Static_assert((IP_MULTICAST_LOOP) == 11, "macro value");
+#endif
+#ifdef IP_MULTICAST_TTL
+_Static_assert((IP_MULTICAST_TTL) == 10, "macro value");
+#endif
+#ifdef IP_MULTICAST_VIF
+_Static_assert((IP_MULTICAST_VIF) == 14, "macro value");
+#endif
+#ifdef IP_NAT__XXX
+_Static_assert((IP_NAT__XXX) == 55, "macro value");
+#endif
+#ifdef IP_OFFMASK
+_Static_assert((IP_OFFMASK) == 8191, "macro value");
+#endif
+#ifdef IP_OLD_FW_ADD
+_Static_assert((IP_OLD_FW_ADD) == 50, "macro value");
+#endif
+#ifdef IP_OLD_FW_DEL
+_Static_assert((IP_OLD_FW_DEL) == 51, "macro value");
+#endif
+#ifdef IP_OLD_FW_FLUSH
+_Static_assert((IP_OLD_FW_FLUSH) == 52, "macro value");
+#endif
+#ifdef IP_OLD_FW_GET
+_Static_assert((IP_OLD_FW_GET) == 54, "macro value");
+#endif
+#ifdef IP_OLD_FW_RESETLOG
+_Static_assert((IP_OLD_FW_RESETLOG) == 56, "macro value");
+#endif
+#ifdef IP_OLD_FW_ZERO
+_Static_assert((IP_OLD_FW_ZERO) == 53, "macro value");
+#endif
+#ifdef IP_OPTIONS
+_Static_assert((IP_OPTIONS) == 1, "macro value");
+#endif
+#ifdef IP_PKTINFO
+_Static_assert((IP_PKTINFO) == 26, "macro value");
+#endif
+#ifdef IP_PORTRANGE
+_Static_assert((IP_PORTRANGE) == 19, "macro value");
+#endif
+#ifdef IP_PORTRANGE_DEFAULT
+_Static_assert((IP_PORTRANGE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IP_PORTRANGE_HIGH
+_Static_assert((IP_PORTRANGE_HIGH) == 1, "macro value");
+#endif
+#ifdef IP_PORTRANGE_LOW
+_Static_assert((IP_PORTRANGE_LOW) == 2, "macro value");
+#endif
+#ifdef IP_RECVDSTADDR
+_Static_assert((IP_RECVDSTADDR) == 7, "macro value");
+#endif
+#ifdef IP_RECVIF
+_Static_assert((IP_RECVIF) == 20, "macro value");
+#endif
+#ifdef IP_RECVOPTS
+_Static_assert((IP_RECVOPTS) == 5, "macro value");
+#endif
+#ifdef IP_RECVPKTINFO
+_Static_assert((IP_RECVPKTINFO) == 26, "macro value");
+#endif
+#ifdef IP_RECVRETOPTS
+_Static_assert((IP_RECVRETOPTS) == 6, "macro value");
+#endif
+#ifdef IP_RECVTOS
+_Static_assert((IP_RECVTOS) == 27, "macro value");
+#endif
+#ifdef IP_RECVTTL
+_Static_assert((IP_RECVTTL) == 24, "macro value");
+#endif
+#ifdef IP_RETOPTS
+_Static_assert((IP_RETOPTS) == 8, "macro value");
+#endif
+#ifdef IP_RF
+_Static_assert((IP_RF) == 32768, "macro value");
+#endif
+#ifdef IP_RSVP_OFF
+_Static_assert((IP_RSVP_OFF) == 16, "macro value");
+#endif
+#ifdef IP_RSVP_ON
+_Static_assert((IP_RSVP_ON) == 15, "macro value");
+#endif
+#ifdef IP_RSVP_VIF_OFF
+_Static_assert((IP_RSVP_VIF_OFF) == 18, "macro value");
+#endif
+#ifdef IP_RSVP_VIF_ON
+_Static_assert((IP_RSVP_VIF_ON) == 17, "macro value");
+#endif
+#ifdef IP_STRIPHDR
+_Static_assert((IP_STRIPHDR) == 23, "macro value");
+#endif
+#ifdef IP_TOS
+_Static_assert((IP_TOS) == 3, "macro value");
+#endif
+#ifdef IP_TRAFFIC_MGT_BACKGROUND
+_Static_assert((IP_TRAFFIC_MGT_BACKGROUND) == 65, "macro value");
+#endif
+#ifdef IP_TTL
+_Static_assert((IP_TTL) == 4, "macro value");
+#endif
+#ifdef IP_UNBLOCK_SOURCE
+_Static_assert((IP_UNBLOCK_SOURCE) == 73, "macro value");
+#endif
+#ifdef ISA_PTRAUTH_DISCRIMINATOR
+_Static_assert((ISA_PTRAUTH_DISCRIMINATOR) == 27361, "macro value");
+#endif
+#ifdef ISIG
+_Static_assert((ISIG) == 128, "macro value");
+#endif
+#ifdef ISTRIP
+_Static_assert((ISTRIP) == 32, "macro value");
+#endif
+#ifdef ITIMER_PROF
+_Static_assert((ITIMER_PROF) == 2, "macro value");
+#endif
+#ifdef ITIMER_REAL
+_Static_assert((ITIMER_REAL) == 0, "macro value");
+#endif
+#ifdef ITIMER_VIRTUAL
+_Static_assert((ITIMER_VIRTUAL) == 1, "macro value");
+#endif
+#ifdef IUTF8
+_Static_assert((IUTF8) == 16384, "macro value");
+#endif
+#ifdef IXANY
+_Static_assert((IXANY) == 2048, "macro value");
+#endif
+#ifdef IXOFF
+_Static_assert((IXOFF) == 1024, "macro value");
+#endif
+#ifdef IXON
+_Static_assert((IXON) == 512, "macro value");
+#endif
+#ifdef KCDATA_OBJECT_NULL
+_Static_assert((KCDATA_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef KERN_AFFINITY
+_Static_assert((KERN_AFFINITY) == 43, "macro value");
+#endif
+#ifdef KERN_AIOMAX
+_Static_assert((KERN_AIOMAX) == 46, "macro value");
+#endif
+#ifdef KERN_AIOPROCMAX
+_Static_assert((KERN_AIOPROCMAX) == 47, "macro value");
+#endif
+#ifdef KERN_AIOTHREADS
+_Static_assert((KERN_AIOTHREADS) == 48, "macro value");
+#endif
+#ifdef KERN_ARGMAX
+_Static_assert((KERN_ARGMAX) == 8, "macro value");
+#endif
+#ifdef KERN_BOOTFILE
+_Static_assert((KERN_BOOTFILE) == 28, "macro value");
+#endif
+#ifdef KERN_BOOTTIME
+_Static_assert((KERN_BOOTTIME) == 21, "macro value");
+#endif
+#ifdef KERN_CHECKOPENEVT
+_Static_assert((KERN_CHECKOPENEVT) == 70, "macro value");
+#endif
+#ifdef KERN_CLASSIC
+_Static_assert((KERN_CLASSIC) == 44, "macro value");
+#endif
+#ifdef KERN_CLASSICHANDLER
+_Static_assert((KERN_CLASSICHANDLER) == 45, "macro value");
+#endif
+#ifdef KERN_CLOCKRATE
+_Static_assert((KERN_CLOCKRATE) == 12, "macro value");
+#endif
+#ifdef KERN_COREDUMP
+_Static_assert((KERN_COREDUMP) == 51, "macro value");
+#endif
+#ifdef KERN_COREFILE
+_Static_assert((KERN_COREFILE) == 50, "macro value");
+#endif
+#ifdef KERN_DENIED
+_Static_assert((KERN_DENIED) == 53, "macro value");
+#endif
+#ifdef KERN_DOMAINNAME
+_Static_assert((KERN_DOMAINNAME) == 22, "macro value");
+#endif
+#ifdef KERN_DUMMY
+_Static_assert((KERN_DUMMY) == 33, "macro value");
+#endif
+#ifdef KERN_DUMPDEV
+_Static_assert((KERN_DUMPDEV) == 31, "macro value");
+#endif
+#ifdef KERN_EXEC
+_Static_assert((KERN_EXEC) == 45, "macro value");
+#endif
+#ifdef KERN_FAILURE
+_Static_assert((KERN_FAILURE) == 5, "macro value");
+#endif
+#ifdef KERN_FILE
+_Static_assert((KERN_FILE) == 15, "macro value");
+#endif
+#ifdef KERN_HOSTID
+_Static_assert((KERN_HOSTID) == 11, "macro value");
+#endif
+#ifdef KERN_HOSTNAME
+_Static_assert((KERN_HOSTNAME) == 10, "macro value");
+#endif
+#ifdef KERN_INVALID_ADDRESS
+_Static_assert((KERN_INVALID_ADDRESS) == 1, "macro value");
+#endif
+#ifdef KERN_IPC
+_Static_assert((KERN_IPC) == 32, "macro value");
+#endif
+#ifdef KERN_JOB_CONTROL
+_Static_assert((KERN_JOB_CONTROL) == 19, "macro value");
+#endif
+#ifdef KERN_KDBUFWAIT
+_Static_assert((KERN_KDBUFWAIT) == 23, "macro value");
+#endif
+#ifdef KERN_KDCPUMAP
+_Static_assert((KERN_KDCPUMAP) == 24, "macro value");
+#endif
+#ifdef KERN_KDCPUMAP_EXT
+_Static_assert((KERN_KDCPUMAP_EXT) == 25, "macro value");
+#endif
+#ifdef KERN_KDDFLAGS
+_Static_assert((KERN_KDDFLAGS) == 2, "macro value");
+#endif
+#ifdef KERN_KDEBUG
+_Static_assert((KERN_KDEBUG) == 24, "macro value");
+#endif
+#ifdef KERN_KDEFLAGS
+_Static_assert((KERN_KDEFLAGS) == 1, "macro value");
+#endif
+#ifdef KERN_KDENABLE
+_Static_assert((KERN_KDENABLE) == 3, "macro value");
+#endif
+#ifdef KERN_KDGETBUF
+_Static_assert((KERN_KDGETBUF) == 5, "macro value");
+#endif
+#ifdef KERN_KDGETENTROPY
+_Static_assert((KERN_KDGETENTROPY) == 16, "macro value");
+#endif
+#ifdef KERN_KDGETREG
+_Static_assert((KERN_KDGETREG) == 9, "macro value");
+#endif
+#ifdef KERN_KDGET_EDM
+_Static_assert((KERN_KDGET_EDM) == 27, "macro value");
+#endif
+#ifdef KERN_KDPIDEX
+_Static_assert((KERN_KDPIDEX) == 14, "macro value");
+#endif
+#ifdef KERN_KDPIDTR
+_Static_assert((KERN_KDPIDTR) == 11, "macro value");
+#endif
+#ifdef KERN_KDREADCURTHRMAP
+_Static_assert((KERN_KDREADCURTHRMAP) == 21, "macro value");
+#endif
+#ifdef KERN_KDREADTR
+_Static_assert((KERN_KDREADTR) == 10, "macro value");
+#endif
+#ifdef KERN_KDREMOVE
+_Static_assert((KERN_KDREMOVE) == 7, "macro value");
+#endif
+#ifdef KERN_KDSETBUF
+_Static_assert((KERN_KDSETBUF) == 4, "macro value");
+#endif
+#ifdef KERN_KDSETREG
+_Static_assert((KERN_KDSETREG) == 8, "macro value");
+#endif
+#ifdef KERN_KDSETRTCDEC
+_Static_assert((KERN_KDSETRTCDEC) == 15, "macro value");
+#endif
+#ifdef KERN_KDSETUP
+_Static_assert((KERN_KDSETUP) == 6, "macro value");
+#endif
+#ifdef KERN_KDSET_EDM
+_Static_assert((KERN_KDSET_EDM) == 26, "macro value");
+#endif
+#ifdef KERN_KDSET_TYPEFILTER
+_Static_assert((KERN_KDSET_TYPEFILTER) == 22, "macro value");
+#endif
+#ifdef KERN_KDTEST
+_Static_assert((KERN_KDTEST) == 19, "macro value");
+#endif
+#ifdef KERN_KDTHRMAP
+_Static_assert((KERN_KDTHRMAP) == 12, "macro value");
+#endif
+#ifdef KERN_KDWRITEMAP
+_Static_assert((KERN_KDWRITEMAP) == 18, "macro value");
+#endif
+#ifdef KERN_KDWRITETR
+_Static_assert((KERN_KDWRITETR) == 17, "macro value");
+#endif
+#ifdef KERN_KDWRITETR_V3
+_Static_assert((KERN_KDWRITETR_V3) == 28, "macro value");
+#endif
+#ifdef KERN_LOGSIGEXIT
+_Static_assert((KERN_LOGSIGEXIT) == 36, "macro value");
+#endif
+#ifdef KERN_LOW_PRI_DELAY
+_Static_assert((KERN_LOW_PRI_DELAY) == 57, "macro value");
+#endif
+#ifdef KERN_LOW_PRI_WINDOW
+_Static_assert((KERN_LOW_PRI_WINDOW) == 56, "macro value");
+#endif
+#ifdef KERN_MAXFILES
+_Static_assert((KERN_MAXFILES) == 7, "macro value");
+#endif
+#ifdef KERN_MAXFILESPERPROC
+_Static_assert((KERN_MAXFILESPERPROC) == 29, "macro value");
+#endif
+#ifdef KERN_MAXID
+_Static_assert((KERN_MAXID) == 72, "macro value");
+#endif
+#ifdef KERN_MAXPARTITIONS
+_Static_assert((KERN_MAXPARTITIONS) == 23, "macro value");
+#endif
+#ifdef KERN_MAXPROC
+_Static_assert((KERN_MAXPROC) == 6, "macro value");
+#endif
+#ifdef KERN_MAXPROCPERUID
+_Static_assert((KERN_MAXPROCPERUID) == 30, "macro value");
+#endif
+#ifdef KERN_MAXVNODES
+_Static_assert((KERN_MAXVNODES) == 5, "macro value");
+#endif
+#ifdef KERN_NETBOOT
+_Static_assert((KERN_NETBOOT) == 40, "macro value");
+#endif
+#ifdef KERN_NGROUPS
+_Static_assert((KERN_NGROUPS) == 18, "macro value");
+#endif
+#ifdef KERN_NISDOMAINNAME
+_Static_assert((KERN_NISDOMAINNAME) == 22, "macro value");
+#endif
+#ifdef KERN_NO_SPACE
+_Static_assert((KERN_NO_SPACE) == 3, "macro value");
+#endif
+#ifdef KERN_NTP_PLL
+_Static_assert((KERN_NTP_PLL) == 27, "macro value");
+#endif
+#ifdef KERN_NX_PROTECTION
+_Static_assert((KERN_NX_PROTECTION) == 60, "macro value");
+#endif
+#ifdef KERN_OPENEVT_PROC
+_Static_assert((KERN_OPENEVT_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_OSRELDATE
+_Static_assert((KERN_OSRELDATE) == 26, "macro value");
+#endif
+#ifdef KERN_OSRELEASE
+_Static_assert((KERN_OSRELEASE) == 2, "macro value");
+#endif
+#ifdef KERN_OSREV
+_Static_assert((KERN_OSREV) == 3, "macro value");
+#endif
+#ifdef KERN_OSTYPE
+_Static_assert((KERN_OSTYPE) == 1, "macro value");
+#endif
+#ifdef KERN_OSVERSION
+_Static_assert((KERN_OSVERSION) == 65, "macro value");
+#endif
+#ifdef KERN_POSIX
+_Static_assert((KERN_POSIX) == 58, "macro value");
+#endif
+#ifdef KERN_POSIX1
+_Static_assert((KERN_POSIX1) == 17, "macro value");
+#endif
+#ifdef KERN_PROC
+_Static_assert((KERN_PROC) == 14, "macro value");
+#endif
+#ifdef KERN_PROCARGS
+_Static_assert((KERN_PROCARGS) == 38, "macro value");
+#endif
+#ifdef KERN_PROCARGS2
+_Static_assert((KERN_PROCARGS2) == 49, "macro value");
+#endif
+#ifdef KERN_PROCDELAYTERM
+_Static_assert((KERN_PROCDELAYTERM) == 53, "macro value");
+#endif
+#ifdef KERN_PROCNAME
+_Static_assert((KERN_PROCNAME) == 62, "macro value");
+#endif
+#ifdef KERN_PROC_ALL
+_Static_assert((KERN_PROC_ALL) == 0, "macro value");
+#endif
+#ifdef KERN_PROC_LCID
+_Static_assert((KERN_PROC_LCID) == 7, "macro value");
+#endif
+#ifdef KERN_PROC_PGRP
+_Static_assert((KERN_PROC_PGRP) == 2, "macro value");
+#endif
+#ifdef KERN_PROC_PID
+_Static_assert((KERN_PROC_PID) == 1, "macro value");
+#endif
+#ifdef KERN_PROC_RUID
+_Static_assert((KERN_PROC_RUID) == 6, "macro value");
+#endif
+#ifdef KERN_PROC_SESSION
+_Static_assert((KERN_PROC_SESSION) == 3, "macro value");
+#endif
+#ifdef KERN_PROC_TTY
+_Static_assert((KERN_PROC_TTY) == 4, "macro value");
+#endif
+#ifdef KERN_PROC_UID
+_Static_assert((KERN_PROC_UID) == 5, "macro value");
+#endif
+#ifdef KERN_PROF
+_Static_assert((KERN_PROF) == 16, "macro value");
+#endif
+#ifdef KERN_PS_STRINGS
+_Static_assert((KERN_PS_STRINGS) == 34, "macro value");
+#endif
+#ifdef KERN_RAGEVNODE
+_Static_assert((KERN_RAGEVNODE) == 68, "macro value");
+#endif
+#ifdef KERN_RAGE_PROC
+_Static_assert((KERN_RAGE_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_RAGE_THREAD
+_Static_assert((KERN_RAGE_THREAD) == 2, "macro value");
+#endif
+#ifdef KERN_SAFEBOOT
+_Static_assert((KERN_SAFEBOOT) == 66, "macro value");
+#endif
+#ifdef KERN_SAVED_IDS
+_Static_assert((KERN_SAVED_IDS) == 20, "macro value");
+#endif
+#ifdef KERN_SECURELVL
+_Static_assert((KERN_SECURELVL) == 9, "macro value");
+#endif
+#ifdef KERN_SHREG_PRIVATIZABLE
+_Static_assert((KERN_SHREG_PRIVATIZABLE) == 54, "macro value");
+#endif
+#ifdef KERN_SPECULATIVE_READS
+_Static_assert((KERN_SPECULATIVE_READS) == 64, "macro value");
+#endif
+#ifdef KERN_SUCCESS
+_Static_assert((KERN_SUCCESS) == 0, "macro value");
+#endif
+#ifdef KERN_SUGID_COREDUMP
+_Static_assert((KERN_SUGID_COREDUMP) == 52, "macro value");
+#endif
+#ifdef KERN_SYMFILE
+_Static_assert((KERN_SYMFILE) == 37, "macro value");
+#endif
+#ifdef KERN_SYSV
+_Static_assert((KERN_SYSV) == 42, "macro value");
+#endif
+#ifdef KERN_TFP
+_Static_assert((KERN_TFP) == 61, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY
+_Static_assert((KERN_TFP_POLICY) == 1, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY_DEFAULT
+_Static_assert((KERN_TFP_POLICY_DEFAULT) == 2, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY_DENY
+_Static_assert((KERN_TFP_POLICY_DENY) == 0, "macro value");
+#endif
+#ifdef KERN_THALTSTACK
+_Static_assert((KERN_THALTSTACK) == 63, "macro value");
+#endif
+#ifdef KERN_THREADNAME
+_Static_assert((KERN_THREADNAME) == 71, "macro value");
+#endif
+#ifdef KERN_TRANSLATE
+_Static_assert((KERN_TRANSLATE) == 44, "macro value");
+#endif
+#ifdef KERN_TTY
+_Static_assert((KERN_TTY) == 69, "macro value");
+#endif
+#ifdef KERN_UNOPENEVT_PROC
+_Static_assert((KERN_UNOPENEVT_PROC) == 2, "macro value");
+#endif
+#ifdef KERN_UNRAGE_PROC
+_Static_assert((KERN_UNRAGE_PROC) == 3, "macro value");
+#endif
+#ifdef KERN_UNRAGE_THREAD
+_Static_assert((KERN_UNRAGE_THREAD) == 4, "macro value");
+#endif
+#ifdef KERN_UPDATEINTERVAL
+_Static_assert((KERN_UPDATEINTERVAL) == 25, "macro value");
+#endif
+#ifdef KERN_USRSTACK
+_Static_assert((KERN_USRSTACK) == 59, "macro value");
+#endif
+#ifdef KERN_USRSTACK32
+_Static_assert((KERN_USRSTACK32) == 35, "macro value");
+#endif
+#ifdef KERN_USRSTACK64
+_Static_assert((KERN_USRSTACK64) == 59, "macro value");
+#endif
+#ifdef KERN_VERSION
+_Static_assert((KERN_VERSION) == 4, "macro value");
+#endif
+#ifdef KERN_VFSNSPACE_HANDLE_PROC
+_Static_assert((KERN_VFSNSPACE_HANDLE_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_VFSNSPACE_UNHANDLE_PROC
+_Static_assert((KERN_VFSNSPACE_UNHANDLE_PROC) == 2, "macro value");
+#endif
+#ifdef KERN_VNODE
+_Static_assert((KERN_VNODE) == 13, "macro value");
+#endif
+#ifdef KEVENT_FLAG_ERROR_EVENTS
+_Static_assert((KEVENT_FLAG_ERROR_EVENTS) == 2, "macro value");
+#endif
+#ifdef KEVENT_FLAG_IMMEDIATE
+_Static_assert((KEVENT_FLAG_IMMEDIATE) == 1, "macro value");
+#endif
+#ifdef KEVENT_FLAG_NONE
+_Static_assert((KEVENT_FLAG_NONE) == 0, "macro value");
+#endif
+#ifdef KIPC_MAXSOCKBUF
+_Static_assert((KIPC_MAXSOCKBUF) == 1, "macro value");
+#endif
+#ifdef KIPC_MAX_DATALEN
+_Static_assert((KIPC_MAX_DATALEN) == 7, "macro value");
+#endif
+#ifdef KIPC_MAX_HDR
+_Static_assert((KIPC_MAX_HDR) == 6, "macro value");
+#endif
+#ifdef KIPC_MAX_LINKHDR
+_Static_assert((KIPC_MAX_LINKHDR) == 4, "macro value");
+#endif
+#ifdef KIPC_MAX_PROTOHDR
+_Static_assert((KIPC_MAX_PROTOHDR) == 5, "macro value");
+#endif
+#ifdef KIPC_MBSTAT
+_Static_assert((KIPC_MBSTAT) == 8, "macro value");
+#endif
+#ifdef KIPC_NMBCLUSTERS
+_Static_assert((KIPC_NMBCLUSTERS) == 9, "macro value");
+#endif
+#ifdef KIPC_SOCKBUF_WASTE
+_Static_assert((KIPC_SOCKBUF_WASTE) == 2, "macro value");
+#endif
+#ifdef KIPC_SOMAXCONN
+_Static_assert((KIPC_SOMAXCONN) == 3, "macro value");
+#endif
+#ifdef KIPC_SOQLIMITCOMPAT
+_Static_assert((KIPC_SOQLIMITCOMPAT) == 10, "macro value");
+#endif
+#ifdef LC_ALL
+_Static_assert((LC_ALL) == 0, "macro value");
+#endif
+#ifdef LC_ALL_MASK
+_Static_assert((LC_ALL_MASK) == 63, "macro value");
+#endif
+#ifdef LC_ATOM_INFO
+_Static_assert((LC_ATOM_INFO) == 54, "macro value");
+#endif
+#ifdef LC_BUILD_VERSION
+_Static_assert((LC_BUILD_VERSION) == 50, "macro value");
+#endif
+#ifdef LC_CODE_SIGNATURE
+_Static_assert((LC_CODE_SIGNATURE) == 29, "macro value");
+#endif
+#ifdef LC_COLLATE
+_Static_assert((LC_COLLATE) == 1, "macro value");
+#endif
+#ifdef LC_COLLATE_MASK
+_Static_assert((LC_COLLATE_MASK) == 1, "macro value");
+#endif
+#ifdef LC_CTYPE
+_Static_assert((LC_CTYPE) == 2, "macro value");
+#endif
+#ifdef LC_CTYPE_MASK
+_Static_assert((LC_CTYPE_MASK) == 2, "macro value");
+#endif
+#ifdef LC_DATA_IN_CODE
+_Static_assert((LC_DATA_IN_CODE) == 41, "macro value");
+#endif
+#ifdef LC_DYLD_CHAINED_FIXUPS
+_Static_assert((LC_DYLD_CHAINED_FIXUPS) == 2147483700ll, "macro value");
+#endif
+#ifdef LC_DYLD_ENVIRONMENT
+_Static_assert((LC_DYLD_ENVIRONMENT) == 39, "macro value");
+#endif
+#ifdef LC_DYLD_EXPORTS_TRIE
+_Static_assert((LC_DYLD_EXPORTS_TRIE) == 2147483699ll, "macro value");
+#endif
+#ifdef LC_DYLD_INFO
+_Static_assert((LC_DYLD_INFO) == 34, "macro value");
+#endif
+#ifdef LC_DYLD_INFO_ONLY
+_Static_assert((LC_DYLD_INFO_ONLY) == 2147483682ll, "macro value");
+#endif
+#ifdef LC_DYLIB_CODE_SIGN_DRS
+_Static_assert((LC_DYLIB_CODE_SIGN_DRS) == 43, "macro value");
+#endif
+#ifdef LC_DYSYMTAB
+_Static_assert((LC_DYSYMTAB) == 11, "macro value");
+#endif
+#ifdef LC_ENCRYPTION_INFO
+_Static_assert((LC_ENCRYPTION_INFO) == 33, "macro value");
+#endif
+#ifdef LC_ENCRYPTION_INFO_64
+_Static_assert((LC_ENCRYPTION_INFO_64) == 44, "macro value");
+#endif
+#ifdef LC_FILESET_ENTRY
+_Static_assert((LC_FILESET_ENTRY) == 2147483701ll, "macro value");
+#endif
+#ifdef LC_FUNCTION_STARTS
+_Static_assert((LC_FUNCTION_STARTS) == 38, "macro value");
+#endif
+#ifdef LC_FUNCTION_VARIANTS
+_Static_assert((LC_FUNCTION_VARIANTS) == 55, "macro value");
+#endif
+#ifdef LC_FUNCTION_VARIANT_FIXUPS
+_Static_assert((LC_FUNCTION_VARIANT_FIXUPS) == 56, "macro value");
+#endif
+#ifdef LC_FVMFILE
+_Static_assert((LC_FVMFILE) == 9, "macro value");
+#endif
+#ifdef LC_IDENT
+_Static_assert((LC_IDENT) == 8, "macro value");
+#endif
+#ifdef LC_IDFVMLIB
+_Static_assert((LC_IDFVMLIB) == 7, "macro value");
+#endif
+#ifdef LC_ID_DYLIB
+_Static_assert((LC_ID_DYLIB) == 13, "macro value");
+#endif
+#ifdef LC_ID_DYLINKER
+_Static_assert((LC_ID_DYLINKER) == 15, "macro value");
+#endif
+#ifdef LC_LAZY_LOAD_DYLIB
+_Static_assert((LC_LAZY_LOAD_DYLIB) == 32, "macro value");
+#endif
+#ifdef LC_LINKER_OPTIMIZATION_HINT
+_Static_assert((LC_LINKER_OPTIMIZATION_HINT) == 46, "macro value");
+#endif
+#ifdef LC_LINKER_OPTION
+_Static_assert((LC_LINKER_OPTION) == 45, "macro value");
+#endif
+#ifdef LC_LOADFVMLIB
+_Static_assert((LC_LOADFVMLIB) == 6, "macro value");
+#endif
+#ifdef LC_LOAD_DYLIB
+_Static_assert((LC_LOAD_DYLIB) == 12, "macro value");
+#endif
+#ifdef LC_LOAD_DYLINKER
+_Static_assert((LC_LOAD_DYLINKER) == 14, "macro value");
+#endif
+#ifdef LC_LOAD_UPWARD_DYLIB
+_Static_assert((LC_LOAD_UPWARD_DYLIB) == 2147483683ll, "macro value");
+#endif
+#ifdef LC_LOAD_WEAK_DYLIB
+_Static_assert((LC_LOAD_WEAK_DYLIB) == 2147483672ll, "macro value");
+#endif
+#ifdef LC_MAIN
+_Static_assert((LC_MAIN) == 2147483688ll, "macro value");
+#endif
+#ifdef LC_MESSAGES
+_Static_assert((LC_MESSAGES) == 6, "macro value");
+#endif
+#ifdef LC_MESSAGES_MASK
+_Static_assert((LC_MESSAGES_MASK) == 4, "macro value");
+#endif
+#ifdef LC_MONETARY
+_Static_assert((LC_MONETARY) == 3, "macro value");
+#endif
+#ifdef LC_MONETARY_MASK
+_Static_assert((LC_MONETARY_MASK) == 8, "macro value");
+#endif
+#ifdef LC_NOTE
+_Static_assert((LC_NOTE) == 49, "macro value");
+#endif
+#ifdef LC_NUMERIC
+_Static_assert((LC_NUMERIC) == 4, "macro value");
+#endif
+#ifdef LC_NUMERIC_MASK
+_Static_assert((LC_NUMERIC_MASK) == 16, "macro value");
+#endif
+#ifdef LC_PREBIND_CKSUM
+_Static_assert((LC_PREBIND_CKSUM) == 23, "macro value");
+#endif
+#ifdef LC_PREBOUND_DYLIB
+_Static_assert((LC_PREBOUND_DYLIB) == 16, "macro value");
+#endif
+#ifdef LC_PREPAGE
+_Static_assert((LC_PREPAGE) == 10, "macro value");
+#endif
+#ifdef LC_REEXPORT_DYLIB
+_Static_assert((LC_REEXPORT_DYLIB) == 2147483679ll, "macro value");
+#endif
+#ifdef LC_REQ_DYLD
+_Static_assert((LC_REQ_DYLD) == 2147483648ll, "macro value");
+#endif
+#ifdef LC_ROUTINES
+_Static_assert((LC_ROUTINES) == 17, "macro value");
+#endif
+#ifdef LC_ROUTINES_64
+_Static_assert((LC_ROUTINES_64) == 26, "macro value");
+#endif
+#ifdef LC_RPATH
+_Static_assert((LC_RPATH) == 2147483676ll, "macro value");
+#endif
+#ifdef LC_SEGMENT
+_Static_assert((LC_SEGMENT) == 1, "macro value");
+#endif
+#ifdef LC_SEGMENT_64
+_Static_assert((LC_SEGMENT_64) == 25, "macro value");
+#endif
+#ifdef LC_SEGMENT_SPLIT_INFO
+_Static_assert((LC_SEGMENT_SPLIT_INFO) == 30, "macro value");
+#endif
+#ifdef LC_SOURCE_VERSION
+_Static_assert((LC_SOURCE_VERSION) == 42, "macro value");
+#endif
+#ifdef LC_SUB_CLIENT
+_Static_assert((LC_SUB_CLIENT) == 20, "macro value");
+#endif
+#ifdef LC_SUB_FRAMEWORK
+_Static_assert((LC_SUB_FRAMEWORK) == 18, "macro value");
+#endif
+#ifdef LC_SUB_LIBRARY
+_Static_assert((LC_SUB_LIBRARY) == 21, "macro value");
+#endif
+#ifdef LC_SUB_UMBRELLA
+_Static_assert((LC_SUB_UMBRELLA) == 19, "macro value");
+#endif
+#ifdef LC_SYMSEG
+_Static_assert((LC_SYMSEG) == 3, "macro value");
+#endif
+#ifdef LC_SYMTAB
+_Static_assert((LC_SYMTAB) == 2, "macro value");
+#endif
+#ifdef LC_TARGET_TRIPLE
+_Static_assert((LC_TARGET_TRIPLE) == 57, "macro value");
+#endif
+#ifdef LC_THREAD
+_Static_assert((LC_THREAD) == 4, "macro value");
+#endif
+#ifdef LC_TIME
+_Static_assert((LC_TIME) == 5, "macro value");
+#endif
+#ifdef LC_TIME_MASK
+_Static_assert((LC_TIME_MASK) == 32, "macro value");
+#endif
+#ifdef LC_TWOLEVEL_HINTS
+_Static_assert((LC_TWOLEVEL_HINTS) == 22, "macro value");
+#endif
+#ifdef LC_UNIXTHREAD
+_Static_assert((LC_UNIXTHREAD) == 5, "macro value");
+#endif
+#ifdef LC_UUID
+_Static_assert((LC_UUID) == 27, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_IPHONEOS
+_Static_assert((LC_VERSION_MIN_IPHONEOS) == 37, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_MACOSX
+_Static_assert((LC_VERSION_MIN_MACOSX) == 36, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_TVOS
+_Static_assert((LC_VERSION_MIN_TVOS) == 47, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_WATCHOS
+_Static_assert((LC_VERSION_MIN_WATCHOS) == 48, "macro value");
+#endif
+#ifdef LEDGER_ITEM_INFINITY
+_Static_assert((LEDGER_ITEM_INFINITY) == 4294967295ll, "macro value");
+#endif
+#ifdef LEDGER_LIMIT_INFINITY
+_Static_assert((LEDGER_LIMIT_INFINITY) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef LEDGER_NULL
+_Static_assert((LEDGER_NULL) == 0, "macro value");
+#endif
+#ifdef LOCAL_PEERCRED
+_Static_assert((LOCAL_PEERCRED) == 1, "macro value");
+#endif
+#ifdef LOCAL_PEEREPID
+_Static_assert((LOCAL_PEEREPID) == 3, "macro value");
+#endif
+#ifdef LOCAL_PEEREUUID
+_Static_assert((LOCAL_PEEREUUID) == 5, "macro value");
+#endif
+#ifdef LOCAL_PEERPID
+_Static_assert((LOCAL_PEERPID) == 2, "macro value");
+#endif
+#ifdef LOCAL_PEERTOKEN
+_Static_assert((LOCAL_PEERTOKEN) == 6, "macro value");
+#endif
+#ifdef LOCAL_PEERUUID
+_Static_assert((LOCAL_PEERUUID) == 4, "macro value");
+#endif
+#ifdef LOCK_EX
+_Static_assert((LOCK_EX) == 2, "macro value");
+#endif
+#ifdef LOCK_NB
+_Static_assert((LOCK_NB) == 4, "macro value");
+#endif
+#ifdef LOCK_SET_NULL
+_Static_assert((LOCK_SET_NULL) == 0, "macro value");
+#endif
+#ifdef LOCK_SH
+_Static_assert((LOCK_SH) == 1, "macro value");
+#endif
+#ifdef LOCK_UN
+_Static_assert((LOCK_UN) == 8, "macro value");
+#endif
+#ifdef LOGIN_PROCESS
+_Static_assert((LOGIN_PROCESS) == 6, "macro value");
+#endif
+#ifdef LOG_ALERT
+_Static_assert((LOG_ALERT) == 1, "macro value");
+#endif
+#ifdef LOG_AUTH
+_Static_assert((LOG_AUTH) == 32, "macro value");
+#endif
+#ifdef LOG_AUTHPRIV
+_Static_assert((LOG_AUTHPRIV) == 80, "macro value");
+#endif
+#ifdef LOG_CONS
+_Static_assert((LOG_CONS) == 2, "macro value");
+#endif
+#ifdef LOG_CRIT
+_Static_assert((LOG_CRIT) == 2, "macro value");
+#endif
+#ifdef LOG_CRON
+_Static_assert((LOG_CRON) == 72, "macro value");
+#endif
+#ifdef LOG_DAEMON
+_Static_assert((LOG_DAEMON) == 24, "macro value");
+#endif
+#ifdef LOG_DEBUG
+_Static_assert((LOG_DEBUG) == 7, "macro value");
+#endif
+#ifdef LOG_EMERG
+_Static_assert((LOG_EMERG) == 0, "macro value");
+#endif
+#ifdef LOG_ERR
+_Static_assert((LOG_ERR) == 3, "macro value");
+#endif
+#ifdef LOG_FACMASK
+_Static_assert((LOG_FACMASK) == 1016, "macro value");
+#endif
+#ifdef LOG_FTP
+_Static_assert((LOG_FTP) == 88, "macro value");
+#endif
+#ifdef LOG_INFO
+_Static_assert((LOG_INFO) == 6, "macro value");
+#endif
+#ifdef LOG_INSTALL
+_Static_assert((LOG_INSTALL) == 112, "macro value");
+#endif
+#ifdef LOG_KERN
+_Static_assert((LOG_KERN) == 0, "macro value");
+#endif
+#ifdef LOG_LAUNCHD
+_Static_assert((LOG_LAUNCHD) == 192, "macro value");
+#endif
+#ifdef LOG_LOCAL0
+_Static_assert((LOG_LOCAL0) == 128, "macro value");
+#endif
+#ifdef LOG_LOCAL1
+_Static_assert((LOG_LOCAL1) == 136, "macro value");
+#endif
+#ifdef LOG_LOCAL2
+_Static_assert((LOG_LOCAL2) == 144, "macro value");
+#endif
+#ifdef LOG_LOCAL3
+_Static_assert((LOG_LOCAL3) == 152, "macro value");
+#endif
+#ifdef LOG_LOCAL4
+_Static_assert((LOG_LOCAL4) == 160, "macro value");
+#endif
+#ifdef LOG_LOCAL5
+_Static_assert((LOG_LOCAL5) == 168, "macro value");
+#endif
+#ifdef LOG_LOCAL6
+_Static_assert((LOG_LOCAL6) == 176, "macro value");
+#endif
+#ifdef LOG_LOCAL7
+_Static_assert((LOG_LOCAL7) == 184, "macro value");
+#endif
+#ifdef LOG_LPR
+_Static_assert((LOG_LPR) == 48, "macro value");
+#endif
+#ifdef LOG_MAIL
+_Static_assert((LOG_MAIL) == 16, "macro value");
+#endif
+#ifdef LOG_NDELAY
+_Static_assert((LOG_NDELAY) == 8, "macro value");
+#endif
+#ifdef LOG_NETINFO
+_Static_assert((LOG_NETINFO) == 96, "macro value");
+#endif
+#ifdef LOG_NEWS
+_Static_assert((LOG_NEWS) == 56, "macro value");
+#endif
+#ifdef LOG_NFACILITIES
+_Static_assert((LOG_NFACILITIES) == 25, "macro value");
+#endif
+#ifdef LOG_NOTICE
+_Static_assert((LOG_NOTICE) == 5, "macro value");
+#endif
+#ifdef LOG_NOWAIT
+_Static_assert((LOG_NOWAIT) == 16, "macro value");
+#endif
+#ifdef LOG_ODELAY
+_Static_assert((LOG_ODELAY) == 4, "macro value");
+#endif
+#ifdef LOG_PERROR
+_Static_assert((LOG_PERROR) == 32, "macro value");
+#endif
+#ifdef LOG_PID
+_Static_assert((LOG_PID) == 1, "macro value");
+#endif
+#ifdef LOG_PRIMASK
+_Static_assert((LOG_PRIMASK) == 7, "macro value");
+#endif
+#ifdef LOG_RAS
+_Static_assert((LOG_RAS) == 120, "macro value");
+#endif
+#ifdef LOG_REMOTEAUTH
+_Static_assert((LOG_REMOTEAUTH) == 104, "macro value");
+#endif
+#ifdef LOG_SYSLOG
+_Static_assert((LOG_SYSLOG) == 40, "macro value");
+#endif
+#ifdef LOG_USER
+_Static_assert((LOG_USER) == 8, "macro value");
+#endif
+#ifdef LOG_UUCP
+_Static_assert((LOG_UUCP) == 64, "macro value");
+#endif
+#ifdef LOG_WARNING
+_Static_assert((LOG_WARNING) == 4, "macro value");
+#endif
+#ifdef LSCALE
+_Static_assert((LSCALE) == 1000, "macro value");
+#endif
+#ifdef L_INCR
+_Static_assert((L_INCR) == 1, "macro value");
+#endif
+#ifdef L_SET
+_Static_assert((L_SET) == 0, "macro value");
+#endif
+#ifdef L_XTND
+_Static_assert((L_XTND) == 2, "macro value");
+#endif
+#ifdef L_ctermid
+_Static_assert((L_ctermid) == 1024, "macro value");
+#endif
+#ifdef L_tmpnam
+_Static_assert((L_tmpnam) == 1024, "macro value");
+#endif
+#ifdef MACHINE_THREAD_STATE
+_Static_assert((MACHINE_THREAD_STATE) == 1, "macro value");
+#endif
+#ifdef MACHINE_THREAD_STATE_COUNT
+_Static_assert((MACHINE_THREAD_STATE_COUNT) == 70, "macro value");
+#endif
+#ifdef MACH_EVENTLINK_NULL
+_Static_assert((MACH_EVENTLINK_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_MEMORY_INFO_NAME_MAX_LEN
+_Static_assert((MACH_MEMORY_INFO_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_CIRCULAR
+_Static_assert((MACH_MSGH_BITS_CIRCULAR) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_COMPLEX
+_Static_assert((MACH_MSGH_BITS_COMPLEX) == 2147483648ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_DENAP
+_Static_assert((MACH_MSGH_BITS_DENAP) == 536870912, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_DENAPHOLDASRT
+_Static_assert((MACH_MSGH_BITS_DENAPHOLDASRT) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_IMPHOLDASRT
+_Static_assert((MACH_MSGH_BITS_IMPHOLDASRT) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_LOCAL_MASK
+_Static_assert((MACH_MSGH_BITS_LOCAL_MASK) == 7936, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_PORTS_MASK
+_Static_assert((MACH_MSGH_BITS_PORTS_MASK) == 2039583, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_RAISEIMP
+_Static_assert((MACH_MSGH_BITS_RAISEIMP) == 536870912, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_REMOTE_MASK
+_Static_assert((MACH_MSGH_BITS_REMOTE_MASK) == 31, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_USED
+_Static_assert((MACH_MSGH_BITS_USED) == 2954829599ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_USER
+_Static_assert((MACH_MSGH_BITS_USER) == 2149523231ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_VOUCHER_MASK
+_Static_assert((MACH_MSGH_BITS_VOUCHER_MASK) == 2031616, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_ZERO
+_Static_assert((MACH_MSGH_BITS_ZERO) == 0, "macro value");
+#endif
+#ifdef MACH_MSGH_KIND_NORMAL
+_Static_assert((MACH_MSGH_KIND_NORMAL) == 0, "macro value");
+#endif
+#ifdef MACH_MSGH_KIND_NOTIFICATION
+_Static_assert((MACH_MSGH_KIND_NOTIFICATION) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_ALLOCATE
+_Static_assert((MACH_MSG_ALLOCATE) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_DESCRIPTOR_MAX
+_Static_assert((MACH_MSG_DESCRIPTOR_MAX) == 4, "macro value");
+#endif
+#ifdef MACH_MSG_FILTER_POLICY_ALLOW
+_Static_assert((MACH_MSG_FILTER_POLICY_ALLOW) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_GUARDED_PORT_DESCRIPTOR
+_Static_assert((MACH_MSG_GUARDED_PORT_DESCRIPTOR) == 4, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE
+_Static_assert((MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_MASK
+_Static_assert((MACH_MSG_GUARD_FLAGS_MASK) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_NONE
+_Static_assert((MACH_MSG_GUARD_FLAGS_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND
+_Static_assert((MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_IPC_KERNEL
+_Static_assert((MACH_MSG_IPC_KERNEL) == 2048, "macro value");
+#endif
+#ifdef MACH_MSG_IPC_SPACE
+_Static_assert((MACH_MSG_IPC_SPACE) == 8192, "macro value");
+#endif
+#ifdef MACH_MSG_MASK
+_Static_assert((MACH_MSG_MASK) == 15872, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_DESCRIPTOR) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_PORTS_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_PORTS_DESCRIPTOR) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_VOLATILE_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_VOLATILE_DESCRIPTOR) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_OPTION_NONE
+_Static_assert((MACH_MSG_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_OVERWRITE
+_Static_assert((MACH_MSG_OVERWRITE) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_PHYSICAL_COPY
+_Static_assert((MACH_MSG_PHYSICAL_COPY) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_PORT_DESCRIPTOR
+_Static_assert((MACH_MSG_PORT_DESCRIPTOR) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_PRIORITY_UNSPECIFIED
+_Static_assert((MACH_MSG_PRIORITY_UNSPECIFIED) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_SIZE_MAX
+_Static_assert((MACH_MSG_SIZE_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_MSG_SIZE_RELIABLE
+_Static_assert((MACH_MSG_SIZE_RELIABLE) == 262144, "macro value");
+#endif
+#ifdef MACH_MSG_STRICT_REPLY
+_Static_assert((MACH_MSG_STRICT_REPLY) == 512, "macro value");
+#endif
+#ifdef MACH_MSG_SUCCESS
+_Static_assert((MACH_MSG_SUCCESS) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TIMEOUT_NONE
+_Static_assert((MACH_MSG_TIMEOUT_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_FORMAT_0
+_Static_assert((MACH_MSG_TRAILER_FORMAT_0) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_FORMAT_0_SIZE
+_Static_assert((MACH_MSG_TRAILER_FORMAT_0_SIZE) == 20, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_MINIMUM_SIZE
+_Static_assert((MACH_MSG_TRAILER_MINIMUM_SIZE) == 8, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_COPY_RECEIVE
+_Static_assert((MACH_MSG_TYPE_COPY_RECEIVE) == 22, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_COPY_SEND
+_Static_assert((MACH_MSG_TYPE_COPY_SEND) == 19, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_RECEIVE
+_Static_assert((MACH_MSG_TYPE_DISPOSE_RECEIVE) == 24, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_SEND
+_Static_assert((MACH_MSG_TYPE_DISPOSE_SEND) == 25, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_DISPOSE_SEND_ONCE) == 26, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_LAST
+_Static_assert((MACH_MSG_TYPE_LAST) == 22, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MAKE_SEND
+_Static_assert((MACH_MSG_TYPE_MAKE_SEND) == 20, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MAKE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_MAKE_SEND_ONCE) == 21, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_RECEIVE
+_Static_assert((MACH_MSG_TYPE_MOVE_RECEIVE) == 16, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_SEND
+_Static_assert((MACH_MSG_TYPE_MOVE_SEND) == 17, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_MOVE_SEND_ONCE) == 18, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_POLYMORPHIC
+_Static_assert((MACH_MSG_TYPE_POLYMORPHIC) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_NAME
+_Static_assert((MACH_MSG_TYPE_PORT_NAME) == 15, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_NONE
+_Static_assert((MACH_MSG_TYPE_PORT_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_RECEIVE
+_Static_assert((MACH_MSG_TYPE_PORT_RECEIVE) == 16, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_SEND
+_Static_assert((MACH_MSG_TYPE_PORT_SEND) == 17, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_PORT_SEND_ONCE) == 18, "macro value");
+#endif
+#ifdef MACH_MSG_VIRTUAL_COPY
+_Static_assert((MACH_MSG_VIRTUAL_COPY) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_VM_KERNEL
+_Static_assert((MACH_MSG_VM_KERNEL) == 1024, "macro value");
+#endif
+#ifdef MACH_MSG_VM_SPACE
+_Static_assert((MACH_MSG_VM_SPACE) == 4096, "macro value");
+#endif
+#ifdef MACH_PORTS_SLOTS_USED
+_Static_assert((MACH_PORTS_SLOTS_USED) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_DEAD
+_Static_assert((MACH_PORT_DEAD) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_PORT_DENAP_RECEIVER
+_Static_assert((MACH_PORT_DENAP_RECEIVER) == 6, "macro value");
+#endif
+#ifdef MACH_PORT_DNREQUESTS_SIZE
+_Static_assert((MACH_PORT_DNREQUESTS_SIZE) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_DNREQUESTS_SIZE_COUNT
+_Static_assert((MACH_PORT_DNREQUESTS_SIZE_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_GUARD_INFO
+_Static_assert((MACH_PORT_GUARD_INFO) == 8, "macro value");
+#endif
+#ifdef MACH_PORT_GUARD_INFO_COUNT
+_Static_assert((MACH_PORT_GUARD_INFO_COUNT) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_IMPORTANCE_RECEIVER
+_Static_assert((MACH_PORT_IMPORTANCE_RECEIVER) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_INFO_EXT
+_Static_assert((MACH_PORT_INFO_EXT) == 7, "macro value");
+#endif
+#ifdef MACH_PORT_INFO_EXT_COUNT
+_Static_assert((MACH_PORT_INFO_EXT_COUNT) == 17, "macro value");
+#endif
+#ifdef MACH_PORT_LIMITS_INFO
+_Static_assert((MACH_PORT_LIMITS_INFO) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_LIMITS_INFO_COUNT
+_Static_assert((MACH_PORT_LIMITS_INFO_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_NULL
+_Static_assert((MACH_PORT_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_BASIC
+_Static_assert((MACH_PORT_QLIMIT_BASIC) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_DEFAULT
+_Static_assert((MACH_PORT_QLIMIT_DEFAULT) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_KERNEL
+_Static_assert((MACH_PORT_QLIMIT_KERNEL) == 65534, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_LARGE
+_Static_assert((MACH_PORT_QLIMIT_LARGE) == 1024, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_MAX
+_Static_assert((MACH_PORT_QLIMIT_MAX) == 1024, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_MIN
+_Static_assert((MACH_PORT_QLIMIT_MIN) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_SMALL
+_Static_assert((MACH_PORT_QLIMIT_SMALL) == 16, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_ZERO
+_Static_assert((MACH_PORT_QLIMIT_ZERO) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_RECEIVE_STATUS
+_Static_assert((MACH_PORT_RECEIVE_STATUS) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_RECEIVE_STATUS_COUNT
+_Static_assert((MACH_PORT_RECEIVE_STATUS_COUNT) == 10, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_DEAD_NAME
+_Static_assert((MACH_PORT_RIGHT_DEAD_NAME) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_LABELH
+_Static_assert((MACH_PORT_RIGHT_LABELH) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_NUMBER
+_Static_assert((MACH_PORT_RIGHT_NUMBER) == 6, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_PORT_SET
+_Static_assert((MACH_PORT_RIGHT_PORT_SET) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_RECEIVE
+_Static_assert((MACH_PORT_RIGHT_RECEIVE) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_SEND
+_Static_assert((MACH_PORT_RIGHT_SEND) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_SEND_ONCE
+_Static_assert((MACH_PORT_RIGHT_SEND_ONCE) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_SERVICE_THROTTLED
+_Static_assert((MACH_PORT_SERVICE_THROTTLED) == 9, "macro value");
+#endif
+#ifdef MACH_PORT_SERVICE_THROTTLED_COUNT
+_Static_assert((MACH_PORT_SERVICE_THROTTLED_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_SRIGHTS_NONE
+_Static_assert((MACH_PORT_SRIGHTS_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_SRIGHTS_PRESENT
+_Static_assert((MACH_PORT_SRIGHTS_PRESENT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_GUARDED
+_Static_assert((MACH_PORT_STATUS_FLAG_GUARDED) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE
+_Static_assert((MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE) == 64, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_IMP_DONATION
+_Static_assert((MACH_PORT_STATUS_FLAG_IMP_DONATION) == 8, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_NO_GRANT
+_Static_assert((MACH_PORT_STATUS_FLAG_NO_GRANT) == 128, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_REVIVE
+_Static_assert((MACH_PORT_STATUS_FLAG_REVIVE) == 16, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_STRICT_GUARD
+_Static_assert((MACH_PORT_STATUS_FLAG_STRICT_GUARD) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_TASKPTR
+_Static_assert((MACH_PORT_STATUS_FLAG_TASKPTR) == 32, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_TEMPOWNER
+_Static_assert((MACH_PORT_STATUS_FLAG_TEMPOWNER) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_TEMPOWNER
+_Static_assert((MACH_PORT_TEMPOWNER) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_ALL_RIGHTS
+_Static_assert((MACH_PORT_TYPE_ALL_RIGHTS) == 2031616, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_DEAD_NAME
+_Static_assert((MACH_PORT_TYPE_DEAD_NAME) == 1048576, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_DNREQUEST
+_Static_assert((MACH_PORT_TYPE_DNREQUEST) == 2147483648ll, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_LABELH
+_Static_assert((MACH_PORT_TYPE_LABELH) == 2097152, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_NONE
+_Static_assert((MACH_PORT_TYPE_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_OR_DEAD
+_Static_assert((MACH_PORT_TYPE_PORT_OR_DEAD) == 1507328, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_RIGHTS
+_Static_assert((MACH_PORT_TYPE_PORT_RIGHTS) == 458752, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_SET
+_Static_assert((MACH_PORT_TYPE_PORT_SET) == 524288, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_RECEIVE
+_Static_assert((MACH_PORT_TYPE_RECEIVE) == 131072, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND
+_Static_assert((MACH_PORT_TYPE_SEND) == 65536, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_ONCE
+_Static_assert((MACH_PORT_TYPE_SEND_ONCE) == 262144, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_RECEIVE
+_Static_assert((MACH_PORT_TYPE_SEND_RECEIVE) == 196608, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_RIGHTS
+_Static_assert((MACH_PORT_TYPE_SEND_RIGHTS) == 327680, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SPREQUEST
+_Static_assert((MACH_PORT_TYPE_SPREQUEST) == 1073741824, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SPREQUEST_DELAYED
+_Static_assert((MACH_PORT_TYPE_SPREQUEST_DELAYED) == 536870912, "macro value");
+#endif
+#ifdef MACH_RCV_BODY_ERROR
+_Static_assert((MACH_RCV_BODY_ERROR) == 268451852, "macro value");
+#endif
+#ifdef MACH_RCV_GUARDED_DESC
+_Static_assert((MACH_RCV_GUARDED_DESC) == 4096, "macro value");
+#endif
+#ifdef MACH_RCV_HEADER_ERROR
+_Static_assert((MACH_RCV_HEADER_ERROR) == 268451851, "macro value");
+#endif
+#ifdef MACH_RCV_INTERRUPT
+_Static_assert((MACH_RCV_INTERRUPT) == 1024, "macro value");
+#endif
+#ifdef MACH_RCV_INTERRUPTED
+_Static_assert((MACH_RCV_INTERRUPTED) == 268451845, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_ARGUMENTS
+_Static_assert((MACH_RCV_INVALID_ARGUMENTS) == 268451859, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_DATA
+_Static_assert((MACH_RCV_INVALID_DATA) == 268451848, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_NAME
+_Static_assert((MACH_RCV_INVALID_NAME) == 268451842, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_NOTIFY
+_Static_assert((MACH_RCV_INVALID_NOTIFY) == 268451847, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_REPLY
+_Static_assert((MACH_RCV_INVALID_REPLY) == 268451858, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_TRAILER
+_Static_assert((MACH_RCV_INVALID_TRAILER) == 268451855, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_TYPE
+_Static_assert((MACH_RCV_INVALID_TYPE) == 268451853, "macro value");
+#endif
+#ifdef MACH_RCV_IN_PROGRESS
+_Static_assert((MACH_RCV_IN_PROGRESS) == 268451841, "macro value");
+#endif
+#ifdef MACH_RCV_IN_PROGRESS_TIMED
+_Static_assert((MACH_RCV_IN_PROGRESS_TIMED) == 268451857, "macro value");
+#endif
+#ifdef MACH_RCV_IN_SET
+_Static_assert((MACH_RCV_IN_SET) == 268451850, "macro value");
+#endif
+#ifdef MACH_RCV_LARGE
+_Static_assert((MACH_RCV_LARGE) == 4, "macro value");
+#endif
+#ifdef MACH_RCV_LARGE_IDENTITY
+_Static_assert((MACH_RCV_LARGE_IDENTITY) == 8, "macro value");
+#endif
+#ifdef MACH_RCV_MSG
+_Static_assert((MACH_RCV_MSG) == 2, "macro value");
+#endif
+#ifdef MACH_RCV_NOTIFY
+_Static_assert((MACH_RCV_NOTIFY) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_OVERWRITE
+_Static_assert((MACH_RCV_OVERWRITE) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_PORT_CHANGED
+_Static_assert((MACH_RCV_PORT_CHANGED) == 268451846, "macro value");
+#endif
+#ifdef MACH_RCV_PORT_DIED
+_Static_assert((MACH_RCV_PORT_DIED) == 268451849, "macro value");
+#endif
+#ifdef MACH_RCV_SCATTER_SMALL
+_Static_assert((MACH_RCV_SCATTER_SMALL) == 268451854, "macro value");
+#endif
+#ifdef MACH_RCV_SYNC_PEEK
+_Static_assert((MACH_RCV_SYNC_PEEK) == 32768, "macro value");
+#endif
+#ifdef MACH_RCV_SYNC_WAIT
+_Static_assert((MACH_RCV_SYNC_WAIT) == 16384, "macro value");
+#endif
+#ifdef MACH_RCV_TIMED_OUT
+_Static_assert((MACH_RCV_TIMED_OUT) == 268451843, "macro value");
+#endif
+#ifdef MACH_RCV_TIMEOUT
+_Static_assert((MACH_RCV_TIMEOUT) == 256, "macro value");
+#endif
+#ifdef MACH_RCV_TOO_LARGE
+_Static_assert((MACH_RCV_TOO_LARGE) == 268451844, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_AUDIT
+_Static_assert((MACH_RCV_TRAILER_AUDIT) == 3, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_AV
+_Static_assert((MACH_RCV_TRAILER_AV) == 7, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_CTX
+_Static_assert((MACH_RCV_TRAILER_CTX) == 4, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_LABELS
+_Static_assert((MACH_RCV_TRAILER_LABELS) == 8, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_MASK
+_Static_assert((MACH_RCV_TRAILER_MASK) == 251658240, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_NULL
+_Static_assert((MACH_RCV_TRAILER_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_SENDER
+_Static_assert((MACH_RCV_TRAILER_SENDER) == 2, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_SEQNO
+_Static_assert((MACH_RCV_TRAILER_SEQNO) == 1, "macro value");
+#endif
+#ifdef MACH_RCV_VOUCHER
+_Static_assert((MACH_RCV_VOUCHER) == 2048, "macro value");
+#endif
+#ifdef MACH_SEND_ALWAYS
+_Static_assert((MACH_SEND_ALWAYS) == 65536, "macro value");
+#endif
+#ifdef MACH_SEND_AUX_TOO_LARGE
+_Static_assert((MACH_SEND_AUX_TOO_LARGE) == 268435481, "macro value");
+#endif
+#ifdef MACH_SEND_AUX_TOO_SMALL
+_Static_assert((MACH_SEND_AUX_TOO_SMALL) == 268435480, "macro value");
+#endif
+#ifdef MACH_SEND_FILTER_NONFATAL
+_Static_assert((MACH_SEND_FILTER_NONFATAL) == 65536, "macro value");
+#endif
+#ifdef MACH_SEND_IMPORTANCE
+_Static_assert((MACH_SEND_IMPORTANCE) == 524288, "macro value");
+#endif
+#ifdef MACH_SEND_INTERRUPT
+_Static_assert((MACH_SEND_INTERRUPT) == 64, "macro value");
+#endif
+#ifdef MACH_SEND_INTERRUPTED
+_Static_assert((MACH_SEND_INTERRUPTED) == 268435463, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_CONTEXT
+_Static_assert((MACH_SEND_INVALID_CONTEXT) == 268435474, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_DATA
+_Static_assert((MACH_SEND_INVALID_DATA) == 268435458, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_DEST
+_Static_assert((MACH_SEND_INVALID_DEST) == 268435459, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_HEADER
+_Static_assert((MACH_SEND_INVALID_HEADER) == 268435472, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_MEMORY
+_Static_assert((MACH_SEND_INVALID_MEMORY) == 268435468, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_NOTIFY
+_Static_assert((MACH_SEND_INVALID_NOTIFY) == 268435467, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_OPTIONS
+_Static_assert((MACH_SEND_INVALID_OPTIONS) == 268435475, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_REPLY
+_Static_assert((MACH_SEND_INVALID_REPLY) == 268435465, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_RIGHT
+_Static_assert((MACH_SEND_INVALID_RIGHT) == 268435466, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_RT_OOL_SIZE
+_Static_assert((MACH_SEND_INVALID_RT_OOL_SIZE) == 268435477, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_TRAILER
+_Static_assert((MACH_SEND_INVALID_TRAILER) == 268435473, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_TYPE
+_Static_assert((MACH_SEND_INVALID_TYPE) == 268435471, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_VOUCHER
+_Static_assert((MACH_SEND_INVALID_VOUCHER) == 268435461, "macro value");
+#endif
+#ifdef MACH_SEND_IN_PROGRESS
+_Static_assert((MACH_SEND_IN_PROGRESS) == 268435457, "macro value");
+#endif
+#ifdef MACH_SEND_KERNEL
+_Static_assert((MACH_SEND_KERNEL) == 4194304, "macro value");
+#endif
+#ifdef MACH_SEND_MSG
+_Static_assert((MACH_SEND_MSG) == 1, "macro value");
+#endif
+#ifdef MACH_SEND_MSG_FILTERED
+_Static_assert((MACH_SEND_MSG_FILTERED) == 268435479, "macro value");
+#endif
+#ifdef MACH_SEND_MSG_TOO_SMALL
+_Static_assert((MACH_SEND_MSG_TOO_SMALL) == 268435464, "macro value");
+#endif
+#ifdef MACH_SEND_NODENAP
+_Static_assert((MACH_SEND_NODENAP) == 262144, "macro value");
+#endif
+#ifdef MACH_SEND_NOIMPORTANCE
+_Static_assert((MACH_SEND_NOIMPORTANCE) == 262144, "macro value");
+#endif
+#ifdef MACH_SEND_NOTIFY
+_Static_assert((MACH_SEND_NOTIFY) == 128, "macro value");
+#endif
+#ifdef MACH_SEND_NO_BUFFER
+_Static_assert((MACH_SEND_NO_BUFFER) == 268435469, "macro value");
+#endif
+#ifdef MACH_SEND_NO_GRANT_DEST
+_Static_assert((MACH_SEND_NO_GRANT_DEST) == 268435478, "macro value");
+#endif
+#ifdef MACH_SEND_OVERRIDE
+_Static_assert((MACH_SEND_OVERRIDE) == 32, "macro value");
+#endif
+#ifdef MACH_SEND_PROPAGATE_QOS
+_Static_assert((MACH_SEND_PROPAGATE_QOS) == 2097152, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_BOOTSTRAP_CHECKIN
+_Static_assert((MACH_SEND_SYNC_BOOTSTRAP_CHECKIN) == 8388608, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_OVERRIDE
+_Static_assert((MACH_SEND_SYNC_OVERRIDE) == 1048576, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_USE_THRPRI
+_Static_assert((MACH_SEND_SYNC_USE_THRPRI) == 2097152, "macro value");
+#endif
+#ifdef MACH_SEND_TIMED_OUT
+_Static_assert((MACH_SEND_TIMED_OUT) == 268435460, "macro value");
+#endif
+#ifdef MACH_SEND_TIMEOUT
+_Static_assert((MACH_SEND_TIMEOUT) == 16, "macro value");
+#endif
+#ifdef MACH_SEND_TOO_LARGE
+_Static_assert((MACH_SEND_TOO_LARGE) == 268435470, "macro value");
+#endif
+#ifdef MACH_SEND_TRAILER
+_Static_assert((MACH_SEND_TRAILER) == 131072, "macro value");
+#endif
+#ifdef MACH_SERVICE_PORT_INFO_COUNT
+_Static_assert((MACH_SERVICE_PORT_INFO_COUNT) == 0, "macro value");
+#endif
+#ifdef MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN
+_Static_assert((MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN) == 255, "macro value");
+#endif
+#ifdef MACH_TASK_BASIC_INFO
+_Static_assert((MACH_TASK_BASIC_INFO) == 20, "macro value");
+#endif
+#ifdef MACH_TASK_BASIC_INFO_COUNT
+_Static_assert((MACH_TASK_BASIC_INFO_COUNT) == 12, "macro value");
+#endif
+#ifdef MACH_VM_RANGE_FLAVOR_DEFAULT
+_Static_assert((MACH_VM_RANGE_FLAVOR_DEFAULT) == 1, "macro value");
+#endif
+#ifdef MACH_ZONE_NAME_MAX_LEN
+_Static_assert((MACH_ZONE_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef MAC_OS_X_VERSION_MAX_ALLOWED
+_Static_assert((MAC_OS_X_VERSION_MAX_ALLOWED) == 140000, "macro value");
+#endif
+#ifdef MADV_CAN_REUSE
+_Static_assert((MADV_CAN_REUSE) == 9, "macro value");
+#endif
+#ifdef MADV_DONTNEED
+_Static_assert((MADV_DONTNEED) == 4, "macro value");
+#endif
+#ifdef MADV_FREE
+_Static_assert((MADV_FREE) == 5, "macro value");
+#endif
+#ifdef MADV_FREE_REUSABLE
+_Static_assert((MADV_FREE_REUSABLE) == 7, "macro value");
+#endif
+#ifdef MADV_FREE_REUSE
+_Static_assert((MADV_FREE_REUSE) == 8, "macro value");
+#endif
+#ifdef MADV_NORMAL
+_Static_assert((MADV_NORMAL) == 0, "macro value");
+#endif
+#ifdef MADV_PAGEOUT
+_Static_assert((MADV_PAGEOUT) == 10, "macro value");
+#endif
+#ifdef MADV_RANDOM
+_Static_assert((MADV_RANDOM) == 1, "macro value");
+#endif
+#ifdef MADV_SEQUENTIAL
+_Static_assert((MADV_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef MADV_WILLNEED
+_Static_assert((MADV_WILLNEED) == 3, "macro value");
+#endif
+#ifdef MADV_ZERO
+_Static_assert((MADV_ZERO) == 11, "macro value");
+#endif
+#ifdef MADV_ZERO_WIRED_PAGES
+_Static_assert((MADV_ZERO_WIRED_PAGES) == 6, "macro value");
+#endif
+#ifdef MALLOC_ADMIN_REGION_RANGE_TYPE
+_Static_assert((MALLOC_ADMIN_REGION_RANGE_TYPE) == 4, "macro value");
+#endif
+#ifdef MALLOC_PTR_IN_USE_RANGE_TYPE
+_Static_assert((MALLOC_PTR_IN_USE_RANGE_TYPE) == 1, "macro value");
+#endif
+#ifdef MALLOC_PTR_REGION_RANGE_TYPE
+_Static_assert((MALLOC_PTR_REGION_RANGE_TYPE) == 2, "macro value");
+#endif
+#ifdef MALLOC_VERBOSE_PRINT_LEVEL
+_Static_assert((MALLOC_VERBOSE_PRINT_LEVEL) == 2, "macro value");
+#endif
+#ifdef MALLOC_ZONE_SPECIFIC_FLAGS
+_Static_assert((MALLOC_ZONE_SPECIFIC_FLAGS) == 65280, "macro value");
+#endif
+#ifdef MAP_32BIT
+_Static_assert((MAP_32BIT) == 32768, "macro value");
+#endif
+#ifdef MAP_ANON
+_Static_assert((MAP_ANON) == 4096, "macro value");
+#endif
+#ifdef MAP_ANONYMOUS
+_Static_assert((MAP_ANONYMOUS) == 4096, "macro value");
+#endif
+#ifdef MAP_COPY
+_Static_assert((MAP_COPY) == 2, "macro value");
+#endif
+#ifdef MAP_FILE
+_Static_assert((MAP_FILE) == 0, "macro value");
+#endif
+#ifdef MAP_FIXED
+_Static_assert((MAP_FIXED) == 16, "macro value");
+#endif
+#ifdef MAP_HASSEMAPHORE
+_Static_assert((MAP_HASSEMAPHORE) == 512, "macro value");
+#endif
+#ifdef MAP_JIT
+_Static_assert((MAP_JIT) == 2048, "macro value");
+#endif
+#ifdef MAP_MEM_4K_DATA_ADDR
+_Static_assert((MAP_MEM_4K_DATA_ADDR) == 8388608, "macro value");
+#endif
+#ifdef MAP_MEM_COPYBACK
+_Static_assert((MAP_MEM_COPYBACK) == 1, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_ALL
+_Static_assert((MAP_MEM_FLAGS_ALL) == 16769024, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_MASK
+_Static_assert((MAP_MEM_FLAGS_MASK) == 16776960, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_USER
+_Static_assert((MAP_MEM_FLAGS_USER) == 16769024, "macro value");
+#endif
+#ifdef MAP_MEM_GRAB_SECLUDED
+_Static_assert((MAP_MEM_GRAB_SECLUDED) == 32768, "macro value");
+#endif
+#ifdef MAP_MEM_INNERWBACK
+_Static_assert((MAP_MEM_INNERWBACK) == 5, "macro value");
+#endif
+#ifdef MAP_MEM_IO
+_Static_assert((MAP_MEM_IO) == 2, "macro value");
+#endif
+#ifdef MAP_MEM_LEDGER_TAGGED
+_Static_assert((MAP_MEM_LEDGER_TAGGED) == 8192, "macro value");
+#endif
+#ifdef MAP_MEM_NAMED_CREATE
+_Static_assert((MAP_MEM_NAMED_CREATE) == 131072, "macro value");
+#endif
+#ifdef MAP_MEM_NAMED_REUSE
+_Static_assert((MAP_MEM_NAMED_REUSE) == 524288, "macro value");
+#endif
+#ifdef MAP_MEM_NOOP
+_Static_assert((MAP_MEM_NOOP) == 0, "macro value");
+#endif
+#ifdef MAP_MEM_ONLY
+_Static_assert((MAP_MEM_ONLY) == 65536, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED
+_Static_assert((MAP_MEM_POSTED) == 6, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED_COMBINED_REORDERED
+_Static_assert((MAP_MEM_POSTED_COMBINED_REORDERED) == 9, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED_REORDERED
+_Static_assert((MAP_MEM_POSTED_REORDERED) == 8, "macro value");
+#endif
+#ifdef MAP_MEM_PROT_MASK
+_Static_assert((MAP_MEM_PROT_MASK) == 255, "macro value");
+#endif
+#ifdef MAP_MEM_PURGABLE
+_Static_assert((MAP_MEM_PURGABLE) == 262144, "macro value");
+#endif
+#ifdef MAP_MEM_PURGABLE_KERNEL_ONLY
+_Static_assert((MAP_MEM_PURGABLE_KERNEL_ONLY) == 16384, "macro value");
+#endif
+#ifdef MAP_MEM_RT
+_Static_assert((MAP_MEM_RT) == 7, "macro value");
+#endif
+#ifdef MAP_MEM_USE_DATA_ADDR
+_Static_assert((MAP_MEM_USE_DATA_ADDR) == 1048576, "macro value");
+#endif
+#ifdef MAP_MEM_VM_COPY
+_Static_assert((MAP_MEM_VM_COPY) == 2097152, "macro value");
+#endif
+#ifdef MAP_MEM_VM_SHARE
+_Static_assert((MAP_MEM_VM_SHARE) == 4194304, "macro value");
+#endif
+#ifdef MAP_MEM_WCOMB
+_Static_assert((MAP_MEM_WCOMB) == 4, "macro value");
+#endif
+#ifdef MAP_MEM_WTHRU
+_Static_assert((MAP_MEM_WTHRU) == 3, "macro value");
+#endif
+#ifdef MAP_NOCACHE
+_Static_assert((MAP_NOCACHE) == 1024, "macro value");
+#endif
+#ifdef MAP_NOEXTEND
+_Static_assert((MAP_NOEXTEND) == 256, "macro value");
+#endif
+#ifdef MAP_NORESERVE
+_Static_assert((MAP_NORESERVE) == 64, "macro value");
+#endif
+#ifdef MAP_PRIVATE
+_Static_assert((MAP_PRIVATE) == 2, "macro value");
+#endif
+#ifdef MAP_RENAME
+_Static_assert((MAP_RENAME) == 32, "macro value");
+#endif
+#ifdef MAP_RESERVED0080
+_Static_assert((MAP_RESERVED0080) == 128, "macro value");
+#endif
+#ifdef MAP_RESILIENT_CODESIGN
+_Static_assert((MAP_RESILIENT_CODESIGN) == 8192, "macro value");
+#endif
+#ifdef MAP_RESILIENT_MEDIA
+_Static_assert((MAP_RESILIENT_MEDIA) == 16384, "macro value");
+#endif
+#ifdef MAP_SHARED
+_Static_assert((MAP_SHARED) == 1, "macro value");
+#endif
+#ifdef MAP_TPRO
+_Static_assert((MAP_TPRO) == 524288, "macro value");
+#endif
+#ifdef MAP_TRANSLATED_ALLOW_EXECUTE
+_Static_assert((MAP_TRANSLATED_ALLOW_EXECUTE) == 131072, "macro value");
+#endif
+#ifdef MAP_UNIX03
+_Static_assert((MAP_UNIX03) == 262144, "macro value");
+#endif
+#ifdef MATH_ERREXCEPT
+_Static_assert((MATH_ERREXCEPT) == 2, "macro value");
+#endif
+#ifdef MATH_ERRNO
+_Static_assert((MATH_ERRNO) == 1, "macro value");
+#endif
+#ifdef MAXFREQ
+_Static_assert((MAXFREQ) == 500000, "macro value");
+#endif
+#ifdef MAXNAMLEN
+_Static_assert((MAXNAMLEN) == 255, "macro value");
+#endif
+#ifdef MAXPHASE
+_Static_assert((MAXPHASE) == 500000000, "macro value");
+#endif
+#ifdef MAXSEC
+_Static_assert((MAXSEC) == 2048, "macro value");
+#endif
+#ifdef MAXTC
+_Static_assert((MAXTC) == 10, "macro value");
+#endif
+#ifdef MAXTHREADNAMESIZE
+_Static_assert((MAXTHREADNAMESIZE) == 64, "macro value");
+#endif
+#ifdef MAXTTL
+_Static_assert((MAXTTL) == 255, "macro value");
+#endif
+#ifdef MAX_MEM_LEVEL
+_Static_assert((MAX_MEM_LEVEL) == 9, "macro value");
+#endif
+#ifdef MAX_NETOBJ_SZ
+_Static_assert((MAX_NETOBJ_SZ) == 1024, "macro value");
+#endif
+#ifdef MAX_TRAILER_SIZE
+_Static_assert((MAX_TRAILER_SIZE) == 68, "macro value");
+#endif
+#ifdef MAX_WBITS
+_Static_assert((MAX_WBITS) == 15, "macro value");
+#endif
+#ifdef MAX_ZTRACE_DEPTH
+_Static_assert((MAX_ZTRACE_DEPTH) == 15, "macro value");
+#endif
+#ifdef MB_LEN_MAX
+_Static_assert((MB_LEN_MAX) == 6, "macro value");
+#endif
+#ifdef MCAST_BLOCK_SOURCE
+_Static_assert((MCAST_BLOCK_SOURCE) == 84, "macro value");
+#endif
+#ifdef MCAST_EXCLUDE
+_Static_assert((MCAST_EXCLUDE) == 2, "macro value");
+#endif
+#ifdef MCAST_INCLUDE
+_Static_assert((MCAST_INCLUDE) == 1, "macro value");
+#endif
+#ifdef MCAST_JOIN_GROUP
+_Static_assert((MCAST_JOIN_GROUP) == 80, "macro value");
+#endif
+#ifdef MCAST_JOIN_SOURCE_GROUP
+_Static_assert((MCAST_JOIN_SOURCE_GROUP) == 82, "macro value");
+#endif
+#ifdef MCAST_LEAVE_GROUP
+_Static_assert((MCAST_LEAVE_GROUP) == 81, "macro value");
+#endif
+#ifdef MCAST_LEAVE_SOURCE_GROUP
+_Static_assert((MCAST_LEAVE_SOURCE_GROUP) == 83, "macro value");
+#endif
+#ifdef MCAST_UNBLOCK_SOURCE
+_Static_assert((MCAST_UNBLOCK_SOURCE) == 85, "macro value");
+#endif
+#ifdef MCAST_UNDEFINED
+_Static_assert((MCAST_UNDEFINED) == 0, "macro value");
+#endif
+#ifdef MCL_CURRENT
+_Static_assert((MCL_CURRENT) == 1, "macro value");
+#endif
+#ifdef MCL_FUTURE
+_Static_assert((MCL_FUTURE) == 2, "macro value");
+#endif
+#ifdef MDMBUF
+_Static_assert((MDMBUF) == 1048576, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_ATTRIBUTE_INFO
+_Static_assert((MEMORY_OBJECT_ATTRIBUTE_INFO) == 14, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_ATTR_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_ATTR_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_BEHAVE_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_BEHAVE_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_BEHAVIOR_INFO
+_Static_assert((MEMORY_OBJECT_BEHAVIOR_INFO) == 15, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_CONTROL_NULL
+_Static_assert((MEMORY_OBJECT_CONTROL_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_CALL
+_Static_assert((MEMORY_OBJECT_COPY_CALL) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_DELAY
+_Static_assert((MEMORY_OBJECT_COPY_DELAY) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_DELAY_FORK
+_Static_assert((MEMORY_OBJECT_COPY_DELAY_FORK) == 6, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_INVALID
+_Static_assert((MEMORY_OBJECT_COPY_INVALID) == 5, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_NONE
+_Static_assert((MEMORY_OBJECT_COPY_NONE) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_SYMMETRIC
+_Static_assert((MEMORY_OBJECT_COPY_SYMMETRIC) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_SYNC
+_Static_assert((MEMORY_OBJECT_COPY_SYNC) == 8, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_TEMPORARY
+_Static_assert((MEMORY_OBJECT_COPY_TEMPORARY) == 3, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_FLUSH
+_Static_assert((MEMORY_OBJECT_DATA_FLUSH) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_FLUSH_ALL
+_Static_assert((MEMORY_OBJECT_DATA_FLUSH_ALL) == 64, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_NO_CHANGE
+_Static_assert((MEMORY_OBJECT_DATA_NO_CHANGE) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_PURGE
+_Static_assert((MEMORY_OBJECT_DATA_PURGE) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_SYNC
+_Static_assert((MEMORY_OBJECT_DATA_SYNC) == 16, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DEFAULT_NULL
+_Static_assert((MEMORY_OBJECT_DEFAULT_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_INFO_MAX
+_Static_assert((MEMORY_OBJECT_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_IO_SYNC
+_Static_assert((MEMORY_OBJECT_IO_SYNC) == 32, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_NAME_NULL
+_Static_assert((MEMORY_OBJECT_NAME_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_NULL
+_Static_assert((MEMORY_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_PERFORMANCE_INFO
+_Static_assert((MEMORY_OBJECT_PERFORMANCE_INFO) == 11, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_PERF_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_PERF_INFO_COUNT) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RELEASE_NO_OP
+_Static_assert((MEMORY_OBJECT_RELEASE_NO_OP) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RESPECT_CACHE
+_Static_assert((MEMORY_OBJECT_RESPECT_CACHE) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_ALL
+_Static_assert((MEMORY_OBJECT_RETURN_ALL) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_ANYTHING
+_Static_assert((MEMORY_OBJECT_RETURN_ANYTHING) == 3, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_DIRTY
+_Static_assert((MEMORY_OBJECT_RETURN_DIRTY) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_NONE
+_Static_assert((MEMORY_OBJECT_RETURN_NONE) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_TERMINATE_IDLE
+_Static_assert((MEMORY_OBJECT_TERMINATE_IDLE) == 1, "macro value");
+#endif
+#ifdef MFSNAMELEN
+_Static_assert((MFSNAMELEN) == 15, "macro value");
+#endif
+#ifdef MFSTYPENAMELEN
+_Static_assert((MFSTYPENAMELEN) == 16, "macro value");
+#endif
+#ifdef MH_ALLMODSBOUND
+_Static_assert((MH_ALLMODSBOUND) == 4096, "macro value");
+#endif
+#ifdef MH_ALLOW_STACK_EXECUTION
+_Static_assert((MH_ALLOW_STACK_EXECUTION) == 131072, "macro value");
+#endif
+#ifdef MH_APP_EXTENSION_SAFE
+_Static_assert((MH_APP_EXTENSION_SAFE) == 33554432, "macro value");
+#endif
+#ifdef MH_BINDATLOAD
+_Static_assert((MH_BINDATLOAD) == 8, "macro value");
+#endif
+#ifdef MH_BINDS_TO_WEAK
+_Static_assert((MH_BINDS_TO_WEAK) == 65536, "macro value");
+#endif
+#ifdef MH_BUNDLE
+_Static_assert((MH_BUNDLE) == 8, "macro value");
+#endif
+#ifdef MH_CANONICAL
+_Static_assert((MH_CANONICAL) == 16384, "macro value");
+#endif
+#ifdef MH_CIGAM
+_Static_assert((MH_CIGAM) == 3472551422ll, "macro value");
+#endif
+#ifdef MH_CIGAM_64
+_Static_assert((MH_CIGAM_64) == 3489328638ll, "macro value");
+#endif
+#ifdef MH_CORE
+_Static_assert((MH_CORE) == 4, "macro value");
+#endif
+#ifdef MH_DEAD_STRIPPABLE_DYLIB
+_Static_assert((MH_DEAD_STRIPPABLE_DYLIB) == 4194304, "macro value");
+#endif
+#ifdef MH_DSYM
+_Static_assert((MH_DSYM) == 10, "macro value");
+#endif
+#ifdef MH_DYLDLINK
+_Static_assert((MH_DYLDLINK) == 4, "macro value");
+#endif
+#ifdef MH_DYLIB
+_Static_assert((MH_DYLIB) == 6, "macro value");
+#endif
+#ifdef MH_DYLIB_IN_CACHE
+_Static_assert((MH_DYLIB_IN_CACHE) == 2147483648ll, "macro value");
+#endif
+#ifdef MH_DYLIB_STUB
+_Static_assert((MH_DYLIB_STUB) == 9, "macro value");
+#endif
+#ifdef MH_DYLINKER
+_Static_assert((MH_DYLINKER) == 7, "macro value");
+#endif
+#ifdef MH_EXECUTE
+_Static_assert((MH_EXECUTE) == 2, "macro value");
+#endif
+#ifdef MH_FILESET
+_Static_assert((MH_FILESET) == 12, "macro value");
+#endif
+#ifdef MH_FORCE_FLAT
+_Static_assert((MH_FORCE_FLAT) == 256, "macro value");
+#endif
+#ifdef MH_FVMLIB
+_Static_assert((MH_FVMLIB) == 3, "macro value");
+#endif
+#ifdef MH_GPU_DYLIB
+_Static_assert((MH_GPU_DYLIB) == 14, "macro value");
+#endif
+#ifdef MH_GPU_EXECUTE
+_Static_assert((MH_GPU_EXECUTE) == 13, "macro value");
+#endif
+#ifdef MH_HAS_TLV_DESCRIPTORS
+_Static_assert((MH_HAS_TLV_DESCRIPTORS) == 8388608, "macro value");
+#endif
+#ifdef MH_IMPLICIT_PAGEZERO
+_Static_assert((MH_IMPLICIT_PAGEZERO) == 268435456, "macro value");
+#endif
+#ifdef MH_INCRLINK
+_Static_assert((MH_INCRLINK) == 2, "macro value");
+#endif
+#ifdef MH_KEXT_BUNDLE
+_Static_assert((MH_KEXT_BUNDLE) == 11, "macro value");
+#endif
+#ifdef MH_LAZY_INIT
+_Static_assert((MH_LAZY_INIT) == 64, "macro value");
+#endif
+#ifdef MH_MAGIC
+_Static_assert((MH_MAGIC) == 4277009102ll, "macro value");
+#endif
+#ifdef MH_MAGIC_64
+_Static_assert((MH_MAGIC_64) == 4277009103ll, "macro value");
+#endif
+#ifdef MH_NLIST_OUTOFSYNC_WITH_DYLDINFO
+_Static_assert((MH_NLIST_OUTOFSYNC_WITH_DYLDINFO) == 67108864, "macro value");
+#endif
+#ifdef MH_NOFIXPREBINDING
+_Static_assert((MH_NOFIXPREBINDING) == 1024, "macro value");
+#endif
+#ifdef MH_NOMULTIDEFS
+_Static_assert((MH_NOMULTIDEFS) == 512, "macro value");
+#endif
+#ifdef MH_NOUNDEFS
+_Static_assert((MH_NOUNDEFS) == 1, "macro value");
+#endif
+#ifdef MH_NO_HEAP_EXECUTION
+_Static_assert((MH_NO_HEAP_EXECUTION) == 16777216, "macro value");
+#endif
+#ifdef MH_NO_REEXPORTED_DYLIBS
+_Static_assert((MH_NO_REEXPORTED_DYLIBS) == 1048576, "macro value");
+#endif
+#ifdef MH_OBJECT
+_Static_assert((MH_OBJECT) == 1, "macro value");
+#endif
+#ifdef MH_PIE
+_Static_assert((MH_PIE) == 2097152, "macro value");
+#endif
+#ifdef MH_PREBINDABLE
+_Static_assert((MH_PREBINDABLE) == 2048, "macro value");
+#endif
+#ifdef MH_PREBOUND
+_Static_assert((MH_PREBOUND) == 16, "macro value");
+#endif
+#ifdef MH_PRELOAD
+_Static_assert((MH_PRELOAD) == 5, "macro value");
+#endif
+#ifdef MH_ROOT_SAFE
+_Static_assert((MH_ROOT_SAFE) == 262144, "macro value");
+#endif
+#ifdef MH_SETUID_SAFE
+_Static_assert((MH_SETUID_SAFE) == 524288, "macro value");
+#endif
+#ifdef MH_SIM_SUPPORT
+_Static_assert((MH_SIM_SUPPORT) == 134217728, "macro value");
+#endif
+#ifdef MH_SPLIT_SEGS
+_Static_assert((MH_SPLIT_SEGS) == 32, "macro value");
+#endif
+#ifdef MH_SUBSECTIONS_VIA_SYMBOLS
+_Static_assert((MH_SUBSECTIONS_VIA_SYMBOLS) == 8192, "macro value");
+#endif
+#ifdef MH_TWOLEVEL
+_Static_assert((MH_TWOLEVEL) == 128, "macro value");
+#endif
+#ifdef MH_WEAK_DEFINES
+_Static_assert((MH_WEAK_DEFINES) == 32768, "macro value");
+#endif
+#ifdef MIG_ARRAY_TOO_LARGE
+_Static_assert((MIG_ARRAY_TOO_LARGE) == -307, "macro value");
+#endif
+#ifdef MINCORE_ANONYMOUS
+_Static_assert((MINCORE_ANONYMOUS) == 128, "macro value");
+#endif
+#ifdef MINCORE_COPIED
+_Static_assert((MINCORE_COPIED) == 64, "macro value");
+#endif
+#ifdef MINCORE_INCORE
+_Static_assert((MINCORE_INCORE) == 1, "macro value");
+#endif
+#ifdef MINCORE_MODIFIED
+_Static_assert((MINCORE_MODIFIED) == 4, "macro value");
+#endif
+#ifdef MINCORE_MODIFIED_OTHER
+_Static_assert((MINCORE_MODIFIED_OTHER) == 16, "macro value");
+#endif
+#ifdef MINCORE_PAGED_OUT
+_Static_assert((MINCORE_PAGED_OUT) == 32, "macro value");
+#endif
+#ifdef MINCORE_REFERENCED
+_Static_assert((MINCORE_REFERENCED) == 2, "macro value");
+#endif
+#ifdef MINCORE_REFERENCED_OTHER
+_Static_assert((MINCORE_REFERENCED_OTHER) == 8, "macro value");
+#endif
+#ifdef MINSEC
+_Static_assert((MINSEC) == 256, "macro value");
+#endif
+#ifdef MINSIGSTKSZ
+_Static_assert((MINSIGSTKSZ) == 32768, "macro value");
+#endif
+#ifdef MNAMELEN
+_Static_assert((MNAMELEN) == 1024, "macro value");
+#endif
+#ifdef MNT_ASYNC
+_Static_assert((MNT_ASYNC) == 64, "macro value");
+#endif
+#ifdef MNT_AUTOMOUNTED
+_Static_assert((MNT_AUTOMOUNTED) == 4194304, "macro value");
+#endif
+#ifdef MNT_CMDFLAGS
+_Static_assert((MNT_CMDFLAGS) == 983040, "macro value");
+#endif
+#ifdef MNT_CPROTECT
+_Static_assert((MNT_CPROTECT) == 128, "macro value");
+#endif
+#ifdef MNT_DEFWRITE
+_Static_assert((MNT_DEFWRITE) == 33554432, "macro value");
+#endif
+#ifdef MNT_DONTBROWSE
+_Static_assert((MNT_DONTBROWSE) == 1048576, "macro value");
+#endif
+#ifdef MNT_DOVOLFS
+_Static_assert((MNT_DOVOLFS) == 32768, "macro value");
+#endif
+#ifdef MNT_DWAIT
+_Static_assert((MNT_DWAIT) == 4, "macro value");
+#endif
+#ifdef MNT_EXPORTED
+_Static_assert((MNT_EXPORTED) == 256, "macro value");
+#endif
+#ifdef MNT_EXT_FSKIT
+_Static_assert((MNT_EXT_FSKIT) == 2, "macro value");
+#endif
+#ifdef MNT_EXT_ROOT_DATA_VOL
+_Static_assert((MNT_EXT_ROOT_DATA_VOL) == 1, "macro value");
+#endif
+#ifdef MNT_FORCE
+_Static_assert((MNT_FORCE) == 524288, "macro value");
+#endif
+#ifdef MNT_IGNORE_OWNERSHIP
+_Static_assert((MNT_IGNORE_OWNERSHIP) == 2097152, "macro value");
+#endif
+#ifdef MNT_JOURNALED
+_Static_assert((MNT_JOURNALED) == 8388608, "macro value");
+#endif
+#ifdef MNT_LOCAL
+_Static_assert((MNT_LOCAL) == 4096, "macro value");
+#endif
+#ifdef MNT_MULTILABEL
+_Static_assert((MNT_MULTILABEL) == 67108864, "macro value");
+#endif
+#ifdef MNT_NOATIME
+_Static_assert((MNT_NOATIME) == 268435456, "macro value");
+#endif
+#ifdef MNT_NOBLOCK
+_Static_assert((MNT_NOBLOCK) == 131072, "macro value");
+#endif
+#ifdef MNT_NODEV
+_Static_assert((MNT_NODEV) == 16, "macro value");
+#endif
+#ifdef MNT_NOEXEC
+_Static_assert((MNT_NOEXEC) == 4, "macro value");
+#endif
+#ifdef MNT_NOFOLLOW
+_Static_assert((MNT_NOFOLLOW) == 134217728, "macro value");
+#endif
+#ifdef MNT_NOSUID
+_Static_assert((MNT_NOSUID) == 8, "macro value");
+#endif
+#ifdef MNT_NOUSERXATTR
+_Static_assert((MNT_NOUSERXATTR) == 16777216, "macro value");
+#endif
+#ifdef MNT_NOWAIT
+_Static_assert((MNT_NOWAIT) == 2, "macro value");
+#endif
+#ifdef MNT_QUARANTINE
+_Static_assert((MNT_QUARANTINE) == 1024, "macro value");
+#endif
+#ifdef MNT_QUOTA
+_Static_assert((MNT_QUOTA) == 8192, "macro value");
+#endif
+#ifdef MNT_RDONLY
+_Static_assert((MNT_RDONLY) == 1, "macro value");
+#endif
+#ifdef MNT_RELOAD
+_Static_assert((MNT_RELOAD) == 262144, "macro value");
+#endif
+#ifdef MNT_REMOVABLE
+_Static_assert((MNT_REMOVABLE) == 512, "macro value");
+#endif
+#ifdef MNT_ROOTFS
+_Static_assert((MNT_ROOTFS) == 16384, "macro value");
+#endif
+#ifdef MNT_SNAPSHOT
+_Static_assert((MNT_SNAPSHOT) == 1073741824, "macro value");
+#endif
+#ifdef MNT_STRICTATIME
+_Static_assert((MNT_STRICTATIME) == 2147483648ll, "macro value");
+#endif
+#ifdef MNT_SYNCHRONOUS
+_Static_assert((MNT_SYNCHRONOUS) == 2, "macro value");
+#endif
+#ifdef MNT_UNION
+_Static_assert((MNT_UNION) == 32, "macro value");
+#endif
+#ifdef MNT_UNKNOWNPERMISSIONS
+_Static_assert((MNT_UNKNOWNPERMISSIONS) == 2097152, "macro value");
+#endif
+#ifdef MNT_UPDATE
+_Static_assert((MNT_UPDATE) == 65536, "macro value");
+#endif
+#ifdef MNT_VISFLAGMASK
+_Static_assert((MNT_VISFLAGMASK) == 3757111295ll, "macro value");
+#endif
+#ifdef MNT_WAIT
+_Static_assert((MNT_WAIT) == 1, "macro value");
+#endif
+#ifdef MOD_CLKA
+_Static_assert((MOD_CLKA) == 32768, "macro value");
+#endif
+#ifdef MOD_CLKB
+_Static_assert((MOD_CLKB) == 16384, "macro value");
+#endif
+#ifdef MOD_ESTERROR
+_Static_assert((MOD_ESTERROR) == 8, "macro value");
+#endif
+#ifdef MOD_FREQUENCY
+_Static_assert((MOD_FREQUENCY) == 2, "macro value");
+#endif
+#ifdef MOD_MAXERROR
+_Static_assert((MOD_MAXERROR) == 4, "macro value");
+#endif
+#ifdef MOD_MICRO
+_Static_assert((MOD_MICRO) == 4096, "macro value");
+#endif
+#ifdef MOD_NANO
+_Static_assert((MOD_NANO) == 8192, "macro value");
+#endif
+#ifdef MOD_OFFSET
+_Static_assert((MOD_OFFSET) == 1, "macro value");
+#endif
+#ifdef MOD_PPSMAX
+_Static_assert((MOD_PPSMAX) == 64, "macro value");
+#endif
+#ifdef MOD_STATUS
+_Static_assert((MOD_STATUS) == 16, "macro value");
+#endif
+#ifdef MOD_TAI
+_Static_assert((MOD_TAI) == 128, "macro value");
+#endif
+#ifdef MOD_TIMECONST
+_Static_assert((MOD_TIMECONST) == 32, "macro value");
+#endif
+#ifdef MON_1
+_Static_assert((MON_1) == 21, "macro value");
+#endif
+#ifdef MON_10
+_Static_assert((MON_10) == 30, "macro value");
+#endif
+#ifdef MON_11
+_Static_assert((MON_11) == 31, "macro value");
+#endif
+#ifdef MON_12
+_Static_assert((MON_12) == 32, "macro value");
+#endif
+#ifdef MON_2
+_Static_assert((MON_2) == 22, "macro value");
+#endif
+#ifdef MON_3
+_Static_assert((MON_3) == 23, "macro value");
+#endif
+#ifdef MON_4
+_Static_assert((MON_4) == 24, "macro value");
+#endif
+#ifdef MON_5
+_Static_assert((MON_5) == 25, "macro value");
+#endif
+#ifdef MON_6
+_Static_assert((MON_6) == 26, "macro value");
+#endif
+#ifdef MON_7
+_Static_assert((MON_7) == 27, "macro value");
+#endif
+#ifdef MON_8
+_Static_assert((MON_8) == 28, "macro value");
+#endif
+#ifdef MON_9
+_Static_assert((MON_9) == 29, "macro value");
+#endif
+#ifdef MPG_FLAGS_IMMOVABLE_PINNED
+_Static_assert((MPG_FLAGS_IMMOVABLE_PINNED) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_COPYIN
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_COPYIN) == 288230376151711744ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_DEALLOC
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_DEALLOC) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_DESTROY
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_DESTROY) == 144115188075855872ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_NONE
+_Static_assert((MPG_FLAGS_NONE) == 0, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_DISP
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_DISP) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_PORT
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_PORT) == 144115188075855872ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER) == 288230376151711744ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_MASK
+_Static_assert((MPG_FLAGS_STRICT_REPLY_MASK) == 18374686479671623680ull, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA
+_Static_assert((MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA) == 1152921504606846976ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_NO_BANK_ATTR
+_Static_assert((MPG_FLAGS_STRICT_REPLY_NO_BANK_ATTR) == 576460752303423488ll, "macro value");
+#endif
+#ifdef MPG_IMMOVABLE_RECEIVE
+_Static_assert((MPG_IMMOVABLE_RECEIVE) == 2, "macro value");
+#endif
+#ifdef MPG_STRICT
+_Static_assert((MPG_STRICT) == 1, "macro value");
+#endif
+#ifdef MPO_CONNECTION_PORT
+_Static_assert((MPO_CONNECTION_PORT) == 2048, "macro value");
+#endif
+#ifdef MPO_CONTEXT_AS_GUARD
+_Static_assert((MPO_CONTEXT_AS_GUARD) == 1, "macro value");
+#endif
+#ifdef MPO_DENAP_RECEIVER
+_Static_assert((MPO_DENAP_RECEIVER) == 64, "macro value");
+#endif
+#ifdef MPO_ENFORCE_REPLY_PORT_SEMANTICS
+_Static_assert((MPO_ENFORCE_REPLY_PORT_SEMANTICS) == 8192, "macro value");
+#endif
+#ifdef MPO_EXCEPTION_PORT
+_Static_assert((MPO_EXCEPTION_PORT) == 32768, "macro value");
+#endif
+#ifdef MPO_FILTER_MSG
+_Static_assert((MPO_FILTER_MSG) == 256, "macro value");
+#endif
+#ifdef MPO_IMMOVABLE_RECEIVE
+_Static_assert((MPO_IMMOVABLE_RECEIVE) == 128, "macro value");
+#endif
+#ifdef MPO_IMPORTANCE_RECEIVER
+_Static_assert((MPO_IMPORTANCE_RECEIVER) == 8, "macro value");
+#endif
+#ifdef MPO_INSERT_SEND_RIGHT
+_Static_assert((MPO_INSERT_SEND_RIGHT) == 16, "macro value");
+#endif
+#ifdef MPO_PROVISIONAL_REPLY_PORT
+_Static_assert((MPO_PROVISIONAL_REPLY_PORT) == 16384, "macro value");
+#endif
+#ifdef MPO_QLIMIT
+_Static_assert((MPO_QLIMIT) == 2, "macro value");
+#endif
+#ifdef MPO_REPLY_PORT
+_Static_assert((MPO_REPLY_PORT) == 4096, "macro value");
+#endif
+#ifdef MPO_SERVICE_PORT
+_Static_assert((MPO_SERVICE_PORT) == 1024, "macro value");
+#endif
+#ifdef MPO_STRICT
+_Static_assert((MPO_STRICT) == 32, "macro value");
+#endif
+#ifdef MPO_TEMPOWNER
+_Static_assert((MPO_TEMPOWNER) == 4, "macro value");
+#endif
+#ifdef MPO_TG_BLOCK_TRACKING
+_Static_assert((MPO_TG_BLOCK_TRACKING) == 512, "macro value");
+#endif
+#ifdef MSEC_PER_SEC
+_Static_assert((MSEC_PER_SEC) == 1000, "macro value");
+#endif
+#ifdef MSG_CTRUNC
+_Static_assert((MSG_CTRUNC) == 32, "macro value");
+#endif
+#ifdef MSG_DONTROUTE
+_Static_assert((MSG_DONTROUTE) == 4, "macro value");
+#endif
+#ifdef MSG_DONTWAIT
+_Static_assert((MSG_DONTWAIT) == 128, "macro value");
+#endif
+#ifdef MSG_EOF
+_Static_assert((MSG_EOF) == 256, "macro value");
+#endif
+#ifdef MSG_EOR
+_Static_assert((MSG_EOR) == 8, "macro value");
+#endif
+#ifdef MSG_FLUSH
+_Static_assert((MSG_FLUSH) == 1024, "macro value");
+#endif
+#ifdef MSG_HAVEMORE
+_Static_assert((MSG_HAVEMORE) == 8192, "macro value");
+#endif
+#ifdef MSG_HOLD
+_Static_assert((MSG_HOLD) == 2048, "macro value");
+#endif
+#ifdef MSG_NEEDSA
+_Static_assert((MSG_NEEDSA) == 65536, "macro value");
+#endif
+#ifdef MSG_NOERROR
+_Static_assert((MSG_NOERROR) == 4096, "macro value");
+#endif
+#ifdef MSG_NOSIGNAL
+_Static_assert((MSG_NOSIGNAL) == 524288, "macro value");
+#endif
+#ifdef MSG_OOB
+_Static_assert((MSG_OOB) == 1, "macro value");
+#endif
+#ifdef MSG_PEEK
+_Static_assert((MSG_PEEK) == 2, "macro value");
+#endif
+#ifdef MSG_RCVMORE
+_Static_assert((MSG_RCVMORE) == 16384, "macro value");
+#endif
+#ifdef MSG_SEND
+_Static_assert((MSG_SEND) == 4096, "macro value");
+#endif
+#ifdef MSG_TRUNC
+_Static_assert((MSG_TRUNC) == 16, "macro value");
+#endif
+#ifdef MSG_WAITALL
+_Static_assert((MSG_WAITALL) == 64, "macro value");
+#endif
+#ifdef MSG_WAITSTREAM
+_Static_assert((MSG_WAITSTREAM) == 512, "macro value");
+#endif
+#ifdef MS_ASYNC
+_Static_assert((MS_ASYNC) == 1, "macro value");
+#endif
+#ifdef MS_DEACTIVATE
+_Static_assert((MS_DEACTIVATE) == 8, "macro value");
+#endif
+#ifdef MS_INVALIDATE
+_Static_assert((MS_INVALIDATE) == 2, "macro value");
+#endif
+#ifdef MS_KILLPAGES
+_Static_assert((MS_KILLPAGES) == 4, "macro value");
+#endif
+#ifdef MS_SYNC
+_Static_assert((MS_SYNC) == 16, "macro value");
+#endif
+#ifdef NAME_SERVER_SLOT
+_Static_assert((NAME_SERVER_SLOT) == 0, "macro value");
+#endif
+#ifdef NANOSECOND
+_Static_assert((NANOSECOND) == 1000000000, "macro value");
+#endif
+#ifdef NBBY
+_Static_assert((NBBY) == 8, "macro value");
+#endif
+#ifdef NCCS
+_Static_assert((NCCS) == 20, "macro value");
+#endif
+#ifdef NETDB_INTERNAL
+_Static_assert((NETDB_INTERNAL) == -1, "macro value");
+#endif
+#ifdef NETDB_SUCCESS
+_Static_assert((NETDB_SUCCESS) == 0, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L2
+_Static_assert((NETSVC_MRKNG_LVL_L2) == 1, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L3L2_ALL
+_Static_assert((NETSVC_MRKNG_LVL_L3L2_ALL) == 2, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L3L2_BK
+_Static_assert((NETSVC_MRKNG_LVL_L3L2_BK) == 3, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_UNKNOWN
+_Static_assert((NETSVC_MRKNG_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef NET_MAXID
+_Static_assert((NET_MAXID) == 41, "macro value");
+#endif
+#ifdef NET_RT_DUMP
+_Static_assert((NET_RT_DUMP) == 1, "macro value");
+#endif
+#ifdef NET_RT_DUMP2
+_Static_assert((NET_RT_DUMP2) == 7, "macro value");
+#endif
+#ifdef NET_RT_FLAGS
+_Static_assert((NET_RT_FLAGS) == 2, "macro value");
+#endif
+#ifdef NET_RT_FLAGS_PRIV
+_Static_assert((NET_RT_FLAGS_PRIV) == 10, "macro value");
+#endif
+#ifdef NET_RT_IFLIST
+_Static_assert((NET_RT_IFLIST) == 3, "macro value");
+#endif
+#ifdef NET_RT_IFLIST2
+_Static_assert((NET_RT_IFLIST2) == 6, "macro value");
+#endif
+#ifdef NET_RT_MAXID
+_Static_assert((NET_RT_MAXID) == 11, "macro value");
+#endif
+#ifdef NET_RT_STAT
+_Static_assert((NET_RT_STAT) == 4, "macro value");
+#endif
+#ifdef NET_RT_TRASH
+_Static_assert((NET_RT_TRASH) == 5, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_AV
+_Static_assert((NET_SERVICE_TYPE_AV) == 6, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_BE
+_Static_assert((NET_SERVICE_TYPE_BE) == 0, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_BK
+_Static_assert((NET_SERVICE_TYPE_BK) == 1, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_OAM
+_Static_assert((NET_SERVICE_TYPE_OAM) == 7, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_RD
+_Static_assert((NET_SERVICE_TYPE_RD) == 8, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_RV
+_Static_assert((NET_SERVICE_TYPE_RV) == 5, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_SIG
+_Static_assert((NET_SERVICE_TYPE_SIG) == 2, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_VI
+_Static_assert((NET_SERVICE_TYPE_VI) == 3, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_VO
+_Static_assert((NET_SERVICE_TYPE_VO) == 4, "macro value");
+#endif
+#ifdef NEW_TIME
+_Static_assert((NEW_TIME) == 4, "macro value");
+#endif
+#ifdef NFDBITS
+_Static_assert((NFDBITS) == 32, "macro value");
+#endif
+#ifdef NFSV2_MAX_FH_SIZE
+_Static_assert((NFSV2_MAX_FH_SIZE) == 32, "macro value");
+#endif
+#ifdef NFSV3_MAX_FH_SIZE
+_Static_assert((NFSV3_MAX_FH_SIZE) == 64, "macro value");
+#endif
+#ifdef NFSV4_MAX_FH_SIZE
+_Static_assert((NFSV4_MAX_FH_SIZE) == 128, "macro value");
+#endif
+#ifdef NFS_MAX_FH_SIZE
+_Static_assert((NFS_MAX_FH_SIZE) == 128, "macro value");
+#endif
+#ifdef NI_DGRAM
+_Static_assert((NI_DGRAM) == 16, "macro value");
+#endif
+#ifdef NI_MAXHOST
+_Static_assert((NI_MAXHOST) == 1025, "macro value");
+#endif
+#ifdef NI_MAXSERV
+_Static_assert((NI_MAXSERV) == 32, "macro value");
+#endif
+#ifdef NI_NAMEREQD
+_Static_assert((NI_NAMEREQD) == 4, "macro value");
+#endif
+#ifdef NI_NOFQDN
+_Static_assert((NI_NOFQDN) == 1, "macro value");
+#endif
+#ifdef NI_NUMERICHOST
+_Static_assert((NI_NUMERICHOST) == 2, "macro value");
+#endif
+#ifdef NI_NUMERICSCOPE
+_Static_assert((NI_NUMERICSCOPE) == 256, "macro value");
+#endif
+#ifdef NI_NUMERICSERV
+_Static_assert((NI_NUMERICSERV) == 8, "macro value");
+#endif
+#ifdef NI_WITHSCOPEID
+_Static_assert((NI_WITHSCOPEID) == 32, "macro value");
+#endif
+#ifdef NL0
+_Static_assert((NL0) == 0, "macro value");
+#endif
+#ifdef NL1
+_Static_assert((NL1) == 256, "macro value");
+#endif
+#ifdef NL2
+_Static_assert((NL2) == 512, "macro value");
+#endif
+#ifdef NL3
+_Static_assert((NL3) == 768, "macro value");
+#endif
+#ifdef NLDLY
+_Static_assert((NLDLY) == 768, "macro value");
+#endif
+#ifdef NL_CAT_LOCALE
+_Static_assert((NL_CAT_LOCALE) == 1, "macro value");
+#endif
+#ifdef NL_SETD
+_Static_assert((NL_SETD) == 1, "macro value");
+#endif
+#ifdef NO
+_Static_assert((NO) == 0, "macro value");
+#endif
+#ifdef NOEXPR
+_Static_assert((NOEXPR) == 53, "macro value");
+#endif
+#ifdef NOFLSH
+_Static_assert((NOFLSH) == 2147483648ll, "macro value");
+#endif
+#ifdef NOKERNINFO
+_Static_assert((NOKERNINFO) == 33554432, "macro value");
+#endif
+#ifdef NOSTR
+_Static_assert((NOSTR) == 55, "macro value");
+#endif
+#ifdef NOTE_ABSOLUTE
+_Static_assert((NOTE_ABSOLUTE) == 8, "macro value");
+#endif
+#ifdef NOTE_ATTRIB
+_Static_assert((NOTE_ATTRIB) == 8, "macro value");
+#endif
+#ifdef NOTE_BACKGROUND
+_Static_assert((NOTE_BACKGROUND) == 64, "macro value");
+#endif
+#ifdef NOTE_CHILD
+_Static_assert((NOTE_CHILD) == 4, "macro value");
+#endif
+#ifdef NOTE_CRITICAL
+_Static_assert((NOTE_CRITICAL) == 32, "macro value");
+#endif
+#ifdef NOTE_DELETE
+_Static_assert((NOTE_DELETE) == 1, "macro value");
+#endif
+#ifdef NOTE_EXEC
+_Static_assert((NOTE_EXEC) == 536870912, "macro value");
+#endif
+#ifdef NOTE_EXIT
+_Static_assert((NOTE_EXIT) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_EXITSTATUS
+_Static_assert((NOTE_EXITSTATUS) == 67108864, "macro value");
+#endif
+#ifdef NOTE_EXIT_CSERROR
+_Static_assert((NOTE_EXIT_CSERROR) == 262144, "macro value");
+#endif
+#ifdef NOTE_EXIT_DECRYPTFAIL
+_Static_assert((NOTE_EXIT_DECRYPTFAIL) == 65536, "macro value");
+#endif
+#ifdef NOTE_EXIT_DETAIL
+_Static_assert((NOTE_EXIT_DETAIL) == 33554432, "macro value");
+#endif
+#ifdef NOTE_EXIT_DETAIL_MASK
+_Static_assert((NOTE_EXIT_DETAIL_MASK) == 458752, "macro value");
+#endif
+#ifdef NOTE_EXIT_MEMORY
+_Static_assert((NOTE_EXIT_MEMORY) == 131072, "macro value");
+#endif
+#ifdef NOTE_EXIT_REPARENTED
+_Static_assert((NOTE_EXIT_REPARENTED) == 524288, "macro value");
+#endif
+#ifdef NOTE_EXTEND
+_Static_assert((NOTE_EXTEND) == 4, "macro value");
+#endif
+#ifdef NOTE_FFAND
+_Static_assert((NOTE_FFAND) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_FFCOPY
+_Static_assert((NOTE_FFCOPY) == 3221225472ll, "macro value");
+#endif
+#ifdef NOTE_FFCTRLMASK
+_Static_assert((NOTE_FFCTRLMASK) == 3221225472ll, "macro value");
+#endif
+#ifdef NOTE_FFLAGSMASK
+_Static_assert((NOTE_FFLAGSMASK) == 16777215, "macro value");
+#endif
+#ifdef NOTE_FFNOP
+_Static_assert((NOTE_FFNOP) == 0, "macro value");
+#endif
+#ifdef NOTE_FFOR
+_Static_assert((NOTE_FFOR) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_FORK
+_Static_assert((NOTE_FORK) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_FUNLOCK
+_Static_assert((NOTE_FUNLOCK) == 256, "macro value");
+#endif
+#ifdef NOTE_LEASE_DOWNGRADE
+_Static_assert((NOTE_LEASE_DOWNGRADE) == 512, "macro value");
+#endif
+#ifdef NOTE_LEASE_RELEASE
+_Static_assert((NOTE_LEASE_RELEASE) == 1024, "macro value");
+#endif
+#ifdef NOTE_LEEWAY
+_Static_assert((NOTE_LEEWAY) == 16, "macro value");
+#endif
+#ifdef NOTE_LINK
+_Static_assert((NOTE_LINK) == 16, "macro value");
+#endif
+#ifdef NOTE_LOWAT
+_Static_assert((NOTE_LOWAT) == 1, "macro value");
+#endif
+#ifdef NOTE_MACHTIME
+_Static_assert((NOTE_MACHTIME) == 256, "macro value");
+#endif
+#ifdef NOTE_MACH_CONTINUOUS_TIME
+_Static_assert((NOTE_MACH_CONTINUOUS_TIME) == 128, "macro value");
+#endif
+#ifdef NOTE_NONE
+_Static_assert((NOTE_NONE) == 128, "macro value");
+#endif
+#ifdef NOTE_NSECONDS
+_Static_assert((NOTE_NSECONDS) == 4, "macro value");
+#endif
+#ifdef NOTE_OOB
+_Static_assert((NOTE_OOB) == 2, "macro value");
+#endif
+#ifdef NOTE_PCTRLMASK
+_Static_assert((NOTE_PCTRLMASK) == -1048576, "macro value");
+#endif
+#ifdef NOTE_PDATAMASK
+_Static_assert((NOTE_PDATAMASK) == 1048575, "macro value");
+#endif
+#ifdef NOTE_REAP
+_Static_assert((NOTE_REAP) == 268435456, "macro value");
+#endif
+#ifdef NOTE_RENAME
+_Static_assert((NOTE_RENAME) == 32, "macro value");
+#endif
+#ifdef NOTE_REVOKE
+_Static_assert((NOTE_REVOKE) == 64, "macro value");
+#endif
+#ifdef NOTE_SECONDS
+_Static_assert((NOTE_SECONDS) == 1, "macro value");
+#endif
+#ifdef NOTE_SIGNAL
+_Static_assert((NOTE_SIGNAL) == 134217728, "macro value");
+#endif
+#ifdef NOTE_TRACK
+_Static_assert((NOTE_TRACK) == 1, "macro value");
+#endif
+#ifdef NOTE_TRACKERR
+_Static_assert((NOTE_TRACKERR) == 2, "macro value");
+#endif
+#ifdef NOTE_TRIGGER
+_Static_assert((NOTE_TRIGGER) == 16777216, "macro value");
+#endif
+#ifdef NOTE_USECONDS
+_Static_assert((NOTE_USECONDS) == 2, "macro value");
+#endif
+#ifdef NOTE_VM_ERROR
+_Static_assert((NOTE_VM_ERROR) == 268435456, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE
+_Static_assert((NOTE_VM_PRESSURE) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE_SUDDEN_TERMINATE
+_Static_assert((NOTE_VM_PRESSURE_SUDDEN_TERMINATE) == 536870912, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE_TERMINATE
+_Static_assert((NOTE_VM_PRESSURE_TERMINATE) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_WRITE
+_Static_assert((NOTE_WRITE) == 2, "macro value");
+#endif
+#ifdef NO_ADDRESS
+_Static_assert((NO_ADDRESS) == 4, "macro value");
+#endif
+#ifdef NO_DATA
+_Static_assert((NO_DATA) == 4, "macro value");
+#endif
+#ifdef NO_RECOVERY
+_Static_assert((NO_RECOVERY) == 3, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME
+_Static_assert((NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME) == 8, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_NONE
+_Static_assert((NSADDIMAGE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_RETURN_ONLY_IF_LOADED
+_Static_assert((NSADDIMAGE_OPTION_RETURN_ONLY_IF_LOADED) == 4, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSADDIMAGE_OPTION_RETURN_ON_ERROR) == 1, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_WITH_SEARCHING
+_Static_assert((NSADDIMAGE_OPTION_WITH_SEARCHING) == 2, "macro value");
+#endif
+#ifdef NSDecimalMaxSize
+_Static_assert((NSDecimalMaxSize) == 8, "macro value");
+#endif
+#ifdef NSDecimalNoScale
+_Static_assert((NSDecimalNoScale) == 32767, "macro value");
+#endif
+#ifdef NSEC_PER_MSEC
+_Static_assert((NSEC_PER_MSEC) == 1000000, "macro value");
+#endif
+#ifdef NSEC_PER_SEC
+_Static_assert((NSEC_PER_SEC) == 1000000000, "macro value");
+#endif
+#ifdef NSEC_PER_USEC
+_Static_assert((NSEC_PER_USEC) == 1000, "macro value");
+#endif
+#ifdef NSEDGEINSETS_DEFINED
+_Static_assert((NSEDGEINSETS_DEFINED) == 1, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_10_5
+_Static_assert((NSFoundationVersionNumber10_10_5) == 1154, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_10_Max
+_Static_assert((NSFoundationVersionNumber10_10_Max) == 1199, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11
+_Static_assert((NSFoundationVersionNumber10_11) == 1252, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11_4
+_Static_assert((NSFoundationVersionNumber10_11_4) == 1258, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11_Max
+_Static_assert((NSFoundationVersionNumber10_11_Max) == 1299, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_9
+_Static_assert((NSFoundationVersionNumber10_9) == 1056, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_9_1
+_Static_assert((NSFoundationVersionNumber10_9_1) == 1056, "macro value");
+#endif
+#ifdef NSFoundationVersionWithFileManagerResourceForkSupport
+_Static_assert((NSFoundationVersionWithFileManagerResourceForkSupport) == 412, "macro value");
+#endif
+#ifdef NSGEOMETRY_TYPES_SAME_AS_CGGEOMETRY_TYPES
+_Static_assert((NSGEOMETRY_TYPES_SAME_AS_CGGEOMETRY_TYPES) == 1, "macro value");
+#endif
+#ifdef NSIG
+_Static_assert((NSIG) == 32, "macro value");
+#endif
+#ifdef NSIMAGE_UNAVAILABLE_MACCATALYST
+_Static_assert((NSIMAGE_UNAVAILABLE_MACCATALYST) == 0, "macro value");
+#endif
+#ifdef NSINTEGER_DEFINED
+_Static_assert((NSINTEGER_DEFINED) == 1, "macro value");
+#endif
+#ifdef NSIntegerMax
+_Static_assert((NSIntegerMax) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef NSIntegerMin
+_Static_assert((NSIntegerMin) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_BINDNOW
+_Static_assert((NSLINKMODULE_OPTION_BINDNOW) == 1, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_DONT_CALL_MOD_INIT_ROUTINES
+_Static_assert((NSLINKMODULE_OPTION_DONT_CALL_MOD_INIT_ROUTINES) == 8, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_NONE
+_Static_assert((NSLINKMODULE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_PRIVATE
+_Static_assert((NSLINKMODULE_OPTION_PRIVATE) == 2, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSLINKMODULE_OPTION_RETURN_ON_ERROR) == 4, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_TRAILING_PHYS_NAME
+_Static_assert((NSLINKMODULE_OPTION_TRAILING_PHYS_NAME) == 16, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND) == 0, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_FULLY
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_FULLY) == 2, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_NOW
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_NOW) == 1, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR) == 4, "macro value");
+#endif
+#ifdef NSMaximumStringLength
+_Static_assert((NSMaximumStringLength) == 2147483646, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceBackground
+_Static_assert((NSOperationQualityOfServiceBackground) == 9, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUserInitiated
+_Static_assert((NSOperationQualityOfServiceUserInitiated) == 25, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUserInteractive
+_Static_assert((NSOperationQualityOfServiceUserInteractive) == 33, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUtility
+_Static_assert((NSOperationQualityOfServiceUtility) == 17, "macro value");
+#endif
+#ifdef NSUIntegerMax
+_Static_assert((NSUIntegerMax) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED
+_Static_assert((NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED) == 1, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_NONE
+_Static_assert((NSUNLINKMODULE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_RESET_LAZY_REFERENCES
+_Static_assert((NSUNLINKMODULE_OPTION_RESET_LAZY_REFERENCES) == 2, "macro value");
+#endif
+#ifdef NSURLResponseUnknownLength
+_Static_assert((NSURLResponseUnknownLength) == -1, "macro value");
+#endif
+#ifdef NS_BLOCKS_AVAILABLE
+_Static_assert((NS_BLOCKS_AVAILABLE) == 1, "macro value");
+#endif
+#ifdef NS_UNICHAR_IS_EIGHT_BIT
+_Static_assert((NS_UNICHAR_IS_EIGHT_BIT) == 0, "macro value");
+#endif
+#ifdef NS_USER_ACTIVITY_SUPPORTED
+_Static_assert((NS_USER_ACTIVITY_SUPPORTED) == 1, "macro value");
+#endif
+#ifdef NTP_API
+_Static_assert((NTP_API) == 4, "macro value");
+#endif
+#ifdef OBJC_ADDLOADIMAGEFUNC_DEFINED
+_Static_assert((OBJC_ADDLOADIMAGEFUNC_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_BOOL_IS_BOOL
+_Static_assert((OBJC_BOOL_IS_BOOL) == 1, "macro value");
+#endif
+#ifdef OBJC_GETCLASSHOOK_DEFINED
+_Static_assert((OBJC_GETCLASSHOOK_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_REALIZECLASSFROMSWIFT_DEFINED
+_Static_assert((OBJC_REALIZECLASSFROMSWIFT_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_SETHOOK_LAZYCLASSNAMER_DEFINED
+_Static_assert((OBJC_SETHOOK_LAZYCLASSNAMER_DEFINED) == 1, "macro value");
+#endif
+#ifdef OCRNL
+_Static_assert((OCRNL) == 16, "macro value");
+#endif
+#ifdef OFDEL
+_Static_assert((OFDEL) == 131072, "macro value");
+#endif
+#ifdef OFILL
+_Static_assert((OFILL) == 128, "macro value");
+#endif
+#ifdef OID_AUTO
+_Static_assert((OID_AUTO) == -1, "macro value");
+#endif
+#ifdef OID_AUTO_START
+_Static_assert((OID_AUTO_START) == 100, "macro value");
+#endif
+#ifdef OLD_TIME
+_Static_assert((OLD_TIME) == 3, "macro value");
+#endif
+#ifdef ONLCR
+_Static_assert((ONLCR) == 2, "macro value");
+#endif
+#ifdef ONLRET
+_Static_assert((ONLRET) == 64, "macro value");
+#endif
+#ifdef ONOCR
+_Static_assert((ONOCR) == 32, "macro value");
+#endif
+#ifdef ONOEOT
+_Static_assert((ONOEOT) == 8, "macro value");
+#endif
+#ifdef OPENDEV_BLCK
+_Static_assert((OPENDEV_BLCK) == 4, "macro value");
+#endif
+#ifdef OPENDEV_PART
+_Static_assert((OPENDEV_PART) == 1, "macro value");
+#endif
+#ifdef OPOST
+_Static_assert((OPOST) == 1, "macro value");
+#endif
+#ifdef OSATOMIC_DEPRECATED
+_Static_assert((OSATOMIC_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef OSSPINLOCK_DEPRECATED
+_Static_assert((OSSPINLOCK_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef OSTYPES_K64_REV
+_Static_assert((OSTYPES_K64_REV) == 2, "macro value");
+#endif
+#ifdef OS_LOCK_API_VERSION
+_Static_assert((OS_LOCK_API_VERSION) == 20160309, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_12_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_12_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_13_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_13_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_14_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_14_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_15_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_15_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_SPINLOCK_INIT
+_Static_assert((OS_SPINLOCK_INIT) == 0, "macro value");
+#endif
+#ifdef OVERFLOW
+_Static_assert((OVERFLOW) == 3, "macro value");
+#endif
+#ifdef OXTABS
+_Static_assert((OXTABS) == 4, "macro value");
+#endif
+#ifdef O_ACCMODE
+_Static_assert((O_ACCMODE) == 3, "macro value");
+#endif
+#ifdef O_ALERT
+_Static_assert((O_ALERT) == 536870912, "macro value");
+#endif
+#ifdef O_APPEND
+_Static_assert((O_APPEND) == 8, "macro value");
+#endif
+#ifdef O_ASYNC
+_Static_assert((O_ASYNC) == 64, "macro value");
+#endif
+#ifdef O_CLOEXEC
+_Static_assert((O_CLOEXEC) == 16777216, "macro value");
+#endif
+#ifdef O_CREAT
+_Static_assert((O_CREAT) == 512, "macro value");
+#endif
+#ifdef O_DIRECTORY
+_Static_assert((O_DIRECTORY) == 1048576, "macro value");
+#endif
+#ifdef O_DP_AUTHENTICATE
+_Static_assert((O_DP_AUTHENTICATE) == 4, "macro value");
+#endif
+#ifdef O_DP_GETRAWENCRYPTED
+_Static_assert((O_DP_GETRAWENCRYPTED) == 1, "macro value");
+#endif
+#ifdef O_DP_GETRAWUNENCRYPTED
+_Static_assert((O_DP_GETRAWUNENCRYPTED) == 2, "macro value");
+#endif
+#ifdef O_EVTONLY
+_Static_assert((O_EVTONLY) == 32768, "macro value");
+#endif
+#ifdef O_EXCL
+_Static_assert((O_EXCL) == 2048, "macro value");
+#endif
+#ifdef O_EXEC
+_Static_assert((O_EXEC) == 1073741824, "macro value");
+#endif
+#ifdef O_EXLOCK
+_Static_assert((O_EXLOCK) == 32, "macro value");
+#endif
+#ifdef O_FSYNC
+_Static_assert((O_FSYNC) == 128, "macro value");
+#endif
+#ifdef O_NDELAY
+_Static_assert((O_NDELAY) == 4, "macro value");
+#endif
+#ifdef O_NOCTTY
+_Static_assert((O_NOCTTY) == 131072, "macro value");
+#endif
+#ifdef O_NOFOLLOW
+_Static_assert((O_NOFOLLOW) == 256, "macro value");
+#endif
+#ifdef O_NOFOLLOW_ANY
+_Static_assert((O_NOFOLLOW_ANY) == 536870912, "macro value");
+#endif
+#ifdef O_NONBLOCK
+_Static_assert((O_NONBLOCK) == 4, "macro value");
+#endif
+#ifdef O_POPUP
+_Static_assert((O_POPUP) == 2147483648ll, "macro value");
+#endif
+#ifdef O_RDONLY
+_Static_assert((O_RDONLY) == 0, "macro value");
+#endif
+#ifdef O_RDWR
+_Static_assert((O_RDWR) == 2, "macro value");
+#endif
+#ifdef O_RESOLVE_BENEATH
+_Static_assert((O_RESOLVE_BENEATH) == 4096, "macro value");
+#endif
+#ifdef O_SEARCH
+_Static_assert((O_SEARCH) == 1074790400, "macro value");
+#endif
+#ifdef O_SHLOCK
+_Static_assert((O_SHLOCK) == 16, "macro value");
+#endif
+#ifdef O_SYMLINK
+_Static_assert((O_SYMLINK) == 2097152, "macro value");
+#endif
+#ifdef O_TRUNC
+_Static_assert((O_TRUNC) == 1024, "macro value");
+#endif
+#ifdef O_WRONLY
+_Static_assert((O_WRONLY) == 1, "macro value");
+#endif
+#ifdef PARENB
+_Static_assert((PARENB) == 4096, "macro value");
+#endif
+#ifdef PARMRK
+_Static_assert((PARMRK) == 8, "macro value");
+#endif
+#ifdef PARODD
+_Static_assert((PARODD) == 8192, "macro value");
+#endif
+#ifdef PATH_MAX
+_Static_assert((PATH_MAX) == 1024, "macro value");
+#endif
+#ifdef PENDIN
+_Static_assert((PENDIN) == 536870912, "macro value");
+#endif
+#ifdef PF_APPLETALK
+_Static_assert((PF_APPLETALK) == 16, "macro value");
+#endif
+#ifdef PF_BOND
+_Static_assert((PF_BOND) == 1651469924, "macro value");
+#endif
+#ifdef PF_CCITT
+_Static_assert((PF_CCITT) == 10, "macro value");
+#endif
+#ifdef PF_CHAOS
+_Static_assert((PF_CHAOS) == 5, "macro value");
+#endif
+#ifdef PF_CNT
+_Static_assert((PF_CNT) == 21, "macro value");
+#endif
+#ifdef PF_COIP
+_Static_assert((PF_COIP) == 20, "macro value");
+#endif
+#ifdef PF_DATAKIT
+_Static_assert((PF_DATAKIT) == 9, "macro value");
+#endif
+#ifdef PF_DECnet
+_Static_assert((PF_DECnet) == 12, "macro value");
+#endif
+#ifdef PF_DLI
+_Static_assert((PF_DLI) == 13, "macro value");
+#endif
+#ifdef PF_ECMA
+_Static_assert((PF_ECMA) == 8, "macro value");
+#endif
+#ifdef PF_HYLINK
+_Static_assert((PF_HYLINK) == 15, "macro value");
+#endif
+#ifdef PF_IMPLINK
+_Static_assert((PF_IMPLINK) == 3, "macro value");
+#endif
+#ifdef PF_INET
+_Static_assert((PF_INET) == 2, "macro value");
+#endif
+#ifdef PF_INET6
+_Static_assert((PF_INET6) == 30, "macro value");
+#endif
+#ifdef PF_IPX
+_Static_assert((PF_IPX) == 23, "macro value");
+#endif
+#ifdef PF_ISDN
+_Static_assert((PF_ISDN) == 28, "macro value");
+#endif
+#ifdef PF_ISO
+_Static_assert((PF_ISO) == 7, "macro value");
+#endif
+#ifdef PF_KEY
+_Static_assert((PF_KEY) == 29, "macro value");
+#endif
+#ifdef PF_LAT
+_Static_assert((PF_LAT) == 14, "macro value");
+#endif
+#ifdef PF_LINK
+_Static_assert((PF_LINK) == 18, "macro value");
+#endif
+#ifdef PF_LOCAL
+_Static_assert((PF_LOCAL) == 1, "macro value");
+#endif
+#ifdef PF_MAX
+_Static_assert((PF_MAX) == 41, "macro value");
+#endif
+#ifdef PF_NATM
+_Static_assert((PF_NATM) == 31, "macro value");
+#endif
+#ifdef PF_NDRV
+_Static_assert((PF_NDRV) == 27, "macro value");
+#endif
+#ifdef PF_NETBIOS
+_Static_assert((PF_NETBIOS) == 33, "macro value");
+#endif
+#ifdef PF_NS
+_Static_assert((PF_NS) == 6, "macro value");
+#endif
+#ifdef PF_OSI
+_Static_assert((PF_OSI) == 7, "macro value");
+#endif
+#ifdef PF_PIP
+_Static_assert((PF_PIP) == 25, "macro value");
+#endif
+#ifdef PF_PPP
+_Static_assert((PF_PPP) == 34, "macro value");
+#endif
+#ifdef PF_PUP
+_Static_assert((PF_PUP) == 4, "macro value");
+#endif
+#ifdef PF_RESERVED_36
+_Static_assert((PF_RESERVED_36) == 36, "macro value");
+#endif
+#ifdef PF_ROUTE
+_Static_assert((PF_ROUTE) == 17, "macro value");
+#endif
+#ifdef PF_RTIP
+_Static_assert((PF_RTIP) == 22, "macro value");
+#endif
+#ifdef PF_SIP
+_Static_assert((PF_SIP) == 24, "macro value");
+#endif
+#ifdef PF_SNA
+_Static_assert((PF_SNA) == 11, "macro value");
+#endif
+#ifdef PF_SYSTEM
+_Static_assert((PF_SYSTEM) == 32, "macro value");
+#endif
+#ifdef PF_UNIX
+_Static_assert((PF_UNIX) == 1, "macro value");
+#endif
+#ifdef PF_UNSPEC
+_Static_assert((PF_UNSPEC) == 0, "macro value");
+#endif
+#ifdef PF_UTUN
+_Static_assert((PF_UTUN) == 38, "macro value");
+#endif
+#ifdef PF_VLAN
+_Static_assert((PF_VLAN) == 1986814318, "macro value");
+#endif
+#ifdef PF_VSOCK
+_Static_assert((PF_VSOCK) == 40, "macro value");
+#endif
+#ifdef PF_XTP
+_Static_assert((PF_XTP) == 19, "macro value");
+#endif
+#ifdef PIDLOCK_NONBLOCK
+_Static_assert((PIDLOCK_NONBLOCK) == 1, "macro value");
+#endif
+#ifdef PIDLOCK_USEHOSTNAME
+_Static_assert((PIDLOCK_USEHOSTNAME) == 2, "macro value");
+#endif
+#ifdef PIPE_BUF
+_Static_assert((PIPE_BUF) == 512, "macro value");
+#endif
+#ifdef PLATFORM_ANY
+_Static_assert((PLATFORM_ANY) == 4294967295ll, "macro value");
+#endif
+#ifdef PLATFORM_BRIDGEOS
+_Static_assert((PLATFORM_BRIDGEOS) == 5, "macro value");
+#endif
+#ifdef PLATFORM_DRIVERKIT
+_Static_assert((PLATFORM_DRIVERKIT) == 10, "macro value");
+#endif
+#ifdef PLATFORM_FIRMWARE
+_Static_assert((PLATFORM_FIRMWARE) == 13, "macro value");
+#endif
+#ifdef PLATFORM_IOS
+_Static_assert((PLATFORM_IOS) == 2, "macro value");
+#endif
+#ifdef PLATFORM_IOSSIMULATOR
+_Static_assert((PLATFORM_IOSSIMULATOR) == 7, "macro value");
+#endif
+#ifdef PLATFORM_IOS_EXCLAVECORE
+_Static_assert((PLATFORM_IOS_EXCLAVECORE) == 17, "macro value");
+#endif
+#ifdef PLATFORM_IOS_EXCLAVEKIT
+_Static_assert((PLATFORM_IOS_EXCLAVEKIT) == 18, "macro value");
+#endif
+#ifdef PLATFORM_MACCATALYST
+_Static_assert((PLATFORM_MACCATALYST) == 6, "macro value");
+#endif
+#ifdef PLATFORM_MACOS
+_Static_assert((PLATFORM_MACOS) == 1, "macro value");
+#endif
+#ifdef PLATFORM_MACOS_EXCLAVECORE
+_Static_assert((PLATFORM_MACOS_EXCLAVECORE) == 15, "macro value");
+#endif
+#ifdef PLATFORM_MACOS_EXCLAVEKIT
+_Static_assert((PLATFORM_MACOS_EXCLAVEKIT) == 16, "macro value");
+#endif
+#ifdef PLATFORM_SEPOS
+_Static_assert((PLATFORM_SEPOS) == 14, "macro value");
+#endif
+#ifdef PLATFORM_TVOS
+_Static_assert((PLATFORM_TVOS) == 3, "macro value");
+#endif
+#ifdef PLATFORM_TVOSSIMULATOR
+_Static_assert((PLATFORM_TVOSSIMULATOR) == 8, "macro value");
+#endif
+#ifdef PLATFORM_TVOS_EXCLAVECORE
+_Static_assert((PLATFORM_TVOS_EXCLAVECORE) == 19, "macro value");
+#endif
+#ifdef PLATFORM_TVOS_EXCLAVEKIT
+_Static_assert((PLATFORM_TVOS_EXCLAVEKIT) == 20, "macro value");
+#endif
+#ifdef PLATFORM_UNKNOWN
+_Static_assert((PLATFORM_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS
+_Static_assert((PLATFORM_VISIONOS) == 11, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOSSIMULATOR
+_Static_assert((PLATFORM_VISIONOSSIMULATOR) == 12, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS_EXCLAVECORE
+_Static_assert((PLATFORM_VISIONOS_EXCLAVECORE) == 23, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS_EXCLAVEKIT
+_Static_assert((PLATFORM_VISIONOS_EXCLAVEKIT) == 24, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS
+_Static_assert((PLATFORM_WATCHOS) == 4, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOSSIMULATOR
+_Static_assert((PLATFORM_WATCHOSSIMULATOR) == 9, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS_EXCLAVECORE
+_Static_assert((PLATFORM_WATCHOS_EXCLAVECORE) == 21, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS_EXCLAVEKIT
+_Static_assert((PLATFORM_WATCHOS_EXCLAVEKIT) == 22, "macro value");
+#endif
+#ifdef PLOSS
+_Static_assert((PLOSS) == 6, "macro value");
+#endif
+#ifdef PM_STR
+_Static_assert((PM_STR) == 6, "macro value");
+#endif
+#ifdef POLICYCLASS_FIXEDPRI
+_Static_assert((POLICYCLASS_FIXEDPRI) == 6, "macro value");
+#endif
+#ifdef POLICY_FIFO
+_Static_assert((POLICY_FIFO) == 4, "macro value");
+#endif
+#ifdef POLICY_FIFO_BASE_COUNT
+_Static_assert((POLICY_FIFO_BASE_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_FIFO_INFO_COUNT
+_Static_assert((POLICY_FIFO_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef POLICY_FIFO_LIMIT_COUNT
+_Static_assert((POLICY_FIFO_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_NULL
+_Static_assert((POLICY_NULL) == 0, "macro value");
+#endif
+#ifdef POLICY_RR
+_Static_assert((POLICY_RR) == 2, "macro value");
+#endif
+#ifdef POLICY_RR_BASE_COUNT
+_Static_assert((POLICY_RR_BASE_COUNT) == 2, "macro value");
+#endif
+#ifdef POLICY_RR_INFO_COUNT
+_Static_assert((POLICY_RR_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef POLICY_RR_LIMIT_COUNT
+_Static_assert((POLICY_RR_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE
+_Static_assert((POLICY_TIMESHARE) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_BASE_COUNT
+_Static_assert((POLICY_TIMESHARE_BASE_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_INFO_COUNT
+_Static_assert((POLICY_TIMESHARE_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_LIMIT_COUNT
+_Static_assert((POLICY_TIMESHARE_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLLATTRIB
+_Static_assert((POLLATTRIB) == 1024, "macro value");
+#endif
+#ifdef POLLERR
+_Static_assert((POLLERR) == 8, "macro value");
+#endif
+#ifdef POLLEXTEND
+_Static_assert((POLLEXTEND) == 512, "macro value");
+#endif
+#ifdef POLLHUP
+_Static_assert((POLLHUP) == 16, "macro value");
+#endif
+#ifdef POLLIN
+_Static_assert((POLLIN) == 1, "macro value");
+#endif
+#ifdef POLLNLINK
+_Static_assert((POLLNLINK) == 2048, "macro value");
+#endif
+#ifdef POLLNVAL
+_Static_assert((POLLNVAL) == 32, "macro value");
+#endif
+#ifdef POLLOUT
+_Static_assert((POLLOUT) == 4, "macro value");
+#endif
+#ifdef POLLPRI
+_Static_assert((POLLPRI) == 2, "macro value");
+#endif
+#ifdef POLLRDBAND
+_Static_assert((POLLRDBAND) == 128, "macro value");
+#endif
+#ifdef POLLRDNORM
+_Static_assert((POLLRDNORM) == 64, "macro value");
+#endif
+#ifdef POLLSTANDARD
+_Static_assert((POLLSTANDARD) == 511, "macro value");
+#endif
+#ifdef POLLWRBAND
+_Static_assert((POLLWRBAND) == 256, "macro value");
+#endif
+#ifdef POLLWRITE
+_Static_assert((POLLWRITE) == 4096, "macro value");
+#endif
+#ifdef POLLWRNORM
+_Static_assert((POLLWRNORM) == 4, "macro value");
+#endif
+#ifdef POLL_ERR
+_Static_assert((POLL_ERR) == 4, "macro value");
+#endif
+#ifdef POLL_HUP
+_Static_assert((POLL_HUP) == 6, "macro value");
+#endif
+#ifdef POLL_IN
+_Static_assert((POLL_IN) == 1, "macro value");
+#endif
+#ifdef POLL_MSG
+_Static_assert((POLL_MSG) == 3, "macro value");
+#endif
+#ifdef POLL_OUT
+_Static_assert((POLL_OUT) == 2, "macro value");
+#endif
+#ifdef POLL_PRI
+_Static_assert((POLL_PRI) == 5, "macro value");
+#endif
+#ifdef POSIX_MADV_DONTNEED
+_Static_assert((POSIX_MADV_DONTNEED) == 4, "macro value");
+#endif
+#ifdef POSIX_MADV_NORMAL
+_Static_assert((POSIX_MADV_NORMAL) == 0, "macro value");
+#endif
+#ifdef POSIX_MADV_RANDOM
+_Static_assert((POSIX_MADV_RANDOM) == 1, "macro value");
+#endif
+#ifdef POSIX_MADV_SEQUENTIAL
+_Static_assert((POSIX_MADV_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef POSIX_MADV_WILLNEED
+_Static_assert((POSIX_MADV_WILLNEED) == 3, "macro value");
+#endif
+#ifdef POSIX_SPAWN_CLOEXEC_DEFAULT
+_Static_assert((POSIX_SPAWN_CLOEXEC_DEFAULT) == 16384, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_ALL
+_Static_assert((POSIX_SPAWN_NP_CSM_ALL) == 1, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_NOSMT
+_Static_assert((POSIX_SPAWN_NP_CSM_NOSMT) == 2, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_TECS
+_Static_assert((POSIX_SPAWN_NP_CSM_TECS) == 4, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETPGROUP
+_Static_assert((POSIX_SPAWN_SETPGROUP) == 2, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSID
+_Static_assert((POSIX_SPAWN_SETSID) == 1024, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSIGDEF
+_Static_assert((POSIX_SPAWN_SETSIGDEF) == 4, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSIGMASK
+_Static_assert((POSIX_SPAWN_SETSIGMASK) == 8, "macro value");
+#endif
+#ifdef PPNUM_MAX
+_Static_assert((PPNUM_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef PPPDISC
+_Static_assert((PPPDISC) == 5, "macro value");
+#endif
+#ifdef PRIO_DARWIN_BG
+_Static_assert((PRIO_DARWIN_BG) == 4096, "macro value");
+#endif
+#ifdef PRIO_DARWIN_NONUI
+_Static_assert((PRIO_DARWIN_NONUI) == 4097, "macro value");
+#endif
+#ifdef PRIO_DARWIN_PROCESS
+_Static_assert((PRIO_DARWIN_PROCESS) == 4, "macro value");
+#endif
+#ifdef PRIO_DARWIN_THREAD
+_Static_assert((PRIO_DARWIN_THREAD) == 3, "macro value");
+#endif
+#ifdef PRIO_MAX
+_Static_assert((PRIO_MAX) == 20, "macro value");
+#endif
+#ifdef PRIO_MIN
+_Static_assert((PRIO_MIN) == -20, "macro value");
+#endif
+#ifdef PRIO_PGRP
+_Static_assert((PRIO_PGRP) == 1, "macro value");
+#endif
+#ifdef PRIO_PROCESS
+_Static_assert((PRIO_PROCESS) == 0, "macro value");
+#endif
+#ifdef PRIO_USER
+_Static_assert((PRIO_USER) == 2, "macro value");
+#endif
+#ifdef PROCESSOR_NULL
+_Static_assert((PROCESSOR_NULL) == 0, "macro value");
+#endif
+#ifdef PROCESSOR_SET_NULL
+_Static_assert((PROCESSOR_SET_NULL) == 0, "macro value");
+#endif
+#ifdef PROT_EXEC
+_Static_assert((PROT_EXEC) == 4, "macro value");
+#endif
+#ifdef PROT_NONE
+_Static_assert((PROT_NONE) == 0, "macro value");
+#endif
+#ifdef PROT_READ
+_Static_assert((PROT_READ) == 1, "macro value");
+#endif
+#ifdef PROT_WRITE
+_Static_assert((PROT_WRITE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_ASYNCHRONOUS
+_Static_assert((PTHREAD_CANCEL_ASYNCHRONOUS) == 0, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_DEFERRED
+_Static_assert((PTHREAD_CANCEL_DEFERRED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_DISABLE
+_Static_assert((PTHREAD_CANCEL_DISABLE) == 0, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_ENABLE
+_Static_assert((PTHREAD_CANCEL_ENABLE) == 1, "macro value");
+#endif
+#ifdef PTHREAD_CREATE_DETACHED
+_Static_assert((PTHREAD_CREATE_DETACHED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CREATE_JOINABLE
+_Static_assert((PTHREAD_CREATE_JOINABLE) == 1, "macro value");
+#endif
+#ifdef PTHREAD_DESTRUCTOR_ITERATIONS
+_Static_assert((PTHREAD_DESTRUCTOR_ITERATIONS) == 4, "macro value");
+#endif
+#ifdef PTHREAD_EXPLICIT_SCHED
+_Static_assert((PTHREAD_EXPLICIT_SCHED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_INHERIT_SCHED
+_Static_assert((PTHREAD_INHERIT_SCHED) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_DEFAULT
+_Static_assert((PTHREAD_MUTEX_DEFAULT) == 0, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_ERRORCHECK
+_Static_assert((PTHREAD_MUTEX_ERRORCHECK) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_NORMAL
+_Static_assert((PTHREAD_MUTEX_NORMAL) == 0, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_POLICY_FAIRSHARE_NP
+_Static_assert((PTHREAD_MUTEX_POLICY_FAIRSHARE_NP) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_POLICY_FIRSTFIT_NP
+_Static_assert((PTHREAD_MUTEX_POLICY_FIRSTFIT_NP) == 3, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_RECURSIVE
+_Static_assert((PTHREAD_MUTEX_RECURSIVE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_INHERIT
+_Static_assert((PTHREAD_PRIO_INHERIT) == 1, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_NONE
+_Static_assert((PTHREAD_PRIO_NONE) == 0, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_PROTECT
+_Static_assert((PTHREAD_PRIO_PROTECT) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PROCESS_PRIVATE
+_Static_assert((PTHREAD_PROCESS_PRIVATE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PROCESS_SHARED
+_Static_assert((PTHREAD_PROCESS_SHARED) == 1, "macro value");
+#endif
+#ifdef PTHREAD_SCOPE_PROCESS
+_Static_assert((PTHREAD_SCOPE_PROCESS) == 2, "macro value");
+#endif
+#ifdef PTHREAD_SCOPE_SYSTEM
+_Static_assert((PTHREAD_SCOPE_SYSTEM) == 1, "macro value");
+#endif
+#ifdef PTHREAD_STACK_MIN
+_Static_assert((PTHREAD_STACK_MIN) == 16384, "macro value");
+#endif
+#ifdef PTRDIFF_MAX
+_Static_assert((PTRDIFF_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef PTRDIFF_MIN
+_Static_assert((PTRDIFF_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef PT_ATTACHEXC
+_Static_assert((PT_ATTACHEXC) == 14, "macro value");
+#endif
+#ifdef PT_CONTINUE
+_Static_assert((PT_CONTINUE) == 7, "macro value");
+#endif
+#ifdef PT_DENY_ATTACH
+_Static_assert((PT_DENY_ATTACH) == 31, "macro value");
+#endif
+#ifdef PT_DETACH
+_Static_assert((PT_DETACH) == 11, "macro value");
+#endif
+#ifdef PT_FIRSTMACH
+_Static_assert((PT_FIRSTMACH) == 32, "macro value");
+#endif
+#ifdef PT_FORCEQUOTA
+_Static_assert((PT_FORCEQUOTA) == 30, "macro value");
+#endif
+#ifdef PT_KILL
+_Static_assert((PT_KILL) == 8, "macro value");
+#endif
+#ifdef PT_READ_D
+_Static_assert((PT_READ_D) == 2, "macro value");
+#endif
+#ifdef PT_READ_I
+_Static_assert((PT_READ_I) == 1, "macro value");
+#endif
+#ifdef PT_READ_U
+_Static_assert((PT_READ_U) == 3, "macro value");
+#endif
+#ifdef PT_SIGEXC
+_Static_assert((PT_SIGEXC) == 12, "macro value");
+#endif
+#ifdef PT_STEP
+_Static_assert((PT_STEP) == 9, "macro value");
+#endif
+#ifdef PT_THUPDATE
+_Static_assert((PT_THUPDATE) == 13, "macro value");
+#endif
+#ifdef PT_TRACE_ME
+_Static_assert((PT_TRACE_ME) == 0, "macro value");
+#endif
+#ifdef PT_WRITE_D
+_Static_assert((PT_WRITE_D) == 5, "macro value");
+#endif
+#ifdef PT_WRITE_I
+_Static_assert((PT_WRITE_I) == 4, "macro value");
+#endif
+#ifdef PT_WRITE_U
+_Static_assert((PT_WRITE_U) == 6, "macro value");
+#endif
+#ifdef P_ADOPTPERSONA
+_Static_assert((P_ADOPTPERSONA) == 67108864, "macro value");
+#endif
+#ifdef P_ADVLOCK
+_Static_assert((P_ADVLOCK) == 1, "macro value");
+#endif
+#ifdef P_AFFINITY
+_Static_assert((P_AFFINITY) == 65536, "macro value");
+#endif
+#ifdef P_CHECKOPENEVT
+_Static_assert((P_CHECKOPENEVT) == 524288, "macro value");
+#endif
+#ifdef P_CLASSIC
+_Static_assert((P_CLASSIC) == 131072, "macro value");
+#endif
+#ifdef P_CONTINUED
+_Static_assert((P_CONTINUED) == 128, "macro value");
+#endif
+#ifdef P_CONTROLT
+_Static_assert((P_CONTROLT) == 2, "macro value");
+#endif
+#ifdef P_DELAYIDLESLEEP
+_Static_assert((P_DELAYIDLESLEEP) == 262144, "macro value");
+#endif
+#ifdef P_DEPENDENCY_CAPABLE
+_Static_assert((P_DEPENDENCY_CAPABLE) == 1048576, "macro value");
+#endif
+#ifdef P_DIRTY
+_Static_assert((P_DIRTY) == 8, "macro value");
+#endif
+#ifdef P_DIRTY_AGING_IN_PROGRESS
+_Static_assert((P_DIRTY_AGING_IN_PROGRESS) == 256, "macro value");
+#endif
+#ifdef P_DIRTY_ALLOW_IDLE_EXIT
+_Static_assert((P_DIRTY_ALLOW_IDLE_EXIT) == 2, "macro value");
+#endif
+#ifdef P_DIRTY_BUSY
+_Static_assert((P_DIRTY_BUSY) == 64, "macro value");
+#endif
+#ifdef P_DIRTY_DEFER
+_Static_assert((P_DIRTY_DEFER) == 4, "macro value");
+#endif
+#ifdef P_DIRTY_DEFER_ALWAYS
+_Static_assert((P_DIRTY_DEFER_ALWAYS) == 1024, "macro value");
+#endif
+#ifdef P_DIRTY_IDLE_EXIT_ENABLED
+_Static_assert((P_DIRTY_IDLE_EXIT_ENABLED) == 3, "macro value");
+#endif
+#ifdef P_DIRTY_IS_DIRTY
+_Static_assert((P_DIRTY_IS_DIRTY) == 24, "macro value");
+#endif
+#ifdef P_DIRTY_LAUNCH_IN_PROGRESS
+_Static_assert((P_DIRTY_LAUNCH_IN_PROGRESS) == 512, "macro value");
+#endif
+#ifdef P_DIRTY_MARKED
+_Static_assert((P_DIRTY_MARKED) == 128, "macro value");
+#endif
+#ifdef P_DIRTY_SHUTDOWN
+_Static_assert((P_DIRTY_SHUTDOWN) == 16, "macro value");
+#endif
+#ifdef P_DIRTY_TERMINATED
+_Static_assert((P_DIRTY_TERMINATED) == 32, "macro value");
+#endif
+#ifdef P_DIRTY_TRACK
+_Static_assert((P_DIRTY_TRACK) == 1, "macro value");
+#endif
+#ifdef P_DISABLE_ASLR
+_Static_assert((P_DISABLE_ASLR) == 4096, "macro value");
+#endif
+#ifdef P_EXEC
+_Static_assert((P_EXEC) == 16384, "macro value");
+#endif
+#ifdef P_FORCEQUOTA
+_Static_assert((P_FORCEQUOTA) == 536870912, "macro value");
+#endif
+#ifdef P_FSTRACE
+_Static_assert((P_FSTRACE) == 0, "macro value");
+#endif
+#ifdef P_INMEM
+_Static_assert((P_INMEM) == 0, "macro value");
+#endif
+#ifdef P_LP64
+_Static_assert((P_LP64) == 4, "macro value");
+#endif
+#ifdef P_NOCLDSTOP
+_Static_assert((P_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef P_NOCLDWAIT
+_Static_assert((P_NOCLDWAIT) == 1073741824, "macro value");
+#endif
+#ifdef P_NOREMOTEHANG
+_Static_assert((P_NOREMOTEHANG) == 2147483648ll, "macro value");
+#endif
+#ifdef P_NOSHLIB
+_Static_assert((P_NOSHLIB) == 268435456, "macro value");
+#endif
+#ifdef P_NOSWAP
+_Static_assert((P_NOSWAP) == 0, "macro value");
+#endif
+#ifdef P_OWEUPC
+_Static_assert((P_OWEUPC) == 32768, "macro value");
+#endif
+#ifdef P_PHYSIO
+_Static_assert((P_PHYSIO) == 0, "macro value");
+#endif
+#ifdef P_PPWAIT
+_Static_assert((P_PPWAIT) == 16, "macro value");
+#endif
+#ifdef P_PROFIL
+_Static_assert((P_PROFIL) == 32, "macro value");
+#endif
+#ifdef P_REBOOT
+_Static_assert((P_REBOOT) == 2097152, "macro value");
+#endif
+#ifdef P_RESV11
+_Static_assert((P_RESV11) == 134217728, "macro value");
+#endif
+#ifdef P_RESV6
+_Static_assert((P_RESV6) == 4194304, "macro value");
+#endif
+#ifdef P_RESV7
+_Static_assert((P_RESV7) == 8388608, "macro value");
+#endif
+#ifdef P_RESV9
+_Static_assert((P_RESV9) == 33554432, "macro value");
+#endif
+#ifdef P_SELECT
+_Static_assert((P_SELECT) == 64, "macro value");
+#endif
+#ifdef P_SSTEP
+_Static_assert((P_SSTEP) == 0, "macro value");
+#endif
+#ifdef P_SUGID
+_Static_assert((P_SUGID) == 256, "macro value");
+#endif
+#ifdef P_SYSTEM
+_Static_assert((P_SYSTEM) == 512, "macro value");
+#endif
+#ifdef P_THCWD
+_Static_assert((P_THCWD) == 16777216, "macro value");
+#endif
+#ifdef P_TIMEOUT
+_Static_assert((P_TIMEOUT) == 1024, "macro value");
+#endif
+#ifdef P_TRACED
+_Static_assert((P_TRACED) == 2048, "macro value");
+#endif
+#ifdef P_TRANSLATED
+_Static_assert((P_TRANSLATED) == 131072, "macro value");
+#endif
+#ifdef P_WEXIT
+_Static_assert((P_WEXIT) == 8192, "macro value");
+#endif
+#ifdef QD_HEADERS_ARE_PRIVATE
+_Static_assert((QD_HEADERS_ARE_PRIVATE) == 1, "macro value");
+#endif
+#ifdef QOS_MIN_RELATIVE_PRIORITY
+_Static_assert((QOS_MIN_RELATIVE_PRIORITY) == -15, "macro value");
+#endif
+#ifdef RADIXCHAR
+_Static_assert((RADIXCHAR) == 50, "macro value");
+#endif
+#ifdef RAND_MAX
+_Static_assert((RAND_MAX) == 2147483647, "macro value");
+#endif
+#ifdef RB_ALTBOOT
+_Static_assert((RB_ALTBOOT) == 64, "macro value");
+#endif
+#ifdef RB_ASKNAME
+_Static_assert((RB_ASKNAME) == 1, "macro value");
+#endif
+#ifdef RB_AUTOBOOT
+_Static_assert((RB_AUTOBOOT) == 0, "macro value");
+#endif
+#ifdef RB_DFLTROOT
+_Static_assert((RB_DFLTROOT) == 32, "macro value");
+#endif
+#ifdef RB_HALT
+_Static_assert((RB_HALT) == 8, "macro value");
+#endif
+#ifdef RB_INITNAME
+_Static_assert((RB_INITNAME) == 16, "macro value");
+#endif
+#ifdef RB_NOSYNC
+_Static_assert((RB_NOSYNC) == 4, "macro value");
+#endif
+#ifdef RB_PANIC
+_Static_assert((RB_PANIC) == 2048, "macro value");
+#endif
+#ifdef RB_PANIC_FORCERESET
+_Static_assert((RB_PANIC_FORCERESET) == 8192, "macro value");
+#endif
+#ifdef RB_PANIC_ZPRINT
+_Static_assert((RB_PANIC_ZPRINT) == 4096, "macro value");
+#endif
+#ifdef RB_QUICK
+_Static_assert((RB_QUICK) == 1024, "macro value");
+#endif
+#ifdef RB_SAFEBOOT
+_Static_assert((RB_SAFEBOOT) == 256, "macro value");
+#endif
+#ifdef RB_SINGLE
+_Static_assert((RB_SINGLE) == 2, "macro value");
+#endif
+#ifdef RB_UNIPROC
+_Static_assert((RB_UNIPROC) == 128, "macro value");
+#endif
+#ifdef RB_UPSDELAY
+_Static_assert((RB_UPSDELAY) == 512, "macro value");
+#endif
+#ifdef REBASE_IMMEDIATE_MASK
+_Static_assert((REBASE_IMMEDIATE_MASK) == 15, "macro value");
+#endif
+#ifdef REBASE_OPCODE_ADD_ADDR_IMM_SCALED
+_Static_assert((REBASE_OPCODE_ADD_ADDR_IMM_SCALED) == 64, "macro value");
+#endif
+#ifdef REBASE_OPCODE_ADD_ADDR_ULEB
+_Static_assert((REBASE_OPCODE_ADD_ADDR_ULEB) == 48, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DONE
+_Static_assert((REBASE_OPCODE_DONE) == 0, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB
+_Static_assert((REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB) == 112, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_IMM_TIMES
+_Static_assert((REBASE_OPCODE_DO_REBASE_IMM_TIMES) == 80, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ULEB_TIMES
+_Static_assert((REBASE_OPCODE_DO_REBASE_ULEB_TIMES) == 96, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB
+_Static_assert((REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB) == 128, "macro value");
+#endif
+#ifdef REBASE_OPCODE_MASK
+_Static_assert((REBASE_OPCODE_MASK) == 240, "macro value");
+#endif
+#ifdef REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB
+_Static_assert((REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB) == 32, "macro value");
+#endif
+#ifdef REBASE_OPCODE_SET_TYPE_IMM
+_Static_assert((REBASE_OPCODE_SET_TYPE_IMM) == 16, "macro value");
+#endif
+#ifdef REBASE_TYPE_POINTER
+_Static_assert((REBASE_TYPE_POINTER) == 1, "macro value");
+#endif
+#ifdef REBASE_TYPE_TEXT_ABSOLUTE32
+_Static_assert((REBASE_TYPE_TEXT_ABSOLUTE32) == 2, "macro value");
+#endif
+#ifdef REBASE_TYPE_TEXT_PCREL32
+_Static_assert((REBASE_TYPE_TEXT_PCREL32) == 3, "macro value");
+#endif
+#ifdef REG_ASSERT
+_Static_assert((REG_ASSERT) == 15, "macro value");
+#endif
+#ifdef REG_ATOI
+_Static_assert((REG_ATOI) == 255, "macro value");
+#endif
+#ifdef REG_BACKR
+_Static_assert((REG_BACKR) == 1024, "macro value");
+#endif
+#ifdef REG_BACKTRACKING_MATCHER
+_Static_assert((REG_BACKTRACKING_MATCHER) == 1024, "macro value");
+#endif
+#ifdef REG_BADBR
+_Static_assert((REG_BADBR) == 10, "macro value");
+#endif
+#ifdef REG_BADPAT
+_Static_assert((REG_BADPAT) == 2, "macro value");
+#endif
+#ifdef REG_BADRPT
+_Static_assert((REG_BADRPT) == 13, "macro value");
+#endif
+#ifdef REG_BASIC
+_Static_assert((REG_BASIC) == 0, "macro value");
+#endif
+#ifdef REG_DUMP
+_Static_assert((REG_DUMP) == 128, "macro value");
+#endif
+#ifdef REG_EBRACE
+_Static_assert((REG_EBRACE) == 9, "macro value");
+#endif
+#ifdef REG_EBRACK
+_Static_assert((REG_EBRACK) == 7, "macro value");
+#endif
+#ifdef REG_ECOLLATE
+_Static_assert((REG_ECOLLATE) == 3, "macro value");
+#endif
+#ifdef REG_ECTYPE
+_Static_assert((REG_ECTYPE) == 4, "macro value");
+#endif
+#ifdef REG_EESCAPE
+_Static_assert((REG_EESCAPE) == 5, "macro value");
+#endif
+#ifdef REG_EMPTY
+_Static_assert((REG_EMPTY) == 14, "macro value");
+#endif
+#ifdef REG_ENHANCED
+_Static_assert((REG_ENHANCED) == 256, "macro value");
+#endif
+#ifdef REG_ENOSYS
+_Static_assert((REG_ENOSYS) == -1, "macro value");
+#endif
+#ifdef REG_EPAREN
+_Static_assert((REG_EPAREN) == 8, "macro value");
+#endif
+#ifdef REG_ERANGE
+_Static_assert((REG_ERANGE) == 11, "macro value");
+#endif
+#ifdef REG_ESPACE
+_Static_assert((REG_ESPACE) == 12, "macro value");
+#endif
+#ifdef REG_ESUBREG
+_Static_assert((REG_ESUBREG) == 6, "macro value");
+#endif
+#ifdef REG_EXTENDED
+_Static_assert((REG_EXTENDED) == 1, "macro value");
+#endif
+#ifdef REG_ICASE
+_Static_assert((REG_ICASE) == 2, "macro value");
+#endif
+#ifdef REG_ILLSEQ
+_Static_assert((REG_ILLSEQ) == 17, "macro value");
+#endif
+#ifdef REG_INVARG
+_Static_assert((REG_INVARG) == 16, "macro value");
+#endif
+#ifdef REG_ITOA
+_Static_assert((REG_ITOA) == 256, "macro value");
+#endif
+#ifdef REG_LARGE
+_Static_assert((REG_LARGE) == 512, "macro value");
+#endif
+#ifdef REG_LITERAL
+_Static_assert((REG_LITERAL) == 16, "macro value");
+#endif
+#ifdef REG_MINIMAL
+_Static_assert((REG_MINIMAL) == 64, "macro value");
+#endif
+#ifdef REG_NEWLINE
+_Static_assert((REG_NEWLINE) == 8, "macro value");
+#endif
+#ifdef REG_NOMATCH
+_Static_assert((REG_NOMATCH) == 1, "macro value");
+#endif
+#ifdef REG_NOSPEC
+_Static_assert((REG_NOSPEC) == 16, "macro value");
+#endif
+#ifdef REG_NOSUB
+_Static_assert((REG_NOSUB) == 4, "macro value");
+#endif
+#ifdef REG_NOTBOL
+_Static_assert((REG_NOTBOL) == 1, "macro value");
+#endif
+#ifdef REG_NOTEOL
+_Static_assert((REG_NOTEOL) == 2, "macro value");
+#endif
+#ifdef REG_PEND
+_Static_assert((REG_PEND) == 32, "macro value");
+#endif
+#ifdef REG_STARTEND
+_Static_assert((REG_STARTEND) == 4, "macro value");
+#endif
+#ifdef REG_TRACE
+_Static_assert((REG_TRACE) == 256, "macro value");
+#endif
+#ifdef REG_UNGREEDY
+_Static_assert((REG_UNGREEDY) == 64, "macro value");
+#endif
+#ifdef RENAME_EXCL
+_Static_assert((RENAME_EXCL) == 4, "macro value");
+#endif
+#ifdef RENAME_NOFOLLOW_ANY
+_Static_assert((RENAME_NOFOLLOW_ANY) == 16, "macro value");
+#endif
+#ifdef RENAME_RESERVED1
+_Static_assert((RENAME_RESERVED1) == 8, "macro value");
+#endif
+#ifdef RENAME_SECLUDE
+_Static_assert((RENAME_SECLUDE) == 1, "macro value");
+#endif
+#ifdef RENAME_SWAP
+_Static_assert((RENAME_SWAP) == 2, "macro value");
+#endif
+#ifdef RLIMIT_AS
+_Static_assert((RLIMIT_AS) == 5, "macro value");
+#endif
+#ifdef RLIMIT_CORE
+_Static_assert((RLIMIT_CORE) == 4, "macro value");
+#endif
+#ifdef RLIMIT_CPU
+_Static_assert((RLIMIT_CPU) == 0, "macro value");
+#endif
+#ifdef RLIMIT_CPU_USAGE_MONITOR
+_Static_assert((RLIMIT_CPU_USAGE_MONITOR) == 2, "macro value");
+#endif
+#ifdef RLIMIT_DATA
+_Static_assert((RLIMIT_DATA) == 2, "macro value");
+#endif
+#ifdef RLIMIT_FOOTPRINT_INTERVAL
+_Static_assert((RLIMIT_FOOTPRINT_INTERVAL) == 4, "macro value");
+#endif
+#ifdef RLIMIT_FSIZE
+_Static_assert((RLIMIT_FSIZE) == 1, "macro value");
+#endif
+#ifdef RLIMIT_MEMLOCK
+_Static_assert((RLIMIT_MEMLOCK) == 6, "macro value");
+#endif
+#ifdef RLIMIT_NOFILE
+_Static_assert((RLIMIT_NOFILE) == 8, "macro value");
+#endif
+#ifdef RLIMIT_NPROC
+_Static_assert((RLIMIT_NPROC) == 7, "macro value");
+#endif
+#ifdef RLIMIT_RSS
+_Static_assert((RLIMIT_RSS) == 5, "macro value");
+#endif
+#ifdef RLIMIT_STACK
+_Static_assert((RLIMIT_STACK) == 3, "macro value");
+#endif
+#ifdef RLIMIT_THREAD_CPULIMITS
+_Static_assert((RLIMIT_THREAD_CPULIMITS) == 3, "macro value");
+#endif
+#ifdef RLIMIT_WAKEUPS_MONITOR
+_Static_assert((RLIMIT_WAKEUPS_MONITOR) == 1, "macro value");
+#endif
+#ifdef RLIM_INFINITY
+_Static_assert((RLIM_INFINITY) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RLIM_NLIMITS
+_Static_assert((RLIM_NLIMITS) == 9, "macro value");
+#endif
+#ifdef RLIM_SAVED_CUR
+_Static_assert((RLIM_SAVED_CUR) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RLIM_SAVED_MAX
+_Static_assert((RLIM_SAVED_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RSIZE_MAX
+_Static_assert((RSIZE_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RTLD_FIRST
+_Static_assert((RTLD_FIRST) == 256, "macro value");
+#endif
+#ifdef RTLD_GLOBAL
+_Static_assert((RTLD_GLOBAL) == 8, "macro value");
+#endif
+#ifdef RTLD_LAZY
+_Static_assert((RTLD_LAZY) == 1, "macro value");
+#endif
+#ifdef RTLD_LOCAL
+_Static_assert((RTLD_LOCAL) == 4, "macro value");
+#endif
+#ifdef RTLD_NODELETE
+_Static_assert((RTLD_NODELETE) == 128, "macro value");
+#endif
+#ifdef RTLD_NOLOAD
+_Static_assert((RTLD_NOLOAD) == 16, "macro value");
+#endif
+#ifdef RTLD_NOW
+_Static_assert((RTLD_NOW) == 2, "macro value");
+#endif
+#ifdef RUN_LVL
+_Static_assert((RUN_LVL) == 1, "macro value");
+#endif
+#ifdef RUSAGE_CHILDREN
+_Static_assert((RUSAGE_CHILDREN) == -1, "macro value");
+#endif
+#ifdef RUSAGE_INFO_CURRENT
+_Static_assert((RUSAGE_INFO_CURRENT) == 6, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V0
+_Static_assert((RUSAGE_INFO_V0) == 0, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V1
+_Static_assert((RUSAGE_INFO_V1) == 1, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V2
+_Static_assert((RUSAGE_INFO_V2) == 2, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V3
+_Static_assert((RUSAGE_INFO_V3) == 3, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V4
+_Static_assert((RUSAGE_INFO_V4) == 4, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V5
+_Static_assert((RUSAGE_INFO_V5) == 5, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V6
+_Static_assert((RUSAGE_INFO_V6) == 6, "macro value");
+#endif
+#ifdef RUSAGE_SELF
+_Static_assert((RUSAGE_SELF) == 0, "macro value");
+#endif
+#ifdef RU_PROC_RUNS_RESLIDE
+_Static_assert((RU_PROC_RUNS_RESLIDE) == 1, "macro value");
+#endif
+#ifdef R_OK
+_Static_assert((R_OK) == 4, "macro value");
+#endif
+#ifdef SAE_ASSOCID_ALL
+_Static_assert((SAE_ASSOCID_ALL) == 4294967295ll, "macro value");
+#endif
+#ifdef SAE_ASSOCID_ANY
+_Static_assert((SAE_ASSOCID_ANY) == 0, "macro value");
+#endif
+#ifdef SAE_CONNID_ALL
+_Static_assert((SAE_CONNID_ALL) == 4294967295ll, "macro value");
+#endif
+#ifdef SAE_CONNID_ANY
+_Static_assert((SAE_CONNID_ANY) == 0, "macro value");
+#endif
+#ifdef SA_64REGSET
+_Static_assert((SA_64REGSET) == 512, "macro value");
+#endif
+#ifdef SA_NOCLDSTOP
+_Static_assert((SA_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef SA_NOCLDWAIT
+_Static_assert((SA_NOCLDWAIT) == 32, "macro value");
+#endif
+#ifdef SA_NODEFER
+_Static_assert((SA_NODEFER) == 16, "macro value");
+#endif
+#ifdef SA_ONSTACK
+_Static_assert((SA_ONSTACK) == 1, "macro value");
+#endif
+#ifdef SA_RESETHAND
+_Static_assert((SA_RESETHAND) == 4, "macro value");
+#endif
+#ifdef SA_RESTART
+_Static_assert((SA_RESTART) == 2, "macro value");
+#endif
+#ifdef SA_SIGINFO
+_Static_assert((SA_SIGINFO) == 64, "macro value");
+#endif
+#ifdef SA_USERSPACE_MASK
+_Static_assert((SA_USERSPACE_MASK) == 127, "macro value");
+#endif
+#ifdef SA_USERTRAMP
+_Static_assert((SA_USERTRAMP) == 256, "macro value");
+#endif
+#ifdef SCALE_PPM
+_Static_assert((SCALE_PPM) == 65, "macro value");
+#endif
+#ifdef SCHED_FIFO
+_Static_assert((SCHED_FIFO) == 4, "macro value");
+#endif
+#ifdef SCM_CREDS
+_Static_assert((SCM_CREDS) == 3, "macro value");
+#endif
+#ifdef SCM_RIGHTS
+_Static_assert((SCM_RIGHTS) == 1, "macro value");
+#endif
+#ifdef SCM_TIMESTAMP
+_Static_assert((SCM_TIMESTAMP) == 2, "macro value");
+#endif
+#ifdef SCM_TIMESTAMP_MONOTONIC
+_Static_assert((SCM_TIMESTAMP_MONOTONIC) == 4, "macro value");
+#endif
+#ifdef SCOPE_DELIMITER
+_Static_assert((SCOPE_DELIMITER) == 37, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES
+_Static_assert((SECTION_ATTRIBUTES) == 4294967040ll, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES_SYS
+_Static_assert((SECTION_ATTRIBUTES_SYS) == 16776960, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES_USR
+_Static_assert((SECTION_ATTRIBUTES_USR) == 4278190080ll, "macro value");
+#endif
+#ifdef SECTION_TYPE
+_Static_assert((SECTION_TYPE) == 255, "macro value");
+#endif
+#ifdef SEEK_CUR
+_Static_assert((SEEK_CUR) == 1, "macro value");
+#endif
+#ifdef SEEK_END
+_Static_assert((SEEK_END) == 2, "macro value");
+#endif
+#ifdef SEEK_SET
+_Static_assert((SEEK_SET) == 0, "macro value");
+#endif
+#ifdef SEGV_ACCERR
+_Static_assert((SEGV_ACCERR) == 2, "macro value");
+#endif
+#ifdef SEGV_MAPERR
+_Static_assert((SEGV_MAPERR) == 1, "macro value");
+#endif
+#ifdef SEGV_NOOP
+_Static_assert((SEGV_NOOP) == 0, "macro value");
+#endif
+#ifdef SEMAPHORE_NULL
+_Static_assert((SEMAPHORE_NULL) == 0, "macro value");
+#endif
+#ifdef SEM_VALUE_MAX
+_Static_assert((SEM_VALUE_MAX) == 32767, "macro value");
+#endif
+#ifdef SERVICE_SLOT
+_Static_assert((SERVICE_SLOT) == 2, "macro value");
+#endif
+#ifdef SEVERITY_ERROR
+_Static_assert((SEVERITY_ERROR) == 1, "macro value");
+#endif
+#ifdef SEVERITY_SUCCESS
+_Static_assert((SEVERITY_SUCCESS) == 0, "macro value");
+#endif
+#ifdef SF_APPEND
+_Static_assert((SF_APPEND) == 262144, "macro value");
+#endif
+#ifdef SF_ARCHIVED
+_Static_assert((SF_ARCHIVED) == 65536, "macro value");
+#endif
+#ifdef SF_DATALESS
+_Static_assert((SF_DATALESS) == 1073741824, "macro value");
+#endif
+#ifdef SF_FIRMLINK
+_Static_assert((SF_FIRMLINK) == 8388608, "macro value");
+#endif
+#ifdef SF_IMMUTABLE
+_Static_assert((SF_IMMUTABLE) == 131072, "macro value");
+#endif
+#ifdef SF_NOUNLINK
+_Static_assert((SF_NOUNLINK) == 1048576, "macro value");
+#endif
+#ifdef SF_RESTRICTED
+_Static_assert((SF_RESTRICTED) == 524288, "macro value");
+#endif
+#ifdef SF_SETTABLE
+_Static_assert((SF_SETTABLE) == 1073676288, "macro value");
+#endif
+#ifdef SF_SUPPORTED
+_Static_assert((SF_SUPPORTED) == 10420224, "macro value");
+#endif
+#ifdef SF_SYNTHETIC
+_Static_assert((SF_SYNTHETIC) == 3221225472ll, "macro value");
+#endif
+#ifdef SG_FVMLIB
+_Static_assert((SG_FVMLIB) == 2, "macro value");
+#endif
+#ifdef SG_HIGHVM
+_Static_assert((SG_HIGHVM) == 1, "macro value");
+#endif
+#ifdef SG_NORELOC
+_Static_assert((SG_NORELOC) == 4, "macro value");
+#endif
+#ifdef SG_PROTECTED_VERSION_1
+_Static_assert((SG_PROTECTED_VERSION_1) == 8, "macro value");
+#endif
+#ifdef SG_READ_ONLY
+_Static_assert((SG_READ_ONLY) == 16, "macro value");
+#endif
+#ifdef SHMLBA
+_Static_assert((SHMLBA) == 16384, "macro value");
+#endif
+#ifdef SHM_R
+_Static_assert((SHM_R) == 256, "macro value");
+#endif
+#ifdef SHM_RDONLY
+_Static_assert((SHM_RDONLY) == 4096, "macro value");
+#endif
+#ifdef SHM_RND
+_Static_assert((SHM_RND) == 8192, "macro value");
+#endif
+#ifdef SHM_W
+_Static_assert((SHM_W) == 128, "macro value");
+#endif
+#ifdef SHUTDOWN_TIME
+_Static_assert((SHUTDOWN_TIME) == 11, "macro value");
+#endif
+#ifdef SHUT_RD
+_Static_assert((SHUT_RD) == 0, "macro value");
+#endif
+#ifdef SHUT_RDWR
+_Static_assert((SHUT_RDWR) == 2, "macro value");
+#endif
+#ifdef SHUT_WR
+_Static_assert((SHUT_WR) == 1, "macro value");
+#endif
+#ifdef SIDL
+_Static_assert((SIDL) == 1, "macro value");
+#endif
+#ifdef SIGABRT
+_Static_assert((SIGABRT) == 6, "macro value");
+#endif
+#ifdef SIGALRM
+_Static_assert((SIGALRM) == 14, "macro value");
+#endif
+#ifdef SIGBUS
+_Static_assert((SIGBUS) == 10, "macro value");
+#endif
+#ifdef SIGCHLD
+_Static_assert((SIGCHLD) == 20, "macro value");
+#endif
+#ifdef SIGCONT
+_Static_assert((SIGCONT) == 19, "macro value");
+#endif
+#ifdef SIGDIGLEN
+_Static_assert((SIGDIGLEN) == 36, "macro value");
+#endif
+#ifdef SIGEMT
+_Static_assert((SIGEMT) == 7, "macro value");
+#endif
+#ifdef SIGEV_NONE
+_Static_assert((SIGEV_NONE) == 0, "macro value");
+#endif
+#ifdef SIGEV_SIGNAL
+_Static_assert((SIGEV_SIGNAL) == 1, "macro value");
+#endif
+#ifdef SIGEV_THREAD
+_Static_assert((SIGEV_THREAD) == 3, "macro value");
+#endif
+#ifdef SIGFPE
+_Static_assert((SIGFPE) == 8, "macro value");
+#endif
+#ifdef SIGHUP
+_Static_assert((SIGHUP) == 1, "macro value");
+#endif
+#ifdef SIGILL
+_Static_assert((SIGILL) == 4, "macro value");
+#endif
+#ifdef SIGINFO
+_Static_assert((SIGINFO) == 29, "macro value");
+#endif
+#ifdef SIGINT
+_Static_assert((SIGINT) == 2, "macro value");
+#endif
+#ifdef SIGIO
+_Static_assert((SIGIO) == 23, "macro value");
+#endif
+#ifdef SIGIOT
+_Static_assert((SIGIOT) == 6, "macro value");
+#endif
+#ifdef SIGKILL
+_Static_assert((SIGKILL) == 9, "macro value");
+#endif
+#ifdef SIGNATURE
+_Static_assert((SIGNATURE) == 10, "macro value");
+#endif
+#ifdef SIGPIPE
+_Static_assert((SIGPIPE) == 13, "macro value");
+#endif
+#ifdef SIGPROF
+_Static_assert((SIGPROF) == 27, "macro value");
+#endif
+#ifdef SIGQUIT
+_Static_assert((SIGQUIT) == 3, "macro value");
+#endif
+#ifdef SIGSEGV
+_Static_assert((SIGSEGV) == 11, "macro value");
+#endif
+#ifdef SIGSTKSZ
+_Static_assert((SIGSTKSZ) == 131072, "macro value");
+#endif
+#ifdef SIGSTOP
+_Static_assert((SIGSTOP) == 17, "macro value");
+#endif
+#ifdef SIGSYS
+_Static_assert((SIGSYS) == 12, "macro value");
+#endif
+#ifdef SIGTERM
+_Static_assert((SIGTERM) == 15, "macro value");
+#endif
+#ifdef SIGTRAP
+_Static_assert((SIGTRAP) == 5, "macro value");
+#endif
+#ifdef SIGTSTP
+_Static_assert((SIGTSTP) == 18, "macro value");
+#endif
+#ifdef SIGTTIN
+_Static_assert((SIGTTIN) == 21, "macro value");
+#endif
+#ifdef SIGTTOU
+_Static_assert((SIGTTOU) == 22, "macro value");
+#endif
+#ifdef SIGURG
+_Static_assert((SIGURG) == 16, "macro value");
+#endif
+#ifdef SIGUSR1
+_Static_assert((SIGUSR1) == 30, "macro value");
+#endif
+#ifdef SIGUSR2
+_Static_assert((SIGUSR2) == 31, "macro value");
+#endif
+#ifdef SIGVTALRM
+_Static_assert((SIGVTALRM) == 26, "macro value");
+#endif
+#ifdef SIGWINCH
+_Static_assert((SIGWINCH) == 28, "macro value");
+#endif
+#ifdef SIGXCPU
+_Static_assert((SIGXCPU) == 24, "macro value");
+#endif
+#ifdef SIGXFSZ
+_Static_assert((SIGXFSZ) == 25, "macro value");
+#endif
+#ifdef SIG_ATOMIC_MAX
+_Static_assert((SIG_ATOMIC_MAX) == 2147483647, "macro value");
+#endif
+#ifdef SIG_ATOMIC_MIN
+_Static_assert((SIG_ATOMIC_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef SIG_BLOCK
+_Static_assert((SIG_BLOCK) == 1, "macro value");
+#endif
+#ifdef SIG_SETMASK
+_Static_assert((SIG_SETMASK) == 3, "macro value");
+#endif
+#ifdef SIG_UNBLOCK
+_Static_assert((SIG_UNBLOCK) == 2, "macro value");
+#endif
+#ifdef SING
+_Static_assert((SING) == 2, "macro value");
+#endif
+#ifdef SIOCADDMULTI
+_Static_assert((SIOCADDMULTI) == 2149607729ll, "macro value");
+#endif
+#ifdef SIOCATMARK
+_Static_assert((SIOCATMARK) == 1074033415, "macro value");
+#endif
+#ifdef SIOCDELMULTI
+_Static_assert((SIOCDELMULTI) == 2149607730ll, "macro value");
+#endif
+#ifdef SIOCGIFADDR
+_Static_assert((SIOCGIFADDR) == 3223349537ll, "macro value");
+#endif
+#ifdef SIOCGIFBRDADDR
+_Static_assert((SIOCGIFBRDADDR) == 3223349539ll, "macro value");
+#endif
+#ifdef SIOCGIFCONF
+_Static_assert((SIOCGIFCONF) == 3222038820ll, "macro value");
+#endif
+#ifdef SIOCGIFDSTADDR
+_Static_assert((SIOCGIFDSTADDR) == 3223349538ll, "macro value");
+#endif
+#ifdef SIOCGIFFLAGS
+_Static_assert((SIOCGIFFLAGS) == 3223349521ll, "macro value");
+#endif
+#ifdef SIOCGIFMETRIC
+_Static_assert((SIOCGIFMETRIC) == 3223349527ll, "macro value");
+#endif
+#ifdef SIOCGIFMTU
+_Static_assert((SIOCGIFMTU) == 3223349555ll, "macro value");
+#endif
+#ifdef SIOCGIFNETMASK
+_Static_assert((SIOCGIFNETMASK) == 3223349541ll, "macro value");
+#endif
+#ifdef SIOCGPGRP
+_Static_assert((SIOCGPGRP) == 1074033417, "macro value");
+#endif
+#ifdef SIOCSIFADDR
+_Static_assert((SIOCSIFADDR) == 2149607692ll, "macro value");
+#endif
+#ifdef SIOCSIFBRDADDR
+_Static_assert((SIOCSIFBRDADDR) == 2149607699ll, "macro value");
+#endif
+#ifdef SIOCSIFDSTADDR
+_Static_assert((SIOCSIFDSTADDR) == 2149607694ll, "macro value");
+#endif
+#ifdef SIOCSIFFLAGS
+_Static_assert((SIOCSIFFLAGS) == 2149607696ll, "macro value");
+#endif
+#ifdef SIOCSIFMETRIC
+_Static_assert((SIOCSIFMETRIC) == 2149607704ll, "macro value");
+#endif
+#ifdef SIOCSIFMTU
+_Static_assert((SIOCSIFMTU) == 2149607732ll, "macro value");
+#endif
+#ifdef SIOCSIFNETMASK
+_Static_assert((SIOCSIFNETMASK) == 2149607702ll, "macro value");
+#endif
+#ifdef SIOCSPGRP
+_Static_assert((SIOCSPGRP) == 2147775240ll, "macro value");
+#endif
+#ifdef SIZE_MAX
+_Static_assert((SIZE_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef SI_ASYNCIO
+_Static_assert((SI_ASYNCIO) == 65540, "macro value");
+#endif
+#ifdef SI_MESGQ
+_Static_assert((SI_MESGQ) == 65541, "macro value");
+#endif
+#ifdef SI_QUEUE
+_Static_assert((SI_QUEUE) == 65538, "macro value");
+#endif
+#ifdef SI_TIMER
+_Static_assert((SI_TIMER) == 65539, "macro value");
+#endif
+#ifdef SI_USER
+_Static_assert((SI_USER) == 65537, "macro value");
+#endif
+#ifdef SLIPDISC
+_Static_assert((SLIPDISC) == 4, "macro value");
+#endif
+#ifdef SM_COW
+_Static_assert((SM_COW) == 1, "macro value");
+#endif
+#ifdef SM_EMPTY
+_Static_assert((SM_EMPTY) == 3, "macro value");
+#endif
+#ifdef SM_LARGE_PAGE
+_Static_assert((SM_LARGE_PAGE) == 8, "macro value");
+#endif
+#ifdef SM_PRIVATE
+_Static_assert((SM_PRIVATE) == 2, "macro value");
+#endif
+#ifdef SM_PRIVATE_ALIASED
+_Static_assert((SM_PRIVATE_ALIASED) == 6, "macro value");
+#endif
+#ifdef SM_SHARED
+_Static_assert((SM_SHARED) == 4, "macro value");
+#endif
+#ifdef SM_SHARED_ALIASED
+_Static_assert((SM_SHARED_ALIASED) == 7, "macro value");
+#endif
+#ifdef SM_TRUESHARED
+_Static_assert((SM_TRUESHARED) == 5, "macro value");
+#endif
+#ifdef SOCK_DGRAM
+_Static_assert((SOCK_DGRAM) == 2, "macro value");
+#endif
+#ifdef SOCK_MAXADDRLEN
+_Static_assert((SOCK_MAXADDRLEN) == 255, "macro value");
+#endif
+#ifdef SOCK_RAW
+_Static_assert((SOCK_RAW) == 3, "macro value");
+#endif
+#ifdef SOCK_RDM
+_Static_assert((SOCK_RDM) == 4, "macro value");
+#endif
+#ifdef SOCK_SEQPACKET
+_Static_assert((SOCK_SEQPACKET) == 5, "macro value");
+#endif
+#ifdef SOCK_STREAM
+_Static_assert((SOCK_STREAM) == 1, "macro value");
+#endif
+#ifdef SOL_LOCAL
+_Static_assert((SOL_LOCAL) == 0, "macro value");
+#endif
+#ifdef SOL_SOCKET
+_Static_assert((SOL_SOCKET) == 65535, "macro value");
+#endif
+#ifdef SOMAXCONN
+_Static_assert((SOMAXCONN) == 128, "macro value");
+#endif
+#ifdef SONPX_SETOPTSHUT
+_Static_assert((SONPX_SETOPTSHUT) == 1, "macro value");
+#endif
+#ifdef SO_ACCEPTCONN
+_Static_assert((SO_ACCEPTCONN) == 2, "macro value");
+#endif
+#ifdef SO_BINDTODEVICE
+_Static_assert((SO_BINDTODEVICE) == 4404, "macro value");
+#endif
+#ifdef SO_BROADCAST
+_Static_assert((SO_BROADCAST) == 32, "macro value");
+#endif
+#ifdef SO_DEBUG
+_Static_assert((SO_DEBUG) == 1, "macro value");
+#endif
+#ifdef SO_DONTROUTE
+_Static_assert((SO_DONTROUTE) == 16, "macro value");
+#endif
+#ifdef SO_DONTTRUNC
+_Static_assert((SO_DONTTRUNC) == 8192, "macro value");
+#endif
+#ifdef SO_ERROR
+_Static_assert((SO_ERROR) == 4103, "macro value");
+#endif
+#ifdef SO_KEEPALIVE
+_Static_assert((SO_KEEPALIVE) == 8, "macro value");
+#endif
+#ifdef SO_LABEL
+_Static_assert((SO_LABEL) == 4112, "macro value");
+#endif
+#ifdef SO_LINGER
+_Static_assert((SO_LINGER) == 128, "macro value");
+#endif
+#ifdef SO_LINGER_SEC
+_Static_assert((SO_LINGER_SEC) == 4224, "macro value");
+#endif
+#ifdef SO_NETSVC_MARKING_LEVEL
+_Static_assert((SO_NETSVC_MARKING_LEVEL) == 4377, "macro value");
+#endif
+#ifdef SO_NET_SERVICE_TYPE
+_Static_assert((SO_NET_SERVICE_TYPE) == 4374, "macro value");
+#endif
+#ifdef SO_NKE
+_Static_assert((SO_NKE) == 4129, "macro value");
+#endif
+#ifdef SO_NOADDRERR
+_Static_assert((SO_NOADDRERR) == 4131, "macro value");
+#endif
+#ifdef SO_NOSIGPIPE
+_Static_assert((SO_NOSIGPIPE) == 4130, "macro value");
+#endif
+#ifdef SO_NOTIFYCONFLICT
+_Static_assert((SO_NOTIFYCONFLICT) == 4134, "macro value");
+#endif
+#ifdef SO_NP_EXTENSIONS
+_Static_assert((SO_NP_EXTENSIONS) == 4227, "macro value");
+#endif
+#ifdef SO_NREAD
+_Static_assert((SO_NREAD) == 4128, "macro value");
+#endif
+#ifdef SO_NUMRCVPKT
+_Static_assert((SO_NUMRCVPKT) == 4370, "macro value");
+#endif
+#ifdef SO_NWRITE
+_Static_assert((SO_NWRITE) == 4132, "macro value");
+#endif
+#ifdef SO_OOBINLINE
+_Static_assert((SO_OOBINLINE) == 256, "macro value");
+#endif
+#ifdef SO_PEERCRED
+_Static_assert((SO_PEERCRED) == 1, "macro value");
+#endif
+#ifdef SO_PEERLABEL
+_Static_assert((SO_PEERLABEL) == 4113, "macro value");
+#endif
+#ifdef SO_RANDOMPORT
+_Static_assert((SO_RANDOMPORT) == 4226, "macro value");
+#endif
+#ifdef SO_RCVBUF
+_Static_assert((SO_RCVBUF) == 4098, "macro value");
+#endif
+#ifdef SO_RCVLOWAT
+_Static_assert((SO_RCVLOWAT) == 4100, "macro value");
+#endif
+#ifdef SO_RCVTIMEO
+_Static_assert((SO_RCVTIMEO) == 4102, "macro value");
+#endif
+#ifdef SO_RESOLVER_SIGNATURE
+_Static_assert((SO_RESOLVER_SIGNATURE) == 4401, "macro value");
+#endif
+#ifdef SO_REUSEADDR
+_Static_assert((SO_REUSEADDR) == 4, "macro value");
+#endif
+#ifdef SO_REUSEPORT
+_Static_assert((SO_REUSEPORT) == 512, "macro value");
+#endif
+#ifdef SO_REUSESHAREUID
+_Static_assert((SO_REUSESHAREUID) == 4133, "macro value");
+#endif
+#ifdef SO_SNDBUF
+_Static_assert((SO_SNDBUF) == 4097, "macro value");
+#endif
+#ifdef SO_SNDLOWAT
+_Static_assert((SO_SNDLOWAT) == 4099, "macro value");
+#endif
+#ifdef SO_SNDTIMEO
+_Static_assert((SO_SNDTIMEO) == 4101, "macro value");
+#endif
+#ifdef SO_TIMESTAMP
+_Static_assert((SO_TIMESTAMP) == 1024, "macro value");
+#endif
+#ifdef SO_TIMESTAMP_MONOTONIC
+_Static_assert((SO_TIMESTAMP_MONOTONIC) == 2048, "macro value");
+#endif
+#ifdef SO_TYPE
+_Static_assert((SO_TYPE) == 4104, "macro value");
+#endif
+#ifdef SO_UPCALLCLOSEWAIT
+_Static_assert((SO_UPCALLCLOSEWAIT) == 4135, "macro value");
+#endif
+#ifdef SO_USELOOPBACK
+_Static_assert((SO_USELOOPBACK) == 64, "macro value");
+#endif
+#ifdef SO_WANTMORE
+_Static_assert((SO_WANTMORE) == 16384, "macro value");
+#endif
+#ifdef SO_WANTOOBFLAG
+_Static_assert((SO_WANTOOBFLAG) == 32768, "macro value");
+#endif
+#ifdef SRUN
+_Static_assert((SRUN) == 2, "macro value");
+#endif
+#ifdef SSLEEP
+_Static_assert((SSLEEP) == 3, "macro value");
+#endif
+#ifdef SSTOP
+_Static_assert((SSTOP) == 4, "macro value");
+#endif
+#ifdef SS_DISABLE
+_Static_assert((SS_DISABLE) == 4, "macro value");
+#endif
+#ifdef SS_ONSTACK
+_Static_assert((SS_ONSTACK) == 1, "macro value");
+#endif
+#ifdef STA_CLK
+_Static_assert((STA_CLK) == 32768, "macro value");
+#endif
+#ifdef STA_CLOCKERR
+_Static_assert((STA_CLOCKERR) == 4096, "macro value");
+#endif
+#ifdef STA_DEL
+_Static_assert((STA_DEL) == 32, "macro value");
+#endif
+#ifdef STA_FLL
+_Static_assert((STA_FLL) == 8, "macro value");
+#endif
+#ifdef STA_FREQHOLD
+_Static_assert((STA_FREQHOLD) == 128, "macro value");
+#endif
+#ifdef STA_INS
+_Static_assert((STA_INS) == 16, "macro value");
+#endif
+#ifdef STA_MODE
+_Static_assert((STA_MODE) == 16384, "macro value");
+#endif
+#ifdef STA_NANO
+_Static_assert((STA_NANO) == 8192, "macro value");
+#endif
+#ifdef STA_PLL
+_Static_assert((STA_PLL) == 1, "macro value");
+#endif
+#ifdef STA_PPSERROR
+_Static_assert((STA_PPSERROR) == 2048, "macro value");
+#endif
+#ifdef STA_PPSFREQ
+_Static_assert((STA_PPSFREQ) == 2, "macro value");
+#endif
+#ifdef STA_PPSJITTER
+_Static_assert((STA_PPSJITTER) == 512, "macro value");
+#endif
+#ifdef STA_PPSSIGNAL
+_Static_assert((STA_PPSSIGNAL) == 256, "macro value");
+#endif
+#ifdef STA_PPSTIME
+_Static_assert((STA_PPSTIME) == 4, "macro value");
+#endif
+#ifdef STA_PPSWANDER
+_Static_assert((STA_PPSWANDER) == 1024, "macro value");
+#endif
+#ifdef STA_RONLY
+_Static_assert((STA_RONLY) == 65280, "macro value");
+#endif
+#ifdef STA_SUPPORTED
+_Static_assert((STA_SUPPORTED) == 61641, "macro value");
+#endif
+#ifdef STA_UNSYNC
+_Static_assert((STA_UNSYNC) == 64, "macro value");
+#endif
+#ifdef STDERR_FILENO
+_Static_assert((STDERR_FILENO) == 2, "macro value");
+#endif
+#ifdef STDIN_FILENO
+_Static_assert((STDIN_FILENO) == 0, "macro value");
+#endif
+#ifdef STDOUT_FILENO
+_Static_assert((STDOUT_FILENO) == 1, "macro value");
+#endif
+#ifdef ST_NOSUID
+_Static_assert((ST_NOSUID) == 2, "macro value");
+#endif
+#ifdef ST_RDONLY
+_Static_assert((ST_RDONLY) == 1, "macro value");
+#endif
+#ifdef SV_INTERRUPT
+_Static_assert((SV_INTERRUPT) == 2, "macro value");
+#endif
+#ifdef SV_NOCLDSTOP
+_Static_assert((SV_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef SV_NODEFER
+_Static_assert((SV_NODEFER) == 16, "macro value");
+#endif
+#ifdef SV_ONSTACK
+_Static_assert((SV_ONSTACK) == 1, "macro value");
+#endif
+#ifdef SV_RESETHAND
+_Static_assert((SV_RESETHAND) == 4, "macro value");
+#endif
+#ifdef SV_SIGINFO
+_Static_assert((SV_SIGINFO) == 64, "macro value");
+#endif
+#ifdef SYNC_VOLUME_FULLSYNC
+_Static_assert((SYNC_VOLUME_FULLSYNC) == 1, "macro value");
+#endif
+#ifdef SYNC_VOLUME_WAIT
+_Static_assert((SYNC_VOLUME_WAIT) == 2, "macro value");
+#endif
+#ifdef SYS_gettid
+_Static_assert((SYS_gettid) == 286, "macro value");
+#endif
+#ifdef SZOMB
+_Static_assert((SZOMB) == 5, "macro value");
+#endif
+#ifdef S_16BYTE_LITERALS
+_Static_assert((S_16BYTE_LITERALS) == 14, "macro value");
+#endif
+#ifdef S_4BYTE_LITERALS
+_Static_assert((S_4BYTE_LITERALS) == 3, "macro value");
+#endif
+#ifdef S_8BYTE_LITERALS
+_Static_assert((S_8BYTE_LITERALS) == 4, "macro value");
+#endif
+#ifdef S_ATTR_DEBUG
+_Static_assert((S_ATTR_DEBUG) == 33554432, "macro value");
+#endif
+#ifdef S_ATTR_EXT_RELOC
+_Static_assert((S_ATTR_EXT_RELOC) == 512, "macro value");
+#endif
+#ifdef S_ATTR_LIVE_SUPPORT
+_Static_assert((S_ATTR_LIVE_SUPPORT) == 134217728, "macro value");
+#endif
+#ifdef S_ATTR_LOC_RELOC
+_Static_assert((S_ATTR_LOC_RELOC) == 256, "macro value");
+#endif
+#ifdef S_ATTR_NO_DEAD_STRIP
+_Static_assert((S_ATTR_NO_DEAD_STRIP) == 268435456, "macro value");
+#endif
+#ifdef S_ATTR_NO_TOC
+_Static_assert((S_ATTR_NO_TOC) == 1073741824, "macro value");
+#endif
+#ifdef S_ATTR_PURE_INSTRUCTIONS
+_Static_assert((S_ATTR_PURE_INSTRUCTIONS) == 2147483648ll, "macro value");
+#endif
+#ifdef S_ATTR_SELF_MODIFYING_CODE
+_Static_assert((S_ATTR_SELF_MODIFYING_CODE) == 67108864, "macro value");
+#endif
+#ifdef S_ATTR_SOME_INSTRUCTIONS
+_Static_assert((S_ATTR_SOME_INSTRUCTIONS) == 1024, "macro value");
+#endif
+#ifdef S_ATTR_STRIP_STATIC_SYMS
+_Static_assert((S_ATTR_STRIP_STATIC_SYMS) == 536870912, "macro value");
+#endif
+#ifdef S_BLKSIZE
+_Static_assert((S_BLKSIZE) == 512, "macro value");
+#endif
+#ifdef S_COALESCED
+_Static_assert((S_COALESCED) == 11, "macro value");
+#endif
+#ifdef S_CSTRING_LITERALS
+_Static_assert((S_CSTRING_LITERALS) == 2, "macro value");
+#endif
+#ifdef S_DTRACE_DOF
+_Static_assert((S_DTRACE_DOF) == 15, "macro value");
+#endif
+#ifdef S_FALSE
+_Static_assert((S_FALSE) == 1, "macro value");
+#endif
+#ifdef S_GB_ZEROFILL
+_Static_assert((S_GB_ZEROFILL) == 12, "macro value");
+#endif
+#ifdef S_INIT_FUNC_OFFSETS
+_Static_assert((S_INIT_FUNC_OFFSETS) == 22, "macro value");
+#endif
+#ifdef S_INTERPOSING
+_Static_assert((S_INTERPOSING) == 13, "macro value");
+#endif
+#ifdef S_IRUSR
+_Static_assert((S_IRUSR) == 256, "macro value");
+#endif
+#ifdef S_IRWXU
+_Static_assert((S_IRWXU) == 448, "macro value");
+#endif
+#ifdef S_IWUSR
+_Static_assert((S_IWUSR) == 128, "macro value");
+#endif
+#ifdef S_LAZY_DYLIB_SYMBOL_POINTERS
+_Static_assert((S_LAZY_DYLIB_SYMBOL_POINTERS) == 16, "macro value");
+#endif
+#ifdef S_LAZY_SYMBOL_POINTERS
+_Static_assert((S_LAZY_SYMBOL_POINTERS) == 7, "macro value");
+#endif
+#ifdef S_LITERAL_POINTERS
+_Static_assert((S_LITERAL_POINTERS) == 5, "macro value");
+#endif
+#ifdef S_MOD_INIT_FUNC_POINTERS
+_Static_assert((S_MOD_INIT_FUNC_POINTERS) == 9, "macro value");
+#endif
+#ifdef S_MOD_TERM_FUNC_POINTERS
+_Static_assert((S_MOD_TERM_FUNC_POINTERS) == 10, "macro value");
+#endif
+#ifdef S_NON_LAZY_SYMBOL_POINTERS
+_Static_assert((S_NON_LAZY_SYMBOL_POINTERS) == 6, "macro value");
+#endif
+#ifdef S_OK
+_Static_assert((S_OK) == 0, "macro value");
+#endif
+#ifdef S_REGULAR
+_Static_assert((S_REGULAR) == 0, "macro value");
+#endif
+#ifdef S_SYMBOL_STUBS
+_Static_assert((S_SYMBOL_STUBS) == 8, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_INIT_FUNCTION_POINTERS
+_Static_assert((S_THREAD_LOCAL_INIT_FUNCTION_POINTERS) == 21, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_REGULAR
+_Static_assert((S_THREAD_LOCAL_REGULAR) == 17, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_VARIABLES
+_Static_assert((S_THREAD_LOCAL_VARIABLES) == 19, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_VARIABLE_POINTERS
+_Static_assert((S_THREAD_LOCAL_VARIABLE_POINTERS) == 20, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_ZEROFILL
+_Static_assert((S_THREAD_LOCAL_ZEROFILL) == 18, "macro value");
+#endif
+#ifdef S_ZEROFILL
+_Static_assert((S_ZEROFILL) == 1, "macro value");
+#endif
+#ifdef TAB0
+_Static_assert((TAB0) == 0, "macro value");
+#endif
+#ifdef TAB1
+_Static_assert((TAB1) == 1024, "macro value");
+#endif
+#ifdef TAB2
+_Static_assert((TAB2) == 2048, "macro value");
+#endif
+#ifdef TAB3
+_Static_assert((TAB3) == 4, "macro value");
+#endif
+#ifdef TABDLY
+_Static_assert((TABDLY) == 3076, "macro value");
+#endif
+#ifdef TABLDISC
+_Static_assert((TABLDISC) == 3, "macro value");
+#endif
+#ifdef TASK_ABSOLUTETIME_INFO
+_Static_assert((TASK_ABSOLUTETIME_INFO) == 1, "macro value");
+#endif
+#ifdef TASK_ABSOLUTETIME_INFO_COUNT
+_Static_assert((TASK_ABSOLUTETIME_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_AFFINITY_TAG_INFO
+_Static_assert((TASK_AFFINITY_TAG_INFO) == 16, "macro value");
+#endif
+#ifdef TASK_AFFINITY_TAG_INFO_COUNT
+_Static_assert((TASK_AFFINITY_TAG_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef TASK_AUDIT_TOKEN
+_Static_assert((TASK_AUDIT_TOKEN) == 15, "macro value");
+#endif
+#ifdef TASK_AUDIT_TOKEN_COUNT
+_Static_assert((TASK_AUDIT_TOKEN_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_BASIC2_INFO_32
+_Static_assert((TASK_BASIC2_INFO_32) == 6, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO
+_Static_assert((TASK_BASIC_INFO) == 18, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_32
+_Static_assert((TASK_BASIC_INFO_32) == 4, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_32_COUNT
+_Static_assert((TASK_BASIC_INFO_32_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_64
+_Static_assert((TASK_BASIC_INFO_64) == 18, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_64_COUNT
+_Static_assert((TASK_BASIC_INFO_64_COUNT) == 10, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_COUNT
+_Static_assert((TASK_BASIC_INFO_COUNT) == 10, "macro value");
+#endif
+#ifdef TASK_CORPSE_FORKING_DISABLED_MEM_DIAG
+_Static_assert((TASK_CORPSE_FORKING_DISABLED_MEM_DIAG) == 1, "macro value");
+#endif
+#ifdef TASK_DEBUG_INFO_INTERNAL
+_Static_assert((TASK_DEBUG_INFO_INTERNAL) == 29, "macro value");
+#endif
+#ifdef TASK_DYLD_ALL_IMAGE_INFO_32
+_Static_assert((TASK_DYLD_ALL_IMAGE_INFO_32) == 0, "macro value");
+#endif
+#ifdef TASK_DYLD_ALL_IMAGE_INFO_64
+_Static_assert((TASK_DYLD_ALL_IMAGE_INFO_64) == 1, "macro value");
+#endif
+#ifdef TASK_DYLD_INFO
+_Static_assert((TASK_DYLD_INFO) == 17, "macro value");
+#endif
+#ifdef TASK_DYLD_INFO_COUNT
+_Static_assert((TASK_DYLD_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef TASK_EVENTS_INFO
+_Static_assert((TASK_EVENTS_INFO) == 2, "macro value");
+#endif
+#ifdef TASK_EVENTS_INFO_COUNT
+_Static_assert((TASK_EVENTS_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_ALL
+_Static_assert((TASK_EXC_GUARD_ALL) == 255, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_ALL
+_Static_assert((TASK_EXC_GUARD_MP_ALL) == 240, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_CORPSE
+_Static_assert((TASK_EXC_GUARD_MP_CORPSE) == 64, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_DELIVER
+_Static_assert((TASK_EXC_GUARD_MP_DELIVER) == 16, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_FATAL
+_Static_assert((TASK_EXC_GUARD_MP_FATAL) == 128, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_ONCE
+_Static_assert((TASK_EXC_GUARD_MP_ONCE) == 32, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_NONE
+_Static_assert((TASK_EXC_GUARD_NONE) == 0, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_ALL
+_Static_assert((TASK_EXC_GUARD_VM_ALL) == 15, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_CORPSE
+_Static_assert((TASK_EXC_GUARD_VM_CORPSE) == 4, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_DELIVER
+_Static_assert((TASK_EXC_GUARD_VM_DELIVER) == 1, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_FATAL
+_Static_assert((TASK_EXC_GUARD_VM_FATAL) == 8, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_ONCE
+_Static_assert((TASK_EXC_GUARD_VM_ONCE) == 2, "macro value");
+#endif
+#ifdef TASK_EXTMOD_INFO
+_Static_assert((TASK_EXTMOD_INFO) == 19, "macro value");
+#endif
+#ifdef TASK_EXTMOD_INFO_COUNT
+_Static_assert((TASK_EXTMOD_INFO_COUNT) == 16, "macro value");
+#endif
+#ifdef TASK_FLAGS_INFO
+_Static_assert((TASK_FLAGS_INFO) == 28, "macro value");
+#endif
+#ifdef TASK_FLAGS_INFO_COUNT
+_Static_assert((TASK_FLAGS_INFO_COUNT) == 1, "macro value");
+#endif
+#ifdef TASK_FLAVOR_CONTROL
+_Static_assert((TASK_FLAVOR_CONTROL) == 0, "macro value");
+#endif
+#ifdef TASK_FLAVOR_INSPECT
+_Static_assert((TASK_FLAVOR_INSPECT) == 2, "macro value");
+#endif
+#ifdef TASK_FLAVOR_MAX
+_Static_assert((TASK_FLAVOR_MAX) == 3, "macro value");
+#endif
+#ifdef TASK_FLAVOR_NAME
+_Static_assert((TASK_FLAVOR_NAME) == 3, "macro value");
+#endif
+#ifdef TASK_FLAVOR_READ
+_Static_assert((TASK_FLAVOR_READ) == 1, "macro value");
+#endif
+#ifdef TASK_ID_TOKEN_NULL
+_Static_assert((TASK_ID_TOKEN_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_INFO_MAX
+_Static_assert((TASK_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef TASK_INSPECT_NULL
+_Static_assert((TASK_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_KERNELMEMORY_INFO
+_Static_assert((TASK_KERNELMEMORY_INFO) == 7, "macro value");
+#endif
+#ifdef TASK_KERNELMEMORY_INFO_COUNT
+_Static_assert((TASK_KERNELMEMORY_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_NAME_NULL
+_Static_assert((TASK_NAME_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_NULL
+_Static_assert((TASK_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_POWER_INFO
+_Static_assert((TASK_POWER_INFO) == 21, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_COUNT
+_Static_assert((TASK_POWER_INFO_COUNT) == 12, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2
+_Static_assert((TASK_POWER_INFO_V2) == 26, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2_COUNT
+_Static_assert((TASK_POWER_INFO_V2_COUNT) == 26, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2_COUNT_OLD
+_Static_assert((TASK_POWER_INFO_V2_COUNT_OLD) == 22, "macro value");
+#endif
+#ifdef TASK_READ_NULL
+_Static_assert((TASK_READ_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_SCHED_FIFO_INFO
+_Static_assert((TASK_SCHED_FIFO_INFO) == 12, "macro value");
+#endif
+#ifdef TASK_SCHED_INFO
+_Static_assert((TASK_SCHED_INFO) == 14, "macro value");
+#endif
+#ifdef TASK_SCHED_RR_INFO
+_Static_assert((TASK_SCHED_RR_INFO) == 11, "macro value");
+#endif
+#ifdef TASK_SCHED_TIMESHARE_INFO
+_Static_assert((TASK_SCHED_TIMESHARE_INFO) == 10, "macro value");
+#endif
+#ifdef TASK_SECURITY_TOKEN
+_Static_assert((TASK_SECURITY_TOKEN) == 13, "macro value");
+#endif
+#ifdef TASK_SECURITY_TOKEN_COUNT
+_Static_assert((TASK_SECURITY_TOKEN_COUNT) == 2, "macro value");
+#endif
+#ifdef TASK_THREAD_TIMES_INFO
+_Static_assert((TASK_THREAD_TIMES_INFO) == 3, "macro value");
+#endif
+#ifdef TASK_THREAD_TIMES_INFO_COUNT
+_Static_assert((TASK_THREAD_TIMES_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef TASK_TRACE_MEMORY_INFO
+_Static_assert((TASK_TRACE_MEMORY_INFO) == 24, "macro value");
+#endif
+#ifdef TASK_TRACE_MEMORY_INFO_COUNT
+_Static_assert((TASK_TRACE_MEMORY_INFO_COUNT) == 6, "macro value");
+#endif
+#ifdef TASK_VM_INFO
+_Static_assert((TASK_VM_INFO) == 22, "macro value");
+#endif
+#ifdef TASK_VM_INFO_COUNT
+_Static_assert((TASK_VM_INFO_COUNT) == 93, "macro value");
+#endif
+#ifdef TASK_VM_INFO_PURGEABLE
+_Static_assert((TASK_VM_INFO_PURGEABLE) == 23, "macro value");
+#endif
+#ifdef TASK_VM_INFO_PURGEABLE_ACCOUNT
+_Static_assert((TASK_VM_INFO_PURGEABLE_ACCOUNT) == 27, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV0_COUNT
+_Static_assert((TASK_VM_INFO_REV0_COUNT) == 36, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV1_COUNT
+_Static_assert((TASK_VM_INFO_REV1_COUNT) == 38, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV2_COUNT
+_Static_assert((TASK_VM_INFO_REV2_COUNT) == 42, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV3_COUNT
+_Static_assert((TASK_VM_INFO_REV3_COUNT) == 84, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV4_COUNT
+_Static_assert((TASK_VM_INFO_REV4_COUNT) == 86, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV5_COUNT
+_Static_assert((TASK_VM_INFO_REV5_COUNT) == 87, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV6_COUNT
+_Static_assert((TASK_VM_INFO_REV6_COUNT) == 89, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV7_COUNT
+_Static_assert((TASK_VM_INFO_REV7_COUNT) == 93, "macro value");
+#endif
+#ifdef TASK_WAIT_STATE_INFO
+_Static_assert((TASK_WAIT_STATE_INFO) == 25, "macro value");
+#endif
+#ifdef TASK_WAIT_STATE_INFO_COUNT
+_Static_assert((TASK_WAIT_STATE_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TCIFLUSH
+_Static_assert((TCIFLUSH) == 1, "macro value");
+#endif
+#ifdef TCIOFF
+_Static_assert((TCIOFF) == 3, "macro value");
+#endif
+#ifdef TCIOFLUSH
+_Static_assert((TCIOFLUSH) == 3, "macro value");
+#endif
+#ifdef TCION
+_Static_assert((TCION) == 4, "macro value");
+#endif
+#ifdef TCOFLUSH
+_Static_assert((TCOFLUSH) == 2, "macro value");
+#endif
+#ifdef TCOOFF
+_Static_assert((TCOOFF) == 1, "macro value");
+#endif
+#ifdef TCOON
+_Static_assert((TCOON) == 2, "macro value");
+#endif
+#ifdef TCSADRAIN
+_Static_assert((TCSADRAIN) == 1, "macro value");
+#endif
+#ifdef TCSAFLUSH
+_Static_assert((TCSAFLUSH) == 2, "macro value");
+#endif
+#ifdef TCSANOW
+_Static_assert((TCSANOW) == 0, "macro value");
+#endif
+#ifdef TCSASOFT
+_Static_assert((TCSASOFT) == 16, "macro value");
+#endif
+#ifdef TF_64B_DATA
+_Static_assert((TF_64B_DATA) == 2, "macro value");
+#endif
+#ifdef TF_LP64
+_Static_assert((TF_LP64) == 1, "macro value");
+#endif
+#ifdef THOUSEP
+_Static_assert((THOUSEP) == 51, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_POLICY
+_Static_assert((THREAD_AFFINITY_POLICY) == 4, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_POLICY_COUNT
+_Static_assert((THREAD_AFFINITY_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_TAG_NULL
+_Static_assert((THREAD_AFFINITY_TAG_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY
+_Static_assert((THREAD_BACKGROUND_POLICY) == 5, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY_COUNT
+_Static_assert((THREAD_BACKGROUND_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY_DARWIN_BG
+_Static_assert((THREAD_BACKGROUND_POLICY_DARWIN_BG) == 4096, "macro value");
+#endif
+#ifdef THREAD_BASIC_INFO
+_Static_assert((THREAD_BASIC_INFO) == 3, "macro value");
+#endif
+#ifdef THREAD_BASIC_INFO_COUNT
+_Static_assert((THREAD_BASIC_INFO_COUNT) == 10, "macro value");
+#endif
+#ifdef THREAD_CONVERT_THREAD_STATE_FROM_SELF
+_Static_assert((THREAD_CONVERT_THREAD_STATE_FROM_SELF) == 2, "macro value");
+#endif
+#ifdef THREAD_CONVERT_THREAD_STATE_TO_SELF
+_Static_assert((THREAD_CONVERT_THREAD_STATE_TO_SELF) == 1, "macro value");
+#endif
+#ifdef THREAD_DEBUG_INFO_INTERNAL
+_Static_assert((THREAD_DEBUG_INFO_INTERNAL) == 6, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_INFO
+_Static_assert((THREAD_EXTENDED_INFO) == 5, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_INFO_COUNT
+_Static_assert((THREAD_EXTENDED_INFO_COUNT) == 28, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_POLICY
+_Static_assert((THREAD_EXTENDED_POLICY) == 1, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_POLICY_COUNT
+_Static_assert((THREAD_EXTENDED_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_CONTROL
+_Static_assert((THREAD_FLAVOR_CONTROL) == 0, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_INSPECT
+_Static_assert((THREAD_FLAVOR_INSPECT) == 2, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_MAX
+_Static_assert((THREAD_FLAVOR_MAX) == 2, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_READ
+_Static_assert((THREAD_FLAVOR_READ) == 1, "macro value");
+#endif
+#ifdef THREAD_IDENTIFIER_INFO
+_Static_assert((THREAD_IDENTIFIER_INFO) == 4, "macro value");
+#endif
+#ifdef THREAD_IDENTIFIER_INFO_COUNT
+_Static_assert((THREAD_IDENTIFIER_INFO_COUNT) == 6, "macro value");
+#endif
+#ifdef THREAD_INFO_MAX
+_Static_assert((THREAD_INFO_MAX) == 32, "macro value");
+#endif
+#ifdef THREAD_INSPECT_NULL
+_Static_assert((THREAD_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_LATENCY_QOS_POLICY
+_Static_assert((THREAD_LATENCY_QOS_POLICY) == 7, "macro value");
+#endif
+#ifdef THREAD_LATENCY_QOS_POLICY_COUNT
+_Static_assert((THREAD_LATENCY_QOS_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_MACHINE_STATE_MAX
+_Static_assert((THREAD_MACHINE_STATE_MAX) == 1296, "macro value");
+#endif
+#ifdef THREAD_NULL
+_Static_assert((THREAD_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_PRECEDENCE_POLICY
+_Static_assert((THREAD_PRECEDENCE_POLICY) == 3, "macro value");
+#endif
+#ifdef THREAD_PRECEDENCE_POLICY_COUNT
+_Static_assert((THREAD_PRECEDENCE_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_READ_NULL
+_Static_assert((THREAD_READ_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_SCHED_FIFO_INFO
+_Static_assert((THREAD_SCHED_FIFO_INFO) == 12, "macro value");
+#endif
+#ifdef THREAD_SCHED_RR_INFO
+_Static_assert((THREAD_SCHED_RR_INFO) == 11, "macro value");
+#endif
+#ifdef THREAD_SCHED_TIMESHARE_INFO
+_Static_assert((THREAD_SCHED_TIMESHARE_INFO) == 10, "macro value");
+#endif
+#ifdef THREAD_STANDARD_POLICY
+_Static_assert((THREAD_STANDARD_POLICY) == 1, "macro value");
+#endif
+#ifdef THREAD_STANDARD_POLICY_COUNT
+_Static_assert((THREAD_STANDARD_POLICY_COUNT) == 0, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVORS
+_Static_assert((THREAD_STATE_FLAVORS) == 50, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST
+_Static_assert((THREAD_STATE_FLAVOR_LIST) == 0, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_13
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_13) == 130, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_15
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_15) == 131, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_9
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_9) == 129, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_NEW
+_Static_assert((THREAD_STATE_FLAVOR_LIST_NEW) == 128, "macro value");
+#endif
+#ifdef THREAD_STATE_NONE
+_Static_assert((THREAD_STATE_NONE) == 5, "macro value");
+#endif
+#ifdef THREAD_THROUGHPUT_QOS_POLICY
+_Static_assert((THREAD_THROUGHPUT_QOS_POLICY) == 8, "macro value");
+#endif
+#ifdef THREAD_THROUGHPUT_QOS_POLICY_COUNT
+_Static_assert((THREAD_THROUGHPUT_QOS_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_TIME_CONSTRAINT_POLICY
+_Static_assert((THREAD_TIME_CONSTRAINT_POLICY) == 2, "macro value");
+#endif
+#ifdef THREAD_TIME_CONSTRAINT_POLICY_COUNT
+_Static_assert((THREAD_TIME_CONSTRAINT_POLICY_COUNT) == 4, "macro value");
+#endif
+#ifdef THR_ACT_NULL
+_Static_assert((THR_ACT_NULL) == 0, "macro value");
+#endif
+#ifdef TH_FLAGS_GLOBAL_FORCED_IDLE
+_Static_assert((TH_FLAGS_GLOBAL_FORCED_IDLE) == 4, "macro value");
+#endif
+#ifdef TH_FLAGS_IDLE
+_Static_assert((TH_FLAGS_IDLE) == 2, "macro value");
+#endif
+#ifdef TH_FLAGS_SWAPPED
+_Static_assert((TH_FLAGS_SWAPPED) == 1, "macro value");
+#endif
+#ifdef TH_STATE_HALTED
+_Static_assert((TH_STATE_HALTED) == 5, "macro value");
+#endif
+#ifdef TH_STATE_RUNNING
+_Static_assert((TH_STATE_RUNNING) == 1, "macro value");
+#endif
+#ifdef TH_STATE_STOPPED
+_Static_assert((TH_STATE_STOPPED) == 2, "macro value");
+#endif
+#ifdef TH_STATE_UNINTERRUPTIBLE
+_Static_assert((TH_STATE_UNINTERRUPTIBLE) == 4, "macro value");
+#endif
+#ifdef TH_STATE_WAITING
+_Static_assert((TH_STATE_WAITING) == 3, "macro value");
+#endif
+#ifdef TH_USAGE_SCALE
+_Static_assert((TH_USAGE_SCALE) == 1000, "macro value");
+#endif
+#ifdef TID_NULL
+_Static_assert((TID_NULL) == 0, "macro value");
+#endif
+#ifdef TIME_DEL
+_Static_assert((TIME_DEL) == 2, "macro value");
+#endif
+#ifdef TIME_ERROR
+_Static_assert((TIME_ERROR) == 5, "macro value");
+#endif
+#ifdef TIME_INS
+_Static_assert((TIME_INS) == 1, "macro value");
+#endif
+#ifdef TIME_MICROS_MAX
+_Static_assert((TIME_MICROS_MAX) == 1000000, "macro value");
+#endif
+#ifdef TIME_OK
+_Static_assert((TIME_OK) == 0, "macro value");
+#endif
+#ifdef TIME_OOP
+_Static_assert((TIME_OOP) == 3, "macro value");
+#endif
+#ifdef TIME_UTC
+_Static_assert((TIME_UTC) == 1, "macro value");
+#endif
+#ifdef TIME_WAIT
+_Static_assert((TIME_WAIT) == 4, "macro value");
+#endif
+#ifdef TIOCCBRK
+_Static_assert((TIOCCBRK) == 536900730, "macro value");
+#endif
+#ifdef TIOCCDTR
+_Static_assert((TIOCCDTR) == 536900728, "macro value");
+#endif
+#ifdef TIOCCONS
+_Static_assert((TIOCCONS) == 2147775586ll, "macro value");
+#endif
+#ifdef TIOCDCDTIMESTAMP
+_Static_assert((TIOCDCDTIMESTAMP) == 1074820184, "macro value");
+#endif
+#ifdef TIOCDRAIN
+_Static_assert((TIOCDRAIN) == 536900702, "macro value");
+#endif
+#ifdef TIOCDSIMICROCODE
+_Static_assert((TIOCDSIMICROCODE) == 536900693, "macro value");
+#endif
+#ifdef TIOCEXCL
+_Static_assert((TIOCEXCL) == 536900621, "macro value");
+#endif
+#ifdef TIOCEXT
+_Static_assert((TIOCEXT) == 2147775584ll, "macro value");
+#endif
+#ifdef TIOCFLUSH
+_Static_assert((TIOCFLUSH) == 2147775504ll, "macro value");
+#endif
+#ifdef TIOCGDRAINWAIT
+_Static_assert((TIOCGDRAINWAIT) == 1074033750, "macro value");
+#endif
+#ifdef TIOCGETA
+_Static_assert((TIOCGETA) == 1078490131, "macro value");
+#endif
+#ifdef TIOCGETD
+_Static_assert((TIOCGETD) == 1074033690, "macro value");
+#endif
+#ifdef TIOCGPGRP
+_Static_assert((TIOCGPGRP) == 1074033783, "macro value");
+#endif
+#ifdef TIOCGSIZE
+_Static_assert((TIOCGSIZE) == 1074295912, "macro value");
+#endif
+#ifdef TIOCGWINSZ
+_Static_assert((TIOCGWINSZ) == 1074295912, "macro value");
+#endif
+#ifdef TIOCIXOFF
+_Static_assert((TIOCIXOFF) == 536900736, "macro value");
+#endif
+#ifdef TIOCIXON
+_Static_assert((TIOCIXON) == 536900737, "macro value");
+#endif
+#ifdef TIOCMBIC
+_Static_assert((TIOCMBIC) == 2147775595ll, "macro value");
+#endif
+#ifdef TIOCMBIS
+_Static_assert((TIOCMBIS) == 2147775596ll, "macro value");
+#endif
+#ifdef TIOCMGDTRWAIT
+_Static_assert((TIOCMGDTRWAIT) == 1074033754, "macro value");
+#endif
+#ifdef TIOCMGET
+_Static_assert((TIOCMGET) == 1074033770, "macro value");
+#endif
+#ifdef TIOCMODG
+_Static_assert((TIOCMODG) == 1074033667, "macro value");
+#endif
+#ifdef TIOCMODS
+_Static_assert((TIOCMODS) == 2147775492ll, "macro value");
+#endif
+#ifdef TIOCMSDTRWAIT
+_Static_assert((TIOCMSDTRWAIT) == 2147775579ll, "macro value");
+#endif
+#ifdef TIOCMSET
+_Static_assert((TIOCMSET) == 2147775597ll, "macro value");
+#endif
+#ifdef TIOCM_CAR
+_Static_assert((TIOCM_CAR) == 64, "macro value");
+#endif
+#ifdef TIOCM_CD
+_Static_assert((TIOCM_CD) == 64, "macro value");
+#endif
+#ifdef TIOCM_CTS
+_Static_assert((TIOCM_CTS) == 32, "macro value");
+#endif
+#ifdef TIOCM_DSR
+_Static_assert((TIOCM_DSR) == 256, "macro value");
+#endif
+#ifdef TIOCM_DTR
+_Static_assert((TIOCM_DTR) == 2, "macro value");
+#endif
+#ifdef TIOCM_LE
+_Static_assert((TIOCM_LE) == 1, "macro value");
+#endif
+#ifdef TIOCM_RI
+_Static_assert((TIOCM_RI) == 128, "macro value");
+#endif
+#ifdef TIOCM_RNG
+_Static_assert((TIOCM_RNG) == 128, "macro value");
+#endif
+#ifdef TIOCM_RTS
+_Static_assert((TIOCM_RTS) == 4, "macro value");
+#endif
+#ifdef TIOCM_SR
+_Static_assert((TIOCM_SR) == 16, "macro value");
+#endif
+#ifdef TIOCM_ST
+_Static_assert((TIOCM_ST) == 8, "macro value");
+#endif
+#ifdef TIOCNOTTY
+_Static_assert((TIOCNOTTY) == 536900721, "macro value");
+#endif
+#ifdef TIOCNXCL
+_Static_assert((TIOCNXCL) == 536900622, "macro value");
+#endif
+#ifdef TIOCOUTQ
+_Static_assert((TIOCOUTQ) == 1074033779, "macro value");
+#endif
+#ifdef TIOCPKT
+_Static_assert((TIOCPKT) == 2147775600ll, "macro value");
+#endif
+#ifdef TIOCPKT_DATA
+_Static_assert((TIOCPKT_DATA) == 0, "macro value");
+#endif
+#ifdef TIOCPKT_DOSTOP
+_Static_assert((TIOCPKT_DOSTOP) == 32, "macro value");
+#endif
+#ifdef TIOCPKT_FLUSHREAD
+_Static_assert((TIOCPKT_FLUSHREAD) == 1, "macro value");
+#endif
+#ifdef TIOCPKT_FLUSHWRITE
+_Static_assert((TIOCPKT_FLUSHWRITE) == 2, "macro value");
+#endif
+#ifdef TIOCPKT_IOCTL
+_Static_assert((TIOCPKT_IOCTL) == 64, "macro value");
+#endif
+#ifdef TIOCPKT_NOSTOP
+_Static_assert((TIOCPKT_NOSTOP) == 16, "macro value");
+#endif
+#ifdef TIOCPKT_START
+_Static_assert((TIOCPKT_START) == 8, "macro value");
+#endif
+#ifdef TIOCPKT_STOP
+_Static_assert((TIOCPKT_STOP) == 4, "macro value");
+#endif
+#ifdef TIOCPTYGNAME
+_Static_assert((TIOCPTYGNAME) == 1082160211, "macro value");
+#endif
+#ifdef TIOCPTYGRANT
+_Static_assert((TIOCPTYGRANT) == 536900692, "macro value");
+#endif
+#ifdef TIOCPTYUNLK
+_Static_assert((TIOCPTYUNLK) == 536900690, "macro value");
+#endif
+#ifdef TIOCSBRK
+_Static_assert((TIOCSBRK) == 536900731, "macro value");
+#endif
+#ifdef TIOCSCONS
+_Static_assert((TIOCSCONS) == 536900707, "macro value");
+#endif
+#ifdef TIOCSCTTY
+_Static_assert((TIOCSCTTY) == 536900705, "macro value");
+#endif
+#ifdef TIOCSDRAINWAIT
+_Static_assert((TIOCSDRAINWAIT) == 2147775575ll, "macro value");
+#endif
+#ifdef TIOCSDTR
+_Static_assert((TIOCSDTR) == 536900729, "macro value");
+#endif
+#ifdef TIOCSETA
+_Static_assert((TIOCSETA) == 2152231956ll, "macro value");
+#endif
+#ifdef TIOCSETAF
+_Static_assert((TIOCSETAF) == 2152231958ll, "macro value");
+#endif
+#ifdef TIOCSETAW
+_Static_assert((TIOCSETAW) == 2152231957ll, "macro value");
+#endif
+#ifdef TIOCSETD
+_Static_assert((TIOCSETD) == 2147775515ll, "macro value");
+#endif
+#ifdef TIOCSIG
+_Static_assert((TIOCSIG) == 536900703, "macro value");
+#endif
+#ifdef TIOCSPGRP
+_Static_assert((TIOCSPGRP) == 2147775606ll, "macro value");
+#endif
+#ifdef TIOCSSIZE
+_Static_assert((TIOCSSIZE) == 2148037735ll, "macro value");
+#endif
+#ifdef TIOCSTART
+_Static_assert((TIOCSTART) == 536900718, "macro value");
+#endif
+#ifdef TIOCSTAT
+_Static_assert((TIOCSTAT) == 536900709, "macro value");
+#endif
+#ifdef TIOCSTI
+_Static_assert((TIOCSTI) == 2147578994ll, "macro value");
+#endif
+#ifdef TIOCSTOP
+_Static_assert((TIOCSTOP) == 536900719, "macro value");
+#endif
+#ifdef TIOCSWINSZ
+_Static_assert((TIOCSWINSZ) == 2148037735ll, "macro value");
+#endif
+#ifdef TIOCTIMESTAMP
+_Static_assert((TIOCTIMESTAMP) == 1074820185, "macro value");
+#endif
+#ifdef TIOCUCNTL
+_Static_assert((TIOCUCNTL) == 2147775590ll, "macro value");
+#endif
+#ifdef TLOSS
+_Static_assert((TLOSS) == 5, "macro value");
+#endif
+#ifdef TMP_MAX
+_Static_assert((TMP_MAX) == 308915776, "macro value");
+#endif
+#ifdef TOOL_AIRLLD
+_Static_assert((TOOL_AIRLLD) == 1025, "macro value");
+#endif
+#ifdef TOOL_AIRNT
+_Static_assert((TOOL_AIRNT) == 1026, "macro value");
+#endif
+#ifdef TOOL_AIRNT_PLUGIN
+_Static_assert((TOOL_AIRNT_PLUGIN) == 1027, "macro value");
+#endif
+#ifdef TOOL_AIRPACK
+_Static_assert((TOOL_AIRPACK) == 1028, "macro value");
+#endif
+#ifdef TOOL_CLANG
+_Static_assert((TOOL_CLANG) == 1, "macro value");
+#endif
+#ifdef TOOL_GPUARCHIVER
+_Static_assert((TOOL_GPUARCHIVER) == 1031, "macro value");
+#endif
+#ifdef TOOL_LD
+_Static_assert((TOOL_LD) == 3, "macro value");
+#endif
+#ifdef TOOL_LLD
+_Static_assert((TOOL_LLD) == 4, "macro value");
+#endif
+#ifdef TOOL_METAL
+_Static_assert((TOOL_METAL) == 1024, "macro value");
+#endif
+#ifdef TOOL_METAL_FRAMEWORK
+_Static_assert((TOOL_METAL_FRAMEWORK) == 1032, "macro value");
+#endif
+#ifdef TOOL_SWIFT
+_Static_assert((TOOL_SWIFT) == 2, "macro value");
+#endif
+#ifdef TOSTOP
+_Static_assert((TOSTOP) == 4194304, "macro value");
+#endif
+#ifdef TRAP_BRKPT
+_Static_assert((TRAP_BRKPT) == 1, "macro value");
+#endif
+#ifdef TRAP_TRACE
+_Static_assert((TRAP_TRACE) == 2, "macro value");
+#endif
+#ifdef TRY_AGAIN
+_Static_assert((TRY_AGAIN) == 2, "macro value");
+#endif
+#ifdef TTYDISC
+_Static_assert((TTYDISC) == 0, "macro value");
+#endif
+#ifdef T_FMT
+_Static_assert((T_FMT) == 3, "macro value");
+#endif
+#ifdef T_FMT_AMPM
+_Static_assert((T_FMT_AMPM) == 4, "macro value");
+#endif
+#ifdef UF_APPEND
+_Static_assert((UF_APPEND) == 4, "macro value");
+#endif
+#ifdef UF_COMPRESSED
+_Static_assert((UF_COMPRESSED) == 32, "macro value");
+#endif
+#ifdef UF_DATAVAULT
+_Static_assert((UF_DATAVAULT) == 128, "macro value");
+#endif
+#ifdef UF_HIDDEN
+_Static_assert((UF_HIDDEN) == 32768, "macro value");
+#endif
+#ifdef UF_IMMUTABLE
+_Static_assert((UF_IMMUTABLE) == 2, "macro value");
+#endif
+#ifdef UF_NODUMP
+_Static_assert((UF_NODUMP) == 1, "macro value");
+#endif
+#ifdef UF_OPAQUE
+_Static_assert((UF_OPAQUE) == 8, "macro value");
+#endif
+#ifdef UF_SETTABLE
+_Static_assert((UF_SETTABLE) == 65535, "macro value");
+#endif
+#ifdef UF_TRACKED
+_Static_assert((UF_TRACKED) == 64, "macro value");
+#endif
+#ifdef UINT16_MAX
+_Static_assert((UINT16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT32_MAX
+_Static_assert((UINT32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT64_MAX
+_Static_assert((UINT64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT8_MAX
+_Static_assert((UINT8_MAX) == 255, "macro value");
+#endif
+#ifdef UINTMAX_MAX
+_Static_assert((UINTMAX_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINTPTR_MAX
+_Static_assert((UINTPTR_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_FAST16_MAX
+_Static_assert((UINT_FAST16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT_FAST32_MAX
+_Static_assert((UINT_FAST32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT_FAST64_MAX
+_Static_assert((UINT_FAST64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_FAST8_MAX
+_Static_assert((UINT_FAST8_MAX) == 255, "macro value");
+#endif
+#ifdef UINT_LEAST16_MAX
+_Static_assert((UINT_LEAST16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT_LEAST32_MAX
+_Static_assert((UINT_LEAST32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT_LEAST64_MAX
+_Static_assert((UINT_LEAST64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_LEAST8_MAX
+_Static_assert((UINT_LEAST8_MAX) == 255, "macro value");
+#endif
+#ifdef UNDERFLOW
+_Static_assert((UNDERFLOW) == 4, "macro value");
+#endif
+#ifdef UND_SERVER_NULL
+_Static_assert((UND_SERVER_NULL) == 0, "macro value");
+#endif
+#ifdef UPL_NULL
+_Static_assert((UPL_NULL) == 0, "macro value");
+#endif
+#ifdef USEC_PER_SEC
+_Static_assert((USEC_PER_SEC) == 1000000, "macro value");
+#endif
+#ifdef USER_BC_BASE_MAX
+_Static_assert((USER_BC_BASE_MAX) == 2, "macro value");
+#endif
+#ifdef USER_BC_DIM_MAX
+_Static_assert((USER_BC_DIM_MAX) == 3, "macro value");
+#endif
+#ifdef USER_BC_SCALE_MAX
+_Static_assert((USER_BC_SCALE_MAX) == 4, "macro value");
+#endif
+#ifdef USER_BC_STRING_MAX
+_Static_assert((USER_BC_STRING_MAX) == 5, "macro value");
+#endif
+#ifdef USER_COLL_WEIGHTS_MAX
+_Static_assert((USER_COLL_WEIGHTS_MAX) == 6, "macro value");
+#endif
+#ifdef USER_CS_PATH
+_Static_assert((USER_CS_PATH) == 1, "macro value");
+#endif
+#ifdef USER_EXPR_NEST_MAX
+_Static_assert((USER_EXPR_NEST_MAX) == 7, "macro value");
+#endif
+#ifdef USER_FSIGNATURES_CDHASH_LEN
+_Static_assert((USER_FSIGNATURES_CDHASH_LEN) == 20, "macro value");
+#endif
+#ifdef USER_LINE_MAX
+_Static_assert((USER_LINE_MAX) == 8, "macro value");
+#endif
+#ifdef USER_MAXID
+_Static_assert((USER_MAXID) == 21, "macro value");
+#endif
+#ifdef USER_POSIX2_CHAR_TERM
+_Static_assert((USER_POSIX2_CHAR_TERM) == 13, "macro value");
+#endif
+#ifdef USER_POSIX2_C_BIND
+_Static_assert((USER_POSIX2_C_BIND) == 11, "macro value");
+#endif
+#ifdef USER_POSIX2_C_DEV
+_Static_assert((USER_POSIX2_C_DEV) == 12, "macro value");
+#endif
+#ifdef USER_POSIX2_FORT_DEV
+_Static_assert((USER_POSIX2_FORT_DEV) == 14, "macro value");
+#endif
+#ifdef USER_POSIX2_FORT_RUN
+_Static_assert((USER_POSIX2_FORT_RUN) == 15, "macro value");
+#endif
+#ifdef USER_POSIX2_LOCALEDEF
+_Static_assert((USER_POSIX2_LOCALEDEF) == 16, "macro value");
+#endif
+#ifdef USER_POSIX2_SW_DEV
+_Static_assert((USER_POSIX2_SW_DEV) == 17, "macro value");
+#endif
+#ifdef USER_POSIX2_UPE
+_Static_assert((USER_POSIX2_UPE) == 18, "macro value");
+#endif
+#ifdef USER_POSIX2_VERSION
+_Static_assert((USER_POSIX2_VERSION) == 10, "macro value");
+#endif
+#ifdef USER_PROCESS
+_Static_assert((USER_PROCESS) == 7, "macro value");
+#endif
+#ifdef USER_RE_DUP_MAX
+_Static_assert((USER_RE_DUP_MAX) == 9, "macro value");
+#endif
+#ifdef USER_STREAM_MAX
+_Static_assert((USER_STREAM_MAX) == 19, "macro value");
+#endif
+#ifdef USER_TZNAME_MAX
+_Static_assert((USER_TZNAME_MAX) == 20, "macro value");
+#endif
+#ifdef UTIME_NOW
+_Static_assert((UTIME_NOW) == -1, "macro value");
+#endif
+#ifdef UTIME_OMIT
+_Static_assert((UTIME_OMIT) == -2, "macro value");
+#endif
+#ifdef UTMPX_AUTOFILL_MASK
+_Static_assert((UTMPX_AUTOFILL_MASK) == 32768, "macro value");
+#endif
+#ifdef UTMPX_DEAD_IF_CORRESPONDING_MASK
+_Static_assert((UTMPX_DEAD_IF_CORRESPONDING_MASK) == 16384, "macro value");
+#endif
+#ifdef UT_HOSTSIZE
+_Static_assert((UT_HOSTSIZE) == 16, "macro value");
+#endif
+#ifdef UT_LINESIZE
+_Static_assert((UT_LINESIZE) == 8, "macro value");
+#endif
+#ifdef UT_NAMESIZE
+_Static_assert((UT_NAMESIZE) == 8, "macro value");
+#endif
+#ifdef VDISCARD
+_Static_assert((VDISCARD) == 15, "macro value");
+#endif
+#ifdef VDSUSP
+_Static_assert((VDSUSP) == 11, "macro value");
+#endif
+#ifdef VEOF
+_Static_assert((VEOF) == 0, "macro value");
+#endif
+#ifdef VEOL
+_Static_assert((VEOL) == 1, "macro value");
+#endif
+#ifdef VEOL2
+_Static_assert((VEOL2) == 2, "macro value");
+#endif
+#ifdef VERASE
+_Static_assert((VERASE) == 3, "macro value");
+#endif
+#ifdef VFS_CONF
+_Static_assert((VFS_CONF) == 2, "macro value");
+#endif
+#ifdef VFS_CTL_DISC
+_Static_assert((VFS_CTL_DISC) == 65544, "macro value");
+#endif
+#ifdef VFS_CTL_NEWADDR
+_Static_assert((VFS_CTL_NEWADDR) == 65540, "macro value");
+#endif
+#ifdef VFS_CTL_NOLOCKS
+_Static_assert((VFS_CTL_NOLOCKS) == 65542, "macro value");
+#endif
+#ifdef VFS_CTL_NSTATUS
+_Static_assert((VFS_CTL_NSTATUS) == 65546, "macro value");
+#endif
+#ifdef VFS_CTL_OSTATFS
+_Static_assert((VFS_CTL_OSTATFS) == 65537, "macro value");
+#endif
+#ifdef VFS_CTL_QUERY
+_Static_assert((VFS_CTL_QUERY) == 65539, "macro value");
+#endif
+#ifdef VFS_CTL_SADDR
+_Static_assert((VFS_CTL_SADDR) == 65543, "macro value");
+#endif
+#ifdef VFS_CTL_SERVERINFO
+_Static_assert((VFS_CTL_SERVERINFO) == 65545, "macro value");
+#endif
+#ifdef VFS_CTL_STATFS
+_Static_assert((VFS_CTL_STATFS) == 65547, "macro value");
+#endif
+#ifdef VFS_CTL_STATFS64
+_Static_assert((VFS_CTL_STATFS64) == 65547, "macro value");
+#endif
+#ifdef VFS_CTL_TIMEO
+_Static_assert((VFS_CTL_TIMEO) == 65541, "macro value");
+#endif
+#ifdef VFS_CTL_UMOUNT
+_Static_assert((VFS_CTL_UMOUNT) == 65538, "macro value");
+#endif
+#ifdef VFS_CTL_VERS1
+_Static_assert((VFS_CTL_VERS1) == 1, "macro value");
+#endif
+#ifdef VFS_GENERIC
+_Static_assert((VFS_GENERIC) == 0, "macro value");
+#endif
+#ifdef VFS_MAXTYPENUM
+_Static_assert((VFS_MAXTYPENUM) == 1, "macro value");
+#endif
+#ifdef VFS_NUMMNTOPS
+_Static_assert((VFS_NUMMNTOPS) == 1, "macro value");
+#endif
+#ifdef VINTR
+_Static_assert((VINTR) == 8, "macro value");
+#endif
+#ifdef VKILL
+_Static_assert((VKILL) == 5, "macro value");
+#endif
+#ifdef VLNEXT
+_Static_assert((VLNEXT) == 14, "macro value");
+#endif
+#ifdef VMIN
+_Static_assert((VMIN) == 16, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_CAN_REUSE
+_Static_assert((VM_BEHAVIOR_CAN_REUSE) == 10, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_DEFAULT
+_Static_assert((VM_BEHAVIOR_DEFAULT) == 0, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_DONTNEED
+_Static_assert((VM_BEHAVIOR_DONTNEED) == 5, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_FREE
+_Static_assert((VM_BEHAVIOR_FREE) == 6, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_LAST_VALID
+_Static_assert((VM_BEHAVIOR_LAST_VALID) == 12, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_PAGEOUT
+_Static_assert((VM_BEHAVIOR_PAGEOUT) == 11, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_RANDOM
+_Static_assert((VM_BEHAVIOR_RANDOM) == 1, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_REUSABLE
+_Static_assert((VM_BEHAVIOR_REUSABLE) == 8, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_REUSE
+_Static_assert((VM_BEHAVIOR_REUSE) == 9, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_RSEQNTL
+_Static_assert((VM_BEHAVIOR_RSEQNTL) == 3, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_SEQUENTIAL
+_Static_assert((VM_BEHAVIOR_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_WILLNEED
+_Static_assert((VM_BEHAVIOR_WILLNEED) == 4, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_ZERO
+_Static_assert((VM_BEHAVIOR_ZERO) == 12, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_ZERO_WIRED_PAGES
+_Static_assert((VM_BEHAVIOR_ZERO_WIRED_PAGES) == 7, "macro value");
+#endif
+#ifdef VM_FLAGS_ANYWHERE
+_Static_assert((VM_FLAGS_ANYWHERE) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_COPY
+_Static_assert((VM_INHERIT_COPY) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_DEFAULT
+_Static_assert((VM_INHERIT_DEFAULT) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_DONATE_COPY
+_Static_assert((VM_INHERIT_DONATE_COPY) == 3, "macro value");
+#endif
+#ifdef VM_INHERIT_LAST_VALID
+_Static_assert((VM_INHERIT_LAST_VALID) == 2, "macro value");
+#endif
+#ifdef VM_INHERIT_NONE
+_Static_assert((VM_INHERIT_NONE) == 2, "macro value");
+#endif
+#ifdef VM_INHERIT_SHARE
+_Static_assert((VM_INHERIT_SHARE) == 0, "macro value");
+#endif
+#ifdef VM_LOADAVG
+_Static_assert((VM_LOADAVG) == 2, "macro value");
+#endif
+#ifdef VM_MACHFACTOR
+_Static_assert((VM_MACHFACTOR) == 4, "macro value");
+#endif
+#ifdef VM_MAP_ENTRY_MAX
+_Static_assert((VM_MAP_ENTRY_MAX) == 256, "macro value");
+#endif
+#ifdef VM_MAP_INSPECT_NULL
+_Static_assert((VM_MAP_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAP_NULL
+_Static_assert((VM_MAP_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAP_READ_NULL
+_Static_assert((VM_MAP_READ_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAXID
+_Static_assert((VM_MAXID) == 6, "macro value");
+#endif
+#ifdef VM_MEMORY_FOUNDATION
+_Static_assert((VM_MEMORY_FOUNDATION) == 41, "macro value");
+#endif
+#ifdef VM_MEMORY_LIBDISPATCH
+_Static_assert((VM_MEMORY_LIBDISPATCH) == 74, "macro value");
+#endif
+#ifdef VM_MEMORY_OS_ALLOC_ONCE
+_Static_assert((VM_MEMORY_OS_ALLOC_ONCE) == 73, "macro value");
+#endif
+#ifdef VM_MEMORY_SANITIZER
+_Static_assert((VM_MEMORY_SANITIZER) == 99, "macro value");
+#endif
+#ifdef VM_METER
+_Static_assert((VM_METER) == 1, "macro value");
+#endif
+#ifdef VM_NAMED_ENTRY_NULL
+_Static_assert((VM_NAMED_ENTRY_NULL) == 0, "macro value");
+#endif
+#ifdef VM_PAGE_INFO_BASIC
+_Static_assert((VM_PAGE_INFO_BASIC) == 1, "macro value");
+#endif
+#ifdef VM_PAGE_INFO_BASIC_COUNT
+_Static_assert((VM_PAGE_INFO_BASIC_COUNT) == 8, "macro value");
+#endif
+#ifdef VM_PROT_ALL
+_Static_assert((VM_PROT_ALL) == 7, "macro value");
+#endif
+#ifdef VM_PROT_ALLEXEC
+_Static_assert((VM_PROT_ALLEXEC) == 4, "macro value");
+#endif
+#ifdef VM_PROT_COPY
+_Static_assert((VM_PROT_COPY) == 16, "macro value");
+#endif
+#ifdef VM_PROT_DEFAULT
+_Static_assert((VM_PROT_DEFAULT) == 3, "macro value");
+#endif
+#ifdef VM_PROT_EXECUTE
+_Static_assert((VM_PROT_EXECUTE) == 4, "macro value");
+#endif
+#ifdef VM_PROT_EXECUTE_ONLY
+_Static_assert((VM_PROT_EXECUTE_ONLY) == 132, "macro value");
+#endif
+#ifdef VM_PROT_IS_MASK
+_Static_assert((VM_PROT_IS_MASK) == 64, "macro value");
+#endif
+#ifdef VM_PROT_NONE
+_Static_assert((VM_PROT_NONE) == 0, "macro value");
+#endif
+#ifdef VM_PROT_NO_CHANGE
+_Static_assert((VM_PROT_NO_CHANGE) == 16777216, "macro value");
+#endif
+#ifdef VM_PROT_NO_CHANGE_LEGACY
+_Static_assert((VM_PROT_NO_CHANGE_LEGACY) == 8, "macro value");
+#endif
+#ifdef VM_PROT_READ
+_Static_assert((VM_PROT_READ) == 1, "macro value");
+#endif
+#ifdef VM_PROT_RORW_TP
+_Static_assert((VM_PROT_RORW_TP) == 4, "macro value");
+#endif
+#ifdef VM_PROT_STRIP_READ
+_Static_assert((VM_PROT_STRIP_READ) == 128, "macro value");
+#endif
+#ifdef VM_PROT_TPRO
+_Static_assert((VM_PROT_TPRO) == 512, "macro value");
+#endif
+#ifdef VM_PROT_WANTS_COPY
+_Static_assert((VM_PROT_WANTS_COPY) == 16, "macro value");
+#endif
+#ifdef VM_PROT_WRITE
+_Static_assert((VM_PROT_WRITE) == 2, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO
+_Static_assert((VM_REGION_BASIC_INFO) == 10, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_64
+_Static_assert((VM_REGION_BASIC_INFO_64) == 9, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_COUNT
+_Static_assert((VM_REGION_BASIC_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_COUNT_64
+_Static_assert((VM_REGION_BASIC_INFO_COUNT_64) == 9, "macro value");
+#endif
+#ifdef VM_REGION_EXTENDED_INFO
+_Static_assert((VM_REGION_EXTENDED_INFO) == 13, "macro value");
+#endif
+#ifdef VM_REGION_EXTENDED_INFO_COUNT
+_Static_assert((VM_REGION_EXTENDED_INFO_COUNT) == 9, "macro value");
+#endif
+#ifdef VM_REGION_INFO_MAX
+_Static_assert((VM_REGION_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_COUNT
+_Static_assert((VM_REGION_SUBMAP_INFO_COUNT) == 15, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_COUNT_64) == 19, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V0_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V0_COUNT_64) == 16, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V0_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V0_SIZE) == 64, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V1_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V1_COUNT_64) == 17, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V1_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V1_SIZE) == 68, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V2_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V2_COUNT_64) == 19, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V2_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V2_SIZE) == 76, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_SHORT_INFO_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_SHORT_INFO_COUNT_64) == 12, "macro value");
+#endif
+#ifdef VM_REGION_TOP_INFO
+_Static_assert((VM_REGION_TOP_INFO) == 12, "macro value");
+#endif
+#ifdef VM_REGION_TOP_INFO_COUNT
+_Static_assert((VM_REGION_TOP_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef VM_SWAPUSAGE
+_Static_assert((VM_SWAPUSAGE) == 5, "macro value");
+#endif
+#ifdef VOUCHER_MACH_MSG_API_VERSION
+_Static_assert((VOUCHER_MACH_MSG_API_VERSION) == 20140205, "macro value");
+#endif
+#ifdef VQUIT
+_Static_assert((VQUIT) == 9, "macro value");
+#endif
+#ifdef VQ_ASSIST
+_Static_assert((VQ_ASSIST) == 64, "macro value");
+#endif
+#ifdef VQ_DEAD
+_Static_assert((VQ_DEAD) == 32, "macro value");
+#endif
+#ifdef VQ_DESIRED_DISK
+_Static_assert((VQ_DESIRED_DISK) == 16384, "macro value");
+#endif
+#ifdef VQ_FLAG20000
+_Static_assert((VQ_FLAG20000) == 131072, "macro value");
+#endif
+#ifdef VQ_FREE_SPACE_CHANGE
+_Static_assert((VQ_FREE_SPACE_CHANGE) == 32768, "macro value");
+#endif
+#ifdef VQ_LOWDISK
+_Static_assert((VQ_LOWDISK) == 4, "macro value");
+#endif
+#ifdef VQ_MOUNT
+_Static_assert((VQ_MOUNT) == 8, "macro value");
+#endif
+#ifdef VQ_NEARLOWDISK
+_Static_assert((VQ_NEARLOWDISK) == 8192, "macro value");
+#endif
+#ifdef VQ_NEEDAUTH
+_Static_assert((VQ_NEEDAUTH) == 2, "macro value");
+#endif
+#ifdef VQ_NOTRESP
+_Static_assert((VQ_NOTRESP) == 1, "macro value");
+#endif
+#ifdef VQ_NOTRESPLOCK
+_Static_assert((VQ_NOTRESPLOCK) == 128, "macro value");
+#endif
+#ifdef VQ_PURGEABLE_SPACE_CHANGE
+_Static_assert((VQ_PURGEABLE_SPACE_CHANGE) == 65536, "macro value");
+#endif
+#ifdef VQ_QUOTA
+_Static_assert((VQ_QUOTA) == 4096, "macro value");
+#endif
+#ifdef VQ_SERVEREVENT
+_Static_assert((VQ_SERVEREVENT) == 2048, "macro value");
+#endif
+#ifdef VQ_SYNCEVENT
+_Static_assert((VQ_SYNCEVENT) == 1024, "macro value");
+#endif
+#ifdef VQ_UNMOUNT
+_Static_assert((VQ_UNMOUNT) == 16, "macro value");
+#endif
+#ifdef VQ_UPDATE
+_Static_assert((VQ_UPDATE) == 256, "macro value");
+#endif
+#ifdef VQ_VERYLOWDISK
+_Static_assert((VQ_VERYLOWDISK) == 512, "macro value");
+#endif
+#ifdef VREPRINT
+_Static_assert((VREPRINT) == 6, "macro value");
+#endif
+#ifdef VSTART
+_Static_assert((VSTART) == 12, "macro value");
+#endif
+#ifdef VSTATUS
+_Static_assert((VSTATUS) == 18, "macro value");
+#endif
+#ifdef VSTOP
+_Static_assert((VSTOP) == 13, "macro value");
+#endif
+#ifdef VSUSP
+_Static_assert((VSUSP) == 10, "macro value");
+#endif
+#ifdef VT0
+_Static_assert((VT0) == 0, "macro value");
+#endif
+#ifdef VT1
+_Static_assert((VT1) == 65536, "macro value");
+#endif
+#ifdef VTDLY
+_Static_assert((VTDLY) == 65536, "macro value");
+#endif
+#ifdef VTIME
+_Static_assert((VTIME) == 17, "macro value");
+#endif
+#ifdef VWERASE
+_Static_assert((VWERASE) == 4, "macro value");
+#endif
+#ifdef WAIT_ANY
+_Static_assert((WAIT_ANY) == -1, "macro value");
+#endif
+#ifdef WAIT_MYPGRP
+_Static_assert((WAIT_MYPGRP) == 0, "macro value");
+#endif
+#ifdef WAKEMON_DISABLE
+_Static_assert((WAKEMON_DISABLE) == 2, "macro value");
+#endif
+#ifdef WAKEMON_ENABLE
+_Static_assert((WAKEMON_ENABLE) == 1, "macro value");
+#endif
+#ifdef WAKEMON_GET_PARAMS
+_Static_assert((WAKEMON_GET_PARAMS) == 4, "macro value");
+#endif
+#ifdef WAKEMON_MAKE_FATAL
+_Static_assert((WAKEMON_MAKE_FATAL) == 16, "macro value");
+#endif
+#ifdef WAKEMON_SET_DEFAULTS
+_Static_assert((WAKEMON_SET_DEFAULTS) == 8, "macro value");
+#endif
+#ifdef WCHAR_MAX
+_Static_assert((WCHAR_MAX) == 2147483647, "macro value");
+#endif
+#ifdef WCHAR_MIN
+_Static_assert((WCHAR_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef WCONTINUED
+_Static_assert((WCONTINUED) == 16, "macro value");
+#endif
+#ifdef WCOREFLAG
+_Static_assert((WCOREFLAG) == 128, "macro value");
+#endif
+#ifdef WEOF
+_Static_assert((WEOF) == -1, "macro value");
+#endif
+#ifdef WEXITED
+_Static_assert((WEXITED) == 4, "macro value");
+#endif
+#ifdef WINT_MAX
+_Static_assert((WINT_MAX) == 2147483647, "macro value");
+#endif
+#ifdef WINT_MIN
+_Static_assert((WINT_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef WMESGLEN
+_Static_assert((WMESGLEN) == 7, "macro value");
+#endif
+#ifdef WNOHANG
+_Static_assert((WNOHANG) == 1, "macro value");
+#endif
+#ifdef WNOWAIT
+_Static_assert((WNOWAIT) == 32, "macro value");
+#endif
+#ifdef WRDE_APPEND
+_Static_assert((WRDE_APPEND) == 1, "macro value");
+#endif
+#ifdef WRDE_BADCHAR
+_Static_assert((WRDE_BADCHAR) == 1, "macro value");
+#endif
+#ifdef WRDE_BADVAL
+_Static_assert((WRDE_BADVAL) == 2, "macro value");
+#endif
+#ifdef WRDE_CMDSUB
+_Static_assert((WRDE_CMDSUB) == 3, "macro value");
+#endif
+#ifdef WRDE_DOOFFS
+_Static_assert((WRDE_DOOFFS) == 2, "macro value");
+#endif
+#ifdef WRDE_NOCMD
+_Static_assert((WRDE_NOCMD) == 4, "macro value");
+#endif
+#ifdef WRDE_NOSPACE
+_Static_assert((WRDE_NOSPACE) == 4, "macro value");
+#endif
+#ifdef WRDE_NOSYS
+_Static_assert((WRDE_NOSYS) == 5, "macro value");
+#endif
+#ifdef WRDE_REUSE
+_Static_assert((WRDE_REUSE) == 8, "macro value");
+#endif
+#ifdef WRDE_SHOWERR
+_Static_assert((WRDE_SHOWERR) == 16, "macro value");
+#endif
+#ifdef WRDE_SYNTAX
+_Static_assert((WRDE_SYNTAX) == 6, "macro value");
+#endif
+#ifdef WRDE_UNDEF
+_Static_assert((WRDE_UNDEF) == 32, "macro value");
+#endif
+#ifdef WSTOPPED
+_Static_assert((WSTOPPED) == 8, "macro value");
+#endif
+#ifdef WUNTRACED
+_Static_assert((WUNTRACED) == 2, "macro value");
+#endif
+#ifdef W_OK
+_Static_assert((W_OK) == 2, "macro value");
+#endif
+#ifdef XATTR_CREATE
+_Static_assert((XATTR_CREATE) == 2, "macro value");
+#endif
+#ifdef XATTR_MAXNAMELEN
+_Static_assert((XATTR_MAXNAMELEN) == 127, "macro value");
+#endif
+#ifdef XATTR_NODEFAULT
+_Static_assert((XATTR_NODEFAULT) == 16, "macro value");
+#endif
+#ifdef XATTR_NOFOLLOW
+_Static_assert((XATTR_NOFOLLOW) == 1, "macro value");
+#endif
+#ifdef XATTR_NOFOLLOW_ANY
+_Static_assert((XATTR_NOFOLLOW_ANY) == 64, "macro value");
+#endif
+#ifdef XATTR_NOSECURITY
+_Static_assert((XATTR_NOSECURITY) == 8, "macro value");
+#endif
+#ifdef XATTR_REPLACE
+_Static_assert((XATTR_REPLACE) == 4, "macro value");
+#endif
+#ifdef XATTR_SHOWCOMPRESSION
+_Static_assert((XATTR_SHOWCOMPRESSION) == 32, "macro value");
+#endif
+#ifdef XPC_API_VERSION
+_Static_assert((XPC_API_VERSION) == 20200610, "macro value");
+#endif
+#ifdef XPC_ARRAY_APPEND
+_Static_assert((XPC_ARRAY_APPEND) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef XPC_CONNECTION_MACH_SERVICE_LISTENER
+_Static_assert((XPC_CONNECTION_MACH_SERVICE_LISTENER) == 1, "macro value");
+#endif
+#ifdef XPC_CONNECTION_MACH_SERVICE_PRIVILEGED
+_Static_assert((XPC_CONNECTION_MACH_SERVICE_PRIVILEGED) == 2, "macro value");
+#endif
+#ifdef XUCRED_VERSION
+_Static_assert((XUCRED_VERSION) == 0, "macro value");
+#endif
+#ifdef X_OK
+_Static_assert((X_OK) == 1, "macro value");
+#endif
+#ifdef YES
+_Static_assert((YES) == 1, "macro value");
+#endif
+#ifdef YESEXPR
+_Static_assert((YESEXPR) == 52, "macro value");
+#endif
+#ifdef YESSTR
+_Static_assert((YESSTR) == 54, "macro value");
+#endif
+#ifdef ZLIB_VERNUM
+_Static_assert((ZLIB_VERNUM) == 4800, "macro value");
+#endif
+#ifdef ZLIB_VER_MAJOR
+_Static_assert((ZLIB_VER_MAJOR) == 1, "macro value");
+#endif
+#ifdef ZLIB_VER_MINOR
+_Static_assert((ZLIB_VER_MINOR) == 2, "macro value");
+#endif
+#ifdef ZLIB_VER_REVISION
+_Static_assert((ZLIB_VER_REVISION) == 12, "macro value");
+#endif
+#ifdef ZLIB_VER_SUBREVISION
+_Static_assert((ZLIB_VER_SUBREVISION) == 0, "macro value");
+#endif
+#ifdef ZONE_NAME_MAX_LEN
+_Static_assert((ZONE_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef ZOP_ALLOC
+_Static_assert((ZOP_ALLOC) == 1, "macro value");
+#endif
+#ifdef ZOP_FREE
+_Static_assert((ZOP_FREE) == 0, "macro value");
+#endif
+#ifdef Z_ASCII
+_Static_assert((Z_ASCII) == 1, "macro value");
+#endif
+#ifdef Z_BEST_COMPRESSION
+_Static_assert((Z_BEST_COMPRESSION) == 9, "macro value");
+#endif
+#ifdef Z_BEST_SPEED
+_Static_assert((Z_BEST_SPEED) == 1, "macro value");
+#endif
+#ifdef Z_BINARY
+_Static_assert((Z_BINARY) == 0, "macro value");
+#endif
+#ifdef Z_BLOCK
+_Static_assert((Z_BLOCK) == 5, "macro value");
+#endif
+#ifdef Z_BUF_ERROR
+_Static_assert((Z_BUF_ERROR) == -5, "macro value");
+#endif
+#ifdef Z_DATA_ERROR
+_Static_assert((Z_DATA_ERROR) == -3, "macro value");
+#endif
+#ifdef Z_DEFAULT_COMPRESSION
+_Static_assert((Z_DEFAULT_COMPRESSION) == -1, "macro value");
+#endif
+#ifdef Z_DEFAULT_STRATEGY
+_Static_assert((Z_DEFAULT_STRATEGY) == 0, "macro value");
+#endif
+#ifdef Z_DEFLATED
+_Static_assert((Z_DEFLATED) == 8, "macro value");
+#endif
+#ifdef Z_ERRNO
+_Static_assert((Z_ERRNO) == -1, "macro value");
+#endif
+#ifdef Z_FILTERED
+_Static_assert((Z_FILTERED) == 1, "macro value");
+#endif
+#ifdef Z_FINISH
+_Static_assert((Z_FINISH) == 4, "macro value");
+#endif
+#ifdef Z_FIXED
+_Static_assert((Z_FIXED) == 4, "macro value");
+#endif
+#ifdef Z_FULL_FLUSH
+_Static_assert((Z_FULL_FLUSH) == 3, "macro value");
+#endif
+#ifdef Z_HUFFMAN_ONLY
+_Static_assert((Z_HUFFMAN_ONLY) == 2, "macro value");
+#endif
+#ifdef Z_MEM_ERROR
+_Static_assert((Z_MEM_ERROR) == -4, "macro value");
+#endif
+#ifdef Z_NEED_DICT
+_Static_assert((Z_NEED_DICT) == 2, "macro value");
+#endif
+#ifdef Z_NO_COMPRESSION
+_Static_assert((Z_NO_COMPRESSION) == 0, "macro value");
+#endif
+#ifdef Z_NO_FLUSH
+_Static_assert((Z_NO_FLUSH) == 0, "macro value");
+#endif
+#ifdef Z_NULL
+_Static_assert((Z_NULL) == 0, "macro value");
+#endif
+#ifdef Z_OK
+_Static_assert((Z_OK) == 0, "macro value");
+#endif
+#ifdef Z_PARTIAL_FLUSH
+_Static_assert((Z_PARTIAL_FLUSH) == 1, "macro value");
+#endif
+#ifdef Z_RLE
+_Static_assert((Z_RLE) == 3, "macro value");
+#endif
+#ifdef Z_STREAM_END
+_Static_assert((Z_STREAM_END) == 1, "macro value");
+#endif
+#ifdef Z_STREAM_ERROR
+_Static_assert((Z_STREAM_ERROR) == -2, "macro value");
+#endif
+#ifdef Z_SYNC_FLUSH
+_Static_assert((Z_SYNC_FLUSH) == 2, "macro value");
+#endif
+#ifdef Z_TEXT
+_Static_assert((Z_TEXT) == 1, "macro value");
+#endif
+#ifdef Z_TREES
+_Static_assert((Z_TREES) == 6, "macro value");
+#endif
+#ifdef Z_UNKNOWN
+_Static_assert((Z_UNKNOWN) == 2, "macro value");
+#endif
+#ifdef Z_VERSION_ERROR
+_Static_assert((Z_VERSION_ERROR) == -6, "macro value");
+#endif
+#ifdef _ACCESS_EXTENDED_MASK
+_Static_assert((_ACCESS_EXTENDED_MASK) == 4193792, "macro value");
+#endif
+#ifdef _APPEND_OK
+_Static_assert((_APPEND_OK) == 8192, "macro value");
+#endif
+#ifdef _CACHED_RUNES
+_Static_assert((_CACHED_RUNES) == 256, "macro value");
+#endif
+#ifdef _CHOWN_OK
+_Static_assert((_CHOWN_OK) == 2097152, "macro value");
+#endif
+#ifdef _CRMASK
+_Static_assert((_CRMASK) == -256, "macro value");
+#endif
+#ifdef _CSSMCONFIG_H_
+_Static_assert((_CSSMCONFIG_H_) == 1, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_CACHE_DIR
+_Static_assert((_CS_DARWIN_USER_CACHE_DIR) == 65538, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_DIR
+_Static_assert((_CS_DARWIN_USER_DIR) == 65536, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_TEMP_DIR
+_Static_assert((_CS_DARWIN_USER_TEMP_DIR) == 65537, "macro value");
+#endif
+#ifdef _CS_PATH
+_Static_assert((_CS_PATH) == 1, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_CFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_CFLAGS) == 2, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_LDFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_LDFLAGS) == 3, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_LIBS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_LIBS) == 4, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_CFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_CFLAGS) == 5, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_LDFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_LDFLAGS) == 6, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_LIBS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_LIBS) == 7, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_CFLAGS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_CFLAGS) == 8, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_LDFLAGS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_LDFLAGS) == 9, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_LIBS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_LIBS) == 10, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS) == 11, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS) == 12, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_LIBS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_LIBS) == 13, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_WIDTH_RESTRICTED_ENVS
+_Static_assert((_CS_POSIX_V6_WIDTH_RESTRICTED_ENVS) == 14, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_CFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_CFLAGS) == 20, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LDFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LDFLAGS) == 21, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LIBS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LIBS) == 22, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LINTFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LINTFLAGS) == 23, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_CFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_CFLAGS) == 24, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LDFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LDFLAGS) == 25, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LIBS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LIBS) == 26, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LINTFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LINTFLAGS) == 27, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_CFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_CFLAGS) == 28, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LDFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_LDFLAGS) == 29, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LIBS
+_Static_assert((_CS_XBS5_LP64_OFF64_LIBS) == 30, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LINTFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_LINTFLAGS) == 31, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_CFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_CFLAGS) == 32, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LDFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LDFLAGS) == 33, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LIBS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LIBS) == 34, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LINTFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LINTFLAGS) == 35, "macro value");
+#endif
+#ifdef _CTYPE_A
+_Static_assert((_CTYPE_A) == 256, "macro value");
+#endif
+#ifdef _CTYPE_B
+_Static_assert((_CTYPE_B) == 131072, "macro value");
+#endif
+#ifdef _CTYPE_C
+_Static_assert((_CTYPE_C) == 512, "macro value");
+#endif
+#ifdef _CTYPE_D
+_Static_assert((_CTYPE_D) == 1024, "macro value");
+#endif
+#ifdef _CTYPE_G
+_Static_assert((_CTYPE_G) == 2048, "macro value");
+#endif
+#ifdef _CTYPE_I
+_Static_assert((_CTYPE_I) == 524288, "macro value");
+#endif
+#ifdef _CTYPE_L
+_Static_assert((_CTYPE_L) == 4096, "macro value");
+#endif
+#ifdef _CTYPE_P
+_Static_assert((_CTYPE_P) == 8192, "macro value");
+#endif
+#ifdef _CTYPE_Q
+_Static_assert((_CTYPE_Q) == 2097152, "macro value");
+#endif
+#ifdef _CTYPE_R
+_Static_assert((_CTYPE_R) == 262144, "macro value");
+#endif
+#ifdef _CTYPE_S
+_Static_assert((_CTYPE_S) == 16384, "macro value");
+#endif
+#ifdef _CTYPE_SW0
+_Static_assert((_CTYPE_SW0) == 536870912, "macro value");
+#endif
+#ifdef _CTYPE_SW1
+_Static_assert((_CTYPE_SW1) == 1073741824, "macro value");
+#endif
+#ifdef _CTYPE_SW2
+_Static_assert((_CTYPE_SW2) == 2147483648ll, "macro value");
+#endif
+#ifdef _CTYPE_SW3
+_Static_assert((_CTYPE_SW3) == 3221225472ll, "macro value");
+#endif
+#ifdef _CTYPE_SWM
+_Static_assert((_CTYPE_SWM) == 3758096384ll, "macro value");
+#endif
+#ifdef _CTYPE_SWS
+_Static_assert((_CTYPE_SWS) == 30, "macro value");
+#endif
+#ifdef _CTYPE_T
+_Static_assert((_CTYPE_T) == 1048576, "macro value");
+#endif
+#ifdef _CTYPE_U
+_Static_assert((_CTYPE_U) == 32768, "macro value");
+#endif
+#ifdef _CTYPE_X
+_Static_assert((_CTYPE_X) == 65536, "macro value");
+#endif
+#ifdef _C_ARY_B
+_Static_assert((_C_ARY_B) == 91, "macro value");
+#endif
+#ifdef _C_ARY_E
+_Static_assert((_C_ARY_E) == 93, "macro value");
+#endif
+#ifdef _C_ATOM
+_Static_assert((_C_ATOM) == 37, "macro value");
+#endif
+#ifdef _C_ATOMIC
+_Static_assert((_C_ATOMIC) == 65, "macro value");
+#endif
+#ifdef _C_BFLD
+_Static_assert((_C_BFLD) == 98, "macro value");
+#endif
+#ifdef _C_BOOL
+_Static_assert((_C_BOOL) == 66, "macro value");
+#endif
+#ifdef _C_BYCOPY
+_Static_assert((_C_BYCOPY) == 79, "macro value");
+#endif
+#ifdef _C_BYREF
+_Static_assert((_C_BYREF) == 82, "macro value");
+#endif
+#ifdef _C_CHARPTR
+_Static_assert((_C_CHARPTR) == 42, "macro value");
+#endif
+#ifdef _C_CHR
+_Static_assert((_C_CHR) == 99, "macro value");
+#endif
+#ifdef _C_CLASS
+_Static_assert((_C_CLASS) == 35, "macro value");
+#endif
+#ifdef _C_COMPLEX
+_Static_assert((_C_COMPLEX) == 106, "macro value");
+#endif
+#ifdef _C_CONST
+_Static_assert((_C_CONST) == 114, "macro value");
+#endif
+#ifdef _C_DBL
+_Static_assert((_C_DBL) == 100, "macro value");
+#endif
+#ifdef _C_FLT
+_Static_assert((_C_FLT) == 102, "macro value");
+#endif
+#ifdef _C_GNUREGISTER
+_Static_assert((_C_GNUREGISTER) == 43, "macro value");
+#endif
+#ifdef _C_ID
+_Static_assert((_C_ID) == 64, "macro value");
+#endif
+#ifdef _C_IN
+_Static_assert((_C_IN) == 110, "macro value");
+#endif
+#ifdef _C_INOUT
+_Static_assert((_C_INOUT) == 78, "macro value");
+#endif
+#ifdef _C_INT
+_Static_assert((_C_INT) == 105, "macro value");
+#endif
+#ifdef _C_INT128
+_Static_assert((_C_INT128) == 116, "macro value");
+#endif
+#ifdef _C_LNG
+_Static_assert((_C_LNG) == 108, "macro value");
+#endif
+#ifdef _C_LNG_DBL
+_Static_assert((_C_LNG_DBL) == 68, "macro value");
+#endif
+#ifdef _C_LNG_LNG
+_Static_assert((_C_LNG_LNG) == 113, "macro value");
+#endif
+#ifdef _C_ONEWAY
+_Static_assert((_C_ONEWAY) == 86, "macro value");
+#endif
+#ifdef _C_OUT
+_Static_assert((_C_OUT) == 111, "macro value");
+#endif
+#ifdef _C_PTR
+_Static_assert((_C_PTR) == 94, "macro value");
+#endif
+#ifdef _C_SEL
+_Static_assert((_C_SEL) == 58, "macro value");
+#endif
+#ifdef _C_SHT
+_Static_assert((_C_SHT) == 115, "macro value");
+#endif
+#ifdef _C_STRUCT_B
+_Static_assert((_C_STRUCT_B) == 123, "macro value");
+#endif
+#ifdef _C_STRUCT_E
+_Static_assert((_C_STRUCT_E) == 125, "macro value");
+#endif
+#ifdef _C_UCHR
+_Static_assert((_C_UCHR) == 67, "macro value");
+#endif
+#ifdef _C_UINT
+_Static_assert((_C_UINT) == 73, "macro value");
+#endif
+#ifdef _C_UINT128
+_Static_assert((_C_UINT128) == 84, "macro value");
+#endif
+#ifdef _C_ULNG
+_Static_assert((_C_ULNG) == 76, "macro value");
+#endif
+#ifdef _C_ULNG_LNG
+_Static_assert((_C_ULNG_LNG) == 81, "macro value");
+#endif
+#ifdef _C_UNDEF
+_Static_assert((_C_UNDEF) == 63, "macro value");
+#endif
+#ifdef _C_UNION_B
+_Static_assert((_C_UNION_B) == 40, "macro value");
+#endif
+#ifdef _C_UNION_E
+_Static_assert((_C_UNION_E) == 41, "macro value");
+#endif
+#ifdef _C_USHT
+_Static_assert((_C_USHT) == 83, "macro value");
+#endif
+#ifdef _C_VECTOR
+_Static_assert((_C_VECTOR) == 33, "macro value");
+#endif
+#ifdef _C_VOID
+_Static_assert((_C_VOID) == 118, "macro value");
+#endif
+#ifdef _DELETE_OK
+_Static_assert((_DELETE_OK) == 4096, "macro value");
+#endif
+#ifdef _EXECINFO_H_
+_Static_assert((_EXECINFO_H_) == 1, "macro value");
+#endif
+#ifdef _EXECUTE_OK
+_Static_assert((_EXECUTE_OK) == 2048, "macro value");
+#endif
+#ifdef _FORTIFY_SOURCE
+_Static_assert((_FORTIFY_SOURCE) == 2, "macro value");
+#endif
+#ifdef _GLOB_ERR_BLOCK
+_Static_assert((_GLOB_ERR_BLOCK) == 2147483648ll, "macro value");
+#endif
+#ifdef _IOFBF
+_Static_assert((_IOFBF) == 0, "macro value");
+#endif
+#ifdef _IOLBF
+_Static_assert((_IOLBF) == 1, "macro value");
+#endif
+#ifdef _IONBF
+_Static_assert((_IONBF) == 2, "macro value");
+#endif
+#ifdef _JBLEN
+_Static_assert((_JBLEN) == 48, "macro value");
+#endif
+#ifdef _LC_LAST
+_Static_assert((_LC_LAST) == 7, "macro value");
+#endif
+#ifdef _LC_LAST_MASK
+_Static_assert((_LC_LAST_MASK) == 32, "macro value");
+#endif
+#ifdef _LC_NUM_MASK
+_Static_assert((_LC_NUM_MASK) == 6, "macro value");
+#endif
+#ifdef _MACH_ERROR_
+_Static_assert((_MACH_ERROR_) == 1, "macro value");
+#endif
+#ifdef _MACH_INIT_
+_Static_assert((_MACH_INIT_) == 1, "macro value");
+#endif
+#ifdef _PASSWORD_CHGNOW
+_Static_assert((_PASSWORD_CHGNOW) == -1, "macro value");
+#endif
+#ifdef _PASSWORD_EFMT1
+_Static_assert((_PASSWORD_EFMT1) == 95, "macro value");
+#endif
+#ifdef _PASSWORD_LEN
+_Static_assert((_PASSWORD_LEN) == 128, "macro value");
+#endif
+#ifdef _PASSWORD_NOCHG
+_Static_assert((_PASSWORD_NOCHG) == 4, "macro value");
+#endif
+#ifdef _PASSWORD_NOEXP
+_Static_assert((_PASSWORD_NOEXP) == 8, "macro value");
+#endif
+#ifdef _PASSWORD_NOGID
+_Static_assert((_PASSWORD_NOGID) == 2, "macro value");
+#endif
+#ifdef _PASSWORD_NOUID
+_Static_assert((_PASSWORD_NOUID) == 1, "macro value");
+#endif
+#ifdef _PASSWORD_WARNDAYS
+_Static_assert((_PASSWORD_WARNDAYS) == 14, "macro value");
+#endif
+#ifdef _PC_2_SYMLINKS
+_Static_assert((_PC_2_SYMLINKS) == 15, "macro value");
+#endif
+#ifdef _PC_ALLOC_SIZE_MIN
+_Static_assert((_PC_ALLOC_SIZE_MIN) == 16, "macro value");
+#endif
+#ifdef _PC_ASYNC_IO
+_Static_assert((_PC_ASYNC_IO) == 17, "macro value");
+#endif
+#ifdef _PC_AUTH_OPAQUE_NP
+_Static_assert((_PC_AUTH_OPAQUE_NP) == 14, "macro value");
+#endif
+#ifdef _PC_CASE_PRESERVING
+_Static_assert((_PC_CASE_PRESERVING) == 12, "macro value");
+#endif
+#ifdef _PC_CASE_SENSITIVE
+_Static_assert((_PC_CASE_SENSITIVE) == 11, "macro value");
+#endif
+#ifdef _PC_CHOWN_RESTRICTED
+_Static_assert((_PC_CHOWN_RESTRICTED) == 7, "macro value");
+#endif
+#ifdef _PC_EXTENDED_SECURITY_NP
+_Static_assert((_PC_EXTENDED_SECURITY_NP) == 13, "macro value");
+#endif
+#ifdef _PC_FILESIZEBITS
+_Static_assert((_PC_FILESIZEBITS) == 18, "macro value");
+#endif
+#ifdef _PC_LINK_MAX
+_Static_assert((_PC_LINK_MAX) == 1, "macro value");
+#endif
+#ifdef _PC_MAX_CANON
+_Static_assert((_PC_MAX_CANON) == 2, "macro value");
+#endif
+#ifdef _PC_MAX_INPUT
+_Static_assert((_PC_MAX_INPUT) == 3, "macro value");
+#endif
+#ifdef _PC_MIN_HOLE_SIZE
+_Static_assert((_PC_MIN_HOLE_SIZE) == 27, "macro value");
+#endif
+#ifdef _PC_NAME_CHARS_MAX
+_Static_assert((_PC_NAME_CHARS_MAX) == 10, "macro value");
+#endif
+#ifdef _PC_NAME_MAX
+_Static_assert((_PC_NAME_MAX) == 4, "macro value");
+#endif
+#ifdef _PC_NO_TRUNC
+_Static_assert((_PC_NO_TRUNC) == 8, "macro value");
+#endif
+#ifdef _PC_PATH_MAX
+_Static_assert((_PC_PATH_MAX) == 5, "macro value");
+#endif
+#ifdef _PC_PIPE_BUF
+_Static_assert((_PC_PIPE_BUF) == 6, "macro value");
+#endif
+#ifdef _PC_PRIO_IO
+_Static_assert((_PC_PRIO_IO) == 19, "macro value");
+#endif
+#ifdef _PC_REC_INCR_XFER_SIZE
+_Static_assert((_PC_REC_INCR_XFER_SIZE) == 20, "macro value");
+#endif
+#ifdef _PC_REC_MAX_XFER_SIZE
+_Static_assert((_PC_REC_MAX_XFER_SIZE) == 21, "macro value");
+#endif
+#ifdef _PC_REC_MIN_XFER_SIZE
+_Static_assert((_PC_REC_MIN_XFER_SIZE) == 22, "macro value");
+#endif
+#ifdef _PC_REC_XFER_ALIGN
+_Static_assert((_PC_REC_XFER_ALIGN) == 23, "macro value");
+#endif
+#ifdef _PC_SYMLINK_MAX
+_Static_assert((_PC_SYMLINK_MAX) == 24, "macro value");
+#endif
+#ifdef _PC_SYNC_IO
+_Static_assert((_PC_SYNC_IO) == 25, "macro value");
+#endif
+#ifdef _PC_VDISABLE
+_Static_assert((_PC_VDISABLE) == 9, "macro value");
+#endif
+#ifdef _PC_XATTR_SIZE_BITS
+_Static_assert((_PC_XATTR_SIZE_BITS) == 26, "macro value");
+#endif
+#ifdef _POSIX2_CHAR_TERM
+_Static_assert((_POSIX2_CHAR_TERM) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_C_BIND
+_Static_assert((_POSIX2_C_BIND) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_C_DEV
+_Static_assert((_POSIX2_C_DEV) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_FORT_DEV
+_Static_assert((_POSIX2_FORT_DEV) == -1, "macro value");
+#endif
+#ifdef _POSIX2_FORT_RUN
+_Static_assert((_POSIX2_FORT_RUN) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_LOCALEDEF
+_Static_assert((_POSIX2_LOCALEDEF) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_PBS
+_Static_assert((_POSIX2_PBS) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_ACCOUNTING
+_Static_assert((_POSIX2_PBS_ACCOUNTING) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_CHECKPOINT
+_Static_assert((_POSIX2_PBS_CHECKPOINT) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_LOCATE
+_Static_assert((_POSIX2_PBS_LOCATE) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_MESSAGE
+_Static_assert((_POSIX2_PBS_MESSAGE) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_TRACK
+_Static_assert((_POSIX2_PBS_TRACK) == -1, "macro value");
+#endif
+#ifdef _POSIX2_SW_DEV
+_Static_assert((_POSIX2_SW_DEV) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_UPE
+_Static_assert((_POSIX2_UPE) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_VERSION
+_Static_assert((_POSIX2_VERSION) == 200112, "macro value");
+#endif
+#ifdef _POSIX_ADVISORY_INFO
+_Static_assert((_POSIX_ADVISORY_INFO) == -1, "macro value");
+#endif
+#ifdef _POSIX_ASYNCHRONOUS_IO
+_Static_assert((_POSIX_ASYNCHRONOUS_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_BARRIERS
+_Static_assert((_POSIX_BARRIERS) == -1, "macro value");
+#endif
+#ifdef _POSIX_CHOWN_RESTRICTED
+_Static_assert((_POSIX_CHOWN_RESTRICTED) == 200112, "macro value");
+#endif
+#ifdef _POSIX_CLOCK_SELECTION
+_Static_assert((_POSIX_CLOCK_SELECTION) == -1, "macro value");
+#endif
+#ifdef _POSIX_CPUTIME
+_Static_assert((_POSIX_CPUTIME) == -1, "macro value");
+#endif
+#ifdef _POSIX_FSYNC
+_Static_assert((_POSIX_FSYNC) == 200112, "macro value");
+#endif
+#ifdef _POSIX_IPV6
+_Static_assert((_POSIX_IPV6) == 200112, "macro value");
+#endif
+#ifdef _POSIX_JOB_CONTROL
+_Static_assert((_POSIX_JOB_CONTROL) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MAPPED_FILES
+_Static_assert((_POSIX_MAPPED_FILES) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MEMLOCK
+_Static_assert((_POSIX_MEMLOCK) == -1, "macro value");
+#endif
+#ifdef _POSIX_MEMLOCK_RANGE
+_Static_assert((_POSIX_MEMLOCK_RANGE) == -1, "macro value");
+#endif
+#ifdef _POSIX_MEMORY_PROTECTION
+_Static_assert((_POSIX_MEMORY_PROTECTION) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MESSAGE_PASSING
+_Static_assert((_POSIX_MESSAGE_PASSING) == -1, "macro value");
+#endif
+#ifdef _POSIX_MONOTONIC_CLOCK
+_Static_assert((_POSIX_MONOTONIC_CLOCK) == -1, "macro value");
+#endif
+#ifdef _POSIX_NO_TRUNC
+_Static_assert((_POSIX_NO_TRUNC) == 200112, "macro value");
+#endif
+#ifdef _POSIX_PRIORITIZED_IO
+_Static_assert((_POSIX_PRIORITIZED_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_PRIORITY_SCHEDULING
+_Static_assert((_POSIX_PRIORITY_SCHEDULING) == -1, "macro value");
+#endif
+#ifdef _POSIX_RAW_SOCKETS
+_Static_assert((_POSIX_RAW_SOCKETS) == -1, "macro value");
+#endif
+#ifdef _POSIX_READER_WRITER_LOCKS
+_Static_assert((_POSIX_READER_WRITER_LOCKS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_REALTIME_SIGNALS
+_Static_assert((_POSIX_REALTIME_SIGNALS) == -1, "macro value");
+#endif
+#ifdef _POSIX_REGEXP
+_Static_assert((_POSIX_REGEXP) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SAVED_IDS
+_Static_assert((_POSIX_SAVED_IDS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SEMAPHORES
+_Static_assert((_POSIX_SEMAPHORES) == -1, "macro value");
+#endif
+#ifdef _POSIX_SHARED_MEMORY_OBJECTS
+_Static_assert((_POSIX_SHARED_MEMORY_OBJECTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_SHELL
+_Static_assert((_POSIX_SHELL) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SPAWN
+_Static_assert((_POSIX_SPAWN) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SPIN_LOCKS
+_Static_assert((_POSIX_SPIN_LOCKS) == -1, "macro value");
+#endif
+#ifdef _POSIX_SPORADIC_SERVER
+_Static_assert((_POSIX_SPORADIC_SERVER) == -1, "macro value");
+#endif
+#ifdef _POSIX_SYNCHRONIZED_IO
+_Static_assert((_POSIX_SYNCHRONIZED_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREADS
+_Static_assert((_POSIX_THREADS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_ATTR_STACKADDR
+_Static_assert((_POSIX_THREAD_ATTR_STACKADDR) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_ATTR_STACKSIZE
+_Static_assert((_POSIX_THREAD_ATTR_STACKSIZE) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_CPUTIME
+_Static_assert((_POSIX_THREAD_CPUTIME) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_KEYS_MAX
+_Static_assert((_POSIX_THREAD_KEYS_MAX) == 128, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIORITY_SCHEDULING
+_Static_assert((_POSIX_THREAD_PRIORITY_SCHEDULING) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIO_INHERIT
+_Static_assert((_POSIX_THREAD_PRIO_INHERIT) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIO_PROTECT
+_Static_assert((_POSIX_THREAD_PRIO_PROTECT) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PROCESS_SHARED
+_Static_assert((_POSIX_THREAD_PROCESS_SHARED) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_SAFE_FUNCTIONS
+_Static_assert((_POSIX_THREAD_SAFE_FUNCTIONS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_SPORADIC_SERVER
+_Static_assert((_POSIX_THREAD_SPORADIC_SERVER) == -1, "macro value");
+#endif
+#ifdef _POSIX_TIMEOUTS
+_Static_assert((_POSIX_TIMEOUTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_TIMERS
+_Static_assert((_POSIX_TIMERS) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE
+_Static_assert((_POSIX_TRACE) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_EVENT_FILTER
+_Static_assert((_POSIX_TRACE_EVENT_FILTER) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_INHERIT
+_Static_assert((_POSIX_TRACE_INHERIT) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_LOG
+_Static_assert((_POSIX_TRACE_LOG) == -1, "macro value");
+#endif
+#ifdef _POSIX_TYPED_MEMORY_OBJECTS
+_Static_assert((_POSIX_TYPED_MEMORY_OBJECTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_ILP32_OFF32
+_Static_assert((_POSIX_V6_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_ILP32_OFFBIG
+_Static_assert((_POSIX_V6_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_LP64_OFF64
+_Static_assert((_POSIX_V6_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _POSIX_V6_LPBIG_OFFBIG
+_Static_assert((_POSIX_V6_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _POSIX_V7_ILP32_OFF32
+_Static_assert((_POSIX_V7_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _POSIX_V7_ILP32_OFFBIG
+_Static_assert((_POSIX_V7_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _POSIX_V7_LP64_OFF64
+_Static_assert((_POSIX_V7_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _POSIX_V7_LPBIG_OFFBIG
+_Static_assert((_POSIX_V7_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _POSIX_VERSION
+_Static_assert((_POSIX_VERSION) == 200112, "macro value");
+#endif
+#ifdef _PW_KEYBYNAME
+_Static_assert((_PW_KEYBYNAME) == 49, "macro value");
+#endif
+#ifdef _PW_KEYBYNUM
+_Static_assert((_PW_KEYBYNUM) == 50, "macro value");
+#endif
+#ifdef _PW_KEYBYUID
+_Static_assert((_PW_KEYBYUID) == 51, "macro value");
+#endif
+#ifdef _RATTR_OK
+_Static_assert((_RATTR_OK) == 32768, "macro value");
+#endif
+#ifdef _READ_OK
+_Static_assert((_READ_OK) == 512, "macro value");
+#endif
+#ifdef _REXT_OK
+_Static_assert((_REXT_OK) == 131072, "macro value");
+#endif
+#ifdef _RLIMIT_POSIX_FLAG
+_Static_assert((_RLIMIT_POSIX_FLAG) == 4096, "macro value");
+#endif
+#ifdef _RMFILE_OK
+_Static_assert((_RMFILE_OK) == 16384, "macro value");
+#endif
+#ifdef _RPERM_OK
+_Static_assert((_RPERM_OK) == 524288, "macro value");
+#endif
+#ifdef _SC_2_CHAR_TERM
+_Static_assert((_SC_2_CHAR_TERM) == 20, "macro value");
+#endif
+#ifdef _SC_2_C_BIND
+_Static_assert((_SC_2_C_BIND) == 18, "macro value");
+#endif
+#ifdef _SC_2_C_DEV
+_Static_assert((_SC_2_C_DEV) == 19, "macro value");
+#endif
+#ifdef _SC_2_FORT_DEV
+_Static_assert((_SC_2_FORT_DEV) == 21, "macro value");
+#endif
+#ifdef _SC_2_FORT_RUN
+_Static_assert((_SC_2_FORT_RUN) == 22, "macro value");
+#endif
+#ifdef _SC_2_LOCALEDEF
+_Static_assert((_SC_2_LOCALEDEF) == 23, "macro value");
+#endif
+#ifdef _SC_2_PBS
+_Static_assert((_SC_2_PBS) == 59, "macro value");
+#endif
+#ifdef _SC_2_PBS_ACCOUNTING
+_Static_assert((_SC_2_PBS_ACCOUNTING) == 60, "macro value");
+#endif
+#ifdef _SC_2_PBS_CHECKPOINT
+_Static_assert((_SC_2_PBS_CHECKPOINT) == 61, "macro value");
+#endif
+#ifdef _SC_2_PBS_LOCATE
+_Static_assert((_SC_2_PBS_LOCATE) == 62, "macro value");
+#endif
+#ifdef _SC_2_PBS_MESSAGE
+_Static_assert((_SC_2_PBS_MESSAGE) == 63, "macro value");
+#endif
+#ifdef _SC_2_PBS_TRACK
+_Static_assert((_SC_2_PBS_TRACK) == 64, "macro value");
+#endif
+#ifdef _SC_2_SW_DEV
+_Static_assert((_SC_2_SW_DEV) == 24, "macro value");
+#endif
+#ifdef _SC_2_UPE
+_Static_assert((_SC_2_UPE) == 25, "macro value");
+#endif
+#ifdef _SC_2_VERSION
+_Static_assert((_SC_2_VERSION) == 17, "macro value");
+#endif
+#ifdef _SC_ADVISORY_INFO
+_Static_assert((_SC_ADVISORY_INFO) == 65, "macro value");
+#endif
+#ifdef _SC_AIO_LISTIO_MAX
+_Static_assert((_SC_AIO_LISTIO_MAX) == 42, "macro value");
+#endif
+#ifdef _SC_AIO_MAX
+_Static_assert((_SC_AIO_MAX) == 43, "macro value");
+#endif
+#ifdef _SC_AIO_PRIO_DELTA_MAX
+_Static_assert((_SC_AIO_PRIO_DELTA_MAX) == 44, "macro value");
+#endif
+#ifdef _SC_ARG_MAX
+_Static_assert((_SC_ARG_MAX) == 1, "macro value");
+#endif
+#ifdef _SC_ASYNCHRONOUS_IO
+_Static_assert((_SC_ASYNCHRONOUS_IO) == 28, "macro value");
+#endif
+#ifdef _SC_ATEXIT_MAX
+_Static_assert((_SC_ATEXIT_MAX) == 107, "macro value");
+#endif
+#ifdef _SC_BARRIERS
+_Static_assert((_SC_BARRIERS) == 66, "macro value");
+#endif
+#ifdef _SC_BC_BASE_MAX
+_Static_assert((_SC_BC_BASE_MAX) == 9, "macro value");
+#endif
+#ifdef _SC_BC_DIM_MAX
+_Static_assert((_SC_BC_DIM_MAX) == 10, "macro value");
+#endif
+#ifdef _SC_BC_SCALE_MAX
+_Static_assert((_SC_BC_SCALE_MAX) == 11, "macro value");
+#endif
+#ifdef _SC_BC_STRING_MAX
+_Static_assert((_SC_BC_STRING_MAX) == 12, "macro value");
+#endif
+#ifdef _SC_CHILD_MAX
+_Static_assert((_SC_CHILD_MAX) == 2, "macro value");
+#endif
+#ifdef _SC_CLK_TCK
+_Static_assert((_SC_CLK_TCK) == 3, "macro value");
+#endif
+#ifdef _SC_CLOCK_SELECTION
+_Static_assert((_SC_CLOCK_SELECTION) == 67, "macro value");
+#endif
+#ifdef _SC_COLL_WEIGHTS_MAX
+_Static_assert((_SC_COLL_WEIGHTS_MAX) == 13, "macro value");
+#endif
+#ifdef _SC_CPUTIME
+_Static_assert((_SC_CPUTIME) == 68, "macro value");
+#endif
+#ifdef _SC_DELAYTIMER_MAX
+_Static_assert((_SC_DELAYTIMER_MAX) == 45, "macro value");
+#endif
+#ifdef _SC_EXPR_NEST_MAX
+_Static_assert((_SC_EXPR_NEST_MAX) == 14, "macro value");
+#endif
+#ifdef _SC_FILE_LOCKING
+_Static_assert((_SC_FILE_LOCKING) == 69, "macro value");
+#endif
+#ifdef _SC_FSYNC
+_Static_assert((_SC_FSYNC) == 38, "macro value");
+#endif
+#ifdef _SC_GETGR_R_SIZE_MAX
+_Static_assert((_SC_GETGR_R_SIZE_MAX) == 70, "macro value");
+#endif
+#ifdef _SC_GETPW_R_SIZE_MAX
+_Static_assert((_SC_GETPW_R_SIZE_MAX) == 71, "macro value");
+#endif
+#ifdef _SC_HOST_NAME_MAX
+_Static_assert((_SC_HOST_NAME_MAX) == 72, "macro value");
+#endif
+#ifdef _SC_IOV_MAX
+_Static_assert((_SC_IOV_MAX) == 56, "macro value");
+#endif
+#ifdef _SC_IPV6
+_Static_assert((_SC_IPV6) == 118, "macro value");
+#endif
+#ifdef _SC_JOB_CONTROL
+_Static_assert((_SC_JOB_CONTROL) == 6, "macro value");
+#endif
+#ifdef _SC_LINE_MAX
+_Static_assert((_SC_LINE_MAX) == 15, "macro value");
+#endif
+#ifdef _SC_LOGIN_NAME_MAX
+_Static_assert((_SC_LOGIN_NAME_MAX) == 73, "macro value");
+#endif
+#ifdef _SC_MAPPED_FILES
+_Static_assert((_SC_MAPPED_FILES) == 47, "macro value");
+#endif
+#ifdef _SC_MEMLOCK
+_Static_assert((_SC_MEMLOCK) == 30, "macro value");
+#endif
+#ifdef _SC_MEMLOCK_RANGE
+_Static_assert((_SC_MEMLOCK_RANGE) == 31, "macro value");
+#endif
+#ifdef _SC_MEMORY_PROTECTION
+_Static_assert((_SC_MEMORY_PROTECTION) == 32, "macro value");
+#endif
+#ifdef _SC_MESSAGE_PASSING
+_Static_assert((_SC_MESSAGE_PASSING) == 33, "macro value");
+#endif
+#ifdef _SC_MONOTONIC_CLOCK
+_Static_assert((_SC_MONOTONIC_CLOCK) == 74, "macro value");
+#endif
+#ifdef _SC_MQ_OPEN_MAX
+_Static_assert((_SC_MQ_OPEN_MAX) == 46, "macro value");
+#endif
+#ifdef _SC_MQ_PRIO_MAX
+_Static_assert((_SC_MQ_PRIO_MAX) == 75, "macro value");
+#endif
+#ifdef _SC_NGROUPS_MAX
+_Static_assert((_SC_NGROUPS_MAX) == 4, "macro value");
+#endif
+#ifdef _SC_NPROCESSORS_CONF
+_Static_assert((_SC_NPROCESSORS_CONF) == 57, "macro value");
+#endif
+#ifdef _SC_NPROCESSORS_ONLN
+_Static_assert((_SC_NPROCESSORS_ONLN) == 58, "macro value");
+#endif
+#ifdef _SC_OPEN_MAX
+_Static_assert((_SC_OPEN_MAX) == 5, "macro value");
+#endif
+#ifdef _SC_PAGESIZE
+_Static_assert((_SC_PAGESIZE) == 29, "macro value");
+#endif
+#ifdef _SC_PAGE_SIZE
+_Static_assert((_SC_PAGE_SIZE) == 29, "macro value");
+#endif
+#ifdef _SC_PASS_MAX
+_Static_assert((_SC_PASS_MAX) == 131, "macro value");
+#endif
+#ifdef _SC_PHYS_PAGES
+_Static_assert((_SC_PHYS_PAGES) == 200, "macro value");
+#endif
+#ifdef _SC_PRIORITIZED_IO
+_Static_assert((_SC_PRIORITIZED_IO) == 34, "macro value");
+#endif
+#ifdef _SC_PRIORITY_SCHEDULING
+_Static_assert((_SC_PRIORITY_SCHEDULING) == 35, "macro value");
+#endif
+#ifdef _SC_RAW_SOCKETS
+_Static_assert((_SC_RAW_SOCKETS) == 119, "macro value");
+#endif
+#ifdef _SC_READER_WRITER_LOCKS
+_Static_assert((_SC_READER_WRITER_LOCKS) == 76, "macro value");
+#endif
+#ifdef _SC_REALTIME_SIGNALS
+_Static_assert((_SC_REALTIME_SIGNALS) == 36, "macro value");
+#endif
+#ifdef _SC_REGEXP
+_Static_assert((_SC_REGEXP) == 77, "macro value");
+#endif
+#ifdef _SC_RE_DUP_MAX
+_Static_assert((_SC_RE_DUP_MAX) == 16, "macro value");
+#endif
+#ifdef _SC_RTSIG_MAX
+_Static_assert((_SC_RTSIG_MAX) == 48, "macro value");
+#endif
+#ifdef _SC_SAVED_IDS
+_Static_assert((_SC_SAVED_IDS) == 7, "macro value");
+#endif
+#ifdef _SC_SEMAPHORES
+_Static_assert((_SC_SEMAPHORES) == 37, "macro value");
+#endif
+#ifdef _SC_SEM_NSEMS_MAX
+_Static_assert((_SC_SEM_NSEMS_MAX) == 49, "macro value");
+#endif
+#ifdef _SC_SEM_VALUE_MAX
+_Static_assert((_SC_SEM_VALUE_MAX) == 50, "macro value");
+#endif
+#ifdef _SC_SHARED_MEMORY_OBJECTS
+_Static_assert((_SC_SHARED_MEMORY_OBJECTS) == 39, "macro value");
+#endif
+#ifdef _SC_SHELL
+_Static_assert((_SC_SHELL) == 78, "macro value");
+#endif
+#ifdef _SC_SIGQUEUE_MAX
+_Static_assert((_SC_SIGQUEUE_MAX) == 51, "macro value");
+#endif
+#ifdef _SC_SPAWN
+_Static_assert((_SC_SPAWN) == 79, "macro value");
+#endif
+#ifdef _SC_SPIN_LOCKS
+_Static_assert((_SC_SPIN_LOCKS) == 80, "macro value");
+#endif
+#ifdef _SC_SPORADIC_SERVER
+_Static_assert((_SC_SPORADIC_SERVER) == 81, "macro value");
+#endif
+#ifdef _SC_SS_REPL_MAX
+_Static_assert((_SC_SS_REPL_MAX) == 126, "macro value");
+#endif
+#ifdef _SC_STREAM_MAX
+_Static_assert((_SC_STREAM_MAX) == 26, "macro value");
+#endif
+#ifdef _SC_SYMLOOP_MAX
+_Static_assert((_SC_SYMLOOP_MAX) == 120, "macro value");
+#endif
+#ifdef _SC_SYNCHRONIZED_IO
+_Static_assert((_SC_SYNCHRONIZED_IO) == 40, "macro value");
+#endif
+#ifdef _SC_THREADS
+_Static_assert((_SC_THREADS) == 96, "macro value");
+#endif
+#ifdef _SC_THREAD_ATTR_STACKADDR
+_Static_assert((_SC_THREAD_ATTR_STACKADDR) == 82, "macro value");
+#endif
+#ifdef _SC_THREAD_ATTR_STACKSIZE
+_Static_assert((_SC_THREAD_ATTR_STACKSIZE) == 83, "macro value");
+#endif
+#ifdef _SC_THREAD_CPUTIME
+_Static_assert((_SC_THREAD_CPUTIME) == 84, "macro value");
+#endif
+#ifdef _SC_THREAD_DESTRUCTOR_ITERATIONS
+_Static_assert((_SC_THREAD_DESTRUCTOR_ITERATIONS) == 85, "macro value");
+#endif
+#ifdef _SC_THREAD_KEYS_MAX
+_Static_assert((_SC_THREAD_KEYS_MAX) == 86, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIORITY_SCHEDULING
+_Static_assert((_SC_THREAD_PRIORITY_SCHEDULING) == 89, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIO_INHERIT
+_Static_assert((_SC_THREAD_PRIO_INHERIT) == 87, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIO_PROTECT
+_Static_assert((_SC_THREAD_PRIO_PROTECT) == 88, "macro value");
+#endif
+#ifdef _SC_THREAD_PROCESS_SHARED
+_Static_assert((_SC_THREAD_PROCESS_SHARED) == 90, "macro value");
+#endif
+#ifdef _SC_THREAD_SAFE_FUNCTIONS
+_Static_assert((_SC_THREAD_SAFE_FUNCTIONS) == 91, "macro value");
+#endif
+#ifdef _SC_THREAD_SPORADIC_SERVER
+_Static_assert((_SC_THREAD_SPORADIC_SERVER) == 92, "macro value");
+#endif
+#ifdef _SC_THREAD_STACK_MIN
+_Static_assert((_SC_THREAD_STACK_MIN) == 93, "macro value");
+#endif
+#ifdef _SC_THREAD_THREADS_MAX
+_Static_assert((_SC_THREAD_THREADS_MAX) == 94, "macro value");
+#endif
+#ifdef _SC_TIMEOUTS
+_Static_assert((_SC_TIMEOUTS) == 95, "macro value");
+#endif
+#ifdef _SC_TIMERS
+_Static_assert((_SC_TIMERS) == 41, "macro value");
+#endif
+#ifdef _SC_TIMER_MAX
+_Static_assert((_SC_TIMER_MAX) == 52, "macro value");
+#endif
+#ifdef _SC_TRACE
+_Static_assert((_SC_TRACE) == 97, "macro value");
+#endif
+#ifdef _SC_TRACE_EVENT_FILTER
+_Static_assert((_SC_TRACE_EVENT_FILTER) == 98, "macro value");
+#endif
+#ifdef _SC_TRACE_EVENT_NAME_MAX
+_Static_assert((_SC_TRACE_EVENT_NAME_MAX) == 127, "macro value");
+#endif
+#ifdef _SC_TRACE_INHERIT
+_Static_assert((_SC_TRACE_INHERIT) == 99, "macro value");
+#endif
+#ifdef _SC_TRACE_LOG
+_Static_assert((_SC_TRACE_LOG) == 100, "macro value");
+#endif
+#ifdef _SC_TRACE_NAME_MAX
+_Static_assert((_SC_TRACE_NAME_MAX) == 128, "macro value");
+#endif
+#ifdef _SC_TRACE_SYS_MAX
+_Static_assert((_SC_TRACE_SYS_MAX) == 129, "macro value");
+#endif
+#ifdef _SC_TRACE_USER_EVENT_MAX
+_Static_assert((_SC_TRACE_USER_EVENT_MAX) == 130, "macro value");
+#endif
+#ifdef _SC_TTY_NAME_MAX
+_Static_assert((_SC_TTY_NAME_MAX) == 101, "macro value");
+#endif
+#ifdef _SC_TYPED_MEMORY_OBJECTS
+_Static_assert((_SC_TYPED_MEMORY_OBJECTS) == 102, "macro value");
+#endif
+#ifdef _SC_TZNAME_MAX
+_Static_assert((_SC_TZNAME_MAX) == 27, "macro value");
+#endif
+#ifdef _SC_V6_ILP32_OFF32
+_Static_assert((_SC_V6_ILP32_OFF32) == 103, "macro value");
+#endif
+#ifdef _SC_V6_ILP32_OFFBIG
+_Static_assert((_SC_V6_ILP32_OFFBIG) == 104, "macro value");
+#endif
+#ifdef _SC_V6_LP64_OFF64
+_Static_assert((_SC_V6_LP64_OFF64) == 105, "macro value");
+#endif
+#ifdef _SC_V6_LPBIG_OFFBIG
+_Static_assert((_SC_V6_LPBIG_OFFBIG) == 106, "macro value");
+#endif
+#ifdef _SC_VERSION
+_Static_assert((_SC_VERSION) == 8, "macro value");
+#endif
+#ifdef _SC_XBS5_ILP32_OFF32
+_Static_assert((_SC_XBS5_ILP32_OFF32) == 122, "macro value");
+#endif
+#ifdef _SC_XBS5_ILP32_OFFBIG
+_Static_assert((_SC_XBS5_ILP32_OFFBIG) == 123, "macro value");
+#endif
+#ifdef _SC_XBS5_LP64_OFF64
+_Static_assert((_SC_XBS5_LP64_OFF64) == 124, "macro value");
+#endif
+#ifdef _SC_XBS5_LPBIG_OFFBIG
+_Static_assert((_SC_XBS5_LPBIG_OFFBIG) == 125, "macro value");
+#endif
+#ifdef _SC_XOPEN_CRYPT
+_Static_assert((_SC_XOPEN_CRYPT) == 108, "macro value");
+#endif
+#ifdef _SC_XOPEN_ENH_I18N
+_Static_assert((_SC_XOPEN_ENH_I18N) == 109, "macro value");
+#endif
+#ifdef _SC_XOPEN_LEGACY
+_Static_assert((_SC_XOPEN_LEGACY) == 110, "macro value");
+#endif
+#ifdef _SC_XOPEN_REALTIME
+_Static_assert((_SC_XOPEN_REALTIME) == 111, "macro value");
+#endif
+#ifdef _SC_XOPEN_REALTIME_THREADS
+_Static_assert((_SC_XOPEN_REALTIME_THREADS) == 112, "macro value");
+#endif
+#ifdef _SC_XOPEN_SHM
+_Static_assert((_SC_XOPEN_SHM) == 113, "macro value");
+#endif
+#ifdef _SC_XOPEN_STREAMS
+_Static_assert((_SC_XOPEN_STREAMS) == 114, "macro value");
+#endif
+#ifdef _SC_XOPEN_UNIX
+_Static_assert((_SC_XOPEN_UNIX) == 115, "macro value");
+#endif
+#ifdef _SC_XOPEN_VERSION
+_Static_assert((_SC_XOPEN_VERSION) == 116, "macro value");
+#endif
+#ifdef _SC_XOPEN_XCU_VERSION
+_Static_assert((_SC_XOPEN_XCU_VERSION) == 121, "macro value");
+#endif
+#ifdef _SS_ALIGNSIZE
+_Static_assert((_SS_ALIGNSIZE) == 8, "macro value");
+#endif
+#ifdef _SS_MAXSIZE
+_Static_assert((_SS_MAXSIZE) == 128, "macro value");
+#endif
+#ifdef _SS_PAD1SIZE
+_Static_assert((_SS_PAD1SIZE) == 6, "macro value");
+#endif
+#ifdef _SS_PAD2SIZE
+_Static_assert((_SS_PAD2SIZE) == 112, "macro value");
+#endif
+#ifdef _SYS_NAMELEN
+_Static_assert((_SYS_NAMELEN) == 256, "macro value");
+#endif
+#ifdef _SYS_TIMEX_H_
+_Static_assert((_SYS_TIMEX_H_) == 1, "macro value");
+#endif
+#ifdef _UTX_HOSTSIZE
+_Static_assert((_UTX_HOSTSIZE) == 256, "macro value");
+#endif
+#ifdef _UTX_IDSIZE
+_Static_assert((_UTX_IDSIZE) == 4, "macro value");
+#endif
+#ifdef _UTX_LINESIZE
+_Static_assert((_UTX_LINESIZE) == 32, "macro value");
+#endif
+#ifdef _UTX_USERSIZE
+_Static_assert((_UTX_USERSIZE) == 256, "macro value");
+#endif
+#ifdef _V6_ILP32_OFF32
+_Static_assert((_V6_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _V6_ILP32_OFFBIG
+_Static_assert((_V6_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _V6_LP64_OFF64
+_Static_assert((_V6_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _V6_LPBIG_OFFBIG
+_Static_assert((_V6_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _WATTR_OK
+_Static_assert((_WATTR_OK) == 65536, "macro value");
+#endif
+#ifdef _WEXT_OK
+_Static_assert((_WEXT_OK) == 262144, "macro value");
+#endif
+#ifdef _WPERM_OK
+_Static_assert((_WPERM_OK) == 1048576, "macro value");
+#endif
+#ifdef _WRITE_OK
+_Static_assert((_WRITE_OK) == 1024, "macro value");
+#endif
+#ifdef _WSTOPPED
+_Static_assert((_WSTOPPED) == 127, "macro value");
+#endif
+#ifdef _XBS5_ILP32_OFF32
+_Static_assert((_XBS5_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _XBS5_ILP32_OFFBIG
+_Static_assert((_XBS5_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _XBS5_LP64_OFF64
+_Static_assert((_XBS5_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _XBS5_LPBIG_OFFBIG
+_Static_assert((_XBS5_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _XOPEN_CRYPT
+_Static_assert((_XOPEN_CRYPT) == 1, "macro value");
+#endif
+#ifdef _XOPEN_ENH_I18N
+_Static_assert((_XOPEN_ENH_I18N) == 1, "macro value");
+#endif
+#ifdef _XOPEN_LEGACY
+_Static_assert((_XOPEN_LEGACY) == -1, "macro value");
+#endif
+#ifdef _XOPEN_PATH_MAX
+_Static_assert((_XOPEN_PATH_MAX) == 1024, "macro value");
+#endif
+#ifdef _XOPEN_REALTIME
+_Static_assert((_XOPEN_REALTIME) == -1, "macro value");
+#endif
+#ifdef _XOPEN_REALTIME_THREADS
+_Static_assert((_XOPEN_REALTIME_THREADS) == -1, "macro value");
+#endif
+#ifdef _XOPEN_SHM
+_Static_assert((_XOPEN_SHM) == 1, "macro value");
+#endif
+#ifdef _XOPEN_STREAMS
+_Static_assert((_XOPEN_STREAMS) == -1, "macro value");
+#endif
+#ifdef _XOPEN_UNIX
+_Static_assert((_XOPEN_UNIX) == 1, "macro value");
+#endif
+#ifdef _XOPEN_VERSION
+_Static_assert((_XOPEN_VERSION) == 600, "macro value");
+#endif
+#ifdef _XOPEN_XCU_VERSION
+_Static_assert((_XOPEN_XCU_VERSION) == 4, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFARRAY__
+_Static_assert((__COREFOUNDATION_CFARRAY__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFBASE__
+_Static_assert((__COREFOUNDATION_CFBASE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFCALENDAR__
+_Static_assert((__COREFOUNDATION_CFCALENDAR__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFCGTYPES__
+_Static_assert((__COREFOUNDATION_CFCGTYPES__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATA__
+_Static_assert((__COREFOUNDATION_CFDATA__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATEFORMATTER__
+_Static_assert((__COREFOUNDATION_CFDATEFORMATTER__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATE__
+_Static_assert((__COREFOUNDATION_CFDATE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDICTIONARY__
+_Static_assert((__COREFOUNDATION_CFDICTIONARY__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFERROR__
+_Static_assert((__COREFOUNDATION_CFERROR__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFLOCALE__
+_Static_assert((__COREFOUNDATION_CFLOCALE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFNUMBER__
+_Static_assert((__COREFOUNDATION_CFNUMBER__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFPLUGINCOM__
+_Static_assert((__COREFOUNDATION_CFPLUGINCOM__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFPROPERTYLIST__
+_Static_assert((__COREFOUNDATION_CFPROPERTYLIST__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFRUNLOOP__
+_Static_assert((__COREFOUNDATION_CFRUNLOOP__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFSET__
+_Static_assert((__COREFOUNDATION_CFSET__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFSTRING__
+_Static_assert((__COREFOUNDATION_CFSTRING__) == 1, "macro value");
+#endif
+#ifdef __DARWIN_FD_SETSIZE
+_Static_assert((__DARWIN_FD_SETSIZE) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_IPPORT_RESERVED
+_Static_assert((__DARWIN_IPPORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_MAXNAMLEN
+_Static_assert((__DARWIN_MAXNAMLEN) == 255, "macro value");
+#endif
+#ifdef __DARWIN_MAXPATHLEN
+_Static_assert((__DARWIN_MAXPATHLEN) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_NBBY
+_Static_assert((__DARWIN_NBBY) == 8, "macro value");
+#endif
+#ifdef __DARWIN_NFDBITS
+_Static_assert((__DARWIN_NFDBITS) == 32, "macro value");
+#endif
+#ifdef __DARWIN_NSIG
+_Static_assert((__DARWIN_NSIG) == 32, "macro value");
+#endif
+#ifdef __DARWIN_ONLY_64_BIT_INO_T
+_Static_assert((__DARWIN_ONLY_64_BIT_INO_T) == 1, "macro value");
+#endif
+#ifdef __DARWIN_UNIX03
+_Static_assert((__DARWIN_UNIX03) == 1, "macro value");
+#endif
+#ifdef __DARWIN_WCHAR_MAX
+_Static_assert((__DARWIN_WCHAR_MAX) == 2147483647, "macro value");
+#endif
+#ifdef __DARWIN_WCHAR_MIN
+_Static_assert((__DARWIN_WCHAR_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef __DARWIN_WEOF
+_Static_assert((__DARWIN_WEOF) == -1, "macro value");
+#endif
+#ifdef __DTF_ATEND
+_Static_assert((__DTF_ATEND) == 32, "macro value");
+#endif
+#ifdef __DTF_READALL
+_Static_assert((__DTF_READALL) == 8, "macro value");
+#endif
+#ifdef __DTF_SKIPREAD
+_Static_assert((__DTF_SKIPREAD) == 16, "macro value");
+#endif
+#ifdef __FOUNDATION_NSHASHTABLE__
+_Static_assert((__FOUNDATION_NSHASHTABLE__) == 1, "macro value");
+#endif
+#ifdef __FOUNDATION_NSMAPTABLE__
+_Static_assert((__FOUNDATION_NSMAPTABLE__) == 1, "macro value");
+#endif
+#ifdef __ILP32_OFF32
+_Static_assert((__ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef __ILP32_OFFBIG
+_Static_assert((__ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef __IPHONE_18_0
+_Static_assert((__IPHONE_18_0) == 180000, "macro value");
+#endif
+#ifdef __IPHONE_5_0
+_Static_assert((__IPHONE_5_0) == 50000, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_GLOBAL
+_Static_assert((__IPV6_ADDR_SCOPE_GLOBAL) == 14, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_INTFACELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_INTFACELOCAL) == 1, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_LINKLOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_LINKLOCAL) == 2, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_NODELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_NODELOCAL) == 1, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_ORGLOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_ORGLOCAL) == 8, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_SITELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_SITELOCAL) == 5, "macro value");
+#endif
+#ifdef __LP64_OFF64
+_Static_assert((__LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef __LPBIG_OFFBIG
+_Static_assert((__LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef __MAC_10_14
+_Static_assert((__MAC_10_14) == 101400, "macro value");
+#endif
+#ifdef __MAC_10_15
+_Static_assert((__MAC_10_15) == 101500, "macro value");
+#endif
+#ifdef __MAC_10_6
+_Static_assert((__MAC_10_6) == 1060, "macro value");
+#endif
+#ifdef __MAC_15_0
+_Static_assert((__MAC_15_0) == 150000, "macro value");
+#endif
+#ifdef __MAC_OS_X_VERSION_MIN_REQUIRED
+_Static_assert((__MAC_OS_X_VERSION_MIN_REQUIRED) == 140000, "macro value");
+#endif
+#ifdef __NSTEXT_ALIGNMENT_SHARED_SECTION__
+_Static_assert((__NSTEXT_ALIGNMENT_SHARED_SECTION__) == 1, "macro value");
+#endif
+#ifdef __NSWRITING_DIRECTION_SHARED_SECTION__
+_Static_assert((__NSWRITING_DIRECTION_SHARED_SECTION__) == 1, "macro value");
+#endif
+#ifdef __PTHREAD_ATTR_SIZE__
+_Static_assert((__PTHREAD_ATTR_SIZE__) == 56, "macro value");
+#endif
+#ifdef __PTHREAD_CONDATTR_SIZE__
+_Static_assert((__PTHREAD_CONDATTR_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_COND_SIZE__
+_Static_assert((__PTHREAD_COND_SIZE__) == 40, "macro value");
+#endif
+#ifdef __PTHREAD_MUTEXATTR_SIZE__
+_Static_assert((__PTHREAD_MUTEXATTR_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_MUTEX_SIZE__
+_Static_assert((__PTHREAD_MUTEX_SIZE__) == 56, "macro value");
+#endif
+#ifdef __PTHREAD_ONCE_SIZE__
+_Static_assert((__PTHREAD_ONCE_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_RWLOCKATTR_SIZE__
+_Static_assert((__PTHREAD_RWLOCKATTR_SIZE__) == 16, "macro value");
+#endif
+#ifdef __PTHREAD_RWLOCK_SIZE__
+_Static_assert((__PTHREAD_RWLOCK_SIZE__) == 192, "macro value");
+#endif
+#ifdef __PTHREAD_SIZE__
+_Static_assert((__PTHREAD_SIZE__) == 8176, "macro value");
+#endif
+#ifdef __SALC
+_Static_assert((__SALC) == 16384, "macro value");
+#endif
+#ifdef __SAPP
+_Static_assert((__SAPP) == 256, "macro value");
+#endif
+#ifdef __SEOF
+_Static_assert((__SEOF) == 32, "macro value");
+#endif
+#ifdef __SERR
+_Static_assert((__SERR) == 64, "macro value");
+#endif
+#ifdef __SIGN
+_Static_assert((__SIGN) == 32768, "macro value");
+#endif
+#ifdef __SLBF
+_Static_assert((__SLBF) == 1, "macro value");
+#endif
+#ifdef __SMBF
+_Static_assert((__SMBF) == 128, "macro value");
+#endif
+#ifdef __SMOD
+_Static_assert((__SMOD) == 8192, "macro value");
+#endif
+#ifdef __SNBF
+_Static_assert((__SNBF) == 2, "macro value");
+#endif
+#ifdef __SNPT
+_Static_assert((__SNPT) == 2048, "macro value");
+#endif
+#ifdef __SOFF
+_Static_assert((__SOFF) == 4096, "macro value");
+#endif
+#ifdef __SOPT
+_Static_assert((__SOPT) == 1024, "macro value");
+#endif
+#ifdef __SRD
+_Static_assert((__SRD) == 4, "macro value");
+#endif
+#ifdef __SRW
+_Static_assert((__SRW) == 16, "macro value");
+#endif
+#ifdef __SSTR
+_Static_assert((__SSTR) == 512, "macro value");
+#endif
+#ifdef __SWR
+_Static_assert((__SWR) == 8, "macro value");
+#endif
+#ifdef __TVOS_18_0
+_Static_assert((__TVOS_18_0) == 180000, "macro value");
+#endif
+#ifdef __VISIONOS_2_0
+_Static_assert((__VISIONOS_2_0) == 20000, "macro value");
+#endif
+#ifdef __WATCHOS_11_0
+_Static_assert((__WATCHOS_11_0) == 110000, "macro value");
+#endif
+#ifdef __WIDE_CHAR_USE_STRUCT__
+_Static_assert((__WIDE_CHAR_USE_STRUCT__) == 1, "macro value");
+#endif
+#ifdef __WORDSIZE
+_Static_assert((__WORDSIZE) == 64, "macro value");
+#endif
+#ifdef __kCFStringInlineBufferLength
+_Static_assert((__kCFStringInlineBufferLength) == 64, "macro value");
+#endif
+#ifdef code_emask
+_Static_assert((code_emask) == 16383, "macro value");
+#endif
+#ifdef err_dipc
+_Static_assert((err_dipc) == 469762048, "macro value");
+#endif
+#ifdef err_ipc
+_Static_assert((err_ipc) == 201326592, "macro value");
+#endif
+#ifdef err_ipc_compat
+_Static_assert((err_ipc_compat) == -67108864, "macro value");
+#endif
+#ifdef err_kern
+_Static_assert((err_kern) == 0, "macro value");
+#endif
+#ifdef err_local
+_Static_assert((err_local) == -134217728, "macro value");
+#endif
+#ifdef err_mach_ipc
+_Static_assert((err_mach_ipc) == 268435456, "macro value");
+#endif
+#ifdef err_max_system
+_Static_assert((err_max_system) == 63, "macro value");
+#endif
+#ifdef err_none
+_Static_assert((err_none) == 0, "macro value");
+#endif
+#ifdef err_server
+_Static_assert((err_server) == 134217728, "macro value");
+#endif
+#ifdef err_us
+_Static_assert((err_us) == 67108864, "macro value");
+#endif
+#ifdef err_vm
+_Static_assert((err_vm) == 536870912, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_10_2
+_Static_assert((kCFCoreFoundationVersionNumber10_10_2) == 1152, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_10_Max
+_Static_assert((kCFCoreFoundationVersionNumber10_10_Max) == 1199, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_11
+_Static_assert((kCFCoreFoundationVersionNumber10_11) == 1253, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_11_Max
+_Static_assert((kCFCoreFoundationVersionNumber10_11_Max) == 1299, "macro value");
+#endif
+#ifdef kCFStringEncodingInvalidId
+_Static_assert((kCFStringEncodingInvalidId) == 4294967295ll, "macro value");
+#endif
+#ifdef kCGEventFilterMaskPermitAllEvents
+_Static_assert((kCGEventFilterMaskPermitAllEvents) == 7, "macro value");
+#endif
+#ifdef kCGEventSupressionStateRemoteMouseDrag
+_Static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
+#endif
+#ifdef kCGEventSupressionStateSupressionInterval
+_Static_assert((kCGEventSupressionStateSupressionInterval) == 0, "macro value");
+#endif
+#ifdef kCGNumberOfEventSupressionStates
+_Static_assert((kCGNumberOfEventSupressionStates) == 2, "macro value");
+#endif
+#ifdef kCacheFunctionFlushDcache
+_Static_assert((kCacheFunctionFlushDcache) == 2, "macro value");
+#endif
+#ifdef kCacheFunctionPrepareForExecution
+_Static_assert((kCacheFunctionPrepareForExecution) == 1, "macro value");
+#endif
+#ifdef kIOHIDDeviceDefaultAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceDefaultAsyncRequestTimeout) == 1000, "macro value");
+#endif
+#ifdef kIOHIDDeviceMaxAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceMaxAsyncRequestTimeout) == 1200000, "macro value");
+#endif
+#ifdef kIOHIDDeviceMinAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceMinAsyncRequestTimeout) == 50, "macro value");
+#endif
+#ifdef kIOHIDSystemButtonPressedDuringDarkBoot
+_Static_assert((kIOHIDSystemButtonPressedDuringDarkBoot) == 3758325767ll, "macro value");
+#endif
+#ifdef kIOReturnAborted
+_Static_assert((kIOReturnAborted) == -536870165, "macro value");
+#endif
+#ifdef kIOReturnBadArgument
+_Static_assert((kIOReturnBadArgument) == -536870206, "macro value");
+#endif
+#ifdef kIOReturnBadMedia
+_Static_assert((kIOReturnBadMedia) == -536870191, "macro value");
+#endif
+#ifdef kIOReturnBadMessageID
+_Static_assert((kIOReturnBadMessageID) == -536870202, "macro value");
+#endif
+#ifdef kIOReturnBusy
+_Static_assert((kIOReturnBusy) == -536870187, "macro value");
+#endif
+#ifdef kIOReturnCannotLock
+_Static_assert((kIOReturnCannotLock) == -536870196, "macro value");
+#endif
+#ifdef kIOReturnCannotWire
+_Static_assert((kIOReturnCannotWire) == -536870178, "macro value");
+#endif
+#ifdef kIOReturnDMAError
+_Static_assert((kIOReturnDMAError) == -536870188, "macro value");
+#endif
+#ifdef kIOReturnDeviceError
+_Static_assert((kIOReturnDeviceError) == -536870167, "macro value");
+#endif
+#ifdef kIOReturnError
+_Static_assert((kIOReturnError) == -536870212, "macro value");
+#endif
+#ifdef kIOReturnExclusiveAccess
+_Static_assert((kIOReturnExclusiveAccess) == -536870203, "macro value");
+#endif
+#ifdef kIOReturnIOError
+_Static_assert((kIOReturnIOError) == -536870198, "macro value");
+#endif
+#ifdef kIOReturnIPCError
+_Static_assert((kIOReturnIPCError) == -536870209, "macro value");
+#endif
+#ifdef kIOReturnInternalError
+_Static_assert((kIOReturnInternalError) == -536870199, "macro value");
+#endif
+#ifdef kIOReturnInvalid
+_Static_assert((kIOReturnInvalid) == -536870911, "macro value");
+#endif
+#ifdef kIOReturnIsoTooNew
+_Static_assert((kIOReturnIsoTooNew) == -536870161, "macro value");
+#endif
+#ifdef kIOReturnIsoTooOld
+_Static_assert((kIOReturnIsoTooOld) == -536870162, "macro value");
+#endif
+#ifdef kIOReturnLockedRead
+_Static_assert((kIOReturnLockedRead) == -536870205, "macro value");
+#endif
+#ifdef kIOReturnLockedWrite
+_Static_assert((kIOReturnLockedWrite) == -536870204, "macro value");
+#endif
+#ifdef kIOReturnMessageTooLarge
+_Static_assert((kIOReturnMessageTooLarge) == -536870175, "macro value");
+#endif
+#ifdef kIOReturnNoBandwidth
+_Static_assert((kIOReturnNoBandwidth) == -536870164, "macro value");
+#endif
+#ifdef kIOReturnNoChannels
+_Static_assert((kIOReturnNoChannels) == -536870182, "macro value");
+#endif
+#ifdef kIOReturnNoCompletion
+_Static_assert((kIOReturnNoCompletion) == -536870166, "macro value");
+#endif
+#ifdef kIOReturnNoDevice
+_Static_assert((kIOReturnNoDevice) == -536870208, "macro value");
+#endif
+#ifdef kIOReturnNoFrames
+_Static_assert((kIOReturnNoFrames) == -536870176, "macro value");
+#endif
+#ifdef kIOReturnNoInterrupt
+_Static_assert((kIOReturnNoInterrupt) == -536870177, "macro value");
+#endif
+#ifdef kIOReturnNoMedia
+_Static_assert((kIOReturnNoMedia) == -536870172, "macro value");
+#endif
+#ifdef kIOReturnNoMemory
+_Static_assert((kIOReturnNoMemory) == -536870211, "macro value");
+#endif
+#ifdef kIOReturnNoPower
+_Static_assert((kIOReturnNoPower) == -536870173, "macro value");
+#endif
+#ifdef kIOReturnNoResources
+_Static_assert((kIOReturnNoResources) == -536870210, "macro value");
+#endif
+#ifdef kIOReturnNoSpace
+_Static_assert((kIOReturnNoSpace) == -536870181, "macro value");
+#endif
+#ifdef kIOReturnNotAligned
+_Static_assert((kIOReturnNotAligned) == -536870192, "macro value");
+#endif
+#ifdef kIOReturnNotAttached
+_Static_assert((kIOReturnNotAttached) == -536870183, "macro value");
+#endif
+#ifdef kIOReturnNotFound
+_Static_assert((kIOReturnNotFound) == -536870160, "macro value");
+#endif
+#ifdef kIOReturnNotOpen
+_Static_assert((kIOReturnNotOpen) == -536870195, "macro value");
+#endif
+#ifdef kIOReturnNotPermitted
+_Static_assert((kIOReturnNotPermitted) == -536870174, "macro value");
+#endif
+#ifdef kIOReturnNotPrivileged
+_Static_assert((kIOReturnNotPrivileged) == -536870207, "macro value");
+#endif
+#ifdef kIOReturnNotReadable
+_Static_assert((kIOReturnNotReadable) == -536870194, "macro value");
+#endif
+#ifdef kIOReturnNotReady
+_Static_assert((kIOReturnNotReady) == -536870184, "macro value");
+#endif
+#ifdef kIOReturnNotResponding
+_Static_assert((kIOReturnNotResponding) == -536870163, "macro value");
+#endif
+#ifdef kIOReturnNotWritable
+_Static_assert((kIOReturnNotWritable) == -536870193, "macro value");
+#endif
+#ifdef kIOReturnOffline
+_Static_assert((kIOReturnOffline) == -536870185, "macro value");
+#endif
+#ifdef kIOReturnOverrun
+_Static_assert((kIOReturnOverrun) == -536870168, "macro value");
+#endif
+#ifdef kIOReturnPortExists
+_Static_assert((kIOReturnPortExists) == -536870179, "macro value");
+#endif
+#ifdef kIOReturnRLDError
+_Static_assert((kIOReturnRLDError) == -536870189, "macro value");
+#endif
+#ifdef kIOReturnStillOpen
+_Static_assert((kIOReturnStillOpen) == -536870190, "macro value");
+#endif
+#ifdef kIOReturnSuccess
+_Static_assert((kIOReturnSuccess) == 0, "macro value");
+#endif
+#ifdef kIOReturnTimeout
+_Static_assert((kIOReturnTimeout) == -536870186, "macro value");
+#endif
+#ifdef kIOReturnUnderrun
+_Static_assert((kIOReturnUnderrun) == -536870169, "macro value");
+#endif
+#ifdef kIOReturnUnformattedMedia
+_Static_assert((kIOReturnUnformattedMedia) == -536870171, "macro value");
+#endif
+#ifdef kIOReturnUnsupported
+_Static_assert((kIOReturnUnsupported) == -536870201, "macro value");
+#endif
+#ifdef kIOReturnUnsupportedMode
+_Static_assert((kIOReturnUnsupportedMode) == -536870170, "macro value");
+#endif
+#ifdef kIOReturnVMError
+_Static_assert((kIOReturnVMError) == -536870200, "macro value");
+#endif
+#ifdef kInvalidID
+_Static_assert((kInvalidID) == 0, "macro value");
+#endif
+#ifdef mach_port_MSG_COUNT
+_Static_assert((mach_port_MSG_COUNT) == 43, "macro value");
+#endif
+#ifdef pseudo_AF_HDRCMPLT
+_Static_assert((pseudo_AF_HDRCMPLT) == 35, "macro value");
+#endif
+#ifdef pseudo_AF_KEY
+_Static_assert((pseudo_AF_KEY) == 29, "macro value");
+#endif
+#ifdef pseudo_AF_PIP
+_Static_assert((pseudo_AF_PIP) == 25, "macro value");
+#endif
+#ifdef pseudo_AF_RTIP
+_Static_assert((pseudo_AF_RTIP) == 22, "macro value");
+#endif
+#ifdef pseudo_AF_XTP
+_Static_assert((pseudo_AF_XTP) == 19, "macro value");
+#endif
+#ifdef sub_emask
+_Static_assert((sub_emask) == 67092480, "macro value");
+#endif
+#ifdef sub_iokit_HDA
+_Static_assert((sub_iokit_HDA) == 4161536, "macro value");
+#endif
+#ifdef sub_iokit_acpi
+_Static_assert((sub_iokit_acpi) == 163840, "macro value");
+#endif
+#ifdef sub_iokit_acpiec
+_Static_assert((sub_iokit_acpiec) == 557056, "macro value");
+#endif
+#ifdef sub_iokit_ahci
+_Static_assert((sub_iokit_ahci) == 196608, "macro value");
+#endif
+#ifdef sub_iokit_apfs
+_Static_assert((sub_iokit_apfs) == 540672, "macro value");
+#endif
+#ifdef sub_iokit_appleembeddedsleepwakehandler
+_Static_assert((sub_iokit_appleembeddedsleepwakehandler) == 8536064, "macro value");
+#endif
+#ifdef sub_iokit_appleppm
+_Static_assert((sub_iokit_appleppm) == 8552448, "macro value");
+#endif
+#ifdef sub_iokit_arc
+_Static_assert((sub_iokit_arc) == 1163264, "macro value");
+#endif
+#ifdef sub_iokit_audio_video
+_Static_assert((sub_iokit_audio_video) == 1130496, "macro value");
+#endif
+#ifdef sub_iokit_baseband
+_Static_assert((sub_iokit_baseband) == 2097152, "macro value");
+#endif
+#ifdef sub_iokit_block_storage
+_Static_assert((sub_iokit_block_storage) == 65536, "macro value");
+#endif
+#ifdef sub_iokit_bluetooth
+_Static_assert((sub_iokit_bluetooth) == 131072, "macro value");
+#endif
+#ifdef sub_iokit_cec
+_Static_assert((sub_iokit_cec) == 1146880, "macro value");
+#endif
+#ifdef sub_iokit_common
+_Static_assert((sub_iokit_common) == 0, "macro value");
+#endif
+#ifdef sub_iokit_firewire
+_Static_assert((sub_iokit_firewire) == 32768, "macro value");
+#endif
+#ifdef sub_iokit_graphics
+_Static_assert((sub_iokit_graphics) == 81920, "macro value");
+#endif
+#ifdef sub_iokit_graphics_acceleration
+_Static_assert((sub_iokit_graphics_acceleration) == 491520, "macro value");
+#endif
+#ifdef sub_iokit_hidsystem
+_Static_assert((sub_iokit_hidsystem) == 229376, "macro value");
+#endif
+#ifdef sub_iokit_hsic
+_Static_assert((sub_iokit_hsic) == 5357568, "macro value");
+#endif
+#ifdef sub_iokit_keystore
+_Static_assert((sub_iokit_keystore) == 507904, "macro value");
+#endif
+#ifdef sub_iokit_networking
+_Static_assert((sub_iokit_networking) == 98304, "macro value");
+#endif
+#ifdef sub_iokit_platform
+_Static_assert((sub_iokit_platform) == 688128, "macro value");
+#endif
+#ifdef sub_iokit_pmu
+_Static_assert((sub_iokit_pmu) == 147456, "macro value");
+#endif
+#ifdef sub_iokit_powermanagement
+_Static_assert((sub_iokit_powermanagement) == 212992, "macro value");
+#endif
+#ifdef sub_iokit_reserved
+_Static_assert((sub_iokit_reserved) == 67092480, "macro value");
+#endif
+#ifdef sub_iokit_scsi
+_Static_assert((sub_iokit_scsi) == 262144, "macro value");
+#endif
+#ifdef sub_iokit_sdio
+_Static_assert((sub_iokit_sdio) == 6094848, "macro value");
+#endif
+#ifdef sub_iokit_smbus
+_Static_assert((sub_iokit_smbus) == 180224, "macro value");
+#endif
+#ifdef sub_iokit_thunderbolt
+_Static_assert((sub_iokit_thunderbolt) == 475136, "macro value");
+#endif
+#ifdef sub_iokit_timesync_avb
+_Static_assert((sub_iokit_timesync_avb) == 573440, "macro value");
+#endif
+#ifdef sub_iokit_usb
+_Static_assert((sub_iokit_usb) == 16384, "macro value");
+#endif
+#ifdef sub_iokit_usbaudio
+_Static_assert((sub_iokit_usbaudio) == 278528, "macro value");
+#endif
+#ifdef sub_iokit_vendor_specific
+_Static_assert((sub_iokit_vendor_specific) == 67076096, "macro value");
+#endif
+#ifdef sub_iokit_wirelesscharging
+_Static_assert((sub_iokit_wirelesscharging) == 294912, "macro value");
+#endif
+#ifdef sub_iokit_wlan
+_Static_assert((sub_iokit_wlan) == 8519680, "macro value");
+#endif
+#ifdef sys_iokit
+_Static_assert((sys_iokit) == -536870912, "macro value");
+#endif
+#ifdef system_emask
+_Static_assert((system_emask) == -67108864, "macro value");
+#endif
+#ifdef task_MSG_COUNT
+_Static_assert((task_MSG_COUNT) == 66, "macro value");
+#endif
+#ifdef thread_act_MSG_COUNT
+_Static_assert((thread_act_MSG_COUNT) == 32, "macro value");
+#endif
+#ifdef vm_map_MSG_COUNT
+_Static_assert((vm_map_MSG_COUNT) == 33, "macro value");
+#endif
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, copyDescription) == 24, "offset");
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, equal) == 32, "offset");
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, hash) == 40, "offset");
@@ -2961,6 +16266,13311 @@ _Static_assert(_Alignof(xpc_handler_t) == 8, "alignment");
 _Static_assert(_Alignof(xpc_object_t) == 8, "alignment");
 _Static_assert(_Alignof(z_stream) == 8, "alignment");
 _Static_assert(_Alignof(z_streamp) == 8, "alignment");
+#ifdef ABDAY_1
+_Static_assert((ABDAY_1) == 14, "macro value");
+#endif
+#ifdef ABDAY_2
+_Static_assert((ABDAY_2) == 15, "macro value");
+#endif
+#ifdef ABDAY_3
+_Static_assert((ABDAY_3) == 16, "macro value");
+#endif
+#ifdef ABDAY_4
+_Static_assert((ABDAY_4) == 17, "macro value");
+#endif
+#ifdef ABDAY_5
+_Static_assert((ABDAY_5) == 18, "macro value");
+#endif
+#ifdef ABDAY_6
+_Static_assert((ABDAY_6) == 19, "macro value");
+#endif
+#ifdef ABDAY_7
+_Static_assert((ABDAY_7) == 20, "macro value");
+#endif
+#ifdef ABMON_1
+_Static_assert((ABMON_1) == 33, "macro value");
+#endif
+#ifdef ABMON_10
+_Static_assert((ABMON_10) == 42, "macro value");
+#endif
+#ifdef ABMON_11
+_Static_assert((ABMON_11) == 43, "macro value");
+#endif
+#ifdef ABMON_12
+_Static_assert((ABMON_12) == 44, "macro value");
+#endif
+#ifdef ABMON_2
+_Static_assert((ABMON_2) == 34, "macro value");
+#endif
+#ifdef ABMON_3
+_Static_assert((ABMON_3) == 35, "macro value");
+#endif
+#ifdef ABMON_4
+_Static_assert((ABMON_4) == 36, "macro value");
+#endif
+#ifdef ABMON_5
+_Static_assert((ABMON_5) == 37, "macro value");
+#endif
+#ifdef ABMON_6
+_Static_assert((ABMON_6) == 38, "macro value");
+#endif
+#ifdef ABMON_7
+_Static_assert((ABMON_7) == 39, "macro value");
+#endif
+#ifdef ABMON_8
+_Static_assert((ABMON_8) == 40, "macro value");
+#endif
+#ifdef ABMON_9
+_Static_assert((ABMON_9) == 41, "macro value");
+#endif
+#ifdef ACCESSPERMS
+_Static_assert((ACCESSPERMS) == 511, "macro value");
+#endif
+#ifdef ACCESSX_MAX_DESCRIPTORS
+_Static_assert((ACCESSX_MAX_DESCRIPTORS) == 100, "macro value");
+#endif
+#ifdef ACCESSX_MAX_TABLESIZE
+_Static_assert((ACCESSX_MAX_TABLESIZE) == 16384, "macro value");
+#endif
+#ifdef ACCOUNTING
+_Static_assert((ACCOUNTING) == 9, "macro value");
+#endif
+#ifdef AF_APPLETALK
+_Static_assert((AF_APPLETALK) == 16, "macro value");
+#endif
+#ifdef AF_CCITT
+_Static_assert((AF_CCITT) == 10, "macro value");
+#endif
+#ifdef AF_CHAOS
+_Static_assert((AF_CHAOS) == 5, "macro value");
+#endif
+#ifdef AF_CNT
+_Static_assert((AF_CNT) == 21, "macro value");
+#endif
+#ifdef AF_COIP
+_Static_assert((AF_COIP) == 20, "macro value");
+#endif
+#ifdef AF_DATAKIT
+_Static_assert((AF_DATAKIT) == 9, "macro value");
+#endif
+#ifdef AF_DECnet
+_Static_assert((AF_DECnet) == 12, "macro value");
+#endif
+#ifdef AF_DLI
+_Static_assert((AF_DLI) == 13, "macro value");
+#endif
+#ifdef AF_E164
+_Static_assert((AF_E164) == 28, "macro value");
+#endif
+#ifdef AF_ECMA
+_Static_assert((AF_ECMA) == 8, "macro value");
+#endif
+#ifdef AF_HYLINK
+_Static_assert((AF_HYLINK) == 15, "macro value");
+#endif
+#ifdef AF_IEEE80211
+_Static_assert((AF_IEEE80211) == 37, "macro value");
+#endif
+#ifdef AF_IMPLINK
+_Static_assert((AF_IMPLINK) == 3, "macro value");
+#endif
+#ifdef AF_INET
+_Static_assert((AF_INET) == 2, "macro value");
+#endif
+#ifdef AF_INET6
+_Static_assert((AF_INET6) == 30, "macro value");
+#endif
+#ifdef AF_IPX
+_Static_assert((AF_IPX) == 23, "macro value");
+#endif
+#ifdef AF_ISDN
+_Static_assert((AF_ISDN) == 28, "macro value");
+#endif
+#ifdef AF_ISO
+_Static_assert((AF_ISO) == 7, "macro value");
+#endif
+#ifdef AF_LAT
+_Static_assert((AF_LAT) == 14, "macro value");
+#endif
+#ifdef AF_LINK
+_Static_assert((AF_LINK) == 18, "macro value");
+#endif
+#ifdef AF_LOCAL
+_Static_assert((AF_LOCAL) == 1, "macro value");
+#endif
+#ifdef AF_MAX
+_Static_assert((AF_MAX) == 41, "macro value");
+#endif
+#ifdef AF_NATM
+_Static_assert((AF_NATM) == 31, "macro value");
+#endif
+#ifdef AF_NDRV
+_Static_assert((AF_NDRV) == 27, "macro value");
+#endif
+#ifdef AF_NETBIOS
+_Static_assert((AF_NETBIOS) == 33, "macro value");
+#endif
+#ifdef AF_NS
+_Static_assert((AF_NS) == 6, "macro value");
+#endif
+#ifdef AF_OSI
+_Static_assert((AF_OSI) == 7, "macro value");
+#endif
+#ifdef AF_PPP
+_Static_assert((AF_PPP) == 34, "macro value");
+#endif
+#ifdef AF_PUP
+_Static_assert((AF_PUP) == 4, "macro value");
+#endif
+#ifdef AF_RESERVED_36
+_Static_assert((AF_RESERVED_36) == 36, "macro value");
+#endif
+#ifdef AF_ROUTE
+_Static_assert((AF_ROUTE) == 17, "macro value");
+#endif
+#ifdef AF_SIP
+_Static_assert((AF_SIP) == 24, "macro value");
+#endif
+#ifdef AF_SNA
+_Static_assert((AF_SNA) == 11, "macro value");
+#endif
+#ifdef AF_SYSTEM
+_Static_assert((AF_SYSTEM) == 32, "macro value");
+#endif
+#ifdef AF_UNIX
+_Static_assert((AF_UNIX) == 1, "macro value");
+#endif
+#ifdef AF_UNSPEC
+_Static_assert((AF_UNSPEC) == 0, "macro value");
+#endif
+#ifdef AF_UTUN
+_Static_assert((AF_UTUN) == 38, "macro value");
+#endif
+#ifdef AF_VSOCK
+_Static_assert((AF_VSOCK) == 40, "macro value");
+#endif
+#ifdef AI_ADDRCONFIG
+_Static_assert((AI_ADDRCONFIG) == 1024, "macro value");
+#endif
+#ifdef AI_ALL
+_Static_assert((AI_ALL) == 256, "macro value");
+#endif
+#ifdef AI_CANONNAME
+_Static_assert((AI_CANONNAME) == 2, "macro value");
+#endif
+#ifdef AI_DEFAULT
+_Static_assert((AI_DEFAULT) == 1536, "macro value");
+#endif
+#ifdef AI_MASK
+_Static_assert((AI_MASK) == 5127, "macro value");
+#endif
+#ifdef AI_NUMERICHOST
+_Static_assert((AI_NUMERICHOST) == 4, "macro value");
+#endif
+#ifdef AI_NUMERICSERV
+_Static_assert((AI_NUMERICSERV) == 4096, "macro value");
+#endif
+#ifdef AI_PASSIVE
+_Static_assert((AI_PASSIVE) == 1, "macro value");
+#endif
+#ifdef AI_UNUSABLE
+_Static_assert((AI_UNUSABLE) == 268435456, "macro value");
+#endif
+#ifdef AI_V4MAPPED
+_Static_assert((AI_V4MAPPED) == 2048, "macro value");
+#endif
+#ifdef AI_V4MAPPED_CFG
+_Static_assert((AI_V4MAPPED_CFG) == 512, "macro value");
+#endif
+#ifdef ALARM_NULL
+_Static_assert((ALARM_NULL) == 0, "macro value");
+#endif
+#ifdef ALLOW_OBSOLETE_CARBON_MACMEMORY
+_Static_assert((ALLOW_OBSOLETE_CARBON_MACMEMORY) == 0, "macro value");
+#endif
+#ifdef ALLOW_OBSOLETE_CARBON_OSUTILS
+_Static_assert((ALLOW_OBSOLETE_CARBON_OSUTILS) == 0, "macro value");
+#endif
+#ifdef ALLPERMS
+_Static_assert((ALLPERMS) == 4095, "macro value");
+#endif
+#ifdef ALTWERASE
+_Static_assert((ALTWERASE) == 512, "macro value");
+#endif
+#ifdef ALT_DIGITS
+_Static_assert((ALT_DIGITS) == 49, "macro value");
+#endif
+#ifdef AM_STR
+_Static_assert((AM_STR) == 5, "macro value");
+#endif
+#ifdef ARCADE_REG_NULL
+_Static_assert((ARCADE_REG_NULL) == 0, "macro value");
+#endif
+#ifdef ARPHRD_ETHER
+_Static_assert((ARPHRD_ETHER) == 1, "macro value");
+#endif
+#ifdef ARPHRD_FRELAY
+_Static_assert((ARPHRD_FRELAY) == 15, "macro value");
+#endif
+#ifdef ARPHRD_IEEE1394
+_Static_assert((ARPHRD_IEEE1394) == 24, "macro value");
+#endif
+#ifdef ARPHRD_IEEE1394_EUI64
+_Static_assert((ARPHRD_IEEE1394_EUI64) == 27, "macro value");
+#endif
+#ifdef ARPHRD_IEEE802
+_Static_assert((ARPHRD_IEEE802) == 6, "macro value");
+#endif
+#ifdef ARPOP_INVREPLY
+_Static_assert((ARPOP_INVREPLY) == 9, "macro value");
+#endif
+#ifdef ARPOP_INVREQUEST
+_Static_assert((ARPOP_INVREQUEST) == 8, "macro value");
+#endif
+#ifdef ARPOP_REPLY
+_Static_assert((ARPOP_REPLY) == 2, "macro value");
+#endif
+#ifdef ARPOP_REQUEST
+_Static_assert((ARPOP_REQUEST) == 1, "macro value");
+#endif
+#ifdef ARPOP_REVREPLY
+_Static_assert((ARPOP_REVREPLY) == 4, "macro value");
+#endif
+#ifdef ARPOP_REVREQUEST
+_Static_assert((ARPOP_REVREQUEST) == 3, "macro value");
+#endif
+#ifdef ASL_API_VERSION
+_Static_assert((ASL_API_VERSION) == 20150225, "macro value");
+#endif
+#ifdef ASL_ENCODE_ASL
+_Static_assert((ASL_ENCODE_ASL) == 2, "macro value");
+#endif
+#ifdef ASL_ENCODE_NONE
+_Static_assert((ASL_ENCODE_NONE) == 0, "macro value");
+#endif
+#ifdef ASL_ENCODE_SAFE
+_Static_assert((ASL_ENCODE_SAFE) == 1, "macro value");
+#endif
+#ifdef ASL_ENCODE_XML
+_Static_assert((ASL_ENCODE_XML) == 3, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_ALERT
+_Static_assert((ASL_FILTER_MASK_ALERT) == 2, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_CRIT
+_Static_assert((ASL_FILTER_MASK_CRIT) == 4, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_DEBUG
+_Static_assert((ASL_FILTER_MASK_DEBUG) == 128, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_EMERG
+_Static_assert((ASL_FILTER_MASK_EMERG) == 1, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_ERR
+_Static_assert((ASL_FILTER_MASK_ERR) == 8, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_INFO
+_Static_assert((ASL_FILTER_MASK_INFO) == 64, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_NOTICE
+_Static_assert((ASL_FILTER_MASK_NOTICE) == 32, "macro value");
+#endif
+#ifdef ASL_FILTER_MASK_WARNING
+_Static_assert((ASL_FILTER_MASK_WARNING) == 16, "macro value");
+#endif
+#ifdef ASL_LEVEL_ALERT
+_Static_assert((ASL_LEVEL_ALERT) == 1, "macro value");
+#endif
+#ifdef ASL_LEVEL_CRIT
+_Static_assert((ASL_LEVEL_CRIT) == 2, "macro value");
+#endif
+#ifdef ASL_LEVEL_DEBUG
+_Static_assert((ASL_LEVEL_DEBUG) == 7, "macro value");
+#endif
+#ifdef ASL_LEVEL_EMERG
+_Static_assert((ASL_LEVEL_EMERG) == 0, "macro value");
+#endif
+#ifdef ASL_LEVEL_ERR
+_Static_assert((ASL_LEVEL_ERR) == 3, "macro value");
+#endif
+#ifdef ASL_LEVEL_INFO
+_Static_assert((ASL_LEVEL_INFO) == 6, "macro value");
+#endif
+#ifdef ASL_LEVEL_NOTICE
+_Static_assert((ASL_LEVEL_NOTICE) == 5, "macro value");
+#endif
+#ifdef ASL_LEVEL_WARNING
+_Static_assert((ASL_LEVEL_WARNING) == 4, "macro value");
+#endif
+#ifdef ASL_LOG_DESCRIPTOR_READ
+_Static_assert((ASL_LOG_DESCRIPTOR_READ) == 1, "macro value");
+#endif
+#ifdef ASL_LOG_DESCRIPTOR_WRITE
+_Static_assert((ASL_LOG_DESCRIPTOR_WRITE) == 2, "macro value");
+#endif
+#ifdef ASL_MATCH_DIRECTION_FORWARD
+_Static_assert((ASL_MATCH_DIRECTION_FORWARD) == 1, "macro value");
+#endif
+#ifdef ASL_MATCH_DIRECTION_REVERSE
+_Static_assert((ASL_MATCH_DIRECTION_REVERSE) == -1, "macro value");
+#endif
+#ifdef ASL_OPT_CREATE_STORE
+_Static_assert((ASL_OPT_CREATE_STORE) == 2, "macro value");
+#endif
+#ifdef ASL_OPT_NO_DELAY
+_Static_assert((ASL_OPT_NO_DELAY) == 2, "macro value");
+#endif
+#ifdef ASL_OPT_NO_REMOTE
+_Static_assert((ASL_OPT_NO_REMOTE) == 4, "macro value");
+#endif
+#ifdef ASL_OPT_OPEN_WRITE
+_Static_assert((ASL_OPT_OPEN_WRITE) == 1, "macro value");
+#endif
+#ifdef ASL_OPT_STDERR
+_Static_assert((ASL_OPT_STDERR) == 1, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_CASEFOLD
+_Static_assert((ASL_QUERY_OP_CASEFOLD) == 16, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_EQUAL
+_Static_assert((ASL_QUERY_OP_EQUAL) == 1, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_GREATER
+_Static_assert((ASL_QUERY_OP_GREATER) == 2, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_GREATER_EQUAL
+_Static_assert((ASL_QUERY_OP_GREATER_EQUAL) == 3, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_LESS
+_Static_assert((ASL_QUERY_OP_LESS) == 4, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_LESS_EQUAL
+_Static_assert((ASL_QUERY_OP_LESS_EQUAL) == 5, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_NOT_EQUAL
+_Static_assert((ASL_QUERY_OP_NOT_EQUAL) == 6, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_NUMERIC
+_Static_assert((ASL_QUERY_OP_NUMERIC) == 128, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_PREFIX
+_Static_assert((ASL_QUERY_OP_PREFIX) == 32, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_REGEX
+_Static_assert((ASL_QUERY_OP_REGEX) == 256, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_SUBSTRING
+_Static_assert((ASL_QUERY_OP_SUBSTRING) == 96, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_SUFFIX
+_Static_assert((ASL_QUERY_OP_SUFFIX) == 64, "macro value");
+#endif
+#ifdef ASL_QUERY_OP_TRUE
+_Static_assert((ASL_QUERY_OP_TRUE) == 7, "macro value");
+#endif
+#ifdef ASL_TYPE_CLIENT
+_Static_assert((ASL_TYPE_CLIENT) == 5, "macro value");
+#endif
+#ifdef ASL_TYPE_FILE
+_Static_assert((ASL_TYPE_FILE) == 3, "macro value");
+#endif
+#ifdef ASL_TYPE_LIST
+_Static_assert((ASL_TYPE_LIST) == 2, "macro value");
+#endif
+#ifdef ASL_TYPE_MSG
+_Static_assert((ASL_TYPE_MSG) == 0, "macro value");
+#endif
+#ifdef ASL_TYPE_QUERY
+_Static_assert((ASL_TYPE_QUERY) == 1, "macro value");
+#endif
+#ifdef ASL_TYPE_STORE
+_Static_assert((ASL_TYPE_STORE) == 4, "macro value");
+#endif
+#ifdef ASL_TYPE_UNDEF
+_Static_assert((ASL_TYPE_UNDEF) == 4294967295ll, "macro value");
+#endif
+#ifdef ATF_COM
+_Static_assert((ATF_COM) == 2, "macro value");
+#endif
+#ifdef ATF_INUSE
+_Static_assert((ATF_INUSE) == 1, "macro value");
+#endif
+#ifdef ATF_PERM
+_Static_assert((ATF_PERM) == 4, "macro value");
+#endif
+#ifdef ATF_PUBL
+_Static_assert((ATF_PUBL) == 8, "macro value");
+#endif
+#ifdef ATF_USETRAILERS
+_Static_assert((ATF_USETRAILERS) == 16, "macro value");
+#endif
+#ifdef ATTRIBUTION_NAME_MAX
+_Static_assert((ATTRIBUTION_NAME_MAX) == 255, "macro value");
+#endif
+#ifdef AT_EACCESS
+_Static_assert((AT_EACCESS) == 16, "macro value");
+#endif
+#ifdef AT_FDCWD
+_Static_assert((AT_FDCWD) == -2, "macro value");
+#endif
+#ifdef AT_FDONLY
+_Static_assert((AT_FDONLY) == 1024, "macro value");
+#endif
+#ifdef AT_REALDEV
+_Static_assert((AT_REALDEV) == 512, "macro value");
+#endif
+#ifdef AT_REMOVEDIR
+_Static_assert((AT_REMOVEDIR) == 128, "macro value");
+#endif
+#ifdef AT_SYMLINK_FOLLOW
+_Static_assert((AT_SYMLINK_FOLLOW) == 64, "macro value");
+#endif
+#ifdef AT_SYMLINK_NOFOLLOW
+_Static_assert((AT_SYMLINK_NOFOLLOW) == 32, "macro value");
+#endif
+#ifdef AT_SYMLINK_NOFOLLOW_ANY
+_Static_assert((AT_SYMLINK_NOFOLLOW_ANY) == 2048, "macro value");
+#endif
+#ifdef AUTH_OPEN_NOAUTHFD
+_Static_assert((AUTH_OPEN_NOAUTHFD) == -1, "macro value");
+#endif
+#ifdef AU_SUPPORT_INTERAPP_AUDIO
+_Static_assert((AU_SUPPORT_INTERAPP_AUDIO) == 1, "macro value");
+#endif
+#ifdef B0
+_Static_assert((B0) == 0, "macro value");
+#endif
+#ifdef B110
+_Static_assert((B110) == 110, "macro value");
+#endif
+#ifdef B115200
+_Static_assert((B115200) == 115200, "macro value");
+#endif
+#ifdef B1200
+_Static_assert((B1200) == 1200, "macro value");
+#endif
+#ifdef B134
+_Static_assert((B134) == 134, "macro value");
+#endif
+#ifdef B14400
+_Static_assert((B14400) == 14400, "macro value");
+#endif
+#ifdef B150
+_Static_assert((B150) == 150, "macro value");
+#endif
+#ifdef B1800
+_Static_assert((B1800) == 1800, "macro value");
+#endif
+#ifdef B19200
+_Static_assert((B19200) == 19200, "macro value");
+#endif
+#ifdef B200
+_Static_assert((B200) == 200, "macro value");
+#endif
+#ifdef B230400
+_Static_assert((B230400) == 230400, "macro value");
+#endif
+#ifdef B2400
+_Static_assert((B2400) == 2400, "macro value");
+#endif
+#ifdef B28800
+_Static_assert((B28800) == 28800, "macro value");
+#endif
+#ifdef B300
+_Static_assert((B300) == 300, "macro value");
+#endif
+#ifdef B38400
+_Static_assert((B38400) == 38400, "macro value");
+#endif
+#ifdef B4800
+_Static_assert((B4800) == 4800, "macro value");
+#endif
+#ifdef B50
+_Static_assert((B50) == 50, "macro value");
+#endif
+#ifdef B57600
+_Static_assert((B57600) == 57600, "macro value");
+#endif
+#ifdef B600
+_Static_assert((B600) == 600, "macro value");
+#endif
+#ifdef B7200
+_Static_assert((B7200) == 7200, "macro value");
+#endif
+#ifdef B75
+_Static_assert((B75) == 75, "macro value");
+#endif
+#ifdef B76800
+_Static_assert((B76800) == 76800, "macro value");
+#endif
+#ifdef B9600
+_Static_assert((B9600) == 9600, "macro value");
+#endif
+#ifdef BIG_ENDIAN
+_Static_assert((BIG_ENDIAN) == 4321, "macro value");
+#endif
+#ifdef BIND_IMMEDIATE_MASK
+_Static_assert((BIND_IMMEDIATE_MASK) == 15, "macro value");
+#endif
+#ifdef BIND_OPCODE_ADD_ADDR_ULEB
+_Static_assert((BIND_OPCODE_ADD_ADDR_ULEB) == 128, "macro value");
+#endif
+#ifdef BIND_OPCODE_DONE
+_Static_assert((BIND_OPCODE_DONE) == 0, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND
+_Static_assert((BIND_OPCODE_DO_BIND) == 144, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED
+_Static_assert((BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED) == 176, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB
+_Static_assert((BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB) == 160, "macro value");
+#endif
+#ifdef BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB
+_Static_assert((BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB) == 192, "macro value");
+#endif
+#ifdef BIND_OPCODE_MASK
+_Static_assert((BIND_OPCODE_MASK) == 240, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_ADDEND_SLEB
+_Static_assert((BIND_OPCODE_SET_ADDEND_SLEB) == 96, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_ORDINAL_IMM
+_Static_assert((BIND_OPCODE_SET_DYLIB_ORDINAL_IMM) == 16, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB
+_Static_assert((BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB) == 32, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_DYLIB_SPECIAL_IMM
+_Static_assert((BIND_OPCODE_SET_DYLIB_SPECIAL_IMM) == 48, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB
+_Static_assert((BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB) == 112, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM
+_Static_assert((BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM) == 64, "macro value");
+#endif
+#ifdef BIND_OPCODE_SET_TYPE_IMM
+_Static_assert((BIND_OPCODE_SET_TYPE_IMM) == 80, "macro value");
+#endif
+#ifdef BIND_OPCODE_THREADED
+_Static_assert((BIND_OPCODE_THREADED) == 208, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_FLAT_LOOKUP
+_Static_assert((BIND_SPECIAL_DYLIB_FLAT_LOOKUP) == -2, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE
+_Static_assert((BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE) == -1, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_SELF
+_Static_assert((BIND_SPECIAL_DYLIB_SELF) == 0, "macro value");
+#endif
+#ifdef BIND_SPECIAL_DYLIB_WEAK_LOOKUP
+_Static_assert((BIND_SPECIAL_DYLIB_WEAK_LOOKUP) == -3, "macro value");
+#endif
+#ifdef BIND_SUBOPCODE_THREADED_APPLY
+_Static_assert((BIND_SUBOPCODE_THREADED_APPLY) == 1, "macro value");
+#endif
+#ifdef BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB
+_Static_assert((BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB) == 0, "macro value");
+#endif
+#ifdef BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION
+_Static_assert((BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION) == 8, "macro value");
+#endif
+#ifdef BIND_SYMBOL_FLAGS_WEAK_IMPORT
+_Static_assert((BIND_SYMBOL_FLAGS_WEAK_IMPORT) == 1, "macro value");
+#endif
+#ifdef BIND_TYPE_POINTER
+_Static_assert((BIND_TYPE_POINTER) == 1, "macro value");
+#endif
+#ifdef BIND_TYPE_TEXT_ABSOLUTE32
+_Static_assert((BIND_TYPE_TEXT_ABSOLUTE32) == 2, "macro value");
+#endif
+#ifdef BIND_TYPE_TEXT_PCREL32
+_Static_assert((BIND_TYPE_TEXT_PCREL32) == 3, "macro value");
+#endif
+#ifdef BOOT_TIME
+_Static_assert((BOOT_TIME) == 2, "macro value");
+#endif
+#ifdef BRKINT
+_Static_assert((BRKINT) == 2, "macro value");
+#endif
+#ifdef BS0
+_Static_assert((BS0) == 0, "macro value");
+#endif
+#ifdef BS1
+_Static_assert((BS1) == 32768, "macro value");
+#endif
+#ifdef BSDLY
+_Static_assert((BSDLY) == 32768, "macro value");
+#endif
+#ifdef BUFSIZ
+_Static_assert((BUFSIZ) == 1024, "macro value");
+#endif
+#ifdef BUS_ADRALN
+_Static_assert((BUS_ADRALN) == 1, "macro value");
+#endif
+#ifdef BUS_ADRERR
+_Static_assert((BUS_ADRERR) == 2, "macro value");
+#endif
+#ifdef BUS_NOOP
+_Static_assert((BUS_NOOP) == 0, "macro value");
+#endif
+#ifdef BUS_OBJERR
+_Static_assert((BUS_OBJERR) == 3, "macro value");
+#endif
+#ifdef BYTES_PER_XDR_UNIT
+_Static_assert((BYTES_PER_XDR_UNIT) == 4, "macro value");
+#endif
+#ifdef BYTE_ORDER
+_Static_assert((BYTE_ORDER) == 1234, "macro value");
+#endif
+#ifdef B_ADAPTORMASK
+_Static_assert((B_ADAPTORMASK) == 15, "macro value");
+#endif
+#ifdef B_ADAPTORSHIFT
+_Static_assert((B_ADAPTORSHIFT) == 24, "macro value");
+#endif
+#ifdef B_CONTROLLERMASK
+_Static_assert((B_CONTROLLERMASK) == 15, "macro value");
+#endif
+#ifdef B_CONTROLLERSHIFT
+_Static_assert((B_CONTROLLERSHIFT) == 20, "macro value");
+#endif
+#ifdef B_DEVMAGIC
+_Static_assert((B_DEVMAGIC) == 2684354560ll, "macro value");
+#endif
+#ifdef B_MAGICMASK
+_Static_assert((B_MAGICMASK) == 4026531840ll, "macro value");
+#endif
+#ifdef B_PARTITIONMASK
+_Static_assert((B_PARTITIONMASK) == 255, "macro value");
+#endif
+#ifdef B_PARTITIONSHIFT
+_Static_assert((B_PARTITIONSHIFT) == 8, "macro value");
+#endif
+#ifdef B_TYPEMASK
+_Static_assert((B_TYPEMASK) == 255, "macro value");
+#endif
+#ifdef B_TYPESHIFT
+_Static_assert((B_TYPESHIFT) == 0, "macro value");
+#endif
+#ifdef B_UNITMASK
+_Static_assert((B_UNITMASK) == 255, "macro value");
+#endif
+#ifdef B_UNITSHIFT
+_Static_assert((B_UNITSHIFT) == 16, "macro value");
+#endif
+#ifdef CAP_BIT_AdvSIMD
+_Static_assert((CAP_BIT_AdvSIMD) == 49, "macro value");
+#endif
+#ifdef CAP_BIT_CRC32
+_Static_assert((CAP_BIT_CRC32) == 51, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_BF16
+_Static_assert((CAP_BIT_FEAT_BF16) == 24, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_BTI
+_Static_assert((CAP_BIT_FEAT_BTI) == 36, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DIT
+_Static_assert((CAP_BIT_FEAT_DIT) == 33, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DPB
+_Static_assert((CAP_BIT_FEAT_DPB) == 22, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DPB2
+_Static_assert((CAP_BIT_FEAT_DPB2) == 23, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_DotProd
+_Static_assert((CAP_BIT_FEAT_DotProd) == 3, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FCMA
+_Static_assert((CAP_BIT_FEAT_FCMA) == 17, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FHM
+_Static_assert((CAP_BIT_FEAT_FHM) == 2, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FP16
+_Static_assert((CAP_BIT_FEAT_FP16) == 34, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FRINTTS
+_Static_assert((CAP_BIT_FEAT_FRINTTS) == 14, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FlagM
+_Static_assert((CAP_BIT_FEAT_FlagM) == 0, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_FlagM2
+_Static_assert((CAP_BIT_FEAT_FlagM2) == 1, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_I8MM
+_Static_assert((CAP_BIT_FEAT_I8MM) == 25, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_JSCVT
+_Static_assert((CAP_BIT_FEAT_JSCVT) == 18, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LRCPC
+_Static_assert((CAP_BIT_FEAT_LRCPC) == 15, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LRCPC2
+_Static_assert((CAP_BIT_FEAT_LRCPC2) == 16, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_LSE
+_Static_assert((CAP_BIT_FEAT_LSE) == 6, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_PMULL
+_Static_assert((CAP_BIT_FEAT_PMULL) == 11, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_RDM
+_Static_assert((CAP_BIT_FEAT_RDM) == 5, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SB
+_Static_assert((CAP_BIT_FEAT_SB) == 13, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SHA256
+_Static_assert((CAP_BIT_FEAT_SHA256) == 7, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SHA3
+_Static_assert((CAP_BIT_FEAT_SHA3) == 4, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME
+_Static_assert((CAP_BIT_FEAT_SME) == 40, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME2
+_Static_assert((CAP_BIT_FEAT_SME2) == 41, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME_F64F64
+_Static_assert((CAP_BIT_FEAT_SME_F64F64) == 42, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SME_I16I64
+_Static_assert((CAP_BIT_FEAT_SME_I16I64) == 43, "macro value");
+#endif
+#ifdef CAP_BIT_FEAT_SSBS
+_Static_assert((CAP_BIT_FEAT_SSBS) == 35, "macro value");
+#endif
+#ifdef CAP_BIT_NB
+_Static_assert((CAP_BIT_NB) == 74, "macro value");
+#endif
+#ifdef CA_WARN_DEPRECATED
+_Static_assert((CA_WARN_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef CCAR_OFLOW
+_Static_assert((CCAR_OFLOW) == 1048576, "macro value");
+#endif
+#ifdef CCTS_OFLOW
+_Static_assert((CCTS_OFLOW) == 65536, "macro value");
+#endif
+#ifdef CDSR_OFLOW
+_Static_assert((CDSR_OFLOW) == 524288, "macro value");
+#endif
+#ifdef CDTR_IFLOW
+_Static_assert((CDTR_IFLOW) == 262144, "macro value");
+#endif
+#ifdef CF_HAS_TYPED_ALLOCATOR
+_Static_assert((CF_HAS_TYPED_ALLOCATOR) == 0, "macro value");
+#endif
+#ifdef CGEventNoErr
+_Static_assert((CGEventNoErr) == 0, "macro value");
+#endif
+#ifdef CGFLOAT_DEFINED
+_Static_assert((CGFLOAT_DEFINED) == 1, "macro value");
+#endif
+#ifdef CGFLOAT_IS_DOUBLE
+_Static_assert((CGFLOAT_IS_DOUBLE) == 1, "macro value");
+#endif
+#ifdef CGVECTOR_DEFINED
+_Static_assert((CGVECTOR_DEFINED) == 1, "macro value");
+#endif
+#ifdef CG_HDR_BT_2100
+_Static_assert((CG_HDR_BT_2100) == 1, "macro value");
+#endif
+#ifdef CIGNORE
+_Static_assert((CIGNORE) == 1, "macro value");
+#endif
+#ifdef CLD_CONTINUED
+_Static_assert((CLD_CONTINUED) == 6, "macro value");
+#endif
+#ifdef CLD_DUMPED
+_Static_assert((CLD_DUMPED) == 3, "macro value");
+#endif
+#ifdef CLD_EXITED
+_Static_assert((CLD_EXITED) == 1, "macro value");
+#endif
+#ifdef CLD_KILLED
+_Static_assert((CLD_KILLED) == 2, "macro value");
+#endif
+#ifdef CLD_NOOP
+_Static_assert((CLD_NOOP) == 0, "macro value");
+#endif
+#ifdef CLD_STOPPED
+_Static_assert((CLD_STOPPED) == 5, "macro value");
+#endif
+#ifdef CLD_TRAPPED
+_Static_assert((CLD_TRAPPED) == 4, "macro value");
+#endif
+#ifdef CLOCAL
+_Static_assert((CLOCAL) == 32768, "macro value");
+#endif
+#ifdef CLOCKS_PER_SEC
+_Static_assert((CLOCKS_PER_SEC) == 1000000, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC
+_Static_assert((CLOCK_MONOTONIC) == 6, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC_RAW
+_Static_assert((CLOCK_MONOTONIC_RAW) == 4, "macro value");
+#endif
+#ifdef CLOCK_MONOTONIC_RAW_APPROX
+_Static_assert((CLOCK_MONOTONIC_RAW_APPROX) == 5, "macro value");
+#endif
+#ifdef CLOCK_NULL
+_Static_assert((CLOCK_NULL) == 0, "macro value");
+#endif
+#ifdef CLOCK_PROCESS_CPUTIME_ID
+_Static_assert((CLOCK_PROCESS_CPUTIME_ID) == 12, "macro value");
+#endif
+#ifdef CLOCK_REALTIME
+_Static_assert((CLOCK_REALTIME) == 0, "macro value");
+#endif
+#ifdef CLOCK_THREAD_CPUTIME_ID
+_Static_assert((CLOCK_THREAD_CPUTIME_ID) == 16, "macro value");
+#endif
+#ifdef CLOCK_UPTIME_RAW
+_Static_assert((CLOCK_UPTIME_RAW) == 8, "macro value");
+#endif
+#ifdef CLOCK_UPTIME_RAW_APPROX
+_Static_assert((CLOCK_UPTIME_RAW_APPROX) == 9, "macro value");
+#endif
+#ifdef COALITION_NULL
+_Static_assert((COALITION_NULL) == 0, "macro value");
+#endif
+#ifdef CODESET
+_Static_assert((CODESET) == 0, "macro value");
+#endif
+#ifdef COMAPT_MAXLOGNAME
+_Static_assert((COMAPT_MAXLOGNAME) == 12, "macro value");
+#endif
+#ifdef CONNECT_DATA_AUTHENTICATED
+_Static_assert((CONNECT_DATA_AUTHENTICATED) == 4, "macro value");
+#endif
+#ifdef CONNECT_DATA_IDEMPOTENT
+_Static_assert((CONNECT_DATA_IDEMPOTENT) == 2, "macro value");
+#endif
+#ifdef CONNECT_RESUME_ON_READ_WRITE
+_Static_assert((CONNECT_RESUME_ON_READ_WRITE) == 1, "macro value");
+#endif
+#ifdef COPYFILE_ACL
+_Static_assert((COPYFILE_ACL) == 1, "macro value");
+#endif
+#ifdef COPYFILE_ALL
+_Static_assert((COPYFILE_ALL) == 15, "macro value");
+#endif
+#ifdef COPYFILE_CHECK
+_Static_assert((COPYFILE_CHECK) == 65536, "macro value");
+#endif
+#ifdef COPYFILE_CLONE
+_Static_assert((COPYFILE_CLONE) == 16777216, "macro value");
+#endif
+#ifdef COPYFILE_CLONE_FORCE
+_Static_assert((COPYFILE_CLONE_FORCE) == 33554432, "macro value");
+#endif
+#ifdef COPYFILE_CONTINUE
+_Static_assert((COPYFILE_CONTINUE) == 0, "macro value");
+#endif
+#ifdef COPYFILE_COPY_DATA
+_Static_assert((COPYFILE_COPY_DATA) == 4, "macro value");
+#endif
+#ifdef COPYFILE_COPY_XATTR
+_Static_assert((COPYFILE_COPY_XATTR) == 5, "macro value");
+#endif
+#ifdef COPYFILE_DATA
+_Static_assert((COPYFILE_DATA) == 8, "macro value");
+#endif
+#ifdef COPYFILE_DATA_SPARSE
+_Static_assert((COPYFILE_DATA_SPARSE) == 134217728, "macro value");
+#endif
+#ifdef COPYFILE_ERR
+_Static_assert((COPYFILE_ERR) == 3, "macro value");
+#endif
+#ifdef COPYFILE_EXCL
+_Static_assert((COPYFILE_EXCL) == 131072, "macro value");
+#endif
+#ifdef COPYFILE_FINISH
+_Static_assert((COPYFILE_FINISH) == 2, "macro value");
+#endif
+#ifdef COPYFILE_METADATA
+_Static_assert((COPYFILE_METADATA) == 7, "macro value");
+#endif
+#ifdef COPYFILE_MOVE
+_Static_assert((COPYFILE_MOVE) == 1048576, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW
+_Static_assert((COPYFILE_NOFOLLOW) == 786432, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW_DST
+_Static_assert((COPYFILE_NOFOLLOW_DST) == 524288, "macro value");
+#endif
+#ifdef COPYFILE_NOFOLLOW_SRC
+_Static_assert((COPYFILE_NOFOLLOW_SRC) == 262144, "macro value");
+#endif
+#ifdef COPYFILE_PACK
+_Static_assert((COPYFILE_PACK) == 4194304, "macro value");
+#endif
+#ifdef COPYFILE_PRESERVE_DST_TRACKED
+_Static_assert((COPYFILE_PRESERVE_DST_TRACKED) == 268435456, "macro value");
+#endif
+#ifdef COPYFILE_PROGRESS
+_Static_assert((COPYFILE_PROGRESS) == 4, "macro value");
+#endif
+#ifdef COPYFILE_QUIT
+_Static_assert((COPYFILE_QUIT) == 2, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_DIR
+_Static_assert((COPYFILE_RECURSE_DIR) == 2, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_DIR_CLEANUP
+_Static_assert((COPYFILE_RECURSE_DIR_CLEANUP) == 3, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_ERROR
+_Static_assert((COPYFILE_RECURSE_ERROR) == 0, "macro value");
+#endif
+#ifdef COPYFILE_RECURSE_FILE
+_Static_assert((COPYFILE_RECURSE_FILE) == 1, "macro value");
+#endif
+#ifdef COPYFILE_RECURSIVE
+_Static_assert((COPYFILE_RECURSIVE) == 32768, "macro value");
+#endif
+#ifdef COPYFILE_RUN_IN_PLACE
+_Static_assert((COPYFILE_RUN_IN_PLACE) == 67108864, "macro value");
+#endif
+#ifdef COPYFILE_SECURITY
+_Static_assert((COPYFILE_SECURITY) == 3, "macro value");
+#endif
+#ifdef COPYFILE_SKIP
+_Static_assert((COPYFILE_SKIP) == 1, "macro value");
+#endif
+#ifdef COPYFILE_START
+_Static_assert((COPYFILE_START) == 1, "macro value");
+#endif
+#ifdef COPYFILE_STAT
+_Static_assert((COPYFILE_STAT) == 2, "macro value");
+#endif
+#ifdef COPYFILE_STATE_BSIZE
+_Static_assert((COPYFILE_STATE_BSIZE) == 13, "macro value");
+#endif
+#ifdef COPYFILE_STATE_COPIED
+_Static_assert((COPYFILE_STATE_COPIED) == 8, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_BSIZE
+_Static_assert((COPYFILE_STATE_DST_BSIZE) == 12, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_FD
+_Static_assert((COPYFILE_STATE_DST_FD) == 3, "macro value");
+#endif
+#ifdef COPYFILE_STATE_DST_FILENAME
+_Static_assert((COPYFILE_STATE_DST_FILENAME) == 4, "macro value");
+#endif
+#ifdef COPYFILE_STATE_FORBID_CROSS_MOUNT
+_Static_assert((COPYFILE_STATE_FORBID_CROSS_MOUNT) == 14, "macro value");
+#endif
+#ifdef COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS
+_Static_assert((COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS) == 18, "macro value");
+#endif
+#ifdef COPYFILE_STATE_NOCPROTECT
+_Static_assert((COPYFILE_STATE_NOCPROTECT) == 15, "macro value");
+#endif
+#ifdef COPYFILE_STATE_PRESERVE_SUID
+_Static_assert((COPYFILE_STATE_PRESERVE_SUID) == 16, "macro value");
+#endif
+#ifdef COPYFILE_STATE_QUARANTINE
+_Static_assert((COPYFILE_STATE_QUARANTINE) == 5, "macro value");
+#endif
+#ifdef COPYFILE_STATE_RECURSIVE_SRC_FTSENT
+_Static_assert((COPYFILE_STATE_RECURSIVE_SRC_FTSENT) == 17, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_BSIZE
+_Static_assert((COPYFILE_STATE_SRC_BSIZE) == 11, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_FD
+_Static_assert((COPYFILE_STATE_SRC_FD) == 1, "macro value");
+#endif
+#ifdef COPYFILE_STATE_SRC_FILENAME
+_Static_assert((COPYFILE_STATE_SRC_FILENAME) == 2, "macro value");
+#endif
+#ifdef COPYFILE_STATE_STATUS_CB
+_Static_assert((COPYFILE_STATE_STATUS_CB) == 6, "macro value");
+#endif
+#ifdef COPYFILE_STATE_STATUS_CTX
+_Static_assert((COPYFILE_STATE_STATUS_CTX) == 7, "macro value");
+#endif
+#ifdef COPYFILE_STATE_WAS_CLONED
+_Static_assert((COPYFILE_STATE_WAS_CLONED) == 10, "macro value");
+#endif
+#ifdef COPYFILE_STATE_XATTRNAME
+_Static_assert((COPYFILE_STATE_XATTRNAME) == 9, "macro value");
+#endif
+#ifdef COPYFILE_UNLINK
+_Static_assert((COPYFILE_UNLINK) == 2097152, "macro value");
+#endif
+#ifdef COPYFILE_UNPACK
+_Static_assert((COPYFILE_UNPACK) == 8388608, "macro value");
+#endif
+#ifdef COPYFILE_VERBOSE
+_Static_assert((COPYFILE_VERBOSE) == 1073741824, "macro value");
+#endif
+#ifdef COPYFILE_XATTR
+_Static_assert((COPYFILE_XATTR) == 4, "macro value");
+#endif
+#ifdef COREAUDIOTYPES_VERSION
+_Static_assert((COREAUDIOTYPES_VERSION) == 20211130, "macro value");
+#endif
+#ifdef CPF_IGNORE_MODE
+_Static_assert((CPF_IGNORE_MODE) == 2, "macro value");
+#endif
+#ifdef CPF_MASK
+_Static_assert((CPF_MASK) == 3, "macro value");
+#endif
+#ifdef CPF_OVERWRITE
+_Static_assert((CPF_OVERWRITE) == 1, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_11
+_Static_assert((CPUFAMILY_ARM_11) == 2415272152ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_12
+_Static_assert((CPUFAMILY_ARM_12) == 3172666089ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_13
+_Static_assert((CPUFAMILY_ARM_13) == 214503012, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_14
+_Static_assert((CPUFAMILY_ARM_14) == 2517073649ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_15
+_Static_assert((CPUFAMILY_ARM_15) == 2823887818ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_9
+_Static_assert((CPUFAMILY_ARM_9) == 3878847406ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_BLIZZARD_AVALANCHE
+_Static_assert((CPUFAMILY_ARM_BLIZZARD_AVALANCHE) == 3660830781ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_BRAVA
+_Static_assert((CPUFAMILY_ARM_BRAVA) == 399882554, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_COLL
+_Static_assert((CPUFAMILY_ARM_COLL) == 678884789, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_CYCLONE
+_Static_assert((CPUFAMILY_ARM_CYCLONE) == 933271106, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_DONAN
+_Static_assert((CPUFAMILY_ARM_DONAN) == 1867590060, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_EVEREST_SAWTOOTH
+_Static_assert((CPUFAMILY_ARM_EVEREST_SAWTOOTH) == 2271604202ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_FIRESTORM_ICESTORM
+_Static_assert((CPUFAMILY_ARM_FIRESTORM_ICESTORM) == 458787763, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_HURRICANE
+_Static_assert((CPUFAMILY_ARM_HURRICANE) == 1741614739, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_IBIZA
+_Static_assert((CPUFAMILY_ARM_IBIZA) == 4197663070ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_LIGHTNING_THUNDER
+_Static_assert((CPUFAMILY_ARM_LIGHTNING_THUNDER) == 1176831186, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_LOBOS
+_Static_assert((CPUFAMILY_ARM_LOBOS) == 1598941843, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_MONSOON_MISTRAL
+_Static_assert((CPUFAMILY_ARM_MONSOON_MISTRAL) == 3894312694ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_PALMA
+_Static_assert((CPUFAMILY_ARM_PALMA) == 1912690738, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_SWIFT
+_Static_assert((CPUFAMILY_ARM_SWIFT) == 506291073, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TAHITI
+_Static_assert((CPUFAMILY_ARM_TAHITI) == 1976872121, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TUPAI
+_Static_assert((CPUFAMILY_ARM_TUPAI) == 541402832, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TWISTER
+_Static_assert((CPUFAMILY_ARM_TWISTER) == 2465937352ll, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_TYPHOON
+_Static_assert((CPUFAMILY_ARM_TYPHOON) == 747742334, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_VORTEX_TEMPEST
+_Static_assert((CPUFAMILY_ARM_VORTEX_TEMPEST) == 131287967, "macro value");
+#endif
+#ifdef CPUFAMILY_ARM_XSCALE
+_Static_assert((CPUFAMILY_ARM_XSCALE) == 1404044789, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_13
+_Static_assert((CPUFAMILY_INTEL_6_13) == 2855483691ll, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_23
+_Static_assert((CPUFAMILY_INTEL_6_23) == 2028621756, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_6_26
+_Static_assert((CPUFAMILY_INTEL_6_26) == 1801080018, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_BROADWELL
+_Static_assert((CPUFAMILY_INTEL_BROADWELL) == 1479463068, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_COMETLAKE
+_Static_assert((CPUFAMILY_INTEL_COMETLAKE) == 486055998, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_HASWELL
+_Static_assert((CPUFAMILY_INTEL_HASWELL) == 280134364, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_ICELAKE
+_Static_assert((CPUFAMILY_INTEL_ICELAKE) == 943936839, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_IVYBRIDGE
+_Static_assert((CPUFAMILY_INTEL_IVYBRIDGE) == 526772277, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_KABYLAKE
+_Static_assert((CPUFAMILY_INTEL_KABYLAKE) == 260141638, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_NEHALEM
+_Static_assert((CPUFAMILY_INTEL_NEHALEM) == 1801080018, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_PENRYN
+_Static_assert((CPUFAMILY_INTEL_PENRYN) == 2028621756, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_SANDYBRIDGE
+_Static_assert((CPUFAMILY_INTEL_SANDYBRIDGE) == 1418770316, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_SKYLAKE
+_Static_assert((CPUFAMILY_INTEL_SKYLAKE) == 939270559, "macro value");
+#endif
+#ifdef CPUFAMILY_INTEL_WESTMERE
+_Static_assert((CPUFAMILY_INTEL_WESTMERE) == 1463508716, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G3
+_Static_assert((CPUFAMILY_POWERPC_G3) == 3471054153ll, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G4
+_Static_assert((CPUFAMILY_POWERPC_G4) == 2009171118, "macro value");
+#endif
+#ifdef CPUFAMILY_POWERPC_G5
+_Static_assert((CPUFAMILY_POWERPC_G5) == 3983988906ll, "macro value");
+#endif
+#ifdef CPUFAMILY_UNKNOWN
+_Static_assert((CPUFAMILY_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef CPUMON_MAKE_FATAL
+_Static_assert((CPUMON_MAKE_FATAL) == 4096, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HA
+_Static_assert((CPUSUBFAMILY_ARM_HA) == 6, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HC_HD
+_Static_assert((CPUSUBFAMILY_ARM_HC_HD) == 5, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HG
+_Static_assert((CPUSUBFAMILY_ARM_HG) == 2, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HP
+_Static_assert((CPUSUBFAMILY_ARM_HP) == 1, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_HS
+_Static_assert((CPUSUBFAMILY_ARM_HS) == 4, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_ARM_M
+_Static_assert((CPUSUBFAMILY_ARM_M) == 3, "macro value");
+#endif
+#ifdef CPUSUBFAMILY_UNKNOWN
+_Static_assert((CPUSUBFAMILY_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef CPU_ARCH_ABI64
+_Static_assert((CPU_ARCH_ABI64) == 16777216, "macro value");
+#endif
+#ifdef CPU_ARCH_ABI64_32
+_Static_assert((CPU_ARCH_ABI64_32) == 33554432, "macro value");
+#endif
+#ifdef CPU_ARCH_MASK
+_Static_assert((CPU_ARCH_MASK) == 4278190080ll, "macro value");
+#endif
+#ifdef CPU_STATE_IDLE
+_Static_assert((CPU_STATE_IDLE) == 2, "macro value");
+#endif
+#ifdef CPU_STATE_MAX
+_Static_assert((CPU_STATE_MAX) == 4, "macro value");
+#endif
+#ifdef CPU_STATE_NICE
+_Static_assert((CPU_STATE_NICE) == 3, "macro value");
+#endif
+#ifdef CPU_STATE_SYSTEM
+_Static_assert((CPU_STATE_SYSTEM) == 1, "macro value");
+#endif
+#ifdef CPU_STATE_USER
+_Static_assert((CPU_STATE_USER) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_386
+_Static_assert((CPU_SUBTYPE_386) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_486
+_Static_assert((CPU_SUBTYPE_486) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_486SX
+_Static_assert((CPU_SUBTYPE_486SX) == 132, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_586
+_Static_assert((CPU_SUBTYPE_586) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ANY
+_Static_assert((CPU_SUBTYPE_ANY) == -1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64E
+_Static_assert((CPU_SUBTYPE_ARM64E) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_32_ALL
+_Static_assert((CPU_SUBTYPE_ARM64_32_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_32_V8
+_Static_assert((CPU_SUBTYPE_ARM64_32_V8) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_ALL
+_Static_assert((CPU_SUBTYPE_ARM64_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_PTR_AUTH_MASK
+_Static_assert((CPU_SUBTYPE_ARM64_PTR_AUTH_MASK) == 251658240, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM64_V8
+_Static_assert((CPU_SUBTYPE_ARM64_V8) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_ALL
+_Static_assert((CPU_SUBTYPE_ARM_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V4T
+_Static_assert((CPU_SUBTYPE_ARM_V4T) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V5TEJ
+_Static_assert((CPU_SUBTYPE_ARM_V5TEJ) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V6
+_Static_assert((CPU_SUBTYPE_ARM_V6) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V6M
+_Static_assert((CPU_SUBTYPE_ARM_V6M) == 14, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7
+_Static_assert((CPU_SUBTYPE_ARM_V7) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7EM
+_Static_assert((CPU_SUBTYPE_ARM_V7EM) == 16, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7F
+_Static_assert((CPU_SUBTYPE_ARM_V7F) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7K
+_Static_assert((CPU_SUBTYPE_ARM_V7K) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7M
+_Static_assert((CPU_SUBTYPE_ARM_V7M) == 15, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V7S
+_Static_assert((CPU_SUBTYPE_ARM_V7S) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V8
+_Static_assert((CPU_SUBTYPE_ARM_V8) == 13, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_V8M
+_Static_assert((CPU_SUBTYPE_ARM_V8M) == 17, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ARM_XSCALE
+_Static_assert((CPU_SUBTYPE_ARM_XSCALE) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_BIG_ENDIAN
+_Static_assert((CPU_SUBTYPE_BIG_ENDIAN) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_CELERON
+_Static_assert((CPU_SUBTYPE_CELERON) == 103, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_CELERON_MOBILE
+_Static_assert((CPU_SUBTYPE_CELERON_MOBILE) == 119, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_7100
+_Static_assert((CPU_SUBTYPE_HPPA_7100) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_7100LC
+_Static_assert((CPU_SUBTYPE_HPPA_7100LC) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_HPPA_ALL
+_Static_assert((CPU_SUBTYPE_HPPA_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I386_ALL
+_Static_assert((CPU_SUBTYPE_I386_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I860_860
+_Static_assert((CPU_SUBTYPE_I860_860) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_I860_ALL
+_Static_assert((CPU_SUBTYPE_I860_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_INTEL_FAMILY_MAX
+_Static_assert((CPU_SUBTYPE_INTEL_FAMILY_MAX) == 15, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_INTEL_MODEL_ALL
+_Static_assert((CPU_SUBTYPE_INTEL_MODEL_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ITANIUM
+_Static_assert((CPU_SUBTYPE_ITANIUM) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_ITANIUM_2
+_Static_assert((CPU_SUBTYPE_ITANIUM_2) == 27, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_LIB64
+_Static_assert((CPU_SUBTYPE_LIB64) == 2147483648ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_LITTLE_ENDIAN
+_Static_assert((CPU_SUBTYPE_LITTLE_ENDIAN) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MASK
+_Static_assert((CPU_SUBTYPE_MASK) == 4278190080ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68030
+_Static_assert((CPU_SUBTYPE_MC68030) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68030_ONLY
+_Static_assert((CPU_SUBTYPE_MC68030_ONLY) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC68040
+_Static_assert((CPU_SUBTYPE_MC68040) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC680x0_ALL
+_Static_assert((CPU_SUBTYPE_MC680x0_ALL) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88000_ALL
+_Static_assert((CPU_SUBTYPE_MC88000_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88100
+_Static_assert((CPU_SUBTYPE_MC88100) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC88110
+_Static_assert((CPU_SUBTYPE_MC88110) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC98000_ALL
+_Static_assert((CPU_SUBTYPE_MC98000_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MC98601
+_Static_assert((CPU_SUBTYPE_MC98601) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_ALL
+_Static_assert((CPU_SUBTYPE_MIPS_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2000
+_Static_assert((CPU_SUBTYPE_MIPS_R2000) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2000a
+_Static_assert((CPU_SUBTYPE_MIPS_R2000a) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2300
+_Static_assert((CPU_SUBTYPE_MIPS_R2300) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2600
+_Static_assert((CPU_SUBTYPE_MIPS_R2600) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R2800
+_Static_assert((CPU_SUBTYPE_MIPS_R2800) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R3000
+_Static_assert((CPU_SUBTYPE_MIPS_R3000) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MIPS_R3000a
+_Static_assert((CPU_SUBTYPE_MIPS_R3000a) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_MULTIPLE
+_Static_assert((CPU_SUBTYPE_MULTIPLE) == -1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENT
+_Static_assert((CPU_SUBTYPE_PENT) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTII_M3
+_Static_assert((CPU_SUBTYPE_PENTII_M3) == 54, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTII_M5
+_Static_assert((CPU_SUBTYPE_PENTII_M5) == 86, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3
+_Static_assert((CPU_SUBTYPE_PENTIUM_3) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_3_M) == 24, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_3_XEON
+_Static_assert((CPU_SUBTYPE_PENTIUM_3_XEON) == 40, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_4
+_Static_assert((CPU_SUBTYPE_PENTIUM_4) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_4_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_4_M) == 26, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTIUM_M
+_Static_assert((CPU_SUBTYPE_PENTIUM_M) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PENTPRO
+_Static_assert((CPU_SUBTYPE_PENTPRO) == 22, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_601
+_Static_assert((CPU_SUBTYPE_POWERPC_601) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_602
+_Static_assert((CPU_SUBTYPE_POWERPC_602) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603
+_Static_assert((CPU_SUBTYPE_POWERPC_603) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603e
+_Static_assert((CPU_SUBTYPE_POWERPC_603e) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_603ev
+_Static_assert((CPU_SUBTYPE_POWERPC_603ev) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_604
+_Static_assert((CPU_SUBTYPE_POWERPC_604) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_604e
+_Static_assert((CPU_SUBTYPE_POWERPC_604e) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_620
+_Static_assert((CPU_SUBTYPE_POWERPC_620) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_7400
+_Static_assert((CPU_SUBTYPE_POWERPC_7400) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_7450
+_Static_assert((CPU_SUBTYPE_POWERPC_7450) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_750
+_Static_assert((CPU_SUBTYPE_POWERPC_750) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_970
+_Static_assert((CPU_SUBTYPE_POWERPC_970) == 100, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_POWERPC_ALL
+_Static_assert((CPU_SUBTYPE_POWERPC_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_PTRAUTH_ABI
+_Static_assert((CPU_SUBTYPE_PTRAUTH_ABI) == 2147483648ll, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_SPARC_ALL
+_Static_assert((CPU_SUBTYPE_SPARC_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXI
+_Static_assert((CPU_SUBTYPE_UVAXI) == 5, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXII
+_Static_assert((CPU_SUBTYPE_UVAXII) == 6, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_UVAXIII
+_Static_assert((CPU_SUBTYPE_UVAXIII) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX730
+_Static_assert((CPU_SUBTYPE_VAX730) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX750
+_Static_assert((CPU_SUBTYPE_VAX750) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX780
+_Static_assert((CPU_SUBTYPE_VAX780) == 1, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX785
+_Static_assert((CPU_SUBTYPE_VAX785) == 2, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8200
+_Static_assert((CPU_SUBTYPE_VAX8200) == 7, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8500
+_Static_assert((CPU_SUBTYPE_VAX8500) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8600
+_Static_assert((CPU_SUBTYPE_VAX8600) == 9, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8650
+_Static_assert((CPU_SUBTYPE_VAX8650) == 10, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX8800
+_Static_assert((CPU_SUBTYPE_VAX8800) == 11, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_VAX_ALL
+_Static_assert((CPU_SUBTYPE_VAX_ALL) == 0, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_64_ALL
+_Static_assert((CPU_SUBTYPE_X86_64_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_64_H
+_Static_assert((CPU_SUBTYPE_X86_64_H) == 8, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_ALL
+_Static_assert((CPU_SUBTYPE_X86_ALL) == 3, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_X86_ARCH1
+_Static_assert((CPU_SUBTYPE_X86_ARCH1) == 4, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_XEON
+_Static_assert((CPU_SUBTYPE_XEON) == 12, "macro value");
+#endif
+#ifdef CPU_SUBTYPE_XEON_MP
+_Static_assert((CPU_SUBTYPE_XEON_MP) == 28, "macro value");
+#endif
+#ifdef CPU_THREADTYPE_INTEL_HTT
+_Static_assert((CPU_THREADTYPE_INTEL_HTT) == 1, "macro value");
+#endif
+#ifdef CPU_THREADTYPE_NONE
+_Static_assert((CPU_THREADTYPE_NONE) == 0, "macro value");
+#endif
+#ifdef CPU_TYPE_ANY
+_Static_assert((CPU_TYPE_ANY) == -1, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM
+_Static_assert((CPU_TYPE_ARM) == 12, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM64
+_Static_assert((CPU_TYPE_ARM64) == 16777228, "macro value");
+#endif
+#ifdef CPU_TYPE_ARM64_32
+_Static_assert((CPU_TYPE_ARM64_32) == 33554444, "macro value");
+#endif
+#ifdef CPU_TYPE_HPPA
+_Static_assert((CPU_TYPE_HPPA) == 11, "macro value");
+#endif
+#ifdef CPU_TYPE_I386
+_Static_assert((CPU_TYPE_I386) == 7, "macro value");
+#endif
+#ifdef CPU_TYPE_I860
+_Static_assert((CPU_TYPE_I860) == 15, "macro value");
+#endif
+#ifdef CPU_TYPE_MC680x0
+_Static_assert((CPU_TYPE_MC680x0) == 6, "macro value");
+#endif
+#ifdef CPU_TYPE_MC88000
+_Static_assert((CPU_TYPE_MC88000) == 13, "macro value");
+#endif
+#ifdef CPU_TYPE_MC98000
+_Static_assert((CPU_TYPE_MC98000) == 10, "macro value");
+#endif
+#ifdef CPU_TYPE_POWERPC
+_Static_assert((CPU_TYPE_POWERPC) == 18, "macro value");
+#endif
+#ifdef CPU_TYPE_POWERPC64
+_Static_assert((CPU_TYPE_POWERPC64) == 16777234, "macro value");
+#endif
+#ifdef CPU_TYPE_SPARC
+_Static_assert((CPU_TYPE_SPARC) == 14, "macro value");
+#endif
+#ifdef CPU_TYPE_VAX
+_Static_assert((CPU_TYPE_VAX) == 1, "macro value");
+#endif
+#ifdef CPU_TYPE_X86
+_Static_assert((CPU_TYPE_X86) == 7, "macro value");
+#endif
+#ifdef CPU_TYPE_X86_64
+_Static_assert((CPU_TYPE_X86_64) == 16777223, "macro value");
+#endif
+#ifdef CR0
+_Static_assert((CR0) == 0, "macro value");
+#endif
+#ifdef CR1
+_Static_assert((CR1) == 4096, "macro value");
+#endif
+#ifdef CR2
+_Static_assert((CR2) == 8192, "macro value");
+#endif
+#ifdef CR3
+_Static_assert((CR3) == 12288, "macro value");
+#endif
+#ifdef CRDLY
+_Static_assert((CRDLY) == 12288, "macro value");
+#endif
+#ifdef CREAD
+_Static_assert((CREAD) == 2048, "macro value");
+#endif
+#ifdef CRF_MAC_ENFORCE
+_Static_assert((CRF_MAC_ENFORCE) == 2, "macro value");
+#endif
+#ifdef CRF_NOMEMBERD
+_Static_assert((CRF_NOMEMBERD) == 1, "macro value");
+#endif
+#ifdef CRNCYSTR
+_Static_assert((CRNCYSTR) == 56, "macro value");
+#endif
+#ifdef CRTSCTS
+_Static_assert((CRTSCTS) == 196608, "macro value");
+#endif
+#ifdef CRTS_IFLOW
+_Static_assert((CRTS_IFLOW) == 131072, "macro value");
+#endif
+#ifdef CRYPTEX_AUTH_STRUCT_VERSION
+_Static_assert((CRYPTEX_AUTH_STRUCT_VERSION) == 2, "macro value");
+#endif
+#ifdef CS5
+_Static_assert((CS5) == 0, "macro value");
+#endif
+#ifdef CS6
+_Static_assert((CS6) == 256, "macro value");
+#endif
+#ifdef CS7
+_Static_assert((CS7) == 512, "macro value");
+#endif
+#ifdef CS8
+_Static_assert((CS8) == 768, "macro value");
+#endif
+#ifdef CSIZE
+_Static_assert((CSIZE) == 768, "macro value");
+#endif
+#ifdef CSTOPB
+_Static_assert((CSTOPB) == 1024, "macro value");
+#endif
+#ifdef CTLFLAG_ANYBODY
+_Static_assert((CTLFLAG_ANYBODY) == 268435456, "macro value");
+#endif
+#ifdef CTLFLAG_EXPERIMENT
+_Static_assert((CTLFLAG_EXPERIMENT) == 1048576, "macro value");
+#endif
+#ifdef CTLFLAG_KERN
+_Static_assert((CTLFLAG_KERN) == 16777216, "macro value");
+#endif
+#ifdef CTLFLAG_LOCKED
+_Static_assert((CTLFLAG_LOCKED) == 8388608, "macro value");
+#endif
+#ifdef CTLFLAG_MASKED
+_Static_assert((CTLFLAG_MASKED) == 67108864, "macro value");
+#endif
+#ifdef CTLFLAG_NOAUTO
+_Static_assert((CTLFLAG_NOAUTO) == 33554432, "macro value");
+#endif
+#ifdef CTLFLAG_NOLOCK
+_Static_assert((CTLFLAG_NOLOCK) == 536870912, "macro value");
+#endif
+#ifdef CTLFLAG_OID2
+_Static_assert((CTLFLAG_OID2) == 4194304, "macro value");
+#endif
+#ifdef CTLFLAG_RD
+_Static_assert((CTLFLAG_RD) == 2147483648ll, "macro value");
+#endif
+#ifdef CTLFLAG_RW
+_Static_assert((CTLFLAG_RW) == 3221225472ll, "macro value");
+#endif
+#ifdef CTLFLAG_SECURE
+_Static_assert((CTLFLAG_SECURE) == 134217728, "macro value");
+#endif
+#ifdef CTLFLAG_WR
+_Static_assert((CTLFLAG_WR) == 1073741824, "macro value");
+#endif
+#ifdef CTLTYPE
+_Static_assert((CTLTYPE) == 15, "macro value");
+#endif
+#ifdef CTLTYPE_INT
+_Static_assert((CTLTYPE_INT) == 2, "macro value");
+#endif
+#ifdef CTLTYPE_NODE
+_Static_assert((CTLTYPE_NODE) == 1, "macro value");
+#endif
+#ifdef CTLTYPE_OPAQUE
+_Static_assert((CTLTYPE_OPAQUE) == 5, "macro value");
+#endif
+#ifdef CTLTYPE_QUAD
+_Static_assert((CTLTYPE_QUAD) == 4, "macro value");
+#endif
+#ifdef CTLTYPE_STRING
+_Static_assert((CTLTYPE_STRING) == 3, "macro value");
+#endif
+#ifdef CTLTYPE_STRUCT
+_Static_assert((CTLTYPE_STRUCT) == 5, "macro value");
+#endif
+#ifdef CTL_DEBUG
+_Static_assert((CTL_DEBUG) == 5, "macro value");
+#endif
+#ifdef CTL_DEBUG_MAXID
+_Static_assert((CTL_DEBUG_MAXID) == 20, "macro value");
+#endif
+#ifdef CTL_DEBUG_NAME
+_Static_assert((CTL_DEBUG_NAME) == 0, "macro value");
+#endif
+#ifdef CTL_DEBUG_VALUE
+_Static_assert((CTL_DEBUG_VALUE) == 1, "macro value");
+#endif
+#ifdef CTL_HW
+_Static_assert((CTL_HW) == 6, "macro value");
+#endif
+#ifdef CTL_KERN
+_Static_assert((CTL_KERN) == 1, "macro value");
+#endif
+#ifdef CTL_MACHDEP
+_Static_assert((CTL_MACHDEP) == 7, "macro value");
+#endif
+#ifdef CTL_MAXID
+_Static_assert((CTL_MAXID) == 9, "macro value");
+#endif
+#ifdef CTL_MAXNAME
+_Static_assert((CTL_MAXNAME) == 12, "macro value");
+#endif
+#ifdef CTL_NET
+_Static_assert((CTL_NET) == 4, "macro value");
+#endif
+#ifdef CTL_UNSPEC
+_Static_assert((CTL_UNSPEC) == 0, "macro value");
+#endif
+#ifdef CTL_USER
+_Static_assert((CTL_USER) == 8, "macro value");
+#endif
+#ifdef CTL_VFS
+_Static_assert((CTL_VFS) == 3, "macro value");
+#endif
+#ifdef CTL_VM
+_Static_assert((CTL_VM) == 2, "macro value");
+#endif
+#ifdef DAY_1
+_Static_assert((DAY_1) == 7, "macro value");
+#endif
+#ifdef DAY_2
+_Static_assert((DAY_2) == 8, "macro value");
+#endif
+#ifdef DAY_3
+_Static_assert((DAY_3) == 9, "macro value");
+#endif
+#ifdef DAY_4
+_Static_assert((DAY_4) == 10, "macro value");
+#endif
+#ifdef DAY_5
+_Static_assert((DAY_5) == 11, "macro value");
+#endif
+#ifdef DAY_6
+_Static_assert((DAY_6) == 12, "macro value");
+#endif
+#ifdef DAY_7
+_Static_assert((DAY_7) == 13, "macro value");
+#endif
+#ifdef DEAD_PROCESS
+_Static_assert((DEAD_PROCESS) == 8, "macro value");
+#endif
+#ifdef DECSTROUTLEN
+_Static_assert((DECSTROUTLEN) == 80, "macro value");
+#endif
+#ifdef DEFFILEMODE
+_Static_assert((DEFFILEMODE) == 438, "macro value");
+#endif
+#ifdef DICE_KIND_ABS_JUMP_TABLE32
+_Static_assert((DICE_KIND_ABS_JUMP_TABLE32) == 5, "macro value");
+#endif
+#ifdef DICE_KIND_DATA
+_Static_assert((DICE_KIND_DATA) == 1, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE16
+_Static_assert((DICE_KIND_JUMP_TABLE16) == 3, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE32
+_Static_assert((DICE_KIND_JUMP_TABLE32) == 4, "macro value");
+#endif
+#ifdef DICE_KIND_JUMP_TABLE8
+_Static_assert((DICE_KIND_JUMP_TABLE8) == 2, "macro value");
+#endif
+#ifdef DIRBLKSIZ
+_Static_assert((DIRBLKSIZ) == 1024, "macro value");
+#endif
+#ifdef DISPATCH_APPLY_AUTO_AVAILABLE
+_Static_assert((DISPATCH_APPLY_AUTO_AVAILABLE) == 1, "macro value");
+#endif
+#ifdef DISPATCH_CURRENT_QUEUE_LABEL
+_Static_assert((DISPATCH_CURRENT_QUEUE_LABEL) == 0, "macro value");
+#endif
+#ifdef DISPATCH_DATA_DESTRUCTOR_DEFAULT
+_Static_assert((DISPATCH_DATA_DESTRUCTOR_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_IO_RANDOM
+_Static_assert((DISPATCH_IO_RANDOM) == 1, "macro value");
+#endif
+#ifdef DISPATCH_IO_STOP
+_Static_assert((DISPATCH_IO_STOP) == 1, "macro value");
+#endif
+#ifdef DISPATCH_IO_STREAM
+_Static_assert((DISPATCH_IO_STREAM) == 0, "macro value");
+#endif
+#ifdef DISPATCH_IO_STRICT_INTERVAL
+_Static_assert((DISPATCH_IO_STRICT_INTERVAL) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MACH_SEND_DEAD
+_Static_assert((DISPATCH_MACH_SEND_DEAD) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_CRITICAL
+_Static_assert((DISPATCH_MEMORYPRESSURE_CRITICAL) == 4, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_NORMAL
+_Static_assert((DISPATCH_MEMORYPRESSURE_NORMAL) == 1, "macro value");
+#endif
+#ifdef DISPATCH_MEMORYPRESSURE_WARN
+_Static_assert((DISPATCH_MEMORYPRESSURE_WARN) == 2, "macro value");
+#endif
+#ifdef DISPATCH_ONCE_INLINE_FASTPATH
+_Static_assert((DISPATCH_ONCE_INLINE_FASTPATH) == 1, "macro value");
+#endif
+#ifdef DISPATCH_PROC_EXEC
+_Static_assert((DISPATCH_PROC_EXEC) == 536870912, "macro value");
+#endif
+#ifdef DISPATCH_PROC_EXIT
+_Static_assert((DISPATCH_PROC_EXIT) == 2147483648ll, "macro value");
+#endif
+#ifdef DISPATCH_PROC_FORK
+_Static_assert((DISPATCH_PROC_FORK) == 1073741824, "macro value");
+#endif
+#ifdef DISPATCH_PROC_SIGNAL
+_Static_assert((DISPATCH_PROC_SIGNAL) == 134217728, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_BACKGROUND
+_Static_assert((DISPATCH_QUEUE_PRIORITY_BACKGROUND) == -32768, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_DEFAULT
+_Static_assert((DISPATCH_QUEUE_PRIORITY_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_HIGH
+_Static_assert((DISPATCH_QUEUE_PRIORITY_HIGH) == 2, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_PRIORITY_LOW
+_Static_assert((DISPATCH_QUEUE_PRIORITY_LOW) == -2, "macro value");
+#endif
+#ifdef DISPATCH_QUEUE_SERIAL
+_Static_assert((DISPATCH_QUEUE_SERIAL) == 0, "macro value");
+#endif
+#ifdef DISPATCH_SWIFT3_OVERLAY
+_Static_assert((DISPATCH_SWIFT3_OVERLAY) == 0, "macro value");
+#endif
+#ifdef DISPATCH_TARGET_QUEUE_DEFAULT
+_Static_assert((DISPATCH_TARGET_QUEUE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef DISPATCH_TIMER_STRICT
+_Static_assert((DISPATCH_TIMER_STRICT) == 1, "macro value");
+#endif
+#ifdef DISPATCH_TIME_FOREVER
+_Static_assert((DISPATCH_TIME_FOREVER) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef DISPATCH_TIME_NOW
+_Static_assert((DISPATCH_TIME_NOW) == 0, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_ATTRIB
+_Static_assert((DISPATCH_VNODE_ATTRIB) == 8, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_DELETE
+_Static_assert((DISPATCH_VNODE_DELETE) == 1, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_EXTEND
+_Static_assert((DISPATCH_VNODE_EXTEND) == 4, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_FUNLOCK
+_Static_assert((DISPATCH_VNODE_FUNLOCK) == 256, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_LINK
+_Static_assert((DISPATCH_VNODE_LINK) == 16, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_RENAME
+_Static_assert((DISPATCH_VNODE_RENAME) == 32, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_REVOKE
+_Static_assert((DISPATCH_VNODE_REVOKE) == 64, "macro value");
+#endif
+#ifdef DISPATCH_VNODE_WRITE
+_Static_assert((DISPATCH_VNODE_WRITE) == 2, "macro value");
+#endif
+#ifdef DOMAIN
+_Static_assert((DOMAIN) == 1, "macro value");
+#endif
+#ifdef DST_AUST
+_Static_assert((DST_AUST) == 2, "macro value");
+#endif
+#ifdef DST_CAN
+_Static_assert((DST_CAN) == 6, "macro value");
+#endif
+#ifdef DST_EET
+_Static_assert((DST_EET) == 5, "macro value");
+#endif
+#ifdef DST_MET
+_Static_assert((DST_MET) == 4, "macro value");
+#endif
+#ifdef DST_NONE
+_Static_assert((DST_NONE) == 0, "macro value");
+#endif
+#ifdef DST_USA
+_Static_assert((DST_USA) == 1, "macro value");
+#endif
+#ifdef DST_WET
+_Static_assert((DST_WET) == 3, "macro value");
+#endif
+#ifdef DTF_HIDEW
+_Static_assert((DTF_HIDEW) == 1, "macro value");
+#endif
+#ifdef DTF_NODUP
+_Static_assert((DTF_NODUP) == 2, "macro value");
+#endif
+#ifdef DTF_REWIND
+_Static_assert((DTF_REWIND) == 4, "macro value");
+#endif
+#ifdef DT_BLK
+_Static_assert((DT_BLK) == 6, "macro value");
+#endif
+#ifdef DT_CHR
+_Static_assert((DT_CHR) == 2, "macro value");
+#endif
+#ifdef DT_DIR
+_Static_assert((DT_DIR) == 4, "macro value");
+#endif
+#ifdef DT_FIFO
+_Static_assert((DT_FIFO) == 1, "macro value");
+#endif
+#ifdef DT_LNK
+_Static_assert((DT_LNK) == 10, "macro value");
+#endif
+#ifdef DT_REG
+_Static_assert((DT_REG) == 8, "macro value");
+#endif
+#ifdef DT_SOCK
+_Static_assert((DT_SOCK) == 12, "macro value");
+#endif
+#ifdef DT_UNKNOWN
+_Static_assert((DT_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef DT_WHT
+_Static_assert((DT_WHT) == 14, "macro value");
+#endif
+#ifdef DYLIB_USE_DELAYED_INIT
+_Static_assert((DYLIB_USE_DELAYED_INIT) == 8, "macro value");
+#endif
+#ifdef DYLIB_USE_MARKER
+_Static_assert((DYLIB_USE_MARKER) == 443815936, "macro value");
+#endif
+#ifdef DYLIB_USE_REEXPORT
+_Static_assert((DYLIB_USE_REEXPORT) == 2, "macro value");
+#endif
+#ifdef DYLIB_USE_UPWARD
+_Static_assert((DYLIB_USE_UPWARD) == 4, "macro value");
+#endif
+#ifdef DYLIB_USE_WEAK_LINK
+_Static_assert((DYLIB_USE_WEAK_LINK) == 1, "macro value");
+#endif
+#ifdef D_FMT
+_Static_assert((D_FMT) == 2, "macro value");
+#endif
+#ifdef D_MD_ORDER
+_Static_assert((D_MD_ORDER) == 57, "macro value");
+#endif
+#ifdef D_T_FMT
+_Static_assert((D_T_FMT) == 1, "macro value");
+#endif
+#ifdef E2BIG
+_Static_assert((E2BIG) == 7, "macro value");
+#endif
+#ifdef EACCES
+_Static_assert((EACCES) == 13, "macro value");
+#endif
+#ifdef EADDRINUSE
+_Static_assert((EADDRINUSE) == 48, "macro value");
+#endif
+#ifdef EADDRNOTAVAIL
+_Static_assert((EADDRNOTAVAIL) == 49, "macro value");
+#endif
+#ifdef EAFNOSUPPORT
+_Static_assert((EAFNOSUPPORT) == 47, "macro value");
+#endif
+#ifdef EAGAIN
+_Static_assert((EAGAIN) == 35, "macro value");
+#endif
+#ifdef EAI_ADDRFAMILY
+_Static_assert((EAI_ADDRFAMILY) == 1, "macro value");
+#endif
+#ifdef EAI_AGAIN
+_Static_assert((EAI_AGAIN) == 2, "macro value");
+#endif
+#ifdef EAI_BADFLAGS
+_Static_assert((EAI_BADFLAGS) == 3, "macro value");
+#endif
+#ifdef EAI_BADHINTS
+_Static_assert((EAI_BADHINTS) == 12, "macro value");
+#endif
+#ifdef EAI_FAIL
+_Static_assert((EAI_FAIL) == 4, "macro value");
+#endif
+#ifdef EAI_FAMILY
+_Static_assert((EAI_FAMILY) == 5, "macro value");
+#endif
+#ifdef EAI_MAX
+_Static_assert((EAI_MAX) == 15, "macro value");
+#endif
+#ifdef EAI_MEMORY
+_Static_assert((EAI_MEMORY) == 6, "macro value");
+#endif
+#ifdef EAI_NODATA
+_Static_assert((EAI_NODATA) == 7, "macro value");
+#endif
+#ifdef EAI_NONAME
+_Static_assert((EAI_NONAME) == 8, "macro value");
+#endif
+#ifdef EAI_OVERFLOW
+_Static_assert((EAI_OVERFLOW) == 14, "macro value");
+#endif
+#ifdef EAI_PROTOCOL
+_Static_assert((EAI_PROTOCOL) == 13, "macro value");
+#endif
+#ifdef EAI_SERVICE
+_Static_assert((EAI_SERVICE) == 9, "macro value");
+#endif
+#ifdef EAI_SOCKTYPE
+_Static_assert((EAI_SOCKTYPE) == 10, "macro value");
+#endif
+#ifdef EAI_SYSTEM
+_Static_assert((EAI_SYSTEM) == 11, "macro value");
+#endif
+#ifdef EALREADY
+_Static_assert((EALREADY) == 37, "macro value");
+#endif
+#ifdef EAUTH
+_Static_assert((EAUTH) == 80, "macro value");
+#endif
+#ifdef EBADARCH
+_Static_assert((EBADARCH) == 86, "macro value");
+#endif
+#ifdef EBADEXEC
+_Static_assert((EBADEXEC) == 85, "macro value");
+#endif
+#ifdef EBADF
+_Static_assert((EBADF) == 9, "macro value");
+#endif
+#ifdef EBADMACHO
+_Static_assert((EBADMACHO) == 88, "macro value");
+#endif
+#ifdef EBADMSG
+_Static_assert((EBADMSG) == 94, "macro value");
+#endif
+#ifdef EBADRPC
+_Static_assert((EBADRPC) == 72, "macro value");
+#endif
+#ifdef EBUSY
+_Static_assert((EBUSY) == 16, "macro value");
+#endif
+#ifdef ECANCELED
+_Static_assert((ECANCELED) == 89, "macro value");
+#endif
+#ifdef ECHILD
+_Static_assert((ECHILD) == 10, "macro value");
+#endif
+#ifdef ECHO
+_Static_assert((ECHO) == 8, "macro value");
+#endif
+#ifdef ECHOCTL
+_Static_assert((ECHOCTL) == 64, "macro value");
+#endif
+#ifdef ECHOE
+_Static_assert((ECHOE) == 2, "macro value");
+#endif
+#ifdef ECHOK
+_Static_assert((ECHOK) == 4, "macro value");
+#endif
+#ifdef ECHOKE
+_Static_assert((ECHOKE) == 1, "macro value");
+#endif
+#ifdef ECHONL
+_Static_assert((ECHONL) == 16, "macro value");
+#endif
+#ifdef ECHOPRT
+_Static_assert((ECHOPRT) == 32, "macro value");
+#endif
+#ifdef ECONNABORTED
+_Static_assert((ECONNABORTED) == 53, "macro value");
+#endif
+#ifdef ECONNREFUSED
+_Static_assert((ECONNREFUSED) == 61, "macro value");
+#endif
+#ifdef ECONNRESET
+_Static_assert((ECONNRESET) == 54, "macro value");
+#endif
+#ifdef EDEADLK
+_Static_assert((EDEADLK) == 11, "macro value");
+#endif
+#ifdef EDESTADDRREQ
+_Static_assert((EDESTADDRREQ) == 39, "macro value");
+#endif
+#ifdef EDEVERR
+_Static_assert((EDEVERR) == 83, "macro value");
+#endif
+#ifdef EDOM
+_Static_assert((EDOM) == 33, "macro value");
+#endif
+#ifdef EDQUOT
+_Static_assert((EDQUOT) == 69, "macro value");
+#endif
+#ifdef EEXIST
+_Static_assert((EEXIST) == 17, "macro value");
+#endif
+#ifdef EFAULT
+_Static_assert((EFAULT) == 14, "macro value");
+#endif
+#ifdef EFBIG
+_Static_assert((EFBIG) == 27, "macro value");
+#endif
+#ifdef EFTYPE
+_Static_assert((EFTYPE) == 79, "macro value");
+#endif
+#ifdef EF_IS_PURGEABLE
+_Static_assert((EF_IS_PURGEABLE) == 8, "macro value");
+#endif
+#ifdef EF_IS_SPARSE
+_Static_assert((EF_IS_SPARSE) == 16, "macro value");
+#endif
+#ifdef EF_IS_SYNC_ROOT
+_Static_assert((EF_IS_SYNC_ROOT) == 4, "macro value");
+#endif
+#ifdef EF_IS_SYNTHETIC
+_Static_assert((EF_IS_SYNTHETIC) == 32, "macro value");
+#endif
+#ifdef EF_MAY_SHARE_BLOCKS
+_Static_assert((EF_MAY_SHARE_BLOCKS) == 1, "macro value");
+#endif
+#ifdef EF_NO_XATTRS
+_Static_assert((EF_NO_XATTRS) == 2, "macro value");
+#endif
+#ifdef EF_SHARES_ALL_BLOCKS
+_Static_assert((EF_SHARES_ALL_BLOCKS) == 64, "macro value");
+#endif
+#ifdef EHOSTDOWN
+_Static_assert((EHOSTDOWN) == 64, "macro value");
+#endif
+#ifdef EHOSTUNREACH
+_Static_assert((EHOSTUNREACH) == 65, "macro value");
+#endif
+#ifdef EIDRM
+_Static_assert((EIDRM) == 90, "macro value");
+#endif
+#ifdef EILSEQ
+_Static_assert((EILSEQ) == 92, "macro value");
+#endif
+#ifdef EINPROGRESS
+_Static_assert((EINPROGRESS) == 36, "macro value");
+#endif
+#ifdef EINTR
+_Static_assert((EINTR) == 4, "macro value");
+#endif
+#ifdef EINVAL
+_Static_assert((EINVAL) == 22, "macro value");
+#endif
+#ifdef EIO
+_Static_assert((EIO) == 5, "macro value");
+#endif
+#ifdef EISCONN
+_Static_assert((EISCONN) == 56, "macro value");
+#endif
+#ifdef EISDIR
+_Static_assert((EISDIR) == 21, "macro value");
+#endif
+#ifdef ELAST
+_Static_assert((ELAST) == 106, "macro value");
+#endif
+#ifdef ELOOP
+_Static_assert((ELOOP) == 62, "macro value");
+#endif
+#ifdef EMFILE
+_Static_assert((EMFILE) == 24, "macro value");
+#endif
+#ifdef EMLINK
+_Static_assert((EMLINK) == 31, "macro value");
+#endif
+#ifdef EMPTY
+_Static_assert((EMPTY) == 0, "macro value");
+#endif
+#ifdef EMSGSIZE
+_Static_assert((EMSGSIZE) == 40, "macro value");
+#endif
+#ifdef EMULTIHOP
+_Static_assert((EMULTIHOP) == 95, "macro value");
+#endif
+#ifdef ENAMETOOLONG
+_Static_assert((ENAMETOOLONG) == 63, "macro value");
+#endif
+#ifdef ENEEDAUTH
+_Static_assert((ENEEDAUTH) == 81, "macro value");
+#endif
+#ifdef ENETDOWN
+_Static_assert((ENETDOWN) == 50, "macro value");
+#endif
+#ifdef ENETRESET
+_Static_assert((ENETRESET) == 52, "macro value");
+#endif
+#ifdef ENETUNREACH
+_Static_assert((ENETUNREACH) == 51, "macro value");
+#endif
+#ifdef ENFILE
+_Static_assert((ENFILE) == 23, "macro value");
+#endif
+#ifdef ENOATTR
+_Static_assert((ENOATTR) == 93, "macro value");
+#endif
+#ifdef ENOBUFS
+_Static_assert((ENOBUFS) == 55, "macro value");
+#endif
+#ifdef ENODATA
+_Static_assert((ENODATA) == 96, "macro value");
+#endif
+#ifdef ENODEV
+_Static_assert((ENODEV) == 19, "macro value");
+#endif
+#ifdef ENOENT
+_Static_assert((ENOENT) == 2, "macro value");
+#endif
+#ifdef ENOEXEC
+_Static_assert((ENOEXEC) == 8, "macro value");
+#endif
+#ifdef ENOLCK
+_Static_assert((ENOLCK) == 77, "macro value");
+#endif
+#ifdef ENOLINK
+_Static_assert((ENOLINK) == 97, "macro value");
+#endif
+#ifdef ENOMEM
+_Static_assert((ENOMEM) == 12, "macro value");
+#endif
+#ifdef ENOMSG
+_Static_assert((ENOMSG) == 91, "macro value");
+#endif
+#ifdef ENOPOLICY
+_Static_assert((ENOPOLICY) == 103, "macro value");
+#endif
+#ifdef ENOPROTOOPT
+_Static_assert((ENOPROTOOPT) == 42, "macro value");
+#endif
+#ifdef ENOSPC
+_Static_assert((ENOSPC) == 28, "macro value");
+#endif
+#ifdef ENOSR
+_Static_assert((ENOSR) == 98, "macro value");
+#endif
+#ifdef ENOSTR
+_Static_assert((ENOSTR) == 99, "macro value");
+#endif
+#ifdef ENOSYS
+_Static_assert((ENOSYS) == 78, "macro value");
+#endif
+#ifdef ENOTBLK
+_Static_assert((ENOTBLK) == 15, "macro value");
+#endif
+#ifdef ENOTCONN
+_Static_assert((ENOTCONN) == 57, "macro value");
+#endif
+#ifdef ENOTDIR
+_Static_assert((ENOTDIR) == 20, "macro value");
+#endif
+#ifdef ENOTEMPTY
+_Static_assert((ENOTEMPTY) == 66, "macro value");
+#endif
+#ifdef ENOTRECOVERABLE
+_Static_assert((ENOTRECOVERABLE) == 104, "macro value");
+#endif
+#ifdef ENOTSOCK
+_Static_assert((ENOTSOCK) == 38, "macro value");
+#endif
+#ifdef ENOTSUP
+_Static_assert((ENOTSUP) == 45, "macro value");
+#endif
+#ifdef ENOTTY
+_Static_assert((ENOTTY) == 25, "macro value");
+#endif
+#ifdef ENVIRONMENT_SLOT
+_Static_assert((ENVIRONMENT_SLOT) == 1, "macro value");
+#endif
+#ifdef ENXIO
+_Static_assert((ENXIO) == 6, "macro value");
+#endif
+#ifdef EOF
+_Static_assert((EOF) == -1, "macro value");
+#endif
+#ifdef EOPNOTSUPP
+_Static_assert((EOPNOTSUPP) == 102, "macro value");
+#endif
+#ifdef EOVERFLOW
+_Static_assert((EOVERFLOW) == 84, "macro value");
+#endif
+#ifdef EOWNERDEAD
+_Static_assert((EOWNERDEAD) == 105, "macro value");
+#endif
+#ifdef EPERM
+_Static_assert((EPERM) == 1, "macro value");
+#endif
+#ifdef EPFNOSUPPORT
+_Static_assert((EPFNOSUPPORT) == 46, "macro value");
+#endif
+#ifdef EPIPE
+_Static_assert((EPIPE) == 32, "macro value");
+#endif
+#ifdef EPROCLIM
+_Static_assert((EPROCLIM) == 67, "macro value");
+#endif
+#ifdef EPROCUNAVAIL
+_Static_assert((EPROCUNAVAIL) == 76, "macro value");
+#endif
+#ifdef EPROC_CTTY
+_Static_assert((EPROC_CTTY) == 1, "macro value");
+#endif
+#ifdef EPROC_SLEADER
+_Static_assert((EPROC_SLEADER) == 2, "macro value");
+#endif
+#ifdef EPROGMISMATCH
+_Static_assert((EPROGMISMATCH) == 75, "macro value");
+#endif
+#ifdef EPROGUNAVAIL
+_Static_assert((EPROGUNAVAIL) == 74, "macro value");
+#endif
+#ifdef EPROTO
+_Static_assert((EPROTO) == 100, "macro value");
+#endif
+#ifdef EPROTONOSUPPORT
+_Static_assert((EPROTONOSUPPORT) == 43, "macro value");
+#endif
+#ifdef EPROTOTYPE
+_Static_assert((EPROTOTYPE) == 41, "macro value");
+#endif
+#ifdef EPWROFF
+_Static_assert((EPWROFF) == 82, "macro value");
+#endif
+#ifdef EQFULL
+_Static_assert((EQFULL) == 106, "macro value");
+#endif
+#ifdef ERA
+_Static_assert((ERA) == 45, "macro value");
+#endif
+#ifdef ERANGE
+_Static_assert((ERANGE) == 34, "macro value");
+#endif
+#ifdef ERA_D_FMT
+_Static_assert((ERA_D_FMT) == 46, "macro value");
+#endif
+#ifdef ERA_D_T_FMT
+_Static_assert((ERA_D_T_FMT) == 47, "macro value");
+#endif
+#ifdef ERA_T_FMT
+_Static_assert((ERA_T_FMT) == 48, "macro value");
+#endif
+#ifdef EREMOTE
+_Static_assert((EREMOTE) == 71, "macro value");
+#endif
+#ifdef EROFS
+_Static_assert((EROFS) == 30, "macro value");
+#endif
+#ifdef ERPCMISMATCH
+_Static_assert((ERPCMISMATCH) == 73, "macro value");
+#endif
+#ifdef ERR_SUCCESS
+_Static_assert((ERR_SUCCESS) == 0, "macro value");
+#endif
+#ifdef ESHLIBVERS
+_Static_assert((ESHLIBVERS) == 87, "macro value");
+#endif
+#ifdef ESHUTDOWN
+_Static_assert((ESHUTDOWN) == 58, "macro value");
+#endif
+#ifdef ESOCKTNOSUPPORT
+_Static_assert((ESOCKTNOSUPPORT) == 44, "macro value");
+#endif
+#ifdef ESPIPE
+_Static_assert((ESPIPE) == 29, "macro value");
+#endif
+#ifdef ESRCH
+_Static_assert((ESRCH) == 3, "macro value");
+#endif
+#ifdef ESTALE
+_Static_assert((ESTALE) == 70, "macro value");
+#endif
+#ifdef ETHERMIN
+_Static_assert((ETHERMIN) == 46, "macro value");
+#endif
+#ifdef ETHERMTU
+_Static_assert((ETHERMTU) == 1500, "macro value");
+#endif
+#ifdef ETHERTYPE_ARP
+_Static_assert((ETHERTYPE_ARP) == 2054, "macro value");
+#endif
+#ifdef ETHERTYPE_IP
+_Static_assert((ETHERTYPE_IP) == 2048, "macro value");
+#endif
+#ifdef ETHERTYPE_IPV6
+_Static_assert((ETHERTYPE_IPV6) == 34525, "macro value");
+#endif
+#ifdef ETHERTYPE_LOOPBACK
+_Static_assert((ETHERTYPE_LOOPBACK) == 36864, "macro value");
+#endif
+#ifdef ETHERTYPE_NTRAILER
+_Static_assert((ETHERTYPE_NTRAILER) == 16, "macro value");
+#endif
+#ifdef ETHERTYPE_PAE
+_Static_assert((ETHERTYPE_PAE) == 34958, "macro value");
+#endif
+#ifdef ETHERTYPE_PTP
+_Static_assert((ETHERTYPE_PTP) == 35063, "macro value");
+#endif
+#ifdef ETHERTYPE_PUP
+_Static_assert((ETHERTYPE_PUP) == 512, "macro value");
+#endif
+#ifdef ETHERTYPE_REVARP
+_Static_assert((ETHERTYPE_REVARP) == 32821, "macro value");
+#endif
+#ifdef ETHERTYPE_RSN_PREAUTH
+_Static_assert((ETHERTYPE_RSN_PREAUTH) == 35015, "macro value");
+#endif
+#ifdef ETHERTYPE_TRAIL
+_Static_assert((ETHERTYPE_TRAIL) == 4096, "macro value");
+#endif
+#ifdef ETHERTYPE_VLAN
+_Static_assert((ETHERTYPE_VLAN) == 33024, "macro value");
+#endif
+#ifdef ETHER_ADDR_LEN
+_Static_assert((ETHER_ADDR_LEN) == 6, "macro value");
+#endif
+#ifdef ETHER_ALIGN
+_Static_assert((ETHER_ALIGN) == 2, "macro value");
+#endif
+#ifdef ETHER_CRC_LEN
+_Static_assert((ETHER_CRC_LEN) == 4, "macro value");
+#endif
+#ifdef ETHER_HDR_LEN
+_Static_assert((ETHER_HDR_LEN) == 14, "macro value");
+#endif
+#ifdef ETHER_MAX_LEN
+_Static_assert((ETHER_MAX_LEN) == 1518, "macro value");
+#endif
+#ifdef ETHER_MIN_LEN
+_Static_assert((ETHER_MIN_LEN) == 64, "macro value");
+#endif
+#ifdef ETHER_TYPE_LEN
+_Static_assert((ETHER_TYPE_LEN) == 2, "macro value");
+#endif
+#ifdef ETIME
+_Static_assert((ETIME) == 101, "macro value");
+#endif
+#ifdef ETIMEDOUT
+_Static_assert((ETIMEDOUT) == 60, "macro value");
+#endif
+#ifdef ETOOMANYREFS
+_Static_assert((ETOOMANYREFS) == 59, "macro value");
+#endif
+#ifdef ETXTBSY
+_Static_assert((ETXTBSY) == 26, "macro value");
+#endif
+#ifdef EUSERS
+_Static_assert((EUSERS) == 68, "macro value");
+#endif
+#ifdef EVFILT_AIO
+_Static_assert((EVFILT_AIO) == -3, "macro value");
+#endif
+#ifdef EVFILT_EXCEPT
+_Static_assert((EVFILT_EXCEPT) == -15, "macro value");
+#endif
+#ifdef EVFILT_FS
+_Static_assert((EVFILT_FS) == -9, "macro value");
+#endif
+#ifdef EVFILT_MACHPORT
+_Static_assert((EVFILT_MACHPORT) == -8, "macro value");
+#endif
+#ifdef EVFILT_PROC
+_Static_assert((EVFILT_PROC) == -5, "macro value");
+#endif
+#ifdef EVFILT_READ
+_Static_assert((EVFILT_READ) == -1, "macro value");
+#endif
+#ifdef EVFILT_SIGNAL
+_Static_assert((EVFILT_SIGNAL) == -6, "macro value");
+#endif
+#ifdef EVFILT_SYSCOUNT
+_Static_assert((EVFILT_SYSCOUNT) == 18, "macro value");
+#endif
+#ifdef EVFILT_THREADMARKER
+_Static_assert((EVFILT_THREADMARKER) == 18, "macro value");
+#endif
+#ifdef EVFILT_TIMER
+_Static_assert((EVFILT_TIMER) == -7, "macro value");
+#endif
+#ifdef EVFILT_USER
+_Static_assert((EVFILT_USER) == -10, "macro value");
+#endif
+#ifdef EVFILT_VM
+_Static_assert((EVFILT_VM) == -12, "macro value");
+#endif
+#ifdef EVFILT_VNODE
+_Static_assert((EVFILT_VNODE) == -4, "macro value");
+#endif
+#ifdef EVFILT_WRITE
+_Static_assert((EVFILT_WRITE) == -2, "macro value");
+#endif
+#ifdef EV_ADD
+_Static_assert((EV_ADD) == 1, "macro value");
+#endif
+#ifdef EV_CLEAR
+_Static_assert((EV_CLEAR) == 32, "macro value");
+#endif
+#ifdef EV_DELETE
+_Static_assert((EV_DELETE) == 2, "macro value");
+#endif
+#ifdef EV_DISABLE
+_Static_assert((EV_DISABLE) == 8, "macro value");
+#endif
+#ifdef EV_DISPATCH
+_Static_assert((EV_DISPATCH) == 128, "macro value");
+#endif
+#ifdef EV_DISPATCH2
+_Static_assert((EV_DISPATCH2) == 384, "macro value");
+#endif
+#ifdef EV_ENABLE
+_Static_assert((EV_ENABLE) == 4, "macro value");
+#endif
+#ifdef EV_EOF
+_Static_assert((EV_EOF) == 32768, "macro value");
+#endif
+#ifdef EV_ERROR
+_Static_assert((EV_ERROR) == 16384, "macro value");
+#endif
+#ifdef EV_FLAG0
+_Static_assert((EV_FLAG0) == 4096, "macro value");
+#endif
+#ifdef EV_FLAG1
+_Static_assert((EV_FLAG1) == 8192, "macro value");
+#endif
+#ifdef EV_ONESHOT
+_Static_assert((EV_ONESHOT) == 16, "macro value");
+#endif
+#ifdef EV_OOBAND
+_Static_assert((EV_OOBAND) == 8192, "macro value");
+#endif
+#ifdef EV_POLL
+_Static_assert((EV_POLL) == 4096, "macro value");
+#endif
+#ifdef EV_RECEIPT
+_Static_assert((EV_RECEIPT) == 64, "macro value");
+#endif
+#ifdef EV_SYSFLAGS
+_Static_assert((EV_SYSFLAGS) == 61440, "macro value");
+#endif
+#ifdef EV_UDATA_SPECIFIC
+_Static_assert((EV_UDATA_SPECIFIC) == 256, "macro value");
+#endif
+#ifdef EV_VANISHED
+_Static_assert((EV_VANISHED) == 512, "macro value");
+#endif
+#ifdef EWOULDBLOCK
+_Static_assert((EWOULDBLOCK) == 35, "macro value");
+#endif
+#ifdef EXDEV
+_Static_assert((EXDEV) == 18, "macro value");
+#endif
+#ifdef EXIT_FAILURE
+_Static_assert((EXIT_FAILURE) == 1, "macro value");
+#endif
+#ifdef EXIT_SUCCESS
+_Static_assert((EXIT_SUCCESS) == 0, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE) == 2, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_MASK
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_MASK) == 3, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_REGULAR
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_REGULAR) == 0, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL
+_Static_assert((EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL) == 1, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_REEXPORT
+_Static_assert((EXPORT_SYMBOL_FLAGS_REEXPORT) == 8, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER
+_Static_assert((EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER) == 32, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER
+_Static_assert((EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER) == 16, "macro value");
+#endif
+#ifdef EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION
+_Static_assert((EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION) == 4, "macro value");
+#endif
+#ifdef EXTA
+_Static_assert((EXTA) == 19200, "macro value");
+#endif
+#ifdef EXTB
+_Static_assert((EXTB) == 38400, "macro value");
+#endif
+#ifdef EXTPROC
+_Static_assert((EXTPROC) == 2048, "macro value");
+#endif
+#ifdef E_ABORT
+_Static_assert((E_ABORT) == -2147483641, "macro value");
+#endif
+#ifdef E_ACCESSDENIED
+_Static_assert((E_ACCESSDENIED) == -2147483639, "macro value");
+#endif
+#ifdef E_FAIL
+_Static_assert((E_FAIL) == -2147483640, "macro value");
+#endif
+#ifdef E_HANDLE
+_Static_assert((E_HANDLE) == -2147483642, "macro value");
+#endif
+#ifdef E_INVALIDARG
+_Static_assert((E_INVALIDARG) == -2147483645, "macro value");
+#endif
+#ifdef E_NOINTERFACE
+_Static_assert((E_NOINTERFACE) == -2147483644, "macro value");
+#endif
+#ifdef E_NOTIMPL
+_Static_assert((E_NOTIMPL) == -2147483647, "macro value");
+#endif
+#ifdef E_OUTOFMEMORY
+_Static_assert((E_OUTOFMEMORY) == -2147483646, "macro value");
+#endif
+#ifdef E_POINTER
+_Static_assert((E_POINTER) == -2147483643, "macro value");
+#endif
+#ifdef E_UNEXPECTED
+_Static_assert((E_UNEXPECTED) == -2147418113, "macro value");
+#endif
+#ifdef FAPPEND
+_Static_assert((FAPPEND) == 8, "macro value");
+#endif
+#ifdef FASYNC
+_Static_assert((FASYNC) == 64, "macro value");
+#endif
+#ifdef FCNTL_FS_SPECIFIC_BASE
+_Static_assert((FCNTL_FS_SPECIFIC_BASE) == 65536, "macro value");
+#endif
+#ifdef FD_CLOEXEC
+_Static_assert((FD_CLOEXEC) == 1, "macro value");
+#endif
+#ifdef FE_ALL_EXCEPT
+_Static_assert((FE_ALL_EXCEPT) == 63, "macro value");
+#endif
+#ifdef FE_DIVBYZERO
+_Static_assert((FE_DIVBYZERO) == 4, "macro value");
+#endif
+#ifdef FE_DOWNWARD
+_Static_assert((FE_DOWNWARD) == 1024, "macro value");
+#endif
+#ifdef FE_INEXACT
+_Static_assert((FE_INEXACT) == 32, "macro value");
+#endif
+#ifdef FE_INVALID
+_Static_assert((FE_INVALID) == 1, "macro value");
+#endif
+#ifdef FE_OVERFLOW
+_Static_assert((FE_OVERFLOW) == 8, "macro value");
+#endif
+#ifdef FE_TONEAREST
+_Static_assert((FE_TONEAREST) == 0, "macro value");
+#endif
+#ifdef FE_TOWARDZERO
+_Static_assert((FE_TOWARDZERO) == 3072, "macro value");
+#endif
+#ifdef FE_UNDERFLOW
+_Static_assert((FE_UNDERFLOW) == 16, "macro value");
+#endif
+#ifdef FE_UPWARD
+_Static_assert((FE_UPWARD) == 2048, "macro value");
+#endif
+#ifdef FF0
+_Static_assert((FF0) == 0, "macro value");
+#endif
+#ifdef FF1
+_Static_assert((FF1) == 16384, "macro value");
+#endif
+#ifdef FFDLY
+_Static_assert((FFDLY) == 16384, "macro value");
+#endif
+#ifdef FFDSYNC
+_Static_assert((FFDSYNC) == 4194304, "macro value");
+#endif
+#ifdef FFSYNC
+_Static_assert((FFSYNC) == 128, "macro value");
+#endif
+#ifdef FILENAME_MAX
+_Static_assert((FILENAME_MAX) == 1024, "macro value");
+#endif
+#ifdef FILESEC_GUID
+_Static_assert((FILESEC_GUID) == 3, "macro value");
+#endif
+#ifdef FIOASYNC
+_Static_assert((FIOASYNC) == 2147772029ll, "macro value");
+#endif
+#ifdef FIOCLEX
+_Static_assert((FIOCLEX) == 536897025, "macro value");
+#endif
+#ifdef FIOGETOWN
+_Static_assert((FIOGETOWN) == 1074030203, "macro value");
+#endif
+#ifdef FIONBIO
+_Static_assert((FIONBIO) == 2147772030ll, "macro value");
+#endif
+#ifdef FIONCLEX
+_Static_assert((FIONCLEX) == 536897026, "macro value");
+#endif
+#ifdef FIOSETOWN
+_Static_assert((FIOSETOWN) == 2147772028ll, "macro value");
+#endif
+#ifdef FIXEDDECIMAL
+_Static_assert((FIXEDDECIMAL) == 1, "macro value");
+#endif
+#ifdef FLOATDECIMAL
+_Static_assert((FLOATDECIMAL) == 0, "macro value");
+#endif
+#ifdef FLUSHO
+_Static_assert((FLUSHO) == 8388608, "macro value");
+#endif
+#ifdef FNDELAY
+_Static_assert((FNDELAY) == 4, "macro value");
+#endif
+#ifdef FNONBLOCK
+_Static_assert((FNONBLOCK) == 4, "macro value");
+#endif
+#ifdef FOOTPRINT_INTERVAL_RESET
+_Static_assert((FOOTPRINT_INTERVAL_RESET) == 1, "macro value");
+#endif
+#ifdef FOPEN_MAX
+_Static_assert((FOPEN_MAX) == 20, "macro value");
+#endif
+#ifdef FPARSELN_UNESCALL
+_Static_assert((FPARSELN_UNESCALL) == 15, "macro value");
+#endif
+#ifdef FPARSELN_UNESCCOMM
+_Static_assert((FPARSELN_UNESCCOMM) == 4, "macro value");
+#endif
+#ifdef FPARSELN_UNESCCONT
+_Static_assert((FPARSELN_UNESCCONT) == 2, "macro value");
+#endif
+#ifdef FPARSELN_UNESCESC
+_Static_assert((FPARSELN_UNESCESC) == 1, "macro value");
+#endif
+#ifdef FPARSELN_UNESCREST
+_Static_assert((FPARSELN_UNESCREST) == 8, "macro value");
+#endif
+#ifdef FPE_FLTDIV
+_Static_assert((FPE_FLTDIV) == 1, "macro value");
+#endif
+#ifdef FPE_FLTINV
+_Static_assert((FPE_FLTINV) == 5, "macro value");
+#endif
+#ifdef FPE_FLTOVF
+_Static_assert((FPE_FLTOVF) == 2, "macro value");
+#endif
+#ifdef FPE_FLTRES
+_Static_assert((FPE_FLTRES) == 4, "macro value");
+#endif
+#ifdef FPE_FLTSUB
+_Static_assert((FPE_FLTSUB) == 6, "macro value");
+#endif
+#ifdef FPE_FLTUND
+_Static_assert((FPE_FLTUND) == 3, "macro value");
+#endif
+#ifdef FPE_INTDIV
+_Static_assert((FPE_INTDIV) == 7, "macro value");
+#endif
+#ifdef FPE_INTOVF
+_Static_assert((FPE_INTOVF) == 8, "macro value");
+#endif
+#ifdef FPE_NOOP
+_Static_assert((FPE_NOOP) == 0, "macro value");
+#endif
+#ifdef FP_ILOGB0
+_Static_assert((FP_ILOGB0) == -2147483648ll, "macro value");
+#endif
+#ifdef FP_ILOGBNAN
+_Static_assert((FP_ILOGBNAN) == -2147483648ll, "macro value");
+#endif
+#ifdef FP_INFINITE
+_Static_assert((FP_INFINITE) == 2, "macro value");
+#endif
+#ifdef FP_NAN
+_Static_assert((FP_NAN) == 1, "macro value");
+#endif
+#ifdef FP_NORMAL
+_Static_assert((FP_NORMAL) == 4, "macro value");
+#endif
+#ifdef FP_QNAN
+_Static_assert((FP_QNAN) == 1, "macro value");
+#endif
+#ifdef FP_SNAN
+_Static_assert((FP_SNAN) == 1, "macro value");
+#endif
+#ifdef FP_SUBNORMAL
+_Static_assert((FP_SUBNORMAL) == 5, "macro value");
+#endif
+#ifdef FP_SUPERNORMAL
+_Static_assert((FP_SUPERNORMAL) == 6, "macro value");
+#endif
+#ifdef FP_ZERO
+_Static_assert((FP_ZERO) == 3, "macro value");
+#endif
+#ifdef FREAD
+_Static_assert((FREAD) == 1, "macro value");
+#endif
+#ifdef FTS_AGAIN
+_Static_assert((FTS_AGAIN) == 1, "macro value");
+#endif
+#ifdef FTS_BLOCK_COMPAR
+_Static_assert((FTS_BLOCK_COMPAR) == 2147483648ll, "macro value");
+#endif
+#ifdef FTS_CHDIRFD
+_Static_assert((FTS_CHDIRFD) == 8, "macro value");
+#endif
+#ifdef FTS_COMFOLLOW
+_Static_assert((FTS_COMFOLLOW) == 1, "macro value");
+#endif
+#ifdef FTS_COMFOLLOWDIR
+_Static_assert((FTS_COMFOLLOWDIR) == 1024, "macro value");
+#endif
+#ifdef FTS_D
+_Static_assert((FTS_D) == 1, "macro value");
+#endif
+#ifdef FTS_DC
+_Static_assert((FTS_DC) == 2, "macro value");
+#endif
+#ifdef FTS_DEFAULT
+_Static_assert((FTS_DEFAULT) == 3, "macro value");
+#endif
+#ifdef FTS_DNR
+_Static_assert((FTS_DNR) == 4, "macro value");
+#endif
+#ifdef FTS_DONTCHDIR
+_Static_assert((FTS_DONTCHDIR) == 1, "macro value");
+#endif
+#ifdef FTS_DOT
+_Static_assert((FTS_DOT) == 5, "macro value");
+#endif
+#ifdef FTS_DP
+_Static_assert((FTS_DP) == 6, "macro value");
+#endif
+#ifdef FTS_ERR
+_Static_assert((FTS_ERR) == 7, "macro value");
+#endif
+#ifdef FTS_F
+_Static_assert((FTS_F) == 8, "macro value");
+#endif
+#ifdef FTS_FOLLOW
+_Static_assert((FTS_FOLLOW) == 2, "macro value");
+#endif
+#ifdef FTS_INIT
+_Static_assert((FTS_INIT) == 9, "macro value");
+#endif
+#ifdef FTS_ISW
+_Static_assert((FTS_ISW) == 4, "macro value");
+#endif
+#ifdef FTS_LOGICAL
+_Static_assert((FTS_LOGICAL) == 2, "macro value");
+#endif
+#ifdef FTS_MAXLEVEL
+_Static_assert((FTS_MAXLEVEL) == 2147483647, "macro value");
+#endif
+#ifdef FTS_NAMEONLY
+_Static_assert((FTS_NAMEONLY) == 256, "macro value");
+#endif
+#ifdef FTS_NOCHDIR
+_Static_assert((FTS_NOCHDIR) == 4, "macro value");
+#endif
+#ifdef FTS_NOINSTR
+_Static_assert((FTS_NOINSTR) == 3, "macro value");
+#endif
+#ifdef FTS_NOSTAT
+_Static_assert((FTS_NOSTAT) == 8, "macro value");
+#endif
+#ifdef FTS_NOSTAT_TYPE
+_Static_assert((FTS_NOSTAT_TYPE) == 2048, "macro value");
+#endif
+#ifdef FTS_NS
+_Static_assert((FTS_NS) == 10, "macro value");
+#endif
+#ifdef FTS_NSOK
+_Static_assert((FTS_NSOK) == 11, "macro value");
+#endif
+#ifdef FTS_OPTIONMASK
+_Static_assert((FTS_OPTIONMASK) == 3327, "macro value");
+#endif
+#ifdef FTS_PHYSICAL
+_Static_assert((FTS_PHYSICAL) == 16, "macro value");
+#endif
+#ifdef FTS_ROOTLEVEL
+_Static_assert((FTS_ROOTLEVEL) == 0, "macro value");
+#endif
+#ifdef FTS_ROOTPARENTLEVEL
+_Static_assert((FTS_ROOTPARENTLEVEL) == -1, "macro value");
+#endif
+#ifdef FTS_SEEDOT
+_Static_assert((FTS_SEEDOT) == 32, "macro value");
+#endif
+#ifdef FTS_SKIP
+_Static_assert((FTS_SKIP) == 4, "macro value");
+#endif
+#ifdef FTS_SL
+_Static_assert((FTS_SL) == 12, "macro value");
+#endif
+#ifdef FTS_SLNONE
+_Static_assert((FTS_SLNONE) == 13, "macro value");
+#endif
+#ifdef FTS_STOP
+_Static_assert((FTS_STOP) == 512, "macro value");
+#endif
+#ifdef FTS_SYMFOLLOW
+_Static_assert((FTS_SYMFOLLOW) == 2, "macro value");
+#endif
+#ifdef FTS_THREAD_FCHDIR
+_Static_assert((FTS_THREAD_FCHDIR) == 1024, "macro value");
+#endif
+#ifdef FTS_W
+_Static_assert((FTS_W) == 14, "macro value");
+#endif
+#ifdef FTS_WHITEOUT
+_Static_assert((FTS_WHITEOUT) == 128, "macro value");
+#endif
+#ifdef FTS_XDEV
+_Static_assert((FTS_XDEV) == 64, "macro value");
+#endif
+#ifdef FTW_CHDIR
+_Static_assert((FTW_CHDIR) == 8, "macro value");
+#endif
+#ifdef FTW_D
+_Static_assert((FTW_D) == 1, "macro value");
+#endif
+#ifdef FTW_DEPTH
+_Static_assert((FTW_DEPTH) == 4, "macro value");
+#endif
+#ifdef FTW_DNR
+_Static_assert((FTW_DNR) == 2, "macro value");
+#endif
+#ifdef FTW_DP
+_Static_assert((FTW_DP) == 3, "macro value");
+#endif
+#ifdef FTW_F
+_Static_assert((FTW_F) == 0, "macro value");
+#endif
+#ifdef FTW_MOUNT
+_Static_assert((FTW_MOUNT) == 2, "macro value");
+#endif
+#ifdef FTW_NS
+_Static_assert((FTW_NS) == 4, "macro value");
+#endif
+#ifdef FTW_PHYS
+_Static_assert((FTW_PHYS) == 1, "macro value");
+#endif
+#ifdef FTW_SL
+_Static_assert((FTW_SL) == 5, "macro value");
+#endif
+#ifdef FTW_SLN
+_Static_assert((FTW_SLN) == 6, "macro value");
+#endif
+#ifdef FWRITE
+_Static_assert((FWRITE) == 2, "macro value");
+#endif
+#ifdef F_ADDFILESIGS
+_Static_assert((F_ADDFILESIGS) == 61, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_FOR_DYLD_SIM
+_Static_assert((F_ADDFILESIGS_FOR_DYLD_SIM) == 83, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_INFO
+_Static_assert((F_ADDFILESIGS_INFO) == 103, "macro value");
+#endif
+#ifdef F_ADDFILESIGS_RETURN
+_Static_assert((F_ADDFILESIGS_RETURN) == 97, "macro value");
+#endif
+#ifdef F_ADDFILESUPPL
+_Static_assert((F_ADDFILESUPPL) == 104, "macro value");
+#endif
+#ifdef F_ADDSIGS
+_Static_assert((F_ADDSIGS) == 59, "macro value");
+#endif
+#ifdef F_ADDSIGS_MAIN_BINARY
+_Static_assert((F_ADDSIGS_MAIN_BINARY) == 113, "macro value");
+#endif
+#ifdef F_ALLOCATEALL
+_Static_assert((F_ALLOCATEALL) == 4, "macro value");
+#endif
+#ifdef F_ALLOCATECONTIG
+_Static_assert((F_ALLOCATECONTIG) == 2, "macro value");
+#endif
+#ifdef F_ALLOCATEPERSIST
+_Static_assert((F_ALLOCATEPERSIST) == 8, "macro value");
+#endif
+#ifdef F_ATTRIBUTION_TAG
+_Static_assert((F_ATTRIBUTION_TAG) == 111, "macro value");
+#endif
+#ifdef F_BARRIERFSYNC
+_Static_assert((F_BARRIERFSYNC) == 85, "macro value");
+#endif
+#ifdef F_CHECK_LV
+_Static_assert((F_CHECK_LV) == 98, "macro value");
+#endif
+#ifdef F_CHKCLEAN
+_Static_assert((F_CHKCLEAN) == 41, "macro value");
+#endif
+#ifdef F_CREATE_TAG
+_Static_assert((F_CREATE_TAG) == 1, "macro value");
+#endif
+#ifdef F_DELETE_TAG
+_Static_assert((F_DELETE_TAG) == 2, "macro value");
+#endif
+#ifdef F_DUPFD
+_Static_assert((F_DUPFD) == 0, "macro value");
+#endif
+#ifdef F_DUPFD_CLOEXEC
+_Static_assert((F_DUPFD_CLOEXEC) == 67, "macro value");
+#endif
+#ifdef F_FINDSIGS
+_Static_assert((F_FINDSIGS) == 78, "macro value");
+#endif
+#ifdef F_FLUSH_DATA
+_Static_assert((F_FLUSH_DATA) == 40, "macro value");
+#endif
+#ifdef F_FREEZE_FS
+_Static_assert((F_FREEZE_FS) == 53, "macro value");
+#endif
+#ifdef F_FULLFSYNC
+_Static_assert((F_FULLFSYNC) == 51, "macro value");
+#endif
+#ifdef F_GETCODEDIR
+_Static_assert((F_GETCODEDIR) == 72, "macro value");
+#endif
+#ifdef F_GETFD
+_Static_assert((F_GETFD) == 1, "macro value");
+#endif
+#ifdef F_GETFL
+_Static_assert((F_GETFL) == 3, "macro value");
+#endif
+#ifdef F_GETLEASE
+_Static_assert((F_GETLEASE) == 107, "macro value");
+#endif
+#ifdef F_GETLK
+_Static_assert((F_GETLK) == 7, "macro value");
+#endif
+#ifdef F_GETLKPID
+_Static_assert((F_GETLKPID) == 66, "macro value");
+#endif
+#ifdef F_GETNOSIGPIPE
+_Static_assert((F_GETNOSIGPIPE) == 74, "macro value");
+#endif
+#ifdef F_GETOWN
+_Static_assert((F_GETOWN) == 5, "macro value");
+#endif
+#ifdef F_GETPATH
+_Static_assert((F_GETPATH) == 50, "macro value");
+#endif
+#ifdef F_GETPATH_MTMINFO
+_Static_assert((F_GETPATH_MTMINFO) == 71, "macro value");
+#endif
+#ifdef F_GETPATH_NOFIRMLINK
+_Static_assert((F_GETPATH_NOFIRMLINK) == 102, "macro value");
+#endif
+#ifdef F_GETPROTECTIONCLASS
+_Static_assert((F_GETPROTECTIONCLASS) == 63, "macro value");
+#endif
+#ifdef F_GETPROTECTIONLEVEL
+_Static_assert((F_GETPROTECTIONLEVEL) == 77, "macro value");
+#endif
+#ifdef F_GETSIGSINFO
+_Static_assert((F_GETSIGSINFO) == 105, "macro value");
+#endif
+#ifdef F_GLOBAL_NOCACHE
+_Static_assert((F_GLOBAL_NOCACHE) == 55, "macro value");
+#endif
+#ifdef F_LOCK
+_Static_assert((F_LOCK) == 1, "macro value");
+#endif
+#ifdef F_LOG2PHYS
+_Static_assert((F_LOG2PHYS) == 49, "macro value");
+#endif
+#ifdef F_LOG2PHYS_EXT
+_Static_assert((F_LOG2PHYS_EXT) == 65, "macro value");
+#endif
+#ifdef F_NOCACHE
+_Static_assert((F_NOCACHE) == 48, "macro value");
+#endif
+#ifdef F_NODIRECT
+_Static_assert((F_NODIRECT) == 62, "macro value");
+#endif
+#ifdef F_OFD_GETLK
+_Static_assert((F_OFD_GETLK) == 92, "macro value");
+#endif
+#ifdef F_OFD_SETLK
+_Static_assert((F_OFD_SETLK) == 90, "macro value");
+#endif
+#ifdef F_OFD_SETLKW
+_Static_assert((F_OFD_SETLKW) == 91, "macro value");
+#endif
+#ifdef F_OFD_SETLKWTIMEOUT
+_Static_assert((F_OFD_SETLKWTIMEOUT) == 93, "macro value");
+#endif
+#ifdef F_OK
+_Static_assert((F_OK) == 0, "macro value");
+#endif
+#ifdef F_PATHPKG_CHECK
+_Static_assert((F_PATHPKG_CHECK) == 52, "macro value");
+#endif
+#ifdef F_PEOFPOSMODE
+_Static_assert((F_PEOFPOSMODE) == 3, "macro value");
+#endif
+#ifdef F_PREALLOCATE
+_Static_assert((F_PREALLOCATE) == 42, "macro value");
+#endif
+#ifdef F_PUNCHHOLE
+_Static_assert((F_PUNCHHOLE) == 99, "macro value");
+#endif
+#ifdef F_QUERY_TAG
+_Static_assert((F_QUERY_TAG) == 4, "macro value");
+#endif
+#ifdef F_RDADVISE
+_Static_assert((F_RDADVISE) == 44, "macro value");
+#endif
+#ifdef F_RDAHEAD
+_Static_assert((F_RDAHEAD) == 45, "macro value");
+#endif
+#ifdef F_RDLCK
+_Static_assert((F_RDLCK) == 1, "macro value");
+#endif
+#ifdef F_SETBACKINGSTORE
+_Static_assert((F_SETBACKINGSTORE) == 70, "macro value");
+#endif
+#ifdef F_SETFD
+_Static_assert((F_SETFD) == 2, "macro value");
+#endif
+#ifdef F_SETFL
+_Static_assert((F_SETFL) == 4, "macro value");
+#endif
+#ifdef F_SETLEASE
+_Static_assert((F_SETLEASE) == 106, "macro value");
+#endif
+#ifdef F_SETLK
+_Static_assert((F_SETLK) == 8, "macro value");
+#endif
+#ifdef F_SETLKW
+_Static_assert((F_SETLKW) == 9, "macro value");
+#endif
+#ifdef F_SETLKWTIMEOUT
+_Static_assert((F_SETLKWTIMEOUT) == 10, "macro value");
+#endif
+#ifdef F_SETNOSIGPIPE
+_Static_assert((F_SETNOSIGPIPE) == 73, "macro value");
+#endif
+#ifdef F_SETOWN
+_Static_assert((F_SETOWN) == 6, "macro value");
+#endif
+#ifdef F_SETPROTECTIONCLASS
+_Static_assert((F_SETPROTECTIONCLASS) == 64, "macro value");
+#endif
+#ifdef F_SETSIZE
+_Static_assert((F_SETSIZE) == 43, "macro value");
+#endif
+#ifdef F_SINGLE_WRITER
+_Static_assert((F_SINGLE_WRITER) == 76, "macro value");
+#endif
+#ifdef F_SPECULATIVE_READ
+_Static_assert((F_SPECULATIVE_READ) == 101, "macro value");
+#endif
+#ifdef F_TEST
+_Static_assert((F_TEST) == 3, "macro value");
+#endif
+#ifdef F_THAW_FS
+_Static_assert((F_THAW_FS) == 54, "macro value");
+#endif
+#ifdef F_TLOCK
+_Static_assert((F_TLOCK) == 2, "macro value");
+#endif
+#ifdef F_TRANSCODEKEY
+_Static_assert((F_TRANSCODEKEY) == 75, "macro value");
+#endif
+#ifdef F_TRANSFEREXTENTS
+_Static_assert((F_TRANSFEREXTENTS) == 110, "macro value");
+#endif
+#ifdef F_TRIM_ACTIVE_FILE
+_Static_assert((F_TRIM_ACTIVE_FILE) == 100, "macro value");
+#endif
+#ifdef F_ULOCK
+_Static_assert((F_ULOCK) == 0, "macro value");
+#endif
+#ifdef F_UNLCK
+_Static_assert((F_UNLCK) == 2, "macro value");
+#endif
+#ifdef F_VOLPOSMODE
+_Static_assert((F_VOLPOSMODE) == 4, "macro value");
+#endif
+#ifdef F_WRLCK
+_Static_assert((F_WRLCK) == 3, "macro value");
+#endif
+#ifdef GETSIGSINFO_PLATFORM_BINARY
+_Static_assert((GETSIGSINFO_PLATFORM_BINARY) == 1, "macro value");
+#endif
+#ifdef GLOB_ABEND
+_Static_assert((GLOB_ABEND) == -2, "macro value");
+#endif
+#ifdef GLOB_ABORTED
+_Static_assert((GLOB_ABORTED) == -2, "macro value");
+#endif
+#ifdef GLOB_ALTDIRFUNC
+_Static_assert((GLOB_ALTDIRFUNC) == 64, "macro value");
+#endif
+#ifdef GLOB_APPEND
+_Static_assert((GLOB_APPEND) == 1, "macro value");
+#endif
+#ifdef GLOB_BRACE
+_Static_assert((GLOB_BRACE) == 128, "macro value");
+#endif
+#ifdef GLOB_DOOFFS
+_Static_assert((GLOB_DOOFFS) == 2, "macro value");
+#endif
+#ifdef GLOB_ERR
+_Static_assert((GLOB_ERR) == 4, "macro value");
+#endif
+#ifdef GLOB_LIMIT
+_Static_assert((GLOB_LIMIT) == 4096, "macro value");
+#endif
+#ifdef GLOB_MAGCHAR
+_Static_assert((GLOB_MAGCHAR) == 256, "macro value");
+#endif
+#ifdef GLOB_MARK
+_Static_assert((GLOB_MARK) == 8, "macro value");
+#endif
+#ifdef GLOB_MAXPATH
+_Static_assert((GLOB_MAXPATH) == 4096, "macro value");
+#endif
+#ifdef GLOB_NOCHECK
+_Static_assert((GLOB_NOCHECK) == 16, "macro value");
+#endif
+#ifdef GLOB_NOESCAPE
+_Static_assert((GLOB_NOESCAPE) == 8192, "macro value");
+#endif
+#ifdef GLOB_NOMAGIC
+_Static_assert((GLOB_NOMAGIC) == 512, "macro value");
+#endif
+#ifdef GLOB_NOMATCH
+_Static_assert((GLOB_NOMATCH) == -3, "macro value");
+#endif
+#ifdef GLOB_NOSORT
+_Static_assert((GLOB_NOSORT) == 32, "macro value");
+#endif
+#ifdef GLOB_NOSPACE
+_Static_assert((GLOB_NOSPACE) == -1, "macro value");
+#endif
+#ifdef GLOB_NOSYS
+_Static_assert((GLOB_NOSYS) == -4, "macro value");
+#endif
+#ifdef GLOB_QUOTE
+_Static_assert((GLOB_QUOTE) == 1024, "macro value");
+#endif
+#ifdef GLOB_TILDE
+_Static_assert((GLOB_TILDE) == 2048, "macro value");
+#endif
+#ifdef GUARD_TYPE_MACH_PORT
+_Static_assert((GUARD_TYPE_MACH_PORT) == 1, "macro value");
+#endif
+#ifdef HOST_NOT_FOUND
+_Static_assert((HOST_NOT_FOUND) == 1, "macro value");
+#endif
+#ifdef HOST_NULL
+_Static_assert((HOST_NULL) == 0, "macro value");
+#endif
+#ifdef HOST_PRIV_NULL
+_Static_assert((HOST_PRIV_NULL) == 0, "macro value");
+#endif
+#ifdef HOST_SECURITY_NULL
+_Static_assert((HOST_SECURITY_NULL) == 0, "macro value");
+#endif
+#ifdef HUPCL
+_Static_assert((HUPCL) == 16384, "macro value");
+#endif
+#ifdef HW_AVAILCPU
+_Static_assert((HW_AVAILCPU) == 25, "macro value");
+#endif
+#ifdef HW_BUS_FREQ
+_Static_assert((HW_BUS_FREQ) == 14, "macro value");
+#endif
+#ifdef HW_BYTEORDER
+_Static_assert((HW_BYTEORDER) == 4, "macro value");
+#endif
+#ifdef HW_CACHELINE
+_Static_assert((HW_CACHELINE) == 16, "macro value");
+#endif
+#ifdef HW_CPU_FREQ
+_Static_assert((HW_CPU_FREQ) == 15, "macro value");
+#endif
+#ifdef HW_DISKNAMES
+_Static_assert((HW_DISKNAMES) == 8, "macro value");
+#endif
+#ifdef HW_DISKSTATS
+_Static_assert((HW_DISKSTATS) == 9, "macro value");
+#endif
+#ifdef HW_EPOCH
+_Static_assert((HW_EPOCH) == 10, "macro value");
+#endif
+#ifdef HW_FLOATINGPT
+_Static_assert((HW_FLOATINGPT) == 11, "macro value");
+#endif
+#ifdef HW_L1DCACHESIZE
+_Static_assert((HW_L1DCACHESIZE) == 18, "macro value");
+#endif
+#ifdef HW_L1ICACHESIZE
+_Static_assert((HW_L1ICACHESIZE) == 17, "macro value");
+#endif
+#ifdef HW_L2CACHESIZE
+_Static_assert((HW_L2CACHESIZE) == 20, "macro value");
+#endif
+#ifdef HW_L2SETTINGS
+_Static_assert((HW_L2SETTINGS) == 19, "macro value");
+#endif
+#ifdef HW_L3CACHESIZE
+_Static_assert((HW_L3CACHESIZE) == 22, "macro value");
+#endif
+#ifdef HW_L3SETTINGS
+_Static_assert((HW_L3SETTINGS) == 21, "macro value");
+#endif
+#ifdef HW_MACHINE
+_Static_assert((HW_MACHINE) == 1, "macro value");
+#endif
+#ifdef HW_MACHINE_ARCH
+_Static_assert((HW_MACHINE_ARCH) == 12, "macro value");
+#endif
+#ifdef HW_MAXID
+_Static_assert((HW_MAXID) == 28, "macro value");
+#endif
+#ifdef HW_MEMSIZE
+_Static_assert((HW_MEMSIZE) == 24, "macro value");
+#endif
+#ifdef HW_MODEL
+_Static_assert((HW_MODEL) == 2, "macro value");
+#endif
+#ifdef HW_NCPU
+_Static_assert((HW_NCPU) == 3, "macro value");
+#endif
+#ifdef HW_PAGESIZE
+_Static_assert((HW_PAGESIZE) == 7, "macro value");
+#endif
+#ifdef HW_PHYSMEM
+_Static_assert((HW_PHYSMEM) == 5, "macro value");
+#endif
+#ifdef HW_PRODUCT
+_Static_assert((HW_PRODUCT) == 27, "macro value");
+#endif
+#ifdef HW_TARGET
+_Static_assert((HW_TARGET) == 26, "macro value");
+#endif
+#ifdef HW_TB_FREQ
+_Static_assert((HW_TB_FREQ) == 23, "macro value");
+#endif
+#ifdef HW_USERMEM
+_Static_assert((HW_USERMEM) == 6, "macro value");
+#endif
+#ifdef HW_VECTORUNIT
+_Static_assert((HW_VECTORUNIT) == 13, "macro value");
+#endif
+#ifdef ICANON
+_Static_assert((ICANON) == 256, "macro value");
+#endif
+#ifdef ICMP6_FILTER
+_Static_assert((ICMP6_FILTER) == 18, "macro value");
+#endif
+#ifdef ICMPV6CTL_ND6_ONLINKNSRFC4861
+_Static_assert((ICMPV6CTL_ND6_ONLINKNSRFC4861) == 50, "macro value");
+#endif
+#ifdef ICRNL
+_Static_assert((ICRNL) == 256, "macro value");
+#endif
+#ifdef IEXTEN
+_Static_assert((IEXTEN) == 1024, "macro value");
+#endif
+#ifdef IFCAP_AV
+_Static_assert((IFCAP_AV) == 256, "macro value");
+#endif
+#ifdef IFCAP_CSUM_PARTIAL
+_Static_assert((IFCAP_CSUM_PARTIAL) == 8192, "macro value");
+#endif
+#ifdef IFCAP_CSUM_ZERO_INVERT
+_Static_assert((IFCAP_CSUM_ZERO_INVERT) == 16384, "macro value");
+#endif
+#ifdef IFCAP_HWCSUM
+_Static_assert((IFCAP_HWCSUM) == 3, "macro value");
+#endif
+#ifdef IFCAP_HW_TIMESTAMP
+_Static_assert((IFCAP_HW_TIMESTAMP) == 2048, "macro value");
+#endif
+#ifdef IFCAP_JUMBO_MTU
+_Static_assert((IFCAP_JUMBO_MTU) == 16, "macro value");
+#endif
+#ifdef IFCAP_LRO
+_Static_assert((IFCAP_LRO) == 128, "macro value");
+#endif
+#ifdef IFCAP_LRO_NUM_SEG
+_Static_assert((IFCAP_LRO_NUM_SEG) == 32768, "macro value");
+#endif
+#ifdef IFCAP_RXCSUM
+_Static_assert((IFCAP_RXCSUM) == 1, "macro value");
+#endif
+#ifdef IFCAP_SKYWALK
+_Static_assert((IFCAP_SKYWALK) == 1024, "macro value");
+#endif
+#ifdef IFCAP_SW_TIMESTAMP
+_Static_assert((IFCAP_SW_TIMESTAMP) == 4096, "macro value");
+#endif
+#ifdef IFCAP_TSO
+_Static_assert((IFCAP_TSO) == 96, "macro value");
+#endif
+#ifdef IFCAP_TSO4
+_Static_assert((IFCAP_TSO4) == 32, "macro value");
+#endif
+#ifdef IFCAP_TSO6
+_Static_assert((IFCAP_TSO6) == 64, "macro value");
+#endif
+#ifdef IFCAP_TXCSUM
+_Static_assert((IFCAP_TXCSUM) == 2, "macro value");
+#endif
+#ifdef IFCAP_TXSTATUS
+_Static_assert((IFCAP_TXSTATUS) == 512, "macro value");
+#endif
+#ifdef IFCAP_VALID
+_Static_assert((IFCAP_VALID) == 65535, "macro value");
+#endif
+#ifdef IFCAP_VLAN_HWTAGGING
+_Static_assert((IFCAP_VLAN_HWTAGGING) == 8, "macro value");
+#endif
+#ifdef IFCAP_VLAN_MTU
+_Static_assert((IFCAP_VLAN_MTU) == 4, "macro value");
+#endif
+#ifdef IFF_ALLMULTI
+_Static_assert((IFF_ALLMULTI) == 512, "macro value");
+#endif
+#ifdef IFF_ALTPHYS
+_Static_assert((IFF_ALTPHYS) == 16384, "macro value");
+#endif
+#ifdef IFF_BROADCAST
+_Static_assert((IFF_BROADCAST) == 2, "macro value");
+#endif
+#ifdef IFF_DEBUG
+_Static_assert((IFF_DEBUG) == 4, "macro value");
+#endif
+#ifdef IFF_LINK0
+_Static_assert((IFF_LINK0) == 4096, "macro value");
+#endif
+#ifdef IFF_LINK1
+_Static_assert((IFF_LINK1) == 8192, "macro value");
+#endif
+#ifdef IFF_LINK2
+_Static_assert((IFF_LINK2) == 16384, "macro value");
+#endif
+#ifdef IFF_LOOPBACK
+_Static_assert((IFF_LOOPBACK) == 8, "macro value");
+#endif
+#ifdef IFF_MULTICAST
+_Static_assert((IFF_MULTICAST) == 32768, "macro value");
+#endif
+#ifdef IFF_NOARP
+_Static_assert((IFF_NOARP) == 128, "macro value");
+#endif
+#ifdef IFF_NOTRAILERS
+_Static_assert((IFF_NOTRAILERS) == 32, "macro value");
+#endif
+#ifdef IFF_OACTIVE
+_Static_assert((IFF_OACTIVE) == 1024, "macro value");
+#endif
+#ifdef IFF_POINTOPOINT
+_Static_assert((IFF_POINTOPOINT) == 16, "macro value");
+#endif
+#ifdef IFF_PROMISC
+_Static_assert((IFF_PROMISC) == 256, "macro value");
+#endif
+#ifdef IFF_RUNNING
+_Static_assert((IFF_RUNNING) == 64, "macro value");
+#endif
+#ifdef IFF_SIMPLEX
+_Static_assert((IFF_SIMPLEX) == 2048, "macro value");
+#endif
+#ifdef IFF_UP
+_Static_assert((IFF_UP) == 1, "macro value");
+#endif
+#ifdef IFNAMSIZ
+_Static_assert((IFNAMSIZ) == 16, "macro value");
+#endif
+#ifdef IFNET_SLOWHZ
+_Static_assert((IFNET_SLOWHZ) == 1, "macro value");
+#endif
+#ifdef IFQ_DEF_C_TARGET_DELAY
+_Static_assert((IFQ_DEF_C_TARGET_DELAY) == 10000000, "macro value");
+#endif
+#ifdef IFQ_DEF_C_UPDATE_INTERVAL
+_Static_assert((IFQ_DEF_C_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_TARGET_DELAY
+_Static_assert((IFQ_DEF_L4S_TARGET_DELAY) == 2000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_UPDATE_INTERVAL
+_Static_assert((IFQ_DEF_L4S_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_DEF_L4S_WIRELESS_TARGET_DELAY
+_Static_assert((IFQ_DEF_L4S_WIRELESS_TARGET_DELAY) == 15000000, "macro value");
+#endif
+#ifdef IFQ_LL_C_TARGET_DELAY
+_Static_assert((IFQ_LL_C_TARGET_DELAY) == 10000000, "macro value");
+#endif
+#ifdef IFQ_LL_C_UPDATE_INTERVAL
+_Static_assert((IFQ_LL_C_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_TARGET_DELAY
+_Static_assert((IFQ_LL_L4S_TARGET_DELAY) == 2000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_UPDATE_INTERVAL
+_Static_assert((IFQ_LL_L4S_UPDATE_INTERVAL) == 100000000, "macro value");
+#endif
+#ifdef IFQ_LL_L4S_WIRELESS_TARGET_DELAY
+_Static_assert((IFQ_LL_L4S_WIRELESS_TARGET_DELAY) == 15000000, "macro value");
+#endif
+#ifdef IFQ_MAXLEN
+_Static_assert((IFQ_MAXLEN) == 128, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_CELLULAR
+_Static_assert((IFRTYPE_FUNCTIONAL_CELLULAR) == 5, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_COMPANIONLINK
+_Static_assert((IFRTYPE_FUNCTIONAL_COMPANIONLINK) == 7, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_INTCOPROC
+_Static_assert((IFRTYPE_FUNCTIONAL_INTCOPROC) == 6, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_LAST
+_Static_assert((IFRTYPE_FUNCTIONAL_LAST) == 8, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_LOOPBACK
+_Static_assert((IFRTYPE_FUNCTIONAL_LOOPBACK) == 1, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_MANAGEMENT
+_Static_assert((IFRTYPE_FUNCTIONAL_MANAGEMENT) == 8, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_UNKNOWN
+_Static_assert((IFRTYPE_FUNCTIONAL_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIFI_AWDL
+_Static_assert((IFRTYPE_FUNCTIONAL_WIFI_AWDL) == 4, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIFI_INFRA
+_Static_assert((IFRTYPE_FUNCTIONAL_WIFI_INFRA) == 3, "macro value");
+#endif
+#ifdef IFRTYPE_FUNCTIONAL_WIRED
+_Static_assert((IFRTYPE_FUNCTIONAL_WIRED) == 2, "macro value");
+#endif
+#ifdef IFSTATMAX
+_Static_assert((IFSTATMAX) == 800, "macro value");
+#endif
+#ifdef IFT_ETHER
+_Static_assert((IFT_ETHER) == 6, "macro value");
+#endif
+#ifdef IF_NAMESIZE
+_Static_assert((IF_NAMESIZE) == 16, "macro value");
+#endif
+#ifdef IF_WAKE_ON_MAGIC_PACKET
+_Static_assert((IF_WAKE_ON_MAGIC_PACKET) == 1, "macro value");
+#endif
+#ifdef IGNBRK
+_Static_assert((IGNBRK) == 1, "macro value");
+#endif
+#ifdef IGNCR
+_Static_assert((IGNCR) == 128, "macro value");
+#endif
+#ifdef IGNPAR
+_Static_assert((IGNPAR) == 4, "macro value");
+#endif
+#ifdef ILL_BADSTK
+_Static_assert((ILL_BADSTK) == 8, "macro value");
+#endif
+#ifdef ILL_COPROC
+_Static_assert((ILL_COPROC) == 7, "macro value");
+#endif
+#ifdef ILL_ILLADR
+_Static_assert((ILL_ILLADR) == 5, "macro value");
+#endif
+#ifdef ILL_ILLOPC
+_Static_assert((ILL_ILLOPC) == 1, "macro value");
+#endif
+#ifdef ILL_ILLOPN
+_Static_assert((ILL_ILLOPN) == 4, "macro value");
+#endif
+#ifdef ILL_ILLTRP
+_Static_assert((ILL_ILLTRP) == 2, "macro value");
+#endif
+#ifdef ILL_NOOP
+_Static_assert((ILL_NOOP) == 0, "macro value");
+#endif
+#ifdef ILL_PRVOPC
+_Static_assert((ILL_PRVOPC) == 3, "macro value");
+#endif
+#ifdef ILL_PRVREG
+_Static_assert((ILL_PRVREG) == 6, "macro value");
+#endif
+#ifdef IMAXBEL
+_Static_assert((IMAXBEL) == 8192, "macro value");
+#endif
+#ifdef INADDR_ALLHOSTS_GROUP
+_Static_assert((INADDR_ALLHOSTS_GROUP) == 3758096385ll, "macro value");
+#endif
+#ifdef INADDR_ALLMDNS_GROUP
+_Static_assert((INADDR_ALLMDNS_GROUP) == 3758096635ll, "macro value");
+#endif
+#ifdef INADDR_ALLRPTS_GROUP
+_Static_assert((INADDR_ALLRPTS_GROUP) == 3758096406ll, "macro value");
+#endif
+#ifdef INADDR_ALLRTRS_GROUP
+_Static_assert((INADDR_ALLRTRS_GROUP) == 3758096386ll, "macro value");
+#endif
+#ifdef INADDR_ANY
+_Static_assert((INADDR_ANY) == 0, "macro value");
+#endif
+#ifdef INADDR_BROADCAST
+_Static_assert((INADDR_BROADCAST) == 4294967295ll, "macro value");
+#endif
+#ifdef INADDR_CARP_GROUP
+_Static_assert((INADDR_CARP_GROUP) == 3758096402ll, "macro value");
+#endif
+#ifdef INADDR_LOOPBACK
+_Static_assert((INADDR_LOOPBACK) == 2130706433, "macro value");
+#endif
+#ifdef INADDR_MAX_LOCAL_GROUP
+_Static_assert((INADDR_MAX_LOCAL_GROUP) == 3758096639ll, "macro value");
+#endif
+#ifdef INADDR_NONE
+_Static_assert((INADDR_NONE) == 4294967295ll, "macro value");
+#endif
+#ifdef INADDR_PFSYNC_GROUP
+_Static_assert((INADDR_PFSYNC_GROUP) == 3758096624ll, "macro value");
+#endif
+#ifdef INADDR_UNSPEC_GROUP
+_Static_assert((INADDR_UNSPEC_GROUP) == 3758096384ll, "macro value");
+#endif
+#ifdef INDIRECT_SYMBOL_ABS
+_Static_assert((INDIRECT_SYMBOL_ABS) == 1073741824, "macro value");
+#endif
+#ifdef INDIRECT_SYMBOL_LOCAL
+_Static_assert((INDIRECT_SYMBOL_LOCAL) == 2147483648ll, "macro value");
+#endif
+#ifdef INET6_ADDRSTRLEN
+_Static_assert((INET6_ADDRSTRLEN) == 46, "macro value");
+#endif
+#ifdef INET_ADDRSTRLEN
+_Static_assert((INET_ADDRSTRLEN) == 16, "macro value");
+#endif
+#ifdef INIT_PROCESS
+_Static_assert((INIT_PROCESS) == 5, "macro value");
+#endif
+#ifdef INLCR
+_Static_assert((INLCR) == 64, "macro value");
+#endif
+#ifdef INPCK
+_Static_assert((INPCK) == 16, "macro value");
+#endif
+#ifdef INT16_MAX
+_Static_assert((INT16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT16_MIN
+_Static_assert((INT16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT32_MAX
+_Static_assert((INT32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT32_MIN
+_Static_assert((INT32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT64_MAX
+_Static_assert((INT64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT64_MIN
+_Static_assert((INT64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT8_MAX
+_Static_assert((INT8_MAX) == 127, "macro value");
+#endif
+#ifdef INT8_MIN
+_Static_assert((INT8_MIN) == -128, "macro value");
+#endif
+#ifdef INTMAX_MAX
+_Static_assert((INTMAX_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INTMAX_MIN
+_Static_assert((INTMAX_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INTPTR_MAX
+_Static_assert((INTPTR_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INTPTR_MIN
+_Static_assert((INTPTR_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_FAST16_MAX
+_Static_assert((INT_FAST16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT_FAST16_MIN
+_Static_assert((INT_FAST16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT_FAST32_MAX
+_Static_assert((INT_FAST32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT_FAST32_MIN
+_Static_assert((INT_FAST32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT_FAST64_MAX
+_Static_assert((INT_FAST64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT_FAST64_MIN
+_Static_assert((INT_FAST64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_FAST8_MAX
+_Static_assert((INT_FAST8_MAX) == 127, "macro value");
+#endif
+#ifdef INT_FAST8_MIN
+_Static_assert((INT_FAST8_MIN) == -128, "macro value");
+#endif
+#ifdef INT_LEAST16_MAX
+_Static_assert((INT_LEAST16_MAX) == 32767, "macro value");
+#endif
+#ifdef INT_LEAST16_MIN
+_Static_assert((INT_LEAST16_MIN) == -32768, "macro value");
+#endif
+#ifdef INT_LEAST32_MAX
+_Static_assert((INT_LEAST32_MAX) == 2147483647, "macro value");
+#endif
+#ifdef INT_LEAST32_MIN
+_Static_assert((INT_LEAST32_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef INT_LEAST64_MAX
+_Static_assert((INT_LEAST64_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef INT_LEAST64_MIN
+_Static_assert((INT_LEAST64_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef INT_LEAST8_MAX
+_Static_assert((INT_LEAST8_MAX) == 127, "macro value");
+#endif
+#ifdef INT_LEAST8_MIN
+_Static_assert((INT_LEAST8_MIN) == -128, "macro value");
+#endif
+#ifdef IN_CLASSA_HOST
+_Static_assert((IN_CLASSA_HOST) == 16777215, "macro value");
+#endif
+#ifdef IN_CLASSA_MAX
+_Static_assert((IN_CLASSA_MAX) == 128, "macro value");
+#endif
+#ifdef IN_CLASSA_NET
+_Static_assert((IN_CLASSA_NET) == 4278190080ll, "macro value");
+#endif
+#ifdef IN_CLASSA_NSHIFT
+_Static_assert((IN_CLASSA_NSHIFT) == 24, "macro value");
+#endif
+#ifdef IN_CLASSB_HOST
+_Static_assert((IN_CLASSB_HOST) == 65535, "macro value");
+#endif
+#ifdef IN_CLASSB_MAX
+_Static_assert((IN_CLASSB_MAX) == 65536, "macro value");
+#endif
+#ifdef IN_CLASSB_NET
+_Static_assert((IN_CLASSB_NET) == 4294901760ll, "macro value");
+#endif
+#ifdef IN_CLASSB_NSHIFT
+_Static_assert((IN_CLASSB_NSHIFT) == 16, "macro value");
+#endif
+#ifdef IN_CLASSC_HOST
+_Static_assert((IN_CLASSC_HOST) == 255, "macro value");
+#endif
+#ifdef IN_CLASSC_NET
+_Static_assert((IN_CLASSC_NET) == 4294967040ll, "macro value");
+#endif
+#ifdef IN_CLASSC_NSHIFT
+_Static_assert((IN_CLASSC_NSHIFT) == 8, "macro value");
+#endif
+#ifdef IN_CLASSD_HOST
+_Static_assert((IN_CLASSD_HOST) == 268435455, "macro value");
+#endif
+#ifdef IN_CLASSD_NET
+_Static_assert((IN_CLASSD_NET) == 4026531840ll, "macro value");
+#endif
+#ifdef IN_CLASSD_NSHIFT
+_Static_assert((IN_CLASSD_NSHIFT) == 28, "macro value");
+#endif
+#ifdef IN_LINKLOCALNETNUM
+_Static_assert((IN_LINKLOCALNETNUM) == 2851995648ll, "macro value");
+#endif
+#ifdef IN_LOOPBACKNET
+_Static_assert((IN_LOOPBACKNET) == 127, "macro value");
+#endif
+#ifdef IOC_DIRMASK
+_Static_assert((IOC_DIRMASK) == 3758096384ll, "macro value");
+#endif
+#ifdef IOKIT
+_Static_assert((IOKIT) == 1, "macro value");
+#endif
+#ifdef IOPOL_APPLICATION
+_Static_assert((IOPOL_APPLICATION) == 5, "macro value");
+#endif
+#ifdef IOPOL_ATIME_UPDATES_DEFAULT
+_Static_assert((IOPOL_ATIME_UPDATES_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_ATIME_UPDATES_OFF
+_Static_assert((IOPOL_ATIME_UPDATES_OFF) == 1, "macro value");
+#endif
+#ifdef IOPOL_DEFAULT
+_Static_assert((IOPOL_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_IMPORTANT
+_Static_assert((IOPOL_IMPORTANT) == 1, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_DEFAULT
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_OFF
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 1, "macro value");
+#endif
+#ifdef IOPOL_MATERIALIZE_DATALESS_FILES_ON
+_Static_assert((IOPOL_MATERIALIZE_DATALESS_FILES_ON) == 2, "macro value");
+#endif
+#ifdef IOPOL_NORMAL
+_Static_assert((IOPOL_NORMAL) == 1, "macro value");
+#endif
+#ifdef IOPOL_PASSIVE
+_Static_assert((IOPOL_PASSIVE) == 2, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_DARWIN_BG
+_Static_assert((IOPOL_SCOPE_DARWIN_BG) == 2, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_PROCESS
+_Static_assert((IOPOL_SCOPE_PROCESS) == 0, "macro value");
+#endif
+#ifdef IOPOL_SCOPE_THREAD
+_Static_assert((IOPOL_SCOPE_THREAD) == 1, "macro value");
+#endif
+#ifdef IOPOL_STANDARD
+_Static_assert((IOPOL_STANDARD) == 5, "macro value");
+#endif
+#ifdef IOPOL_THROTTLE
+_Static_assert((IOPOL_THROTTLE) == 3, "macro value");
+#endif
+#ifdef IOPOL_TYPE_DISK
+_Static_assert((IOPOL_TYPE_DISK) == 0, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_ALLOW_LOW_SPACE_WRITES
+_Static_assert((IOPOL_TYPE_VFS_ALLOW_LOW_SPACE_WRITES) == 9, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_ATIME_UPDATES
+_Static_assert((IOPOL_TYPE_VFS_ATIME_UPDATES) == 2, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY
+_Static_assert((IOPOL_TYPE_VFS_DISALLOW_RW_FOR_O_EVTONLY) == 10, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_IGNORE_CONTENT_PROTECTION
+_Static_assert((IOPOL_TYPE_VFS_IGNORE_CONTENT_PROTECTION) == 6, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_IGNORE_PERMISSIONS
+_Static_assert((IOPOL_TYPE_VFS_IGNORE_PERMISSIONS) == 7, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
+_Static_assert((IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES) == 3, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_SKIP_MTIME_UPDATE
+_Static_assert((IOPOL_TYPE_VFS_SKIP_MTIME_UPDATE) == 8, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_STATFS_NO_DATA_VOLUME
+_Static_assert((IOPOL_TYPE_VFS_STATFS_NO_DATA_VOLUME) == 4, "macro value");
+#endif
+#ifdef IOPOL_TYPE_VFS_TRIGGER_RESOLVE
+_Static_assert((IOPOL_TYPE_VFS_TRIGGER_RESOLVE) == 5, "macro value");
+#endif
+#ifdef IOPOL_UTILITY
+_Static_assert((IOPOL_UTILITY) == 4, "macro value");
+#endif
+#ifdef IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_OFF
+_Static_assert((IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_ON
+_Static_assert((IOPOL_VFS_ALLOW_LOW_SPACE_WRITES_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_CONTENT_PROTECTION_DEFAULT
+_Static_assert((IOPOL_VFS_CONTENT_PROTECTION_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_CONTENT_PROTECTION_IGNORE
+_Static_assert((IOPOL_VFS_CONTENT_PROTECTION_IGNORE) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_DEFAULT
+_Static_assert((IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_ON
+_Static_assert((IOPOL_VFS_DISALLOW_RW_FOR_O_EVTONLY_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_IGNORE_PERMISSIONS_OFF
+_Static_assert((IOPOL_VFS_IGNORE_PERMISSIONS_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_IGNORE_PERMISSIONS_ON
+_Static_assert((IOPOL_VFS_IGNORE_PERMISSIONS_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_DEFAULT
+_Static_assert((IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_ON
+_Static_assert((IOPOL_VFS_NOCACHE_WRITE_FS_BLKSIZE_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_IGNORE
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_IGNORE) == 2, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_OFF
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_OFF) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_SKIP_MTIME_UPDATE_ON
+_Static_assert((IOPOL_VFS_SKIP_MTIME_UPDATE_ON) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_STATFS_FORCE_NO_DATA_VOLUME
+_Static_assert((IOPOL_VFS_STATFS_FORCE_NO_DATA_VOLUME) == 1, "macro value");
+#endif
+#ifdef IOPOL_VFS_STATFS_NO_DATA_VOLUME_DEFAULT
+_Static_assert((IOPOL_VFS_STATFS_NO_DATA_VOLUME_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_TRIGGER_RESOLVE_DEFAULT
+_Static_assert((IOPOL_VFS_TRIGGER_RESOLVE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IOPOL_VFS_TRIGGER_RESOLVE_OFF
+_Static_assert((IOPOL_VFS_TRIGGER_RESOLVE_OFF) == 1, "macro value");
+#endif
+#ifdef IOPhysSize
+_Static_assert((IOPhysSize) == 32, "macro value");
+#endif
+#ifdef IO_NUM_PRIORITIES
+_Static_assert((IO_NUM_PRIORITIES) == 4, "macro value");
+#endif
+#ifdef IO_OBJECT_NULL
+_Static_assert((IO_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef IPCTL_ACCEPTSOURCEROUTE
+_Static_assert((IPCTL_ACCEPTSOURCEROUTE) == 13, "macro value");
+#endif
+#ifdef IPCTL_DEFTTL
+_Static_assert((IPCTL_DEFTTL) == 3, "macro value");
+#endif
+#ifdef IPCTL_DIRECTEDBROADCAST
+_Static_assert((IPCTL_DIRECTEDBROADCAST) == 9, "macro value");
+#endif
+#ifdef IPCTL_FASTFORWARDING
+_Static_assert((IPCTL_FASTFORWARDING) == 14, "macro value");
+#endif
+#ifdef IPCTL_FORWARDING
+_Static_assert((IPCTL_FORWARDING) == 1, "macro value");
+#endif
+#ifdef IPCTL_GIF_TTL
+_Static_assert((IPCTL_GIF_TTL) == 16, "macro value");
+#endif
+#ifdef IPCTL_INTRQDROPS
+_Static_assert((IPCTL_INTRQDROPS) == 11, "macro value");
+#endif
+#ifdef IPCTL_INTRQMAXLEN
+_Static_assert((IPCTL_INTRQMAXLEN) == 10, "macro value");
+#endif
+#ifdef IPCTL_KEEPFAITH
+_Static_assert((IPCTL_KEEPFAITH) == 15, "macro value");
+#endif
+#ifdef IPCTL_MAXID
+_Static_assert((IPCTL_MAXID) == 17, "macro value");
+#endif
+#ifdef IPCTL_RTEXPIRE
+_Static_assert((IPCTL_RTEXPIRE) == 5, "macro value");
+#endif
+#ifdef IPCTL_RTMAXCACHE
+_Static_assert((IPCTL_RTMAXCACHE) == 7, "macro value");
+#endif
+#ifdef IPCTL_RTMINEXPIRE
+_Static_assert((IPCTL_RTMINEXPIRE) == 6, "macro value");
+#endif
+#ifdef IPCTL_SENDREDIRECTS
+_Static_assert((IPCTL_SENDREDIRECTS) == 2, "macro value");
+#endif
+#ifdef IPCTL_SOURCEROUTE
+_Static_assert((IPCTL_SOURCEROUTE) == 8, "macro value");
+#endif
+#ifdef IPCTL_STATS
+_Static_assert((IPCTL_STATS) == 12, "macro value");
+#endif
+#ifdef IPC_CREAT
+_Static_assert((IPC_CREAT) == 512, "macro value");
+#endif
+#ifdef IPC_EVENTLINK_NULL
+_Static_assert((IPC_EVENTLINK_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_EXCL
+_Static_assert((IPC_EXCL) == 1024, "macro value");
+#endif
+#ifdef IPC_M
+_Static_assert((IPC_M) == 4096, "macro value");
+#endif
+#ifdef IPC_NOWAIT
+_Static_assert((IPC_NOWAIT) == 2048, "macro value");
+#endif
+#ifdef IPC_PRIVATE
+_Static_assert((IPC_PRIVATE) == 0, "macro value");
+#endif
+#ifdef IPC_R
+_Static_assert((IPC_R) == 256, "macro value");
+#endif
+#ifdef IPC_RMID
+_Static_assert((IPC_RMID) == 0, "macro value");
+#endif
+#ifdef IPC_SET
+_Static_assert((IPC_SET) == 1, "macro value");
+#endif
+#ifdef IPC_SPACE_INSPECT_NULL
+_Static_assert((IPC_SPACE_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_SPACE_NULL
+_Static_assert((IPC_SPACE_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_SPACE_READ_NULL
+_Static_assert((IPC_SPACE_READ_NULL) == 0, "macro value");
+#endif
+#ifdef IPC_STAT
+_Static_assert((IPC_STAT) == 2, "macro value");
+#endif
+#ifdef IPC_W
+_Static_assert((IPC_W) == 128, "macro value");
+#endif
+#ifdef IPDEFTTL
+_Static_assert((IPDEFTTL) == 64, "macro value");
+#endif
+#ifdef IPFRAGTTL
+_Static_assert((IPFRAGTTL) == 30, "macro value");
+#endif
+#ifdef IPOPT_CONTROL
+_Static_assert((IPOPT_CONTROL) == 0, "macro value");
+#endif
+#ifdef IPOPT_DEBMEAS
+_Static_assert((IPOPT_DEBMEAS) == 64, "macro value");
+#endif
+#ifdef IPOPT_EOL
+_Static_assert((IPOPT_EOL) == 0, "macro value");
+#endif
+#ifdef IPOPT_LSRR
+_Static_assert((IPOPT_LSRR) == 131, "macro value");
+#endif
+#ifdef IPOPT_MINOFF
+_Static_assert((IPOPT_MINOFF) == 4, "macro value");
+#endif
+#ifdef IPOPT_NOP
+_Static_assert((IPOPT_NOP) == 1, "macro value");
+#endif
+#ifdef IPOPT_OFFSET
+_Static_assert((IPOPT_OFFSET) == 2, "macro value");
+#endif
+#ifdef IPOPT_OLEN
+_Static_assert((IPOPT_OLEN) == 1, "macro value");
+#endif
+#ifdef IPOPT_OPTVAL
+_Static_assert((IPOPT_OPTVAL) == 0, "macro value");
+#endif
+#ifdef IPOPT_RA
+_Static_assert((IPOPT_RA) == 148, "macro value");
+#endif
+#ifdef IPOPT_RESERVED1
+_Static_assert((IPOPT_RESERVED1) == 32, "macro value");
+#endif
+#ifdef IPOPT_RESERVED2
+_Static_assert((IPOPT_RESERVED2) == 96, "macro value");
+#endif
+#ifdef IPOPT_RR
+_Static_assert((IPOPT_RR) == 7, "macro value");
+#endif
+#ifdef IPOPT_SATID
+_Static_assert((IPOPT_SATID) == 136, "macro value");
+#endif
+#ifdef IPOPT_SECURITY
+_Static_assert((IPOPT_SECURITY) == 130, "macro value");
+#endif
+#ifdef IPOPT_SECUR_CONFID
+_Static_assert((IPOPT_SECUR_CONFID) == 61749, "macro value");
+#endif
+#ifdef IPOPT_SECUR_EFTO
+_Static_assert((IPOPT_SECUR_EFTO) == 30874, "macro value");
+#endif
+#ifdef IPOPT_SECUR_MMMM
+_Static_assert((IPOPT_SECUR_MMMM) == 48205, "macro value");
+#endif
+#ifdef IPOPT_SECUR_RESTR
+_Static_assert((IPOPT_SECUR_RESTR) == 44819, "macro value");
+#endif
+#ifdef IPOPT_SECUR_SECRET
+_Static_assert((IPOPT_SECUR_SECRET) == 55176, "macro value");
+#endif
+#ifdef IPOPT_SECUR_TOPSECRET
+_Static_assert((IPOPT_SECUR_TOPSECRET) == 27589, "macro value");
+#endif
+#ifdef IPOPT_SECUR_UNCLASS
+_Static_assert((IPOPT_SECUR_UNCLASS) == 0, "macro value");
+#endif
+#ifdef IPOPT_SSRR
+_Static_assert((IPOPT_SSRR) == 137, "macro value");
+#endif
+#ifdef IPOPT_TS
+_Static_assert((IPOPT_TS) == 68, "macro value");
+#endif
+#ifdef IPOPT_TS_PRESPEC
+_Static_assert((IPOPT_TS_PRESPEC) == 3, "macro value");
+#endif
+#ifdef IPOPT_TS_TSANDADDR
+_Static_assert((IPOPT_TS_TSANDADDR) == 1, "macro value");
+#endif
+#ifdef IPOPT_TS_TSONLY
+_Static_assert((IPOPT_TS_TSONLY) == 0, "macro value");
+#endif
+#ifdef IPPORT_HIFIRSTAUTO
+_Static_assert((IPPORT_HIFIRSTAUTO) == 49152, "macro value");
+#endif
+#ifdef IPPORT_HILASTAUTO
+_Static_assert((IPPORT_HILASTAUTO) == 65535, "macro value");
+#endif
+#ifdef IPPORT_RESERVED
+_Static_assert((IPPORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef IPPORT_RESERVEDSTART
+_Static_assert((IPPORT_RESERVEDSTART) == 600, "macro value");
+#endif
+#ifdef IPPORT_USERRESERVED
+_Static_assert((IPPORT_USERRESERVED) == 5000, "macro value");
+#endif
+#ifdef IPPROTO_3PC
+_Static_assert((IPPROTO_3PC) == 34, "macro value");
+#endif
+#ifdef IPPROTO_ADFS
+_Static_assert((IPPROTO_ADFS) == 68, "macro value");
+#endif
+#ifdef IPPROTO_AH
+_Static_assert((IPPROTO_AH) == 51, "macro value");
+#endif
+#ifdef IPPROTO_AHIP
+_Static_assert((IPPROTO_AHIP) == 61, "macro value");
+#endif
+#ifdef IPPROTO_APES
+_Static_assert((IPPROTO_APES) == 99, "macro value");
+#endif
+#ifdef IPPROTO_ARGUS
+_Static_assert((IPPROTO_ARGUS) == 13, "macro value");
+#endif
+#ifdef IPPROTO_AX25
+_Static_assert((IPPROTO_AX25) == 93, "macro value");
+#endif
+#ifdef IPPROTO_BHA
+_Static_assert((IPPROTO_BHA) == 49, "macro value");
+#endif
+#ifdef IPPROTO_BLT
+_Static_assert((IPPROTO_BLT) == 30, "macro value");
+#endif
+#ifdef IPPROTO_BRSATMON
+_Static_assert((IPPROTO_BRSATMON) == 76, "macro value");
+#endif
+#ifdef IPPROTO_CFTP
+_Static_assert((IPPROTO_CFTP) == 62, "macro value");
+#endif
+#ifdef IPPROTO_CHAOS
+_Static_assert((IPPROTO_CHAOS) == 16, "macro value");
+#endif
+#ifdef IPPROTO_CMTP
+_Static_assert((IPPROTO_CMTP) == 38, "macro value");
+#endif
+#ifdef IPPROTO_CPHB
+_Static_assert((IPPROTO_CPHB) == 73, "macro value");
+#endif
+#ifdef IPPROTO_CPNX
+_Static_assert((IPPROTO_CPNX) == 72, "macro value");
+#endif
+#ifdef IPPROTO_DDP
+_Static_assert((IPPROTO_DDP) == 37, "macro value");
+#endif
+#ifdef IPPROTO_DGP
+_Static_assert((IPPROTO_DGP) == 86, "macro value");
+#endif
+#ifdef IPPROTO_DIVERT
+_Static_assert((IPPROTO_DIVERT) == 254, "macro value");
+#endif
+#ifdef IPPROTO_DONE
+_Static_assert((IPPROTO_DONE) == 257, "macro value");
+#endif
+#ifdef IPPROTO_DSTOPTS
+_Static_assert((IPPROTO_DSTOPTS) == 60, "macro value");
+#endif
+#ifdef IPPROTO_EGP
+_Static_assert((IPPROTO_EGP) == 8, "macro value");
+#endif
+#ifdef IPPROTO_EMCON
+_Static_assert((IPPROTO_EMCON) == 14, "macro value");
+#endif
+#ifdef IPPROTO_ENCAP
+_Static_assert((IPPROTO_ENCAP) == 98, "macro value");
+#endif
+#ifdef IPPROTO_EON
+_Static_assert((IPPROTO_EON) == 80, "macro value");
+#endif
+#ifdef IPPROTO_ESP
+_Static_assert((IPPROTO_ESP) == 50, "macro value");
+#endif
+#ifdef IPPROTO_ETHERIP
+_Static_assert((IPPROTO_ETHERIP) == 97, "macro value");
+#endif
+#ifdef IPPROTO_FRAGMENT
+_Static_assert((IPPROTO_FRAGMENT) == 44, "macro value");
+#endif
+#ifdef IPPROTO_GGP
+_Static_assert((IPPROTO_GGP) == 3, "macro value");
+#endif
+#ifdef IPPROTO_GMTP
+_Static_assert((IPPROTO_GMTP) == 100, "macro value");
+#endif
+#ifdef IPPROTO_GRE
+_Static_assert((IPPROTO_GRE) == 47, "macro value");
+#endif
+#ifdef IPPROTO_HELLO
+_Static_assert((IPPROTO_HELLO) == 63, "macro value");
+#endif
+#ifdef IPPROTO_HMP
+_Static_assert((IPPROTO_HMP) == 20, "macro value");
+#endif
+#ifdef IPPROTO_HOPOPTS
+_Static_assert((IPPROTO_HOPOPTS) == 0, "macro value");
+#endif
+#ifdef IPPROTO_ICMP
+_Static_assert((IPPROTO_ICMP) == 1, "macro value");
+#endif
+#ifdef IPPROTO_ICMPV6
+_Static_assert((IPPROTO_ICMPV6) == 58, "macro value");
+#endif
+#ifdef IPPROTO_IDP
+_Static_assert((IPPROTO_IDP) == 22, "macro value");
+#endif
+#ifdef IPPROTO_IDPR
+_Static_assert((IPPROTO_IDPR) == 35, "macro value");
+#endif
+#ifdef IPPROTO_IDRP
+_Static_assert((IPPROTO_IDRP) == 45, "macro value");
+#endif
+#ifdef IPPROTO_IGMP
+_Static_assert((IPPROTO_IGMP) == 2, "macro value");
+#endif
+#ifdef IPPROTO_IGP
+_Static_assert((IPPROTO_IGP) == 85, "macro value");
+#endif
+#ifdef IPPROTO_IGRP
+_Static_assert((IPPROTO_IGRP) == 88, "macro value");
+#endif
+#ifdef IPPROTO_IL
+_Static_assert((IPPROTO_IL) == 40, "macro value");
+#endif
+#ifdef IPPROTO_INLSP
+_Static_assert((IPPROTO_INLSP) == 52, "macro value");
+#endif
+#ifdef IPPROTO_INP
+_Static_assert((IPPROTO_INP) == 32, "macro value");
+#endif
+#ifdef IPPROTO_IP
+_Static_assert((IPPROTO_IP) == 0, "macro value");
+#endif
+#ifdef IPPROTO_IPCOMP
+_Static_assert((IPPROTO_IPCOMP) == 108, "macro value");
+#endif
+#ifdef IPPROTO_IPCV
+_Static_assert((IPPROTO_IPCV) == 71, "macro value");
+#endif
+#ifdef IPPROTO_IPEIP
+_Static_assert((IPPROTO_IPEIP) == 94, "macro value");
+#endif
+#ifdef IPPROTO_IPIP
+_Static_assert((IPPROTO_IPIP) == 4, "macro value");
+#endif
+#ifdef IPPROTO_IPPC
+_Static_assert((IPPROTO_IPPC) == 67, "macro value");
+#endif
+#ifdef IPPROTO_IPV4
+_Static_assert((IPPROTO_IPV4) == 4, "macro value");
+#endif
+#ifdef IPPROTO_IPV6
+_Static_assert((IPPROTO_IPV6) == 41, "macro value");
+#endif
+#ifdef IPPROTO_IRTP
+_Static_assert((IPPROTO_IRTP) == 28, "macro value");
+#endif
+#ifdef IPPROTO_KRYPTOLAN
+_Static_assert((IPPROTO_KRYPTOLAN) == 65, "macro value");
+#endif
+#ifdef IPPROTO_LARP
+_Static_assert((IPPROTO_LARP) == 91, "macro value");
+#endif
+#ifdef IPPROTO_LEAF1
+_Static_assert((IPPROTO_LEAF1) == 25, "macro value");
+#endif
+#ifdef IPPROTO_LEAF2
+_Static_assert((IPPROTO_LEAF2) == 26, "macro value");
+#endif
+#ifdef IPPROTO_MAX
+_Static_assert((IPPROTO_MAX) == 256, "macro value");
+#endif
+#ifdef IPPROTO_MAXID
+_Static_assert((IPPROTO_MAXID) == 52, "macro value");
+#endif
+#ifdef IPPROTO_MEAS
+_Static_assert((IPPROTO_MEAS) == 19, "macro value");
+#endif
+#ifdef IPPROTO_MHRP
+_Static_assert((IPPROTO_MHRP) == 48, "macro value");
+#endif
+#ifdef IPPROTO_MICP
+_Static_assert((IPPROTO_MICP) == 95, "macro value");
+#endif
+#ifdef IPPROTO_MTP
+_Static_assert((IPPROTO_MTP) == 92, "macro value");
+#endif
+#ifdef IPPROTO_MUX
+_Static_assert((IPPROTO_MUX) == 18, "macro value");
+#endif
+#ifdef IPPROTO_ND
+_Static_assert((IPPROTO_ND) == 77, "macro value");
+#endif
+#ifdef IPPROTO_NHRP
+_Static_assert((IPPROTO_NHRP) == 54, "macro value");
+#endif
+#ifdef IPPROTO_NONE
+_Static_assert((IPPROTO_NONE) == 59, "macro value");
+#endif
+#ifdef IPPROTO_NSP
+_Static_assert((IPPROTO_NSP) == 31, "macro value");
+#endif
+#ifdef IPPROTO_NVPII
+_Static_assert((IPPROTO_NVPII) == 11, "macro value");
+#endif
+#ifdef IPPROTO_OSPFIGP
+_Static_assert((IPPROTO_OSPFIGP) == 89, "macro value");
+#endif
+#ifdef IPPROTO_PGM
+_Static_assert((IPPROTO_PGM) == 113, "macro value");
+#endif
+#ifdef IPPROTO_PIGP
+_Static_assert((IPPROTO_PIGP) == 9, "macro value");
+#endif
+#ifdef IPPROTO_PIM
+_Static_assert((IPPROTO_PIM) == 103, "macro value");
+#endif
+#ifdef IPPROTO_PRM
+_Static_assert((IPPROTO_PRM) == 21, "macro value");
+#endif
+#ifdef IPPROTO_PUP
+_Static_assert((IPPROTO_PUP) == 12, "macro value");
+#endif
+#ifdef IPPROTO_PVP
+_Static_assert((IPPROTO_PVP) == 75, "macro value");
+#endif
+#ifdef IPPROTO_RAW
+_Static_assert((IPPROTO_RAW) == 255, "macro value");
+#endif
+#ifdef IPPROTO_RCCMON
+_Static_assert((IPPROTO_RCCMON) == 10, "macro value");
+#endif
+#ifdef IPPROTO_RDP
+_Static_assert((IPPROTO_RDP) == 27, "macro value");
+#endif
+#ifdef IPPROTO_ROUTING
+_Static_assert((IPPROTO_ROUTING) == 43, "macro value");
+#endif
+#ifdef IPPROTO_RSVP
+_Static_assert((IPPROTO_RSVP) == 46, "macro value");
+#endif
+#ifdef IPPROTO_RVD
+_Static_assert((IPPROTO_RVD) == 66, "macro value");
+#endif
+#ifdef IPPROTO_SATEXPAK
+_Static_assert((IPPROTO_SATEXPAK) == 64, "macro value");
+#endif
+#ifdef IPPROTO_SATMON
+_Static_assert((IPPROTO_SATMON) == 69, "macro value");
+#endif
+#ifdef IPPROTO_SCCSP
+_Static_assert((IPPROTO_SCCSP) == 96, "macro value");
+#endif
+#ifdef IPPROTO_SCTP
+_Static_assert((IPPROTO_SCTP) == 132, "macro value");
+#endif
+#ifdef IPPROTO_SDRP
+_Static_assert((IPPROTO_SDRP) == 42, "macro value");
+#endif
+#ifdef IPPROTO_SEP
+_Static_assert((IPPROTO_SEP) == 33, "macro value");
+#endif
+#ifdef IPPROTO_SRPC
+_Static_assert((IPPROTO_SRPC) == 90, "macro value");
+#endif
+#ifdef IPPROTO_ST
+_Static_assert((IPPROTO_ST) == 7, "macro value");
+#endif
+#ifdef IPPROTO_SVMTP
+_Static_assert((IPPROTO_SVMTP) == 82, "macro value");
+#endif
+#ifdef IPPROTO_SWIPE
+_Static_assert((IPPROTO_SWIPE) == 53, "macro value");
+#endif
+#ifdef IPPROTO_TCF
+_Static_assert((IPPROTO_TCF) == 87, "macro value");
+#endif
+#ifdef IPPROTO_TCP
+_Static_assert((IPPROTO_TCP) == 6, "macro value");
+#endif
+#ifdef IPPROTO_TP
+_Static_assert((IPPROTO_TP) == 29, "macro value");
+#endif
+#ifdef IPPROTO_TPXX
+_Static_assert((IPPROTO_TPXX) == 39, "macro value");
+#endif
+#ifdef IPPROTO_TRUNK1
+_Static_assert((IPPROTO_TRUNK1) == 23, "macro value");
+#endif
+#ifdef IPPROTO_TRUNK2
+_Static_assert((IPPROTO_TRUNK2) == 24, "macro value");
+#endif
+#ifdef IPPROTO_TTP
+_Static_assert((IPPROTO_TTP) == 84, "macro value");
+#endif
+#ifdef IPPROTO_UDP
+_Static_assert((IPPROTO_UDP) == 17, "macro value");
+#endif
+#ifdef IPPROTO_VINES
+_Static_assert((IPPROTO_VINES) == 83, "macro value");
+#endif
+#ifdef IPPROTO_VISA
+_Static_assert((IPPROTO_VISA) == 70, "macro value");
+#endif
+#ifdef IPPROTO_VMTP
+_Static_assert((IPPROTO_VMTP) == 81, "macro value");
+#endif
+#ifdef IPPROTO_WBEXPAK
+_Static_assert((IPPROTO_WBEXPAK) == 79, "macro value");
+#endif
+#ifdef IPPROTO_WBMON
+_Static_assert((IPPROTO_WBMON) == 78, "macro value");
+#endif
+#ifdef IPPROTO_WSN
+_Static_assert((IPPROTO_WSN) == 74, "macro value");
+#endif
+#ifdef IPPROTO_XNET
+_Static_assert((IPPROTO_XNET) == 15, "macro value");
+#endif
+#ifdef IPPROTO_XTP
+_Static_assert((IPPROTO_XTP) == 36, "macro value");
+#endif
+#ifdef IPTOS_CE
+_Static_assert((IPTOS_CE) == 1, "macro value");
+#endif
+#ifdef IPTOS_DSCP_SHIFT
+_Static_assert((IPTOS_DSCP_SHIFT) == 2, "macro value");
+#endif
+#ifdef IPTOS_ECN_CE
+_Static_assert((IPTOS_ECN_CE) == 3, "macro value");
+#endif
+#ifdef IPTOS_ECN_ECT0
+_Static_assert((IPTOS_ECN_ECT0) == 2, "macro value");
+#endif
+#ifdef IPTOS_ECN_ECT1
+_Static_assert((IPTOS_ECN_ECT1) == 1, "macro value");
+#endif
+#ifdef IPTOS_ECN_MASK
+_Static_assert((IPTOS_ECN_MASK) == 3, "macro value");
+#endif
+#ifdef IPTOS_ECN_NOTECT
+_Static_assert((IPTOS_ECN_NOTECT) == 0, "macro value");
+#endif
+#ifdef IPTOS_ECT
+_Static_assert((IPTOS_ECT) == 2, "macro value");
+#endif
+#ifdef IPTOS_LOWDELAY
+_Static_assert((IPTOS_LOWDELAY) == 16, "macro value");
+#endif
+#ifdef IPTOS_MINCOST
+_Static_assert((IPTOS_MINCOST) == 2, "macro value");
+#endif
+#ifdef IPTOS_PREC_CRITIC_ECP
+_Static_assert((IPTOS_PREC_CRITIC_ECP) == 160, "macro value");
+#endif
+#ifdef IPTOS_PREC_FLASH
+_Static_assert((IPTOS_PREC_FLASH) == 96, "macro value");
+#endif
+#ifdef IPTOS_PREC_FLASHOVERRIDE
+_Static_assert((IPTOS_PREC_FLASHOVERRIDE) == 128, "macro value");
+#endif
+#ifdef IPTOS_PREC_IMMEDIATE
+_Static_assert((IPTOS_PREC_IMMEDIATE) == 64, "macro value");
+#endif
+#ifdef IPTOS_PREC_INTERNETCONTROL
+_Static_assert((IPTOS_PREC_INTERNETCONTROL) == 192, "macro value");
+#endif
+#ifdef IPTOS_PREC_NETCONTROL
+_Static_assert((IPTOS_PREC_NETCONTROL) == 224, "macro value");
+#endif
+#ifdef IPTOS_PREC_PRIORITY
+_Static_assert((IPTOS_PREC_PRIORITY) == 32, "macro value");
+#endif
+#ifdef IPTOS_PREC_ROUTINE
+_Static_assert((IPTOS_PREC_ROUTINE) == 0, "macro value");
+#endif
+#ifdef IPTOS_RELIABILITY
+_Static_assert((IPTOS_RELIABILITY) == 4, "macro value");
+#endif
+#ifdef IPTOS_THROUGHPUT
+_Static_assert((IPTOS_THROUGHPUT) == 8, "macro value");
+#endif
+#ifdef IPTTLDEC
+_Static_assert((IPTTLDEC) == 1, "macro value");
+#endif
+#ifdef IPV6CTL_ACCEPT_RTADV
+_Static_assert((IPV6CTL_ACCEPT_RTADV) == 12, "macro value");
+#endif
+#ifdef IPV6CTL_ADDRCTLPOLICY
+_Static_assert((IPV6CTL_ADDRCTLPOLICY) == 38, "macro value");
+#endif
+#ifdef IPV6CTL_AUTO_FLOWLABEL
+_Static_assert((IPV6CTL_AUTO_FLOWLABEL) == 17, "macro value");
+#endif
+#ifdef IPV6CTL_AUTO_LINKLOCAL
+_Static_assert((IPV6CTL_AUTO_LINKLOCAL) == 35, "macro value");
+#endif
+#ifdef IPV6CTL_DAD_COUNT
+_Static_assert((IPV6CTL_DAD_COUNT) == 16, "macro value");
+#endif
+#ifdef IPV6CTL_DEFHLIM
+_Static_assert((IPV6CTL_DEFHLIM) == 3, "macro value");
+#endif
+#ifdef IPV6CTL_DEFMCASTHLIM
+_Static_assert((IPV6CTL_DEFMCASTHLIM) == 18, "macro value");
+#endif
+#ifdef IPV6CTL_FORWARDING
+_Static_assert((IPV6CTL_FORWARDING) == 1, "macro value");
+#endif
+#ifdef IPV6CTL_FORWSRCRT
+_Static_assert((IPV6CTL_FORWSRCRT) == 5, "macro value");
+#endif
+#ifdef IPV6CTL_GIF_HLIM
+_Static_assert((IPV6CTL_GIF_HLIM) == 19, "macro value");
+#endif
+#ifdef IPV6CTL_HDRNESTLIMIT
+_Static_assert((IPV6CTL_HDRNESTLIMIT) == 15, "macro value");
+#endif
+#ifdef IPV6CTL_KAME_VERSION
+_Static_assert((IPV6CTL_KAME_VERSION) == 20, "macro value");
+#endif
+#ifdef IPV6CTL_KEEPFAITH
+_Static_assert((IPV6CTL_KEEPFAITH) == 13, "macro value");
+#endif
+#ifdef IPV6CTL_LOG_INTERVAL
+_Static_assert((IPV6CTL_LOG_INTERVAL) == 14, "macro value");
+#endif
+#ifdef IPV6CTL_MAXDYNROUTES
+_Static_assert((IPV6CTL_MAXDYNROUTES) == 49, "macro value");
+#endif
+#ifdef IPV6CTL_MAXFRAGPACKETS
+_Static_assert((IPV6CTL_MAXFRAGPACKETS) == 9, "macro value");
+#endif
+#ifdef IPV6CTL_MAXFRAGS
+_Static_assert((IPV6CTL_MAXFRAGS) == 41, "macro value");
+#endif
+#ifdef IPV6CTL_MAXID
+_Static_assert((IPV6CTL_MAXID) == 51, "macro value");
+#endif
+#ifdef IPV6CTL_MAXIFDEFROUTERS
+_Static_assert((IPV6CTL_MAXIFDEFROUTERS) == 48, "macro value");
+#endif
+#ifdef IPV6CTL_MAXIFPREFIXES
+_Static_assert((IPV6CTL_MAXIFPREFIXES) == 47, "macro value");
+#endif
+#ifdef IPV6CTL_MCAST_PMTU
+_Static_assert((IPV6CTL_MCAST_PMTU) == 44, "macro value");
+#endif
+#ifdef IPV6CTL_MRTPROTO
+_Static_assert((IPV6CTL_MRTPROTO) == 8, "macro value");
+#endif
+#ifdef IPV6CTL_MRTSTATS
+_Static_assert((IPV6CTL_MRTSTATS) == 7, "macro value");
+#endif
+#ifdef IPV6CTL_NEIGHBORGCTHRESH
+_Static_assert((IPV6CTL_NEIGHBORGCTHRESH) == 46, "macro value");
+#endif
+#ifdef IPV6CTL_PREFER_TEMPADDR
+_Static_assert((IPV6CTL_PREFER_TEMPADDR) == 37, "macro value");
+#endif
+#ifdef IPV6CTL_RIP6STATS
+_Static_assert((IPV6CTL_RIP6STATS) == 36, "macro value");
+#endif
+#ifdef IPV6CTL_RR_PRUNE
+_Static_assert((IPV6CTL_RR_PRUNE) == 22, "macro value");
+#endif
+#ifdef IPV6CTL_RTEXPIRE
+_Static_assert((IPV6CTL_RTEXPIRE) == 25, "macro value");
+#endif
+#ifdef IPV6CTL_RTMAXCACHE
+_Static_assert((IPV6CTL_RTMAXCACHE) == 27, "macro value");
+#endif
+#ifdef IPV6CTL_RTMINEXPIRE
+_Static_assert((IPV6CTL_RTMINEXPIRE) == 26, "macro value");
+#endif
+#ifdef IPV6CTL_SENDREDIRECTS
+_Static_assert((IPV6CTL_SENDREDIRECTS) == 2, "macro value");
+#endif
+#ifdef IPV6CTL_SOURCECHECK
+_Static_assert((IPV6CTL_SOURCECHECK) == 10, "macro value");
+#endif
+#ifdef IPV6CTL_SOURCECHECK_LOGINT
+_Static_assert((IPV6CTL_SOURCECHECK_LOGINT) == 11, "macro value");
+#endif
+#ifdef IPV6CTL_STATS
+_Static_assert((IPV6CTL_STATS) == 6, "macro value");
+#endif
+#ifdef IPV6CTL_TEMPPLTIME
+_Static_assert((IPV6CTL_TEMPPLTIME) == 33, "macro value");
+#endif
+#ifdef IPV6CTL_TEMPVLTIME
+_Static_assert((IPV6CTL_TEMPVLTIME) == 34, "macro value");
+#endif
+#ifdef IPV6CTL_ULA_USETEMPADDR
+_Static_assert((IPV6CTL_ULA_USETEMPADDR) == 51, "macro value");
+#endif
+#ifdef IPV6CTL_USETEMPADDR
+_Static_assert((IPV6CTL_USETEMPADDR) == 32, "macro value");
+#endif
+#ifdef IPV6CTL_USE_DEFAULTZONE
+_Static_assert((IPV6CTL_USE_DEFAULTZONE) == 39, "macro value");
+#endif
+#ifdef IPV6CTL_USE_DEPRECATED
+_Static_assert((IPV6CTL_USE_DEPRECATED) == 21, "macro value");
+#endif
+#ifdef IPV6CTL_V6ONLY
+_Static_assert((IPV6CTL_V6ONLY) == 24, "macro value");
+#endif
+#ifdef IPV6PORT_ANONMAX
+_Static_assert((IPV6PORT_ANONMAX) == 65535, "macro value");
+#endif
+#ifdef IPV6PORT_ANONMIN
+_Static_assert((IPV6PORT_ANONMIN) == 49152, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVED
+_Static_assert((IPV6PORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVEDMAX
+_Static_assert((IPV6PORT_RESERVEDMAX) == 1023, "macro value");
+#endif
+#ifdef IPV6PORT_RESERVEDMIN
+_Static_assert((IPV6PORT_RESERVEDMIN) == 600, "macro value");
+#endif
+#ifdef IPV6PROTO_MAXID
+_Static_assert((IPV6PROTO_MAXID) == 104, "macro value");
+#endif
+#ifdef IPV6_2292DSTOPTS
+_Static_assert((IPV6_2292DSTOPTS) == 23, "macro value");
+#endif
+#ifdef IPV6_2292HOPLIMIT
+_Static_assert((IPV6_2292HOPLIMIT) == 20, "macro value");
+#endif
+#ifdef IPV6_2292HOPOPTS
+_Static_assert((IPV6_2292HOPOPTS) == 22, "macro value");
+#endif
+#ifdef IPV6_2292NEXTHOP
+_Static_assert((IPV6_2292NEXTHOP) == 21, "macro value");
+#endif
+#ifdef IPV6_2292PKTINFO
+_Static_assert((IPV6_2292PKTINFO) == 19, "macro value");
+#endif
+#ifdef IPV6_2292PKTOPTIONS
+_Static_assert((IPV6_2292PKTOPTIONS) == 25, "macro value");
+#endif
+#ifdef IPV6_2292RTHDR
+_Static_assert((IPV6_2292RTHDR) == 24, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_PREFIX
+_Static_assert((IPV6_ADDR_MC_FLAGS_PREFIX) == 32, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_TRANSIENT
+_Static_assert((IPV6_ADDR_MC_FLAGS_TRANSIENT) == 16, "macro value");
+#endif
+#ifdef IPV6_ADDR_MC_FLAGS_UNICAST_BASED
+_Static_assert((IPV6_ADDR_MC_FLAGS_UNICAST_BASED) == 48, "macro value");
+#endif
+#ifdef IPV6_BINDV6ONLY
+_Static_assert((IPV6_BINDV6ONLY) == 27, "macro value");
+#endif
+#ifdef IPV6_BOUND_IF
+_Static_assert((IPV6_BOUND_IF) == 125, "macro value");
+#endif
+#ifdef IPV6_CHECKSUM
+_Static_assert((IPV6_CHECKSUM) == 26, "macro value");
+#endif
+#ifdef IPV6_DEFAULT_MULTICAST_HOPS
+_Static_assert((IPV6_DEFAULT_MULTICAST_HOPS) == 1, "macro value");
+#endif
+#ifdef IPV6_DEFAULT_MULTICAST_LOOP
+_Static_assert((IPV6_DEFAULT_MULTICAST_LOOP) == 1, "macro value");
+#endif
+#ifdef IPV6_FAITH
+_Static_assert((IPV6_FAITH) == 29, "macro value");
+#endif
+#ifdef IPV6_FW_ADD
+_Static_assert((IPV6_FW_ADD) == 30, "macro value");
+#endif
+#ifdef IPV6_FW_DEL
+_Static_assert((IPV6_FW_DEL) == 31, "macro value");
+#endif
+#ifdef IPV6_FW_FLUSH
+_Static_assert((IPV6_FW_FLUSH) == 32, "macro value");
+#endif
+#ifdef IPV6_FW_GET
+_Static_assert((IPV6_FW_GET) == 34, "macro value");
+#endif
+#ifdef IPV6_FW_ZERO
+_Static_assert((IPV6_FW_ZERO) == 33, "macro value");
+#endif
+#ifdef IPV6_IPSEC_POLICY
+_Static_assert((IPV6_IPSEC_POLICY) == 28, "macro value");
+#endif
+#ifdef IPV6_JOIN_GROUP
+_Static_assert((IPV6_JOIN_GROUP) == 12, "macro value");
+#endif
+#ifdef IPV6_LEAVE_GROUP
+_Static_assert((IPV6_LEAVE_GROUP) == 13, "macro value");
+#endif
+#ifdef IPV6_MAX_GROUP_SRC_FILTER
+_Static_assert((IPV6_MAX_GROUP_SRC_FILTER) == 512, "macro value");
+#endif
+#ifdef IPV6_MAX_MEMBERSHIPS
+_Static_assert((IPV6_MAX_MEMBERSHIPS) == 4095, "macro value");
+#endif
+#ifdef IPV6_MAX_SOCK_SRC_FILTER
+_Static_assert((IPV6_MAX_SOCK_SRC_FILTER) == 128, "macro value");
+#endif
+#ifdef IPV6_MIN_MEMBERSHIPS
+_Static_assert((IPV6_MIN_MEMBERSHIPS) == 31, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_HOPS
+_Static_assert((IPV6_MULTICAST_HOPS) == 10, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_IF
+_Static_assert((IPV6_MULTICAST_IF) == 9, "macro value");
+#endif
+#ifdef IPV6_MULTICAST_LOOP
+_Static_assert((IPV6_MULTICAST_LOOP) == 11, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE
+_Static_assert((IPV6_PORTRANGE) == 14, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_DEFAULT
+_Static_assert((IPV6_PORTRANGE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_HIGH
+_Static_assert((IPV6_PORTRANGE_HIGH) == 1, "macro value");
+#endif
+#ifdef IPV6_PORTRANGE_LOW
+_Static_assert((IPV6_PORTRANGE_LOW) == 2, "macro value");
+#endif
+#ifdef IPV6_RECVTCLASS
+_Static_assert((IPV6_RECVTCLASS) == 35, "macro value");
+#endif
+#ifdef IPV6_RTHDR_LOOSE
+_Static_assert((IPV6_RTHDR_LOOSE) == 0, "macro value");
+#endif
+#ifdef IPV6_RTHDR_STRICT
+_Static_assert((IPV6_RTHDR_STRICT) == 1, "macro value");
+#endif
+#ifdef IPV6_RTHDR_TYPE_0
+_Static_assert((IPV6_RTHDR_TYPE_0) == 0, "macro value");
+#endif
+#ifdef IPV6_SOCKOPT_RESERVED1
+_Static_assert((IPV6_SOCKOPT_RESERVED1) == 3, "macro value");
+#endif
+#ifdef IPV6_TCLASS
+_Static_assert((IPV6_TCLASS) == 36, "macro value");
+#endif
+#ifdef IPV6_UNICAST_HOPS
+_Static_assert((IPV6_UNICAST_HOPS) == 4, "macro value");
+#endif
+#ifdef IPV6_V6ONLY
+_Static_assert((IPV6_V6ONLY) == 27, "macro value");
+#endif
+#ifdef IPVERSION
+_Static_assert((IPVERSION) == 4, "macro value");
+#endif
+#ifdef IP_ADD_MEMBERSHIP
+_Static_assert((IP_ADD_MEMBERSHIP) == 12, "macro value");
+#endif
+#ifdef IP_ADD_SOURCE_MEMBERSHIP
+_Static_assert((IP_ADD_SOURCE_MEMBERSHIP) == 70, "macro value");
+#endif
+#ifdef IP_BLOCK_SOURCE
+_Static_assert((IP_BLOCK_SOURCE) == 72, "macro value");
+#endif
+#ifdef IP_BOUND_IF
+_Static_assert((IP_BOUND_IF) == 25, "macro value");
+#endif
+#ifdef IP_DEFAULT_MULTICAST_LOOP
+_Static_assert((IP_DEFAULT_MULTICAST_LOOP) == 1, "macro value");
+#endif
+#ifdef IP_DEFAULT_MULTICAST_TTL
+_Static_assert((IP_DEFAULT_MULTICAST_TTL) == 1, "macro value");
+#endif
+#ifdef IP_DF
+_Static_assert((IP_DF) == 16384, "macro value");
+#endif
+#ifdef IP_DONTFRAG
+_Static_assert((IP_DONTFRAG) == 28, "macro value");
+#endif
+#ifdef IP_DROP_MEMBERSHIP
+_Static_assert((IP_DROP_MEMBERSHIP) == 13, "macro value");
+#endif
+#ifdef IP_DROP_SOURCE_MEMBERSHIP
+_Static_assert((IP_DROP_SOURCE_MEMBERSHIP) == 71, "macro value");
+#endif
+#ifdef IP_DUMMYNET_CONFIGURE
+_Static_assert((IP_DUMMYNET_CONFIGURE) == 60, "macro value");
+#endif
+#ifdef IP_DUMMYNET_DEL
+_Static_assert((IP_DUMMYNET_DEL) == 61, "macro value");
+#endif
+#ifdef IP_DUMMYNET_FLUSH
+_Static_assert((IP_DUMMYNET_FLUSH) == 62, "macro value");
+#endif
+#ifdef IP_DUMMYNET_GET
+_Static_assert((IP_DUMMYNET_GET) == 64, "macro value");
+#endif
+#ifdef IP_FAITH
+_Static_assert((IP_FAITH) == 22, "macro value");
+#endif
+#ifdef IP_FW_ADD
+_Static_assert((IP_FW_ADD) == 40, "macro value");
+#endif
+#ifdef IP_FW_DEL
+_Static_assert((IP_FW_DEL) == 41, "macro value");
+#endif
+#ifdef IP_FW_FLUSH
+_Static_assert((IP_FW_FLUSH) == 42, "macro value");
+#endif
+#ifdef IP_FW_GET
+_Static_assert((IP_FW_GET) == 44, "macro value");
+#endif
+#ifdef IP_FW_RESETLOG
+_Static_assert((IP_FW_RESETLOG) == 45, "macro value");
+#endif
+#ifdef IP_FW_ZERO
+_Static_assert((IP_FW_ZERO) == 43, "macro value");
+#endif
+#ifdef IP_HDRINCL
+_Static_assert((IP_HDRINCL) == 2, "macro value");
+#endif
+#ifdef IP_IPSEC_POLICY
+_Static_assert((IP_IPSEC_POLICY) == 21, "macro value");
+#endif
+#ifdef IP_MAXPACKET
+_Static_assert((IP_MAXPACKET) == 65535, "macro value");
+#endif
+#ifdef IP_MAX_GROUP_SRC_FILTER
+_Static_assert((IP_MAX_GROUP_SRC_FILTER) == 512, "macro value");
+#endif
+#ifdef IP_MAX_MEMBERSHIPS
+_Static_assert((IP_MAX_MEMBERSHIPS) == 4095, "macro value");
+#endif
+#ifdef IP_MAX_SOCK_MUTE_FILTER
+_Static_assert((IP_MAX_SOCK_MUTE_FILTER) == 128, "macro value");
+#endif
+#ifdef IP_MAX_SOCK_SRC_FILTER
+_Static_assert((IP_MAX_SOCK_SRC_FILTER) == 128, "macro value");
+#endif
+#ifdef IP_MF
+_Static_assert((IP_MF) == 8192, "macro value");
+#endif
+#ifdef IP_MIN_MEMBERSHIPS
+_Static_assert((IP_MIN_MEMBERSHIPS) == 31, "macro value");
+#endif
+#ifdef IP_MSFILTER
+_Static_assert((IP_MSFILTER) == 74, "macro value");
+#endif
+#ifdef IP_MSS
+_Static_assert((IP_MSS) == 576, "macro value");
+#endif
+#ifdef IP_MULTICAST_IF
+_Static_assert((IP_MULTICAST_IF) == 9, "macro value");
+#endif
+#ifdef IP_MULTICAST_IFINDEX
+_Static_assert((IP_MULTICAST_IFINDEX) == 66, "macro value");
+#endif
+#ifdef IP_MULTICAST_LOOP
+_Static_assert((IP_MULTICAST_LOOP) == 11, "macro value");
+#endif
+#ifdef IP_MULTICAST_TTL
+_Static_assert((IP_MULTICAST_TTL) == 10, "macro value");
+#endif
+#ifdef IP_MULTICAST_VIF
+_Static_assert((IP_MULTICAST_VIF) == 14, "macro value");
+#endif
+#ifdef IP_NAT__XXX
+_Static_assert((IP_NAT__XXX) == 55, "macro value");
+#endif
+#ifdef IP_OFFMASK
+_Static_assert((IP_OFFMASK) == 8191, "macro value");
+#endif
+#ifdef IP_OLD_FW_ADD
+_Static_assert((IP_OLD_FW_ADD) == 50, "macro value");
+#endif
+#ifdef IP_OLD_FW_DEL
+_Static_assert((IP_OLD_FW_DEL) == 51, "macro value");
+#endif
+#ifdef IP_OLD_FW_FLUSH
+_Static_assert((IP_OLD_FW_FLUSH) == 52, "macro value");
+#endif
+#ifdef IP_OLD_FW_GET
+_Static_assert((IP_OLD_FW_GET) == 54, "macro value");
+#endif
+#ifdef IP_OLD_FW_RESETLOG
+_Static_assert((IP_OLD_FW_RESETLOG) == 56, "macro value");
+#endif
+#ifdef IP_OLD_FW_ZERO
+_Static_assert((IP_OLD_FW_ZERO) == 53, "macro value");
+#endif
+#ifdef IP_OPTIONS
+_Static_assert((IP_OPTIONS) == 1, "macro value");
+#endif
+#ifdef IP_PKTINFO
+_Static_assert((IP_PKTINFO) == 26, "macro value");
+#endif
+#ifdef IP_PORTRANGE
+_Static_assert((IP_PORTRANGE) == 19, "macro value");
+#endif
+#ifdef IP_PORTRANGE_DEFAULT
+_Static_assert((IP_PORTRANGE_DEFAULT) == 0, "macro value");
+#endif
+#ifdef IP_PORTRANGE_HIGH
+_Static_assert((IP_PORTRANGE_HIGH) == 1, "macro value");
+#endif
+#ifdef IP_PORTRANGE_LOW
+_Static_assert((IP_PORTRANGE_LOW) == 2, "macro value");
+#endif
+#ifdef IP_RECVDSTADDR
+_Static_assert((IP_RECVDSTADDR) == 7, "macro value");
+#endif
+#ifdef IP_RECVIF
+_Static_assert((IP_RECVIF) == 20, "macro value");
+#endif
+#ifdef IP_RECVOPTS
+_Static_assert((IP_RECVOPTS) == 5, "macro value");
+#endif
+#ifdef IP_RECVPKTINFO
+_Static_assert((IP_RECVPKTINFO) == 26, "macro value");
+#endif
+#ifdef IP_RECVRETOPTS
+_Static_assert((IP_RECVRETOPTS) == 6, "macro value");
+#endif
+#ifdef IP_RECVTOS
+_Static_assert((IP_RECVTOS) == 27, "macro value");
+#endif
+#ifdef IP_RECVTTL
+_Static_assert((IP_RECVTTL) == 24, "macro value");
+#endif
+#ifdef IP_RETOPTS
+_Static_assert((IP_RETOPTS) == 8, "macro value");
+#endif
+#ifdef IP_RF
+_Static_assert((IP_RF) == 32768, "macro value");
+#endif
+#ifdef IP_RSVP_OFF
+_Static_assert((IP_RSVP_OFF) == 16, "macro value");
+#endif
+#ifdef IP_RSVP_ON
+_Static_assert((IP_RSVP_ON) == 15, "macro value");
+#endif
+#ifdef IP_RSVP_VIF_OFF
+_Static_assert((IP_RSVP_VIF_OFF) == 18, "macro value");
+#endif
+#ifdef IP_RSVP_VIF_ON
+_Static_assert((IP_RSVP_VIF_ON) == 17, "macro value");
+#endif
+#ifdef IP_STRIPHDR
+_Static_assert((IP_STRIPHDR) == 23, "macro value");
+#endif
+#ifdef IP_TOS
+_Static_assert((IP_TOS) == 3, "macro value");
+#endif
+#ifdef IP_TRAFFIC_MGT_BACKGROUND
+_Static_assert((IP_TRAFFIC_MGT_BACKGROUND) == 65, "macro value");
+#endif
+#ifdef IP_TTL
+_Static_assert((IP_TTL) == 4, "macro value");
+#endif
+#ifdef IP_UNBLOCK_SOURCE
+_Static_assert((IP_UNBLOCK_SOURCE) == 73, "macro value");
+#endif
+#ifdef ISA_PTRAUTH_DISCRIMINATOR
+_Static_assert((ISA_PTRAUTH_DISCRIMINATOR) == 27361, "macro value");
+#endif
+#ifdef ISIG
+_Static_assert((ISIG) == 128, "macro value");
+#endif
+#ifdef ISTRIP
+_Static_assert((ISTRIP) == 32, "macro value");
+#endif
+#ifdef ITIMER_PROF
+_Static_assert((ITIMER_PROF) == 2, "macro value");
+#endif
+#ifdef ITIMER_REAL
+_Static_assert((ITIMER_REAL) == 0, "macro value");
+#endif
+#ifdef ITIMER_VIRTUAL
+_Static_assert((ITIMER_VIRTUAL) == 1, "macro value");
+#endif
+#ifdef IUTF8
+_Static_assert((IUTF8) == 16384, "macro value");
+#endif
+#ifdef IXANY
+_Static_assert((IXANY) == 2048, "macro value");
+#endif
+#ifdef IXOFF
+_Static_assert((IXOFF) == 1024, "macro value");
+#endif
+#ifdef IXON
+_Static_assert((IXON) == 512, "macro value");
+#endif
+#ifdef KCDATA_OBJECT_NULL
+_Static_assert((KCDATA_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef KERN_AFFINITY
+_Static_assert((KERN_AFFINITY) == 43, "macro value");
+#endif
+#ifdef KERN_AIOMAX
+_Static_assert((KERN_AIOMAX) == 46, "macro value");
+#endif
+#ifdef KERN_AIOPROCMAX
+_Static_assert((KERN_AIOPROCMAX) == 47, "macro value");
+#endif
+#ifdef KERN_AIOTHREADS
+_Static_assert((KERN_AIOTHREADS) == 48, "macro value");
+#endif
+#ifdef KERN_ARGMAX
+_Static_assert((KERN_ARGMAX) == 8, "macro value");
+#endif
+#ifdef KERN_BOOTFILE
+_Static_assert((KERN_BOOTFILE) == 28, "macro value");
+#endif
+#ifdef KERN_BOOTTIME
+_Static_assert((KERN_BOOTTIME) == 21, "macro value");
+#endif
+#ifdef KERN_CHECKOPENEVT
+_Static_assert((KERN_CHECKOPENEVT) == 70, "macro value");
+#endif
+#ifdef KERN_CLASSIC
+_Static_assert((KERN_CLASSIC) == 44, "macro value");
+#endif
+#ifdef KERN_CLASSICHANDLER
+_Static_assert((KERN_CLASSICHANDLER) == 45, "macro value");
+#endif
+#ifdef KERN_CLOCKRATE
+_Static_assert((KERN_CLOCKRATE) == 12, "macro value");
+#endif
+#ifdef KERN_COREDUMP
+_Static_assert((KERN_COREDUMP) == 51, "macro value");
+#endif
+#ifdef KERN_COREFILE
+_Static_assert((KERN_COREFILE) == 50, "macro value");
+#endif
+#ifdef KERN_DENIED
+_Static_assert((KERN_DENIED) == 53, "macro value");
+#endif
+#ifdef KERN_DOMAINNAME
+_Static_assert((KERN_DOMAINNAME) == 22, "macro value");
+#endif
+#ifdef KERN_DUMMY
+_Static_assert((KERN_DUMMY) == 33, "macro value");
+#endif
+#ifdef KERN_DUMPDEV
+_Static_assert((KERN_DUMPDEV) == 31, "macro value");
+#endif
+#ifdef KERN_EXEC
+_Static_assert((KERN_EXEC) == 45, "macro value");
+#endif
+#ifdef KERN_FAILURE
+_Static_assert((KERN_FAILURE) == 5, "macro value");
+#endif
+#ifdef KERN_FILE
+_Static_assert((KERN_FILE) == 15, "macro value");
+#endif
+#ifdef KERN_HOSTID
+_Static_assert((KERN_HOSTID) == 11, "macro value");
+#endif
+#ifdef KERN_HOSTNAME
+_Static_assert((KERN_HOSTNAME) == 10, "macro value");
+#endif
+#ifdef KERN_INVALID_ADDRESS
+_Static_assert((KERN_INVALID_ADDRESS) == 1, "macro value");
+#endif
+#ifdef KERN_IPC
+_Static_assert((KERN_IPC) == 32, "macro value");
+#endif
+#ifdef KERN_JOB_CONTROL
+_Static_assert((KERN_JOB_CONTROL) == 19, "macro value");
+#endif
+#ifdef KERN_KDBUFWAIT
+_Static_assert((KERN_KDBUFWAIT) == 23, "macro value");
+#endif
+#ifdef KERN_KDCPUMAP
+_Static_assert((KERN_KDCPUMAP) == 24, "macro value");
+#endif
+#ifdef KERN_KDCPUMAP_EXT
+_Static_assert((KERN_KDCPUMAP_EXT) == 25, "macro value");
+#endif
+#ifdef KERN_KDDFLAGS
+_Static_assert((KERN_KDDFLAGS) == 2, "macro value");
+#endif
+#ifdef KERN_KDEBUG
+_Static_assert((KERN_KDEBUG) == 24, "macro value");
+#endif
+#ifdef KERN_KDEFLAGS
+_Static_assert((KERN_KDEFLAGS) == 1, "macro value");
+#endif
+#ifdef KERN_KDENABLE
+_Static_assert((KERN_KDENABLE) == 3, "macro value");
+#endif
+#ifdef KERN_KDGETBUF
+_Static_assert((KERN_KDGETBUF) == 5, "macro value");
+#endif
+#ifdef KERN_KDGETENTROPY
+_Static_assert((KERN_KDGETENTROPY) == 16, "macro value");
+#endif
+#ifdef KERN_KDGETREG
+_Static_assert((KERN_KDGETREG) == 9, "macro value");
+#endif
+#ifdef KERN_KDGET_EDM
+_Static_assert((KERN_KDGET_EDM) == 27, "macro value");
+#endif
+#ifdef KERN_KDPIDEX
+_Static_assert((KERN_KDPIDEX) == 14, "macro value");
+#endif
+#ifdef KERN_KDPIDTR
+_Static_assert((KERN_KDPIDTR) == 11, "macro value");
+#endif
+#ifdef KERN_KDREADCURTHRMAP
+_Static_assert((KERN_KDREADCURTHRMAP) == 21, "macro value");
+#endif
+#ifdef KERN_KDREADTR
+_Static_assert((KERN_KDREADTR) == 10, "macro value");
+#endif
+#ifdef KERN_KDREMOVE
+_Static_assert((KERN_KDREMOVE) == 7, "macro value");
+#endif
+#ifdef KERN_KDSETBUF
+_Static_assert((KERN_KDSETBUF) == 4, "macro value");
+#endif
+#ifdef KERN_KDSETREG
+_Static_assert((KERN_KDSETREG) == 8, "macro value");
+#endif
+#ifdef KERN_KDSETRTCDEC
+_Static_assert((KERN_KDSETRTCDEC) == 15, "macro value");
+#endif
+#ifdef KERN_KDSETUP
+_Static_assert((KERN_KDSETUP) == 6, "macro value");
+#endif
+#ifdef KERN_KDSET_EDM
+_Static_assert((KERN_KDSET_EDM) == 26, "macro value");
+#endif
+#ifdef KERN_KDSET_TYPEFILTER
+_Static_assert((KERN_KDSET_TYPEFILTER) == 22, "macro value");
+#endif
+#ifdef KERN_KDTEST
+_Static_assert((KERN_KDTEST) == 19, "macro value");
+#endif
+#ifdef KERN_KDTHRMAP
+_Static_assert((KERN_KDTHRMAP) == 12, "macro value");
+#endif
+#ifdef KERN_KDWRITEMAP
+_Static_assert((KERN_KDWRITEMAP) == 18, "macro value");
+#endif
+#ifdef KERN_KDWRITETR
+_Static_assert((KERN_KDWRITETR) == 17, "macro value");
+#endif
+#ifdef KERN_KDWRITETR_V3
+_Static_assert((KERN_KDWRITETR_V3) == 28, "macro value");
+#endif
+#ifdef KERN_LOGSIGEXIT
+_Static_assert((KERN_LOGSIGEXIT) == 36, "macro value");
+#endif
+#ifdef KERN_LOW_PRI_DELAY
+_Static_assert((KERN_LOW_PRI_DELAY) == 57, "macro value");
+#endif
+#ifdef KERN_LOW_PRI_WINDOW
+_Static_assert((KERN_LOW_PRI_WINDOW) == 56, "macro value");
+#endif
+#ifdef KERN_MAXFILES
+_Static_assert((KERN_MAXFILES) == 7, "macro value");
+#endif
+#ifdef KERN_MAXFILESPERPROC
+_Static_assert((KERN_MAXFILESPERPROC) == 29, "macro value");
+#endif
+#ifdef KERN_MAXID
+_Static_assert((KERN_MAXID) == 72, "macro value");
+#endif
+#ifdef KERN_MAXPARTITIONS
+_Static_assert((KERN_MAXPARTITIONS) == 23, "macro value");
+#endif
+#ifdef KERN_MAXPROC
+_Static_assert((KERN_MAXPROC) == 6, "macro value");
+#endif
+#ifdef KERN_MAXPROCPERUID
+_Static_assert((KERN_MAXPROCPERUID) == 30, "macro value");
+#endif
+#ifdef KERN_MAXVNODES
+_Static_assert((KERN_MAXVNODES) == 5, "macro value");
+#endif
+#ifdef KERN_NETBOOT
+_Static_assert((KERN_NETBOOT) == 40, "macro value");
+#endif
+#ifdef KERN_NGROUPS
+_Static_assert((KERN_NGROUPS) == 18, "macro value");
+#endif
+#ifdef KERN_NISDOMAINNAME
+_Static_assert((KERN_NISDOMAINNAME) == 22, "macro value");
+#endif
+#ifdef KERN_NO_SPACE
+_Static_assert((KERN_NO_SPACE) == 3, "macro value");
+#endif
+#ifdef KERN_NTP_PLL
+_Static_assert((KERN_NTP_PLL) == 27, "macro value");
+#endif
+#ifdef KERN_NX_PROTECTION
+_Static_assert((KERN_NX_PROTECTION) == 60, "macro value");
+#endif
+#ifdef KERN_OPENEVT_PROC
+_Static_assert((KERN_OPENEVT_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_OSRELDATE
+_Static_assert((KERN_OSRELDATE) == 26, "macro value");
+#endif
+#ifdef KERN_OSRELEASE
+_Static_assert((KERN_OSRELEASE) == 2, "macro value");
+#endif
+#ifdef KERN_OSREV
+_Static_assert((KERN_OSREV) == 3, "macro value");
+#endif
+#ifdef KERN_OSTYPE
+_Static_assert((KERN_OSTYPE) == 1, "macro value");
+#endif
+#ifdef KERN_OSVERSION
+_Static_assert((KERN_OSVERSION) == 65, "macro value");
+#endif
+#ifdef KERN_POSIX
+_Static_assert((KERN_POSIX) == 58, "macro value");
+#endif
+#ifdef KERN_POSIX1
+_Static_assert((KERN_POSIX1) == 17, "macro value");
+#endif
+#ifdef KERN_PROC
+_Static_assert((KERN_PROC) == 14, "macro value");
+#endif
+#ifdef KERN_PROCARGS
+_Static_assert((KERN_PROCARGS) == 38, "macro value");
+#endif
+#ifdef KERN_PROCARGS2
+_Static_assert((KERN_PROCARGS2) == 49, "macro value");
+#endif
+#ifdef KERN_PROCDELAYTERM
+_Static_assert((KERN_PROCDELAYTERM) == 53, "macro value");
+#endif
+#ifdef KERN_PROCNAME
+_Static_assert((KERN_PROCNAME) == 62, "macro value");
+#endif
+#ifdef KERN_PROC_ALL
+_Static_assert((KERN_PROC_ALL) == 0, "macro value");
+#endif
+#ifdef KERN_PROC_LCID
+_Static_assert((KERN_PROC_LCID) == 7, "macro value");
+#endif
+#ifdef KERN_PROC_PGRP
+_Static_assert((KERN_PROC_PGRP) == 2, "macro value");
+#endif
+#ifdef KERN_PROC_PID
+_Static_assert((KERN_PROC_PID) == 1, "macro value");
+#endif
+#ifdef KERN_PROC_RUID
+_Static_assert((KERN_PROC_RUID) == 6, "macro value");
+#endif
+#ifdef KERN_PROC_SESSION
+_Static_assert((KERN_PROC_SESSION) == 3, "macro value");
+#endif
+#ifdef KERN_PROC_TTY
+_Static_assert((KERN_PROC_TTY) == 4, "macro value");
+#endif
+#ifdef KERN_PROC_UID
+_Static_assert((KERN_PROC_UID) == 5, "macro value");
+#endif
+#ifdef KERN_PROF
+_Static_assert((KERN_PROF) == 16, "macro value");
+#endif
+#ifdef KERN_PS_STRINGS
+_Static_assert((KERN_PS_STRINGS) == 34, "macro value");
+#endif
+#ifdef KERN_RAGEVNODE
+_Static_assert((KERN_RAGEVNODE) == 68, "macro value");
+#endif
+#ifdef KERN_RAGE_PROC
+_Static_assert((KERN_RAGE_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_RAGE_THREAD
+_Static_assert((KERN_RAGE_THREAD) == 2, "macro value");
+#endif
+#ifdef KERN_SAFEBOOT
+_Static_assert((KERN_SAFEBOOT) == 66, "macro value");
+#endif
+#ifdef KERN_SAVED_IDS
+_Static_assert((KERN_SAVED_IDS) == 20, "macro value");
+#endif
+#ifdef KERN_SECURELVL
+_Static_assert((KERN_SECURELVL) == 9, "macro value");
+#endif
+#ifdef KERN_SHREG_PRIVATIZABLE
+_Static_assert((KERN_SHREG_PRIVATIZABLE) == 54, "macro value");
+#endif
+#ifdef KERN_SPECULATIVE_READS
+_Static_assert((KERN_SPECULATIVE_READS) == 64, "macro value");
+#endif
+#ifdef KERN_SUCCESS
+_Static_assert((KERN_SUCCESS) == 0, "macro value");
+#endif
+#ifdef KERN_SUGID_COREDUMP
+_Static_assert((KERN_SUGID_COREDUMP) == 52, "macro value");
+#endif
+#ifdef KERN_SYMFILE
+_Static_assert((KERN_SYMFILE) == 37, "macro value");
+#endif
+#ifdef KERN_SYSV
+_Static_assert((KERN_SYSV) == 42, "macro value");
+#endif
+#ifdef KERN_TFP
+_Static_assert((KERN_TFP) == 61, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY
+_Static_assert((KERN_TFP_POLICY) == 1, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY_DEFAULT
+_Static_assert((KERN_TFP_POLICY_DEFAULT) == 2, "macro value");
+#endif
+#ifdef KERN_TFP_POLICY_DENY
+_Static_assert((KERN_TFP_POLICY_DENY) == 0, "macro value");
+#endif
+#ifdef KERN_THALTSTACK
+_Static_assert((KERN_THALTSTACK) == 63, "macro value");
+#endif
+#ifdef KERN_THREADNAME
+_Static_assert((KERN_THREADNAME) == 71, "macro value");
+#endif
+#ifdef KERN_TRANSLATE
+_Static_assert((KERN_TRANSLATE) == 44, "macro value");
+#endif
+#ifdef KERN_TTY
+_Static_assert((KERN_TTY) == 69, "macro value");
+#endif
+#ifdef KERN_UNOPENEVT_PROC
+_Static_assert((KERN_UNOPENEVT_PROC) == 2, "macro value");
+#endif
+#ifdef KERN_UNRAGE_PROC
+_Static_assert((KERN_UNRAGE_PROC) == 3, "macro value");
+#endif
+#ifdef KERN_UNRAGE_THREAD
+_Static_assert((KERN_UNRAGE_THREAD) == 4, "macro value");
+#endif
+#ifdef KERN_UPDATEINTERVAL
+_Static_assert((KERN_UPDATEINTERVAL) == 25, "macro value");
+#endif
+#ifdef KERN_USRSTACK
+_Static_assert((KERN_USRSTACK) == 59, "macro value");
+#endif
+#ifdef KERN_USRSTACK32
+_Static_assert((KERN_USRSTACK32) == 35, "macro value");
+#endif
+#ifdef KERN_USRSTACK64
+_Static_assert((KERN_USRSTACK64) == 59, "macro value");
+#endif
+#ifdef KERN_VERSION
+_Static_assert((KERN_VERSION) == 4, "macro value");
+#endif
+#ifdef KERN_VFSNSPACE_HANDLE_PROC
+_Static_assert((KERN_VFSNSPACE_HANDLE_PROC) == 1, "macro value");
+#endif
+#ifdef KERN_VFSNSPACE_UNHANDLE_PROC
+_Static_assert((KERN_VFSNSPACE_UNHANDLE_PROC) == 2, "macro value");
+#endif
+#ifdef KERN_VNODE
+_Static_assert((KERN_VNODE) == 13, "macro value");
+#endif
+#ifdef KEVENT_FLAG_ERROR_EVENTS
+_Static_assert((KEVENT_FLAG_ERROR_EVENTS) == 2, "macro value");
+#endif
+#ifdef KEVENT_FLAG_IMMEDIATE
+_Static_assert((KEVENT_FLAG_IMMEDIATE) == 1, "macro value");
+#endif
+#ifdef KEVENT_FLAG_NONE
+_Static_assert((KEVENT_FLAG_NONE) == 0, "macro value");
+#endif
+#ifdef KIPC_MAXSOCKBUF
+_Static_assert((KIPC_MAXSOCKBUF) == 1, "macro value");
+#endif
+#ifdef KIPC_MAX_DATALEN
+_Static_assert((KIPC_MAX_DATALEN) == 7, "macro value");
+#endif
+#ifdef KIPC_MAX_HDR
+_Static_assert((KIPC_MAX_HDR) == 6, "macro value");
+#endif
+#ifdef KIPC_MAX_LINKHDR
+_Static_assert((KIPC_MAX_LINKHDR) == 4, "macro value");
+#endif
+#ifdef KIPC_MAX_PROTOHDR
+_Static_assert((KIPC_MAX_PROTOHDR) == 5, "macro value");
+#endif
+#ifdef KIPC_MBSTAT
+_Static_assert((KIPC_MBSTAT) == 8, "macro value");
+#endif
+#ifdef KIPC_NMBCLUSTERS
+_Static_assert((KIPC_NMBCLUSTERS) == 9, "macro value");
+#endif
+#ifdef KIPC_SOCKBUF_WASTE
+_Static_assert((KIPC_SOCKBUF_WASTE) == 2, "macro value");
+#endif
+#ifdef KIPC_SOMAXCONN
+_Static_assert((KIPC_SOMAXCONN) == 3, "macro value");
+#endif
+#ifdef KIPC_SOQLIMITCOMPAT
+_Static_assert((KIPC_SOQLIMITCOMPAT) == 10, "macro value");
+#endif
+#ifdef LC_ALL
+_Static_assert((LC_ALL) == 0, "macro value");
+#endif
+#ifdef LC_ALL_MASK
+_Static_assert((LC_ALL_MASK) == 63, "macro value");
+#endif
+#ifdef LC_ATOM_INFO
+_Static_assert((LC_ATOM_INFO) == 54, "macro value");
+#endif
+#ifdef LC_BUILD_VERSION
+_Static_assert((LC_BUILD_VERSION) == 50, "macro value");
+#endif
+#ifdef LC_CODE_SIGNATURE
+_Static_assert((LC_CODE_SIGNATURE) == 29, "macro value");
+#endif
+#ifdef LC_COLLATE
+_Static_assert((LC_COLLATE) == 1, "macro value");
+#endif
+#ifdef LC_COLLATE_MASK
+_Static_assert((LC_COLLATE_MASK) == 1, "macro value");
+#endif
+#ifdef LC_CTYPE
+_Static_assert((LC_CTYPE) == 2, "macro value");
+#endif
+#ifdef LC_CTYPE_MASK
+_Static_assert((LC_CTYPE_MASK) == 2, "macro value");
+#endif
+#ifdef LC_DATA_IN_CODE
+_Static_assert((LC_DATA_IN_CODE) == 41, "macro value");
+#endif
+#ifdef LC_DYLD_CHAINED_FIXUPS
+_Static_assert((LC_DYLD_CHAINED_FIXUPS) == 2147483700ll, "macro value");
+#endif
+#ifdef LC_DYLD_ENVIRONMENT
+_Static_assert((LC_DYLD_ENVIRONMENT) == 39, "macro value");
+#endif
+#ifdef LC_DYLD_EXPORTS_TRIE
+_Static_assert((LC_DYLD_EXPORTS_TRIE) == 2147483699ll, "macro value");
+#endif
+#ifdef LC_DYLD_INFO
+_Static_assert((LC_DYLD_INFO) == 34, "macro value");
+#endif
+#ifdef LC_DYLD_INFO_ONLY
+_Static_assert((LC_DYLD_INFO_ONLY) == 2147483682ll, "macro value");
+#endif
+#ifdef LC_DYLIB_CODE_SIGN_DRS
+_Static_assert((LC_DYLIB_CODE_SIGN_DRS) == 43, "macro value");
+#endif
+#ifdef LC_DYSYMTAB
+_Static_assert((LC_DYSYMTAB) == 11, "macro value");
+#endif
+#ifdef LC_ENCRYPTION_INFO
+_Static_assert((LC_ENCRYPTION_INFO) == 33, "macro value");
+#endif
+#ifdef LC_ENCRYPTION_INFO_64
+_Static_assert((LC_ENCRYPTION_INFO_64) == 44, "macro value");
+#endif
+#ifdef LC_FILESET_ENTRY
+_Static_assert((LC_FILESET_ENTRY) == 2147483701ll, "macro value");
+#endif
+#ifdef LC_FUNCTION_STARTS
+_Static_assert((LC_FUNCTION_STARTS) == 38, "macro value");
+#endif
+#ifdef LC_FUNCTION_VARIANTS
+_Static_assert((LC_FUNCTION_VARIANTS) == 55, "macro value");
+#endif
+#ifdef LC_FUNCTION_VARIANT_FIXUPS
+_Static_assert((LC_FUNCTION_VARIANT_FIXUPS) == 56, "macro value");
+#endif
+#ifdef LC_FVMFILE
+_Static_assert((LC_FVMFILE) == 9, "macro value");
+#endif
+#ifdef LC_IDENT
+_Static_assert((LC_IDENT) == 8, "macro value");
+#endif
+#ifdef LC_IDFVMLIB
+_Static_assert((LC_IDFVMLIB) == 7, "macro value");
+#endif
+#ifdef LC_ID_DYLIB
+_Static_assert((LC_ID_DYLIB) == 13, "macro value");
+#endif
+#ifdef LC_ID_DYLINKER
+_Static_assert((LC_ID_DYLINKER) == 15, "macro value");
+#endif
+#ifdef LC_LAZY_LOAD_DYLIB
+_Static_assert((LC_LAZY_LOAD_DYLIB) == 32, "macro value");
+#endif
+#ifdef LC_LINKER_OPTIMIZATION_HINT
+_Static_assert((LC_LINKER_OPTIMIZATION_HINT) == 46, "macro value");
+#endif
+#ifdef LC_LINKER_OPTION
+_Static_assert((LC_LINKER_OPTION) == 45, "macro value");
+#endif
+#ifdef LC_LOADFVMLIB
+_Static_assert((LC_LOADFVMLIB) == 6, "macro value");
+#endif
+#ifdef LC_LOAD_DYLIB
+_Static_assert((LC_LOAD_DYLIB) == 12, "macro value");
+#endif
+#ifdef LC_LOAD_DYLINKER
+_Static_assert((LC_LOAD_DYLINKER) == 14, "macro value");
+#endif
+#ifdef LC_LOAD_UPWARD_DYLIB
+_Static_assert((LC_LOAD_UPWARD_DYLIB) == 2147483683ll, "macro value");
+#endif
+#ifdef LC_LOAD_WEAK_DYLIB
+_Static_assert((LC_LOAD_WEAK_DYLIB) == 2147483672ll, "macro value");
+#endif
+#ifdef LC_MAIN
+_Static_assert((LC_MAIN) == 2147483688ll, "macro value");
+#endif
+#ifdef LC_MESSAGES
+_Static_assert((LC_MESSAGES) == 6, "macro value");
+#endif
+#ifdef LC_MESSAGES_MASK
+_Static_assert((LC_MESSAGES_MASK) == 4, "macro value");
+#endif
+#ifdef LC_MONETARY
+_Static_assert((LC_MONETARY) == 3, "macro value");
+#endif
+#ifdef LC_MONETARY_MASK
+_Static_assert((LC_MONETARY_MASK) == 8, "macro value");
+#endif
+#ifdef LC_NOTE
+_Static_assert((LC_NOTE) == 49, "macro value");
+#endif
+#ifdef LC_NUMERIC
+_Static_assert((LC_NUMERIC) == 4, "macro value");
+#endif
+#ifdef LC_NUMERIC_MASK
+_Static_assert((LC_NUMERIC_MASK) == 16, "macro value");
+#endif
+#ifdef LC_PREBIND_CKSUM
+_Static_assert((LC_PREBIND_CKSUM) == 23, "macro value");
+#endif
+#ifdef LC_PREBOUND_DYLIB
+_Static_assert((LC_PREBOUND_DYLIB) == 16, "macro value");
+#endif
+#ifdef LC_PREPAGE
+_Static_assert((LC_PREPAGE) == 10, "macro value");
+#endif
+#ifdef LC_REEXPORT_DYLIB
+_Static_assert((LC_REEXPORT_DYLIB) == 2147483679ll, "macro value");
+#endif
+#ifdef LC_REQ_DYLD
+_Static_assert((LC_REQ_DYLD) == 2147483648ll, "macro value");
+#endif
+#ifdef LC_ROUTINES
+_Static_assert((LC_ROUTINES) == 17, "macro value");
+#endif
+#ifdef LC_ROUTINES_64
+_Static_assert((LC_ROUTINES_64) == 26, "macro value");
+#endif
+#ifdef LC_RPATH
+_Static_assert((LC_RPATH) == 2147483676ll, "macro value");
+#endif
+#ifdef LC_SEGMENT
+_Static_assert((LC_SEGMENT) == 1, "macro value");
+#endif
+#ifdef LC_SEGMENT_64
+_Static_assert((LC_SEGMENT_64) == 25, "macro value");
+#endif
+#ifdef LC_SEGMENT_SPLIT_INFO
+_Static_assert((LC_SEGMENT_SPLIT_INFO) == 30, "macro value");
+#endif
+#ifdef LC_SOURCE_VERSION
+_Static_assert((LC_SOURCE_VERSION) == 42, "macro value");
+#endif
+#ifdef LC_SUB_CLIENT
+_Static_assert((LC_SUB_CLIENT) == 20, "macro value");
+#endif
+#ifdef LC_SUB_FRAMEWORK
+_Static_assert((LC_SUB_FRAMEWORK) == 18, "macro value");
+#endif
+#ifdef LC_SUB_LIBRARY
+_Static_assert((LC_SUB_LIBRARY) == 21, "macro value");
+#endif
+#ifdef LC_SUB_UMBRELLA
+_Static_assert((LC_SUB_UMBRELLA) == 19, "macro value");
+#endif
+#ifdef LC_SYMSEG
+_Static_assert((LC_SYMSEG) == 3, "macro value");
+#endif
+#ifdef LC_SYMTAB
+_Static_assert((LC_SYMTAB) == 2, "macro value");
+#endif
+#ifdef LC_TARGET_TRIPLE
+_Static_assert((LC_TARGET_TRIPLE) == 57, "macro value");
+#endif
+#ifdef LC_THREAD
+_Static_assert((LC_THREAD) == 4, "macro value");
+#endif
+#ifdef LC_TIME
+_Static_assert((LC_TIME) == 5, "macro value");
+#endif
+#ifdef LC_TIME_MASK
+_Static_assert((LC_TIME_MASK) == 32, "macro value");
+#endif
+#ifdef LC_TWOLEVEL_HINTS
+_Static_assert((LC_TWOLEVEL_HINTS) == 22, "macro value");
+#endif
+#ifdef LC_UNIXTHREAD
+_Static_assert((LC_UNIXTHREAD) == 5, "macro value");
+#endif
+#ifdef LC_UUID
+_Static_assert((LC_UUID) == 27, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_IPHONEOS
+_Static_assert((LC_VERSION_MIN_IPHONEOS) == 37, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_MACOSX
+_Static_assert((LC_VERSION_MIN_MACOSX) == 36, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_TVOS
+_Static_assert((LC_VERSION_MIN_TVOS) == 47, "macro value");
+#endif
+#ifdef LC_VERSION_MIN_WATCHOS
+_Static_assert((LC_VERSION_MIN_WATCHOS) == 48, "macro value");
+#endif
+#ifdef LEDGER_ITEM_INFINITY
+_Static_assert((LEDGER_ITEM_INFINITY) == 4294967295ll, "macro value");
+#endif
+#ifdef LEDGER_LIMIT_INFINITY
+_Static_assert((LEDGER_LIMIT_INFINITY) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef LEDGER_NULL
+_Static_assert((LEDGER_NULL) == 0, "macro value");
+#endif
+#ifdef LOCAL_PEERCRED
+_Static_assert((LOCAL_PEERCRED) == 1, "macro value");
+#endif
+#ifdef LOCAL_PEEREPID
+_Static_assert((LOCAL_PEEREPID) == 3, "macro value");
+#endif
+#ifdef LOCAL_PEEREUUID
+_Static_assert((LOCAL_PEEREUUID) == 5, "macro value");
+#endif
+#ifdef LOCAL_PEERPID
+_Static_assert((LOCAL_PEERPID) == 2, "macro value");
+#endif
+#ifdef LOCAL_PEERTOKEN
+_Static_assert((LOCAL_PEERTOKEN) == 6, "macro value");
+#endif
+#ifdef LOCAL_PEERUUID
+_Static_assert((LOCAL_PEERUUID) == 4, "macro value");
+#endif
+#ifdef LOCK_EX
+_Static_assert((LOCK_EX) == 2, "macro value");
+#endif
+#ifdef LOCK_NB
+_Static_assert((LOCK_NB) == 4, "macro value");
+#endif
+#ifdef LOCK_SET_NULL
+_Static_assert((LOCK_SET_NULL) == 0, "macro value");
+#endif
+#ifdef LOCK_SH
+_Static_assert((LOCK_SH) == 1, "macro value");
+#endif
+#ifdef LOCK_UN
+_Static_assert((LOCK_UN) == 8, "macro value");
+#endif
+#ifdef LOGIN_PROCESS
+_Static_assert((LOGIN_PROCESS) == 6, "macro value");
+#endif
+#ifdef LOG_ALERT
+_Static_assert((LOG_ALERT) == 1, "macro value");
+#endif
+#ifdef LOG_AUTH
+_Static_assert((LOG_AUTH) == 32, "macro value");
+#endif
+#ifdef LOG_AUTHPRIV
+_Static_assert((LOG_AUTHPRIV) == 80, "macro value");
+#endif
+#ifdef LOG_CONS
+_Static_assert((LOG_CONS) == 2, "macro value");
+#endif
+#ifdef LOG_CRIT
+_Static_assert((LOG_CRIT) == 2, "macro value");
+#endif
+#ifdef LOG_CRON
+_Static_assert((LOG_CRON) == 72, "macro value");
+#endif
+#ifdef LOG_DAEMON
+_Static_assert((LOG_DAEMON) == 24, "macro value");
+#endif
+#ifdef LOG_DEBUG
+_Static_assert((LOG_DEBUG) == 7, "macro value");
+#endif
+#ifdef LOG_EMERG
+_Static_assert((LOG_EMERG) == 0, "macro value");
+#endif
+#ifdef LOG_ERR
+_Static_assert((LOG_ERR) == 3, "macro value");
+#endif
+#ifdef LOG_FACMASK
+_Static_assert((LOG_FACMASK) == 1016, "macro value");
+#endif
+#ifdef LOG_FTP
+_Static_assert((LOG_FTP) == 88, "macro value");
+#endif
+#ifdef LOG_INFO
+_Static_assert((LOG_INFO) == 6, "macro value");
+#endif
+#ifdef LOG_INSTALL
+_Static_assert((LOG_INSTALL) == 112, "macro value");
+#endif
+#ifdef LOG_KERN
+_Static_assert((LOG_KERN) == 0, "macro value");
+#endif
+#ifdef LOG_LAUNCHD
+_Static_assert((LOG_LAUNCHD) == 192, "macro value");
+#endif
+#ifdef LOG_LOCAL0
+_Static_assert((LOG_LOCAL0) == 128, "macro value");
+#endif
+#ifdef LOG_LOCAL1
+_Static_assert((LOG_LOCAL1) == 136, "macro value");
+#endif
+#ifdef LOG_LOCAL2
+_Static_assert((LOG_LOCAL2) == 144, "macro value");
+#endif
+#ifdef LOG_LOCAL3
+_Static_assert((LOG_LOCAL3) == 152, "macro value");
+#endif
+#ifdef LOG_LOCAL4
+_Static_assert((LOG_LOCAL4) == 160, "macro value");
+#endif
+#ifdef LOG_LOCAL5
+_Static_assert((LOG_LOCAL5) == 168, "macro value");
+#endif
+#ifdef LOG_LOCAL6
+_Static_assert((LOG_LOCAL6) == 176, "macro value");
+#endif
+#ifdef LOG_LOCAL7
+_Static_assert((LOG_LOCAL7) == 184, "macro value");
+#endif
+#ifdef LOG_LPR
+_Static_assert((LOG_LPR) == 48, "macro value");
+#endif
+#ifdef LOG_MAIL
+_Static_assert((LOG_MAIL) == 16, "macro value");
+#endif
+#ifdef LOG_NDELAY
+_Static_assert((LOG_NDELAY) == 8, "macro value");
+#endif
+#ifdef LOG_NETINFO
+_Static_assert((LOG_NETINFO) == 96, "macro value");
+#endif
+#ifdef LOG_NEWS
+_Static_assert((LOG_NEWS) == 56, "macro value");
+#endif
+#ifdef LOG_NFACILITIES
+_Static_assert((LOG_NFACILITIES) == 25, "macro value");
+#endif
+#ifdef LOG_NOTICE
+_Static_assert((LOG_NOTICE) == 5, "macro value");
+#endif
+#ifdef LOG_NOWAIT
+_Static_assert((LOG_NOWAIT) == 16, "macro value");
+#endif
+#ifdef LOG_ODELAY
+_Static_assert((LOG_ODELAY) == 4, "macro value");
+#endif
+#ifdef LOG_PERROR
+_Static_assert((LOG_PERROR) == 32, "macro value");
+#endif
+#ifdef LOG_PID
+_Static_assert((LOG_PID) == 1, "macro value");
+#endif
+#ifdef LOG_PRIMASK
+_Static_assert((LOG_PRIMASK) == 7, "macro value");
+#endif
+#ifdef LOG_RAS
+_Static_assert((LOG_RAS) == 120, "macro value");
+#endif
+#ifdef LOG_REMOTEAUTH
+_Static_assert((LOG_REMOTEAUTH) == 104, "macro value");
+#endif
+#ifdef LOG_SYSLOG
+_Static_assert((LOG_SYSLOG) == 40, "macro value");
+#endif
+#ifdef LOG_USER
+_Static_assert((LOG_USER) == 8, "macro value");
+#endif
+#ifdef LOG_UUCP
+_Static_assert((LOG_UUCP) == 64, "macro value");
+#endif
+#ifdef LOG_WARNING
+_Static_assert((LOG_WARNING) == 4, "macro value");
+#endif
+#ifdef LSCALE
+_Static_assert((LSCALE) == 1000, "macro value");
+#endif
+#ifdef L_INCR
+_Static_assert((L_INCR) == 1, "macro value");
+#endif
+#ifdef L_SET
+_Static_assert((L_SET) == 0, "macro value");
+#endif
+#ifdef L_XTND
+_Static_assert((L_XTND) == 2, "macro value");
+#endif
+#ifdef L_ctermid
+_Static_assert((L_ctermid) == 1024, "macro value");
+#endif
+#ifdef L_tmpnam
+_Static_assert((L_tmpnam) == 1024, "macro value");
+#endif
+#ifdef MACHINE_THREAD_STATE
+_Static_assert((MACHINE_THREAD_STATE) == 7, "macro value");
+#endif
+#ifdef MACHINE_THREAD_STATE_COUNT
+_Static_assert((MACHINE_THREAD_STATE_COUNT) == 44, "macro value");
+#endif
+#ifdef MACH_EVENTLINK_NULL
+_Static_assert((MACH_EVENTLINK_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_MEMORY_INFO_NAME_MAX_LEN
+_Static_assert((MACH_MEMORY_INFO_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_CIRCULAR
+_Static_assert((MACH_MSGH_BITS_CIRCULAR) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_COMPLEX
+_Static_assert((MACH_MSGH_BITS_COMPLEX) == 2147483648ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_DENAP
+_Static_assert((MACH_MSGH_BITS_DENAP) == 536870912, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_DENAPHOLDASRT
+_Static_assert((MACH_MSGH_BITS_DENAPHOLDASRT) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_IMPHOLDASRT
+_Static_assert((MACH_MSGH_BITS_IMPHOLDASRT) == 268435456, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_LOCAL_MASK
+_Static_assert((MACH_MSGH_BITS_LOCAL_MASK) == 7936, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_PORTS_MASK
+_Static_assert((MACH_MSGH_BITS_PORTS_MASK) == 2039583, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_RAISEIMP
+_Static_assert((MACH_MSGH_BITS_RAISEIMP) == 536870912, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_REMOTE_MASK
+_Static_assert((MACH_MSGH_BITS_REMOTE_MASK) == 31, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_USED
+_Static_assert((MACH_MSGH_BITS_USED) == 2954829599ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_USER
+_Static_assert((MACH_MSGH_BITS_USER) == 2149523231ll, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_VOUCHER_MASK
+_Static_assert((MACH_MSGH_BITS_VOUCHER_MASK) == 2031616, "macro value");
+#endif
+#ifdef MACH_MSGH_BITS_ZERO
+_Static_assert((MACH_MSGH_BITS_ZERO) == 0, "macro value");
+#endif
+#ifdef MACH_MSGH_KIND_NORMAL
+_Static_assert((MACH_MSGH_KIND_NORMAL) == 0, "macro value");
+#endif
+#ifdef MACH_MSGH_KIND_NOTIFICATION
+_Static_assert((MACH_MSGH_KIND_NOTIFICATION) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_ALLOCATE
+_Static_assert((MACH_MSG_ALLOCATE) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_DESCRIPTOR_MAX
+_Static_assert((MACH_MSG_DESCRIPTOR_MAX) == 4, "macro value");
+#endif
+#ifdef MACH_MSG_FILTER_POLICY_ALLOW
+_Static_assert((MACH_MSG_FILTER_POLICY_ALLOW) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_GUARDED_PORT_DESCRIPTOR
+_Static_assert((MACH_MSG_GUARDED_PORT_DESCRIPTOR) == 4, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE
+_Static_assert((MACH_MSG_GUARD_FLAGS_IMMOVABLE_RECEIVE) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_MASK
+_Static_assert((MACH_MSG_GUARD_FLAGS_MASK) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_NONE
+_Static_assert((MACH_MSG_GUARD_FLAGS_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND
+_Static_assert((MACH_MSG_GUARD_FLAGS_UNGUARDED_ON_SEND) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_IPC_KERNEL
+_Static_assert((MACH_MSG_IPC_KERNEL) == 2048, "macro value");
+#endif
+#ifdef MACH_MSG_IPC_SPACE
+_Static_assert((MACH_MSG_IPC_SPACE) == 8192, "macro value");
+#endif
+#ifdef MACH_MSG_MASK
+_Static_assert((MACH_MSG_MASK) == 15872, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_DESCRIPTOR) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_PORTS_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_PORTS_DESCRIPTOR) == 2, "macro value");
+#endif
+#ifdef MACH_MSG_OOL_VOLATILE_DESCRIPTOR
+_Static_assert((MACH_MSG_OOL_VOLATILE_DESCRIPTOR) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_OPTION_NONE
+_Static_assert((MACH_MSG_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_OVERWRITE
+_Static_assert((MACH_MSG_OVERWRITE) == 3, "macro value");
+#endif
+#ifdef MACH_MSG_PHYSICAL_COPY
+_Static_assert((MACH_MSG_PHYSICAL_COPY) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_PORT_DESCRIPTOR
+_Static_assert((MACH_MSG_PORT_DESCRIPTOR) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_PRIORITY_UNSPECIFIED
+_Static_assert((MACH_MSG_PRIORITY_UNSPECIFIED) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_SIZE_MAX
+_Static_assert((MACH_MSG_SIZE_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_MSG_SIZE_RELIABLE
+_Static_assert((MACH_MSG_SIZE_RELIABLE) == 262144, "macro value");
+#endif
+#ifdef MACH_MSG_STRICT_REPLY
+_Static_assert((MACH_MSG_STRICT_REPLY) == 512, "macro value");
+#endif
+#ifdef MACH_MSG_SUCCESS
+_Static_assert((MACH_MSG_SUCCESS) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TIMEOUT_NONE
+_Static_assert((MACH_MSG_TIMEOUT_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_FORMAT_0
+_Static_assert((MACH_MSG_TRAILER_FORMAT_0) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_FORMAT_0_SIZE
+_Static_assert((MACH_MSG_TRAILER_FORMAT_0_SIZE) == 20, "macro value");
+#endif
+#ifdef MACH_MSG_TRAILER_MINIMUM_SIZE
+_Static_assert((MACH_MSG_TRAILER_MINIMUM_SIZE) == 8, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_COPY_RECEIVE
+_Static_assert((MACH_MSG_TYPE_COPY_RECEIVE) == 22, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_COPY_SEND
+_Static_assert((MACH_MSG_TYPE_COPY_SEND) == 19, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_RECEIVE
+_Static_assert((MACH_MSG_TYPE_DISPOSE_RECEIVE) == 24, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_SEND
+_Static_assert((MACH_MSG_TYPE_DISPOSE_SEND) == 25, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_DISPOSE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_DISPOSE_SEND_ONCE) == 26, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_LAST
+_Static_assert((MACH_MSG_TYPE_LAST) == 22, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MAKE_SEND
+_Static_assert((MACH_MSG_TYPE_MAKE_SEND) == 20, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MAKE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_MAKE_SEND_ONCE) == 21, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_RECEIVE
+_Static_assert((MACH_MSG_TYPE_MOVE_RECEIVE) == 16, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_SEND
+_Static_assert((MACH_MSG_TYPE_MOVE_SEND) == 17, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_MOVE_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_MOVE_SEND_ONCE) == 18, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_POLYMORPHIC
+_Static_assert((MACH_MSG_TYPE_POLYMORPHIC) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_NAME
+_Static_assert((MACH_MSG_TYPE_PORT_NAME) == 15, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_NONE
+_Static_assert((MACH_MSG_TYPE_PORT_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_RECEIVE
+_Static_assert((MACH_MSG_TYPE_PORT_RECEIVE) == 16, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_SEND
+_Static_assert((MACH_MSG_TYPE_PORT_SEND) == 17, "macro value");
+#endif
+#ifdef MACH_MSG_TYPE_PORT_SEND_ONCE
+_Static_assert((MACH_MSG_TYPE_PORT_SEND_ONCE) == 18, "macro value");
+#endif
+#ifdef MACH_MSG_VIRTUAL_COPY
+_Static_assert((MACH_MSG_VIRTUAL_COPY) == 1, "macro value");
+#endif
+#ifdef MACH_MSG_VM_KERNEL
+_Static_assert((MACH_MSG_VM_KERNEL) == 1024, "macro value");
+#endif
+#ifdef MACH_MSG_VM_SPACE
+_Static_assert((MACH_MSG_VM_SPACE) == 4096, "macro value");
+#endif
+#ifdef MACH_PORTS_SLOTS_USED
+_Static_assert((MACH_PORTS_SLOTS_USED) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_DEAD
+_Static_assert((MACH_PORT_DEAD) == 4294967295ll, "macro value");
+#endif
+#ifdef MACH_PORT_DENAP_RECEIVER
+_Static_assert((MACH_PORT_DENAP_RECEIVER) == 6, "macro value");
+#endif
+#ifdef MACH_PORT_DNREQUESTS_SIZE
+_Static_assert((MACH_PORT_DNREQUESTS_SIZE) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_DNREQUESTS_SIZE_COUNT
+_Static_assert((MACH_PORT_DNREQUESTS_SIZE_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_GUARD_INFO
+_Static_assert((MACH_PORT_GUARD_INFO) == 8, "macro value");
+#endif
+#ifdef MACH_PORT_GUARD_INFO_COUNT
+_Static_assert((MACH_PORT_GUARD_INFO_COUNT) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_IMPORTANCE_RECEIVER
+_Static_assert((MACH_PORT_IMPORTANCE_RECEIVER) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_INFO_EXT
+_Static_assert((MACH_PORT_INFO_EXT) == 7, "macro value");
+#endif
+#ifdef MACH_PORT_INFO_EXT_COUNT
+_Static_assert((MACH_PORT_INFO_EXT_COUNT) == 17, "macro value");
+#endif
+#ifdef MACH_PORT_LIMITS_INFO
+_Static_assert((MACH_PORT_LIMITS_INFO) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_LIMITS_INFO_COUNT
+_Static_assert((MACH_PORT_LIMITS_INFO_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_NULL
+_Static_assert((MACH_PORT_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_BASIC
+_Static_assert((MACH_PORT_QLIMIT_BASIC) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_DEFAULT
+_Static_assert((MACH_PORT_QLIMIT_DEFAULT) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_KERNEL
+_Static_assert((MACH_PORT_QLIMIT_KERNEL) == 65534, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_LARGE
+_Static_assert((MACH_PORT_QLIMIT_LARGE) == 1024, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_MAX
+_Static_assert((MACH_PORT_QLIMIT_MAX) == 1024, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_MIN
+_Static_assert((MACH_PORT_QLIMIT_MIN) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_SMALL
+_Static_assert((MACH_PORT_QLIMIT_SMALL) == 16, "macro value");
+#endif
+#ifdef MACH_PORT_QLIMIT_ZERO
+_Static_assert((MACH_PORT_QLIMIT_ZERO) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_RECEIVE_STATUS
+_Static_assert((MACH_PORT_RECEIVE_STATUS) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_RECEIVE_STATUS_COUNT
+_Static_assert((MACH_PORT_RECEIVE_STATUS_COUNT) == 10, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_DEAD_NAME
+_Static_assert((MACH_PORT_RIGHT_DEAD_NAME) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_LABELH
+_Static_assert((MACH_PORT_RIGHT_LABELH) == 5, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_NUMBER
+_Static_assert((MACH_PORT_RIGHT_NUMBER) == 6, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_PORT_SET
+_Static_assert((MACH_PORT_RIGHT_PORT_SET) == 3, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_RECEIVE
+_Static_assert((MACH_PORT_RIGHT_RECEIVE) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_SEND
+_Static_assert((MACH_PORT_RIGHT_SEND) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_RIGHT_SEND_ONCE
+_Static_assert((MACH_PORT_RIGHT_SEND_ONCE) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_SERVICE_THROTTLED
+_Static_assert((MACH_PORT_SERVICE_THROTTLED) == 9, "macro value");
+#endif
+#ifdef MACH_PORT_SERVICE_THROTTLED_COUNT
+_Static_assert((MACH_PORT_SERVICE_THROTTLED_COUNT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_SRIGHTS_NONE
+_Static_assert((MACH_PORT_SRIGHTS_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_SRIGHTS_PRESENT
+_Static_assert((MACH_PORT_SRIGHTS_PRESENT) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_GUARDED
+_Static_assert((MACH_PORT_STATUS_FLAG_GUARDED) == 2, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE
+_Static_assert((MACH_PORT_STATUS_FLAG_GUARD_IMMOVABLE_RECEIVE) == 64, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_IMP_DONATION
+_Static_assert((MACH_PORT_STATUS_FLAG_IMP_DONATION) == 8, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_NO_GRANT
+_Static_assert((MACH_PORT_STATUS_FLAG_NO_GRANT) == 128, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_REVIVE
+_Static_assert((MACH_PORT_STATUS_FLAG_REVIVE) == 16, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_STRICT_GUARD
+_Static_assert((MACH_PORT_STATUS_FLAG_STRICT_GUARD) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_TASKPTR
+_Static_assert((MACH_PORT_STATUS_FLAG_TASKPTR) == 32, "macro value");
+#endif
+#ifdef MACH_PORT_STATUS_FLAG_TEMPOWNER
+_Static_assert((MACH_PORT_STATUS_FLAG_TEMPOWNER) == 1, "macro value");
+#endif
+#ifdef MACH_PORT_TEMPOWNER
+_Static_assert((MACH_PORT_TEMPOWNER) == 4, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_ALL_RIGHTS
+_Static_assert((MACH_PORT_TYPE_ALL_RIGHTS) == 2031616, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_DEAD_NAME
+_Static_assert((MACH_PORT_TYPE_DEAD_NAME) == 1048576, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_DNREQUEST
+_Static_assert((MACH_PORT_TYPE_DNREQUEST) == 2147483648ll, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_LABELH
+_Static_assert((MACH_PORT_TYPE_LABELH) == 2097152, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_NONE
+_Static_assert((MACH_PORT_TYPE_NONE) == 0, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_OR_DEAD
+_Static_assert((MACH_PORT_TYPE_PORT_OR_DEAD) == 1507328, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_RIGHTS
+_Static_assert((MACH_PORT_TYPE_PORT_RIGHTS) == 458752, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_PORT_SET
+_Static_assert((MACH_PORT_TYPE_PORT_SET) == 524288, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_RECEIVE
+_Static_assert((MACH_PORT_TYPE_RECEIVE) == 131072, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND
+_Static_assert((MACH_PORT_TYPE_SEND) == 65536, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_ONCE
+_Static_assert((MACH_PORT_TYPE_SEND_ONCE) == 262144, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_RECEIVE
+_Static_assert((MACH_PORT_TYPE_SEND_RECEIVE) == 196608, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SEND_RIGHTS
+_Static_assert((MACH_PORT_TYPE_SEND_RIGHTS) == 327680, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SPREQUEST
+_Static_assert((MACH_PORT_TYPE_SPREQUEST) == 1073741824, "macro value");
+#endif
+#ifdef MACH_PORT_TYPE_SPREQUEST_DELAYED
+_Static_assert((MACH_PORT_TYPE_SPREQUEST_DELAYED) == 536870912, "macro value");
+#endif
+#ifdef MACH_RCV_BODY_ERROR
+_Static_assert((MACH_RCV_BODY_ERROR) == 268451852, "macro value");
+#endif
+#ifdef MACH_RCV_GUARDED_DESC
+_Static_assert((MACH_RCV_GUARDED_DESC) == 4096, "macro value");
+#endif
+#ifdef MACH_RCV_HEADER_ERROR
+_Static_assert((MACH_RCV_HEADER_ERROR) == 268451851, "macro value");
+#endif
+#ifdef MACH_RCV_INTERRUPT
+_Static_assert((MACH_RCV_INTERRUPT) == 1024, "macro value");
+#endif
+#ifdef MACH_RCV_INTERRUPTED
+_Static_assert((MACH_RCV_INTERRUPTED) == 268451845, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_ARGUMENTS
+_Static_assert((MACH_RCV_INVALID_ARGUMENTS) == 268451859, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_DATA
+_Static_assert((MACH_RCV_INVALID_DATA) == 268451848, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_NAME
+_Static_assert((MACH_RCV_INVALID_NAME) == 268451842, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_NOTIFY
+_Static_assert((MACH_RCV_INVALID_NOTIFY) == 268451847, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_REPLY
+_Static_assert((MACH_RCV_INVALID_REPLY) == 268451858, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_TRAILER
+_Static_assert((MACH_RCV_INVALID_TRAILER) == 268451855, "macro value");
+#endif
+#ifdef MACH_RCV_INVALID_TYPE
+_Static_assert((MACH_RCV_INVALID_TYPE) == 268451853, "macro value");
+#endif
+#ifdef MACH_RCV_IN_PROGRESS
+_Static_assert((MACH_RCV_IN_PROGRESS) == 268451841, "macro value");
+#endif
+#ifdef MACH_RCV_IN_PROGRESS_TIMED
+_Static_assert((MACH_RCV_IN_PROGRESS_TIMED) == 268451857, "macro value");
+#endif
+#ifdef MACH_RCV_IN_SET
+_Static_assert((MACH_RCV_IN_SET) == 268451850, "macro value");
+#endif
+#ifdef MACH_RCV_LARGE
+_Static_assert((MACH_RCV_LARGE) == 4, "macro value");
+#endif
+#ifdef MACH_RCV_LARGE_IDENTITY
+_Static_assert((MACH_RCV_LARGE_IDENTITY) == 8, "macro value");
+#endif
+#ifdef MACH_RCV_MSG
+_Static_assert((MACH_RCV_MSG) == 2, "macro value");
+#endif
+#ifdef MACH_RCV_NOTIFY
+_Static_assert((MACH_RCV_NOTIFY) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_OVERWRITE
+_Static_assert((MACH_RCV_OVERWRITE) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_PORT_CHANGED
+_Static_assert((MACH_RCV_PORT_CHANGED) == 268451846, "macro value");
+#endif
+#ifdef MACH_RCV_PORT_DIED
+_Static_assert((MACH_RCV_PORT_DIED) == 268451849, "macro value");
+#endif
+#ifdef MACH_RCV_SCATTER_SMALL
+_Static_assert((MACH_RCV_SCATTER_SMALL) == 268451854, "macro value");
+#endif
+#ifdef MACH_RCV_SYNC_PEEK
+_Static_assert((MACH_RCV_SYNC_PEEK) == 32768, "macro value");
+#endif
+#ifdef MACH_RCV_SYNC_WAIT
+_Static_assert((MACH_RCV_SYNC_WAIT) == 16384, "macro value");
+#endif
+#ifdef MACH_RCV_TIMED_OUT
+_Static_assert((MACH_RCV_TIMED_OUT) == 268451843, "macro value");
+#endif
+#ifdef MACH_RCV_TIMEOUT
+_Static_assert((MACH_RCV_TIMEOUT) == 256, "macro value");
+#endif
+#ifdef MACH_RCV_TOO_LARGE
+_Static_assert((MACH_RCV_TOO_LARGE) == 268451844, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_AUDIT
+_Static_assert((MACH_RCV_TRAILER_AUDIT) == 3, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_AV
+_Static_assert((MACH_RCV_TRAILER_AV) == 7, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_CTX
+_Static_assert((MACH_RCV_TRAILER_CTX) == 4, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_LABELS
+_Static_assert((MACH_RCV_TRAILER_LABELS) == 8, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_MASK
+_Static_assert((MACH_RCV_TRAILER_MASK) == 251658240, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_NULL
+_Static_assert((MACH_RCV_TRAILER_NULL) == 0, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_SENDER
+_Static_assert((MACH_RCV_TRAILER_SENDER) == 2, "macro value");
+#endif
+#ifdef MACH_RCV_TRAILER_SEQNO
+_Static_assert((MACH_RCV_TRAILER_SEQNO) == 1, "macro value");
+#endif
+#ifdef MACH_RCV_VOUCHER
+_Static_assert((MACH_RCV_VOUCHER) == 2048, "macro value");
+#endif
+#ifdef MACH_SEND_ALWAYS
+_Static_assert((MACH_SEND_ALWAYS) == 65536, "macro value");
+#endif
+#ifdef MACH_SEND_AUX_TOO_LARGE
+_Static_assert((MACH_SEND_AUX_TOO_LARGE) == 268435481, "macro value");
+#endif
+#ifdef MACH_SEND_AUX_TOO_SMALL
+_Static_assert((MACH_SEND_AUX_TOO_SMALL) == 268435480, "macro value");
+#endif
+#ifdef MACH_SEND_FILTER_NONFATAL
+_Static_assert((MACH_SEND_FILTER_NONFATAL) == 65536, "macro value");
+#endif
+#ifdef MACH_SEND_IMPORTANCE
+_Static_assert((MACH_SEND_IMPORTANCE) == 524288, "macro value");
+#endif
+#ifdef MACH_SEND_INTERRUPT
+_Static_assert((MACH_SEND_INTERRUPT) == 64, "macro value");
+#endif
+#ifdef MACH_SEND_INTERRUPTED
+_Static_assert((MACH_SEND_INTERRUPTED) == 268435463, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_CONTEXT
+_Static_assert((MACH_SEND_INVALID_CONTEXT) == 268435474, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_DATA
+_Static_assert((MACH_SEND_INVALID_DATA) == 268435458, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_DEST
+_Static_assert((MACH_SEND_INVALID_DEST) == 268435459, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_HEADER
+_Static_assert((MACH_SEND_INVALID_HEADER) == 268435472, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_MEMORY
+_Static_assert((MACH_SEND_INVALID_MEMORY) == 268435468, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_NOTIFY
+_Static_assert((MACH_SEND_INVALID_NOTIFY) == 268435467, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_OPTIONS
+_Static_assert((MACH_SEND_INVALID_OPTIONS) == 268435475, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_REPLY
+_Static_assert((MACH_SEND_INVALID_REPLY) == 268435465, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_RIGHT
+_Static_assert((MACH_SEND_INVALID_RIGHT) == 268435466, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_RT_OOL_SIZE
+_Static_assert((MACH_SEND_INVALID_RT_OOL_SIZE) == 268435477, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_TRAILER
+_Static_assert((MACH_SEND_INVALID_TRAILER) == 268435473, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_TYPE
+_Static_assert((MACH_SEND_INVALID_TYPE) == 268435471, "macro value");
+#endif
+#ifdef MACH_SEND_INVALID_VOUCHER
+_Static_assert((MACH_SEND_INVALID_VOUCHER) == 268435461, "macro value");
+#endif
+#ifdef MACH_SEND_IN_PROGRESS
+_Static_assert((MACH_SEND_IN_PROGRESS) == 268435457, "macro value");
+#endif
+#ifdef MACH_SEND_KERNEL
+_Static_assert((MACH_SEND_KERNEL) == 4194304, "macro value");
+#endif
+#ifdef MACH_SEND_MSG
+_Static_assert((MACH_SEND_MSG) == 1, "macro value");
+#endif
+#ifdef MACH_SEND_MSG_FILTERED
+_Static_assert((MACH_SEND_MSG_FILTERED) == 268435479, "macro value");
+#endif
+#ifdef MACH_SEND_MSG_TOO_SMALL
+_Static_assert((MACH_SEND_MSG_TOO_SMALL) == 268435464, "macro value");
+#endif
+#ifdef MACH_SEND_NODENAP
+_Static_assert((MACH_SEND_NODENAP) == 262144, "macro value");
+#endif
+#ifdef MACH_SEND_NOIMPORTANCE
+_Static_assert((MACH_SEND_NOIMPORTANCE) == 262144, "macro value");
+#endif
+#ifdef MACH_SEND_NOTIFY
+_Static_assert((MACH_SEND_NOTIFY) == 128, "macro value");
+#endif
+#ifdef MACH_SEND_NO_BUFFER
+_Static_assert((MACH_SEND_NO_BUFFER) == 268435469, "macro value");
+#endif
+#ifdef MACH_SEND_NO_GRANT_DEST
+_Static_assert((MACH_SEND_NO_GRANT_DEST) == 268435478, "macro value");
+#endif
+#ifdef MACH_SEND_OVERRIDE
+_Static_assert((MACH_SEND_OVERRIDE) == 32, "macro value");
+#endif
+#ifdef MACH_SEND_PROPAGATE_QOS
+_Static_assert((MACH_SEND_PROPAGATE_QOS) == 2097152, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_BOOTSTRAP_CHECKIN
+_Static_assert((MACH_SEND_SYNC_BOOTSTRAP_CHECKIN) == 8388608, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_OVERRIDE
+_Static_assert((MACH_SEND_SYNC_OVERRIDE) == 1048576, "macro value");
+#endif
+#ifdef MACH_SEND_SYNC_USE_THRPRI
+_Static_assert((MACH_SEND_SYNC_USE_THRPRI) == 2097152, "macro value");
+#endif
+#ifdef MACH_SEND_TIMED_OUT
+_Static_assert((MACH_SEND_TIMED_OUT) == 268435460, "macro value");
+#endif
+#ifdef MACH_SEND_TIMEOUT
+_Static_assert((MACH_SEND_TIMEOUT) == 16, "macro value");
+#endif
+#ifdef MACH_SEND_TOO_LARGE
+_Static_assert((MACH_SEND_TOO_LARGE) == 268435470, "macro value");
+#endif
+#ifdef MACH_SEND_TRAILER
+_Static_assert((MACH_SEND_TRAILER) == 131072, "macro value");
+#endif
+#ifdef MACH_SERVICE_PORT_INFO_COUNT
+_Static_assert((MACH_SERVICE_PORT_INFO_COUNT) == 0, "macro value");
+#endif
+#ifdef MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN
+_Static_assert((MACH_SERVICE_PORT_INFO_STRING_NAME_MAX_BUF_LEN) == 255, "macro value");
+#endif
+#ifdef MACH_TASK_BASIC_INFO
+_Static_assert((MACH_TASK_BASIC_INFO) == 20, "macro value");
+#endif
+#ifdef MACH_TASK_BASIC_INFO_COUNT
+_Static_assert((MACH_TASK_BASIC_INFO_COUNT) == 12, "macro value");
+#endif
+#ifdef MACH_VM_RANGE_FLAVOR_DEFAULT
+_Static_assert((MACH_VM_RANGE_FLAVOR_DEFAULT) == 1, "macro value");
+#endif
+#ifdef MACH_ZONE_NAME_MAX_LEN
+_Static_assert((MACH_ZONE_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef MAC_OS_X_VERSION_MAX_ALLOWED
+_Static_assert((MAC_OS_X_VERSION_MAX_ALLOWED) == 140000, "macro value");
+#endif
+#ifdef MADV_CAN_REUSE
+_Static_assert((MADV_CAN_REUSE) == 9, "macro value");
+#endif
+#ifdef MADV_DONTNEED
+_Static_assert((MADV_DONTNEED) == 4, "macro value");
+#endif
+#ifdef MADV_FREE
+_Static_assert((MADV_FREE) == 5, "macro value");
+#endif
+#ifdef MADV_FREE_REUSABLE
+_Static_assert((MADV_FREE_REUSABLE) == 7, "macro value");
+#endif
+#ifdef MADV_FREE_REUSE
+_Static_assert((MADV_FREE_REUSE) == 8, "macro value");
+#endif
+#ifdef MADV_NORMAL
+_Static_assert((MADV_NORMAL) == 0, "macro value");
+#endif
+#ifdef MADV_PAGEOUT
+_Static_assert((MADV_PAGEOUT) == 10, "macro value");
+#endif
+#ifdef MADV_RANDOM
+_Static_assert((MADV_RANDOM) == 1, "macro value");
+#endif
+#ifdef MADV_SEQUENTIAL
+_Static_assert((MADV_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef MADV_WILLNEED
+_Static_assert((MADV_WILLNEED) == 3, "macro value");
+#endif
+#ifdef MADV_ZERO
+_Static_assert((MADV_ZERO) == 11, "macro value");
+#endif
+#ifdef MADV_ZERO_WIRED_PAGES
+_Static_assert((MADV_ZERO_WIRED_PAGES) == 6, "macro value");
+#endif
+#ifdef MALLOC_ADMIN_REGION_RANGE_TYPE
+_Static_assert((MALLOC_ADMIN_REGION_RANGE_TYPE) == 4, "macro value");
+#endif
+#ifdef MALLOC_PTR_IN_USE_RANGE_TYPE
+_Static_assert((MALLOC_PTR_IN_USE_RANGE_TYPE) == 1, "macro value");
+#endif
+#ifdef MALLOC_PTR_REGION_RANGE_TYPE
+_Static_assert((MALLOC_PTR_REGION_RANGE_TYPE) == 2, "macro value");
+#endif
+#ifdef MALLOC_VERBOSE_PRINT_LEVEL
+_Static_assert((MALLOC_VERBOSE_PRINT_LEVEL) == 2, "macro value");
+#endif
+#ifdef MALLOC_ZONE_SPECIFIC_FLAGS
+_Static_assert((MALLOC_ZONE_SPECIFIC_FLAGS) == 65280, "macro value");
+#endif
+#ifdef MAP_32BIT
+_Static_assert((MAP_32BIT) == 32768, "macro value");
+#endif
+#ifdef MAP_ANON
+_Static_assert((MAP_ANON) == 4096, "macro value");
+#endif
+#ifdef MAP_ANONYMOUS
+_Static_assert((MAP_ANONYMOUS) == 4096, "macro value");
+#endif
+#ifdef MAP_COPY
+_Static_assert((MAP_COPY) == 2, "macro value");
+#endif
+#ifdef MAP_FILE
+_Static_assert((MAP_FILE) == 0, "macro value");
+#endif
+#ifdef MAP_FIXED
+_Static_assert((MAP_FIXED) == 16, "macro value");
+#endif
+#ifdef MAP_HASSEMAPHORE
+_Static_assert((MAP_HASSEMAPHORE) == 512, "macro value");
+#endif
+#ifdef MAP_JIT
+_Static_assert((MAP_JIT) == 2048, "macro value");
+#endif
+#ifdef MAP_MEM_4K_DATA_ADDR
+_Static_assert((MAP_MEM_4K_DATA_ADDR) == 8388608, "macro value");
+#endif
+#ifdef MAP_MEM_COPYBACK
+_Static_assert((MAP_MEM_COPYBACK) == 1, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_ALL
+_Static_assert((MAP_MEM_FLAGS_ALL) == 16769024, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_MASK
+_Static_assert((MAP_MEM_FLAGS_MASK) == 16776960, "macro value");
+#endif
+#ifdef MAP_MEM_FLAGS_USER
+_Static_assert((MAP_MEM_FLAGS_USER) == 16769024, "macro value");
+#endif
+#ifdef MAP_MEM_GRAB_SECLUDED
+_Static_assert((MAP_MEM_GRAB_SECLUDED) == 32768, "macro value");
+#endif
+#ifdef MAP_MEM_INNERWBACK
+_Static_assert((MAP_MEM_INNERWBACK) == 5, "macro value");
+#endif
+#ifdef MAP_MEM_IO
+_Static_assert((MAP_MEM_IO) == 2, "macro value");
+#endif
+#ifdef MAP_MEM_LEDGER_TAGGED
+_Static_assert((MAP_MEM_LEDGER_TAGGED) == 8192, "macro value");
+#endif
+#ifdef MAP_MEM_NAMED_CREATE
+_Static_assert((MAP_MEM_NAMED_CREATE) == 131072, "macro value");
+#endif
+#ifdef MAP_MEM_NAMED_REUSE
+_Static_assert((MAP_MEM_NAMED_REUSE) == 524288, "macro value");
+#endif
+#ifdef MAP_MEM_NOOP
+_Static_assert((MAP_MEM_NOOP) == 0, "macro value");
+#endif
+#ifdef MAP_MEM_ONLY
+_Static_assert((MAP_MEM_ONLY) == 65536, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED
+_Static_assert((MAP_MEM_POSTED) == 6, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED_COMBINED_REORDERED
+_Static_assert((MAP_MEM_POSTED_COMBINED_REORDERED) == 9, "macro value");
+#endif
+#ifdef MAP_MEM_POSTED_REORDERED
+_Static_assert((MAP_MEM_POSTED_REORDERED) == 8, "macro value");
+#endif
+#ifdef MAP_MEM_PROT_MASK
+_Static_assert((MAP_MEM_PROT_MASK) == 255, "macro value");
+#endif
+#ifdef MAP_MEM_PURGABLE
+_Static_assert((MAP_MEM_PURGABLE) == 262144, "macro value");
+#endif
+#ifdef MAP_MEM_PURGABLE_KERNEL_ONLY
+_Static_assert((MAP_MEM_PURGABLE_KERNEL_ONLY) == 16384, "macro value");
+#endif
+#ifdef MAP_MEM_RT
+_Static_assert((MAP_MEM_RT) == 7, "macro value");
+#endif
+#ifdef MAP_MEM_USE_DATA_ADDR
+_Static_assert((MAP_MEM_USE_DATA_ADDR) == 1048576, "macro value");
+#endif
+#ifdef MAP_MEM_VM_COPY
+_Static_assert((MAP_MEM_VM_COPY) == 2097152, "macro value");
+#endif
+#ifdef MAP_MEM_VM_SHARE
+_Static_assert((MAP_MEM_VM_SHARE) == 4194304, "macro value");
+#endif
+#ifdef MAP_MEM_WCOMB
+_Static_assert((MAP_MEM_WCOMB) == 4, "macro value");
+#endif
+#ifdef MAP_MEM_WTHRU
+_Static_assert((MAP_MEM_WTHRU) == 3, "macro value");
+#endif
+#ifdef MAP_NOCACHE
+_Static_assert((MAP_NOCACHE) == 1024, "macro value");
+#endif
+#ifdef MAP_NOEXTEND
+_Static_assert((MAP_NOEXTEND) == 256, "macro value");
+#endif
+#ifdef MAP_NORESERVE
+_Static_assert((MAP_NORESERVE) == 64, "macro value");
+#endif
+#ifdef MAP_PRIVATE
+_Static_assert((MAP_PRIVATE) == 2, "macro value");
+#endif
+#ifdef MAP_RENAME
+_Static_assert((MAP_RENAME) == 32, "macro value");
+#endif
+#ifdef MAP_RESERVED0080
+_Static_assert((MAP_RESERVED0080) == 128, "macro value");
+#endif
+#ifdef MAP_RESILIENT_CODESIGN
+_Static_assert((MAP_RESILIENT_CODESIGN) == 8192, "macro value");
+#endif
+#ifdef MAP_RESILIENT_MEDIA
+_Static_assert((MAP_RESILIENT_MEDIA) == 16384, "macro value");
+#endif
+#ifdef MAP_SHARED
+_Static_assert((MAP_SHARED) == 1, "macro value");
+#endif
+#ifdef MAP_TPRO
+_Static_assert((MAP_TPRO) == 524288, "macro value");
+#endif
+#ifdef MAP_TRANSLATED_ALLOW_EXECUTE
+_Static_assert((MAP_TRANSLATED_ALLOW_EXECUTE) == 131072, "macro value");
+#endif
+#ifdef MAP_UNIX03
+_Static_assert((MAP_UNIX03) == 262144, "macro value");
+#endif
+#ifdef MATH_ERREXCEPT
+_Static_assert((MATH_ERREXCEPT) == 2, "macro value");
+#endif
+#ifdef MATH_ERRNO
+_Static_assert((MATH_ERRNO) == 1, "macro value");
+#endif
+#ifdef MAXFREQ
+_Static_assert((MAXFREQ) == 500000, "macro value");
+#endif
+#ifdef MAXNAMLEN
+_Static_assert((MAXNAMLEN) == 255, "macro value");
+#endif
+#ifdef MAXPHASE
+_Static_assert((MAXPHASE) == 500000000, "macro value");
+#endif
+#ifdef MAXSEC
+_Static_assert((MAXSEC) == 2048, "macro value");
+#endif
+#ifdef MAXTC
+_Static_assert((MAXTC) == 10, "macro value");
+#endif
+#ifdef MAXTHREADNAMESIZE
+_Static_assert((MAXTHREADNAMESIZE) == 64, "macro value");
+#endif
+#ifdef MAXTTL
+_Static_assert((MAXTTL) == 255, "macro value");
+#endif
+#ifdef MAX_MEM_LEVEL
+_Static_assert((MAX_MEM_LEVEL) == 9, "macro value");
+#endif
+#ifdef MAX_NETOBJ_SZ
+_Static_assert((MAX_NETOBJ_SZ) == 1024, "macro value");
+#endif
+#ifdef MAX_TRAILER_SIZE
+_Static_assert((MAX_TRAILER_SIZE) == 68, "macro value");
+#endif
+#ifdef MAX_WBITS
+_Static_assert((MAX_WBITS) == 15, "macro value");
+#endif
+#ifdef MAX_ZTRACE_DEPTH
+_Static_assert((MAX_ZTRACE_DEPTH) == 15, "macro value");
+#endif
+#ifdef MB_LEN_MAX
+_Static_assert((MB_LEN_MAX) == 6, "macro value");
+#endif
+#ifdef MCAST_BLOCK_SOURCE
+_Static_assert((MCAST_BLOCK_SOURCE) == 84, "macro value");
+#endif
+#ifdef MCAST_EXCLUDE
+_Static_assert((MCAST_EXCLUDE) == 2, "macro value");
+#endif
+#ifdef MCAST_INCLUDE
+_Static_assert((MCAST_INCLUDE) == 1, "macro value");
+#endif
+#ifdef MCAST_JOIN_GROUP
+_Static_assert((MCAST_JOIN_GROUP) == 80, "macro value");
+#endif
+#ifdef MCAST_JOIN_SOURCE_GROUP
+_Static_assert((MCAST_JOIN_SOURCE_GROUP) == 82, "macro value");
+#endif
+#ifdef MCAST_LEAVE_GROUP
+_Static_assert((MCAST_LEAVE_GROUP) == 81, "macro value");
+#endif
+#ifdef MCAST_LEAVE_SOURCE_GROUP
+_Static_assert((MCAST_LEAVE_SOURCE_GROUP) == 83, "macro value");
+#endif
+#ifdef MCAST_UNBLOCK_SOURCE
+_Static_assert((MCAST_UNBLOCK_SOURCE) == 85, "macro value");
+#endif
+#ifdef MCAST_UNDEFINED
+_Static_assert((MCAST_UNDEFINED) == 0, "macro value");
+#endif
+#ifdef MCL_CURRENT
+_Static_assert((MCL_CURRENT) == 1, "macro value");
+#endif
+#ifdef MCL_FUTURE
+_Static_assert((MCL_FUTURE) == 2, "macro value");
+#endif
+#ifdef MDMBUF
+_Static_assert((MDMBUF) == 1048576, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_ATTRIBUTE_INFO
+_Static_assert((MEMORY_OBJECT_ATTRIBUTE_INFO) == 14, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_ATTR_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_ATTR_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_BEHAVE_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_BEHAVE_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_BEHAVIOR_INFO
+_Static_assert((MEMORY_OBJECT_BEHAVIOR_INFO) == 15, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_CONTROL_NULL
+_Static_assert((MEMORY_OBJECT_CONTROL_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_CALL
+_Static_assert((MEMORY_OBJECT_COPY_CALL) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_DELAY
+_Static_assert((MEMORY_OBJECT_COPY_DELAY) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_DELAY_FORK
+_Static_assert((MEMORY_OBJECT_COPY_DELAY_FORK) == 6, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_INVALID
+_Static_assert((MEMORY_OBJECT_COPY_INVALID) == 5, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_NONE
+_Static_assert((MEMORY_OBJECT_COPY_NONE) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_SYMMETRIC
+_Static_assert((MEMORY_OBJECT_COPY_SYMMETRIC) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_SYNC
+_Static_assert((MEMORY_OBJECT_COPY_SYNC) == 8, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_COPY_TEMPORARY
+_Static_assert((MEMORY_OBJECT_COPY_TEMPORARY) == 3, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_FLUSH
+_Static_assert((MEMORY_OBJECT_DATA_FLUSH) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_FLUSH_ALL
+_Static_assert((MEMORY_OBJECT_DATA_FLUSH_ALL) == 64, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_NO_CHANGE
+_Static_assert((MEMORY_OBJECT_DATA_NO_CHANGE) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_PURGE
+_Static_assert((MEMORY_OBJECT_DATA_PURGE) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DATA_SYNC
+_Static_assert((MEMORY_OBJECT_DATA_SYNC) == 16, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_DEFAULT_NULL
+_Static_assert((MEMORY_OBJECT_DEFAULT_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_INFO_MAX
+_Static_assert((MEMORY_OBJECT_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_IO_SYNC
+_Static_assert((MEMORY_OBJECT_IO_SYNC) == 32, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_NAME_NULL
+_Static_assert((MEMORY_OBJECT_NAME_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_NULL
+_Static_assert((MEMORY_OBJECT_NULL) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_PERFORMANCE_INFO
+_Static_assert((MEMORY_OBJECT_PERFORMANCE_INFO) == 11, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_PERF_INFO_COUNT
+_Static_assert((MEMORY_OBJECT_PERF_INFO_COUNT) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RELEASE_NO_OP
+_Static_assert((MEMORY_OBJECT_RELEASE_NO_OP) == 4, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RESPECT_CACHE
+_Static_assert((MEMORY_OBJECT_RESPECT_CACHE) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_ALL
+_Static_assert((MEMORY_OBJECT_RETURN_ALL) == 2, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_ANYTHING
+_Static_assert((MEMORY_OBJECT_RETURN_ANYTHING) == 3, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_DIRTY
+_Static_assert((MEMORY_OBJECT_RETURN_DIRTY) == 1, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_RETURN_NONE
+_Static_assert((MEMORY_OBJECT_RETURN_NONE) == 0, "macro value");
+#endif
+#ifdef MEMORY_OBJECT_TERMINATE_IDLE
+_Static_assert((MEMORY_OBJECT_TERMINATE_IDLE) == 1, "macro value");
+#endif
+#ifdef MFSNAMELEN
+_Static_assert((MFSNAMELEN) == 15, "macro value");
+#endif
+#ifdef MFSTYPENAMELEN
+_Static_assert((MFSTYPENAMELEN) == 16, "macro value");
+#endif
+#ifdef MH_ALLMODSBOUND
+_Static_assert((MH_ALLMODSBOUND) == 4096, "macro value");
+#endif
+#ifdef MH_ALLOW_STACK_EXECUTION
+_Static_assert((MH_ALLOW_STACK_EXECUTION) == 131072, "macro value");
+#endif
+#ifdef MH_APP_EXTENSION_SAFE
+_Static_assert((MH_APP_EXTENSION_SAFE) == 33554432, "macro value");
+#endif
+#ifdef MH_BINDATLOAD
+_Static_assert((MH_BINDATLOAD) == 8, "macro value");
+#endif
+#ifdef MH_BINDS_TO_WEAK
+_Static_assert((MH_BINDS_TO_WEAK) == 65536, "macro value");
+#endif
+#ifdef MH_BUNDLE
+_Static_assert((MH_BUNDLE) == 8, "macro value");
+#endif
+#ifdef MH_CANONICAL
+_Static_assert((MH_CANONICAL) == 16384, "macro value");
+#endif
+#ifdef MH_CIGAM
+_Static_assert((MH_CIGAM) == 3472551422ll, "macro value");
+#endif
+#ifdef MH_CIGAM_64
+_Static_assert((MH_CIGAM_64) == 3489328638ll, "macro value");
+#endif
+#ifdef MH_CORE
+_Static_assert((MH_CORE) == 4, "macro value");
+#endif
+#ifdef MH_DEAD_STRIPPABLE_DYLIB
+_Static_assert((MH_DEAD_STRIPPABLE_DYLIB) == 4194304, "macro value");
+#endif
+#ifdef MH_DSYM
+_Static_assert((MH_DSYM) == 10, "macro value");
+#endif
+#ifdef MH_DYLDLINK
+_Static_assert((MH_DYLDLINK) == 4, "macro value");
+#endif
+#ifdef MH_DYLIB
+_Static_assert((MH_DYLIB) == 6, "macro value");
+#endif
+#ifdef MH_DYLIB_IN_CACHE
+_Static_assert((MH_DYLIB_IN_CACHE) == 2147483648ll, "macro value");
+#endif
+#ifdef MH_DYLIB_STUB
+_Static_assert((MH_DYLIB_STUB) == 9, "macro value");
+#endif
+#ifdef MH_DYLINKER
+_Static_assert((MH_DYLINKER) == 7, "macro value");
+#endif
+#ifdef MH_EXECUTE
+_Static_assert((MH_EXECUTE) == 2, "macro value");
+#endif
+#ifdef MH_FILESET
+_Static_assert((MH_FILESET) == 12, "macro value");
+#endif
+#ifdef MH_FORCE_FLAT
+_Static_assert((MH_FORCE_FLAT) == 256, "macro value");
+#endif
+#ifdef MH_FVMLIB
+_Static_assert((MH_FVMLIB) == 3, "macro value");
+#endif
+#ifdef MH_GPU_DYLIB
+_Static_assert((MH_GPU_DYLIB) == 14, "macro value");
+#endif
+#ifdef MH_GPU_EXECUTE
+_Static_assert((MH_GPU_EXECUTE) == 13, "macro value");
+#endif
+#ifdef MH_HAS_TLV_DESCRIPTORS
+_Static_assert((MH_HAS_TLV_DESCRIPTORS) == 8388608, "macro value");
+#endif
+#ifdef MH_IMPLICIT_PAGEZERO
+_Static_assert((MH_IMPLICIT_PAGEZERO) == 268435456, "macro value");
+#endif
+#ifdef MH_INCRLINK
+_Static_assert((MH_INCRLINK) == 2, "macro value");
+#endif
+#ifdef MH_KEXT_BUNDLE
+_Static_assert((MH_KEXT_BUNDLE) == 11, "macro value");
+#endif
+#ifdef MH_LAZY_INIT
+_Static_assert((MH_LAZY_INIT) == 64, "macro value");
+#endif
+#ifdef MH_MAGIC
+_Static_assert((MH_MAGIC) == 4277009102ll, "macro value");
+#endif
+#ifdef MH_MAGIC_64
+_Static_assert((MH_MAGIC_64) == 4277009103ll, "macro value");
+#endif
+#ifdef MH_NLIST_OUTOFSYNC_WITH_DYLDINFO
+_Static_assert((MH_NLIST_OUTOFSYNC_WITH_DYLDINFO) == 67108864, "macro value");
+#endif
+#ifdef MH_NOFIXPREBINDING
+_Static_assert((MH_NOFIXPREBINDING) == 1024, "macro value");
+#endif
+#ifdef MH_NOMULTIDEFS
+_Static_assert((MH_NOMULTIDEFS) == 512, "macro value");
+#endif
+#ifdef MH_NOUNDEFS
+_Static_assert((MH_NOUNDEFS) == 1, "macro value");
+#endif
+#ifdef MH_NO_HEAP_EXECUTION
+_Static_assert((MH_NO_HEAP_EXECUTION) == 16777216, "macro value");
+#endif
+#ifdef MH_NO_REEXPORTED_DYLIBS
+_Static_assert((MH_NO_REEXPORTED_DYLIBS) == 1048576, "macro value");
+#endif
+#ifdef MH_OBJECT
+_Static_assert((MH_OBJECT) == 1, "macro value");
+#endif
+#ifdef MH_PIE
+_Static_assert((MH_PIE) == 2097152, "macro value");
+#endif
+#ifdef MH_PREBINDABLE
+_Static_assert((MH_PREBINDABLE) == 2048, "macro value");
+#endif
+#ifdef MH_PREBOUND
+_Static_assert((MH_PREBOUND) == 16, "macro value");
+#endif
+#ifdef MH_PRELOAD
+_Static_assert((MH_PRELOAD) == 5, "macro value");
+#endif
+#ifdef MH_ROOT_SAFE
+_Static_assert((MH_ROOT_SAFE) == 262144, "macro value");
+#endif
+#ifdef MH_SETUID_SAFE
+_Static_assert((MH_SETUID_SAFE) == 524288, "macro value");
+#endif
+#ifdef MH_SIM_SUPPORT
+_Static_assert((MH_SIM_SUPPORT) == 134217728, "macro value");
+#endif
+#ifdef MH_SPLIT_SEGS
+_Static_assert((MH_SPLIT_SEGS) == 32, "macro value");
+#endif
+#ifdef MH_SUBSECTIONS_VIA_SYMBOLS
+_Static_assert((MH_SUBSECTIONS_VIA_SYMBOLS) == 8192, "macro value");
+#endif
+#ifdef MH_TWOLEVEL
+_Static_assert((MH_TWOLEVEL) == 128, "macro value");
+#endif
+#ifdef MH_WEAK_DEFINES
+_Static_assert((MH_WEAK_DEFINES) == 32768, "macro value");
+#endif
+#ifdef MIG_ARRAY_TOO_LARGE
+_Static_assert((MIG_ARRAY_TOO_LARGE) == -307, "macro value");
+#endif
+#ifdef MINCORE_ANONYMOUS
+_Static_assert((MINCORE_ANONYMOUS) == 128, "macro value");
+#endif
+#ifdef MINCORE_COPIED
+_Static_assert((MINCORE_COPIED) == 64, "macro value");
+#endif
+#ifdef MINCORE_INCORE
+_Static_assert((MINCORE_INCORE) == 1, "macro value");
+#endif
+#ifdef MINCORE_MODIFIED
+_Static_assert((MINCORE_MODIFIED) == 4, "macro value");
+#endif
+#ifdef MINCORE_MODIFIED_OTHER
+_Static_assert((MINCORE_MODIFIED_OTHER) == 16, "macro value");
+#endif
+#ifdef MINCORE_PAGED_OUT
+_Static_assert((MINCORE_PAGED_OUT) == 32, "macro value");
+#endif
+#ifdef MINCORE_REFERENCED
+_Static_assert((MINCORE_REFERENCED) == 2, "macro value");
+#endif
+#ifdef MINCORE_REFERENCED_OTHER
+_Static_assert((MINCORE_REFERENCED_OTHER) == 8, "macro value");
+#endif
+#ifdef MINSEC
+_Static_assert((MINSEC) == 256, "macro value");
+#endif
+#ifdef MINSIGSTKSZ
+_Static_assert((MINSIGSTKSZ) == 32768, "macro value");
+#endif
+#ifdef MNAMELEN
+_Static_assert((MNAMELEN) == 1024, "macro value");
+#endif
+#ifdef MNT_ASYNC
+_Static_assert((MNT_ASYNC) == 64, "macro value");
+#endif
+#ifdef MNT_AUTOMOUNTED
+_Static_assert((MNT_AUTOMOUNTED) == 4194304, "macro value");
+#endif
+#ifdef MNT_CMDFLAGS
+_Static_assert((MNT_CMDFLAGS) == 983040, "macro value");
+#endif
+#ifdef MNT_CPROTECT
+_Static_assert((MNT_CPROTECT) == 128, "macro value");
+#endif
+#ifdef MNT_DEFWRITE
+_Static_assert((MNT_DEFWRITE) == 33554432, "macro value");
+#endif
+#ifdef MNT_DONTBROWSE
+_Static_assert((MNT_DONTBROWSE) == 1048576, "macro value");
+#endif
+#ifdef MNT_DOVOLFS
+_Static_assert((MNT_DOVOLFS) == 32768, "macro value");
+#endif
+#ifdef MNT_DWAIT
+_Static_assert((MNT_DWAIT) == 4, "macro value");
+#endif
+#ifdef MNT_EXPORTED
+_Static_assert((MNT_EXPORTED) == 256, "macro value");
+#endif
+#ifdef MNT_EXT_FSKIT
+_Static_assert((MNT_EXT_FSKIT) == 2, "macro value");
+#endif
+#ifdef MNT_EXT_ROOT_DATA_VOL
+_Static_assert((MNT_EXT_ROOT_DATA_VOL) == 1, "macro value");
+#endif
+#ifdef MNT_FORCE
+_Static_assert((MNT_FORCE) == 524288, "macro value");
+#endif
+#ifdef MNT_IGNORE_OWNERSHIP
+_Static_assert((MNT_IGNORE_OWNERSHIP) == 2097152, "macro value");
+#endif
+#ifdef MNT_JOURNALED
+_Static_assert((MNT_JOURNALED) == 8388608, "macro value");
+#endif
+#ifdef MNT_LOCAL
+_Static_assert((MNT_LOCAL) == 4096, "macro value");
+#endif
+#ifdef MNT_MULTILABEL
+_Static_assert((MNT_MULTILABEL) == 67108864, "macro value");
+#endif
+#ifdef MNT_NOATIME
+_Static_assert((MNT_NOATIME) == 268435456, "macro value");
+#endif
+#ifdef MNT_NOBLOCK
+_Static_assert((MNT_NOBLOCK) == 131072, "macro value");
+#endif
+#ifdef MNT_NODEV
+_Static_assert((MNT_NODEV) == 16, "macro value");
+#endif
+#ifdef MNT_NOEXEC
+_Static_assert((MNT_NOEXEC) == 4, "macro value");
+#endif
+#ifdef MNT_NOFOLLOW
+_Static_assert((MNT_NOFOLLOW) == 134217728, "macro value");
+#endif
+#ifdef MNT_NOSUID
+_Static_assert((MNT_NOSUID) == 8, "macro value");
+#endif
+#ifdef MNT_NOUSERXATTR
+_Static_assert((MNT_NOUSERXATTR) == 16777216, "macro value");
+#endif
+#ifdef MNT_NOWAIT
+_Static_assert((MNT_NOWAIT) == 2, "macro value");
+#endif
+#ifdef MNT_QUARANTINE
+_Static_assert((MNT_QUARANTINE) == 1024, "macro value");
+#endif
+#ifdef MNT_QUOTA
+_Static_assert((MNT_QUOTA) == 8192, "macro value");
+#endif
+#ifdef MNT_RDONLY
+_Static_assert((MNT_RDONLY) == 1, "macro value");
+#endif
+#ifdef MNT_RELOAD
+_Static_assert((MNT_RELOAD) == 262144, "macro value");
+#endif
+#ifdef MNT_REMOVABLE
+_Static_assert((MNT_REMOVABLE) == 512, "macro value");
+#endif
+#ifdef MNT_ROOTFS
+_Static_assert((MNT_ROOTFS) == 16384, "macro value");
+#endif
+#ifdef MNT_SNAPSHOT
+_Static_assert((MNT_SNAPSHOT) == 1073741824, "macro value");
+#endif
+#ifdef MNT_STRICTATIME
+_Static_assert((MNT_STRICTATIME) == 2147483648ll, "macro value");
+#endif
+#ifdef MNT_SYNCHRONOUS
+_Static_assert((MNT_SYNCHRONOUS) == 2, "macro value");
+#endif
+#ifdef MNT_UNION
+_Static_assert((MNT_UNION) == 32, "macro value");
+#endif
+#ifdef MNT_UNKNOWNPERMISSIONS
+_Static_assert((MNT_UNKNOWNPERMISSIONS) == 2097152, "macro value");
+#endif
+#ifdef MNT_UPDATE
+_Static_assert((MNT_UPDATE) == 65536, "macro value");
+#endif
+#ifdef MNT_VISFLAGMASK
+_Static_assert((MNT_VISFLAGMASK) == 3757111295ll, "macro value");
+#endif
+#ifdef MNT_WAIT
+_Static_assert((MNT_WAIT) == 1, "macro value");
+#endif
+#ifdef MOD_CLKA
+_Static_assert((MOD_CLKA) == 32768, "macro value");
+#endif
+#ifdef MOD_CLKB
+_Static_assert((MOD_CLKB) == 16384, "macro value");
+#endif
+#ifdef MOD_ESTERROR
+_Static_assert((MOD_ESTERROR) == 8, "macro value");
+#endif
+#ifdef MOD_FREQUENCY
+_Static_assert((MOD_FREQUENCY) == 2, "macro value");
+#endif
+#ifdef MOD_MAXERROR
+_Static_assert((MOD_MAXERROR) == 4, "macro value");
+#endif
+#ifdef MOD_MICRO
+_Static_assert((MOD_MICRO) == 4096, "macro value");
+#endif
+#ifdef MOD_NANO
+_Static_assert((MOD_NANO) == 8192, "macro value");
+#endif
+#ifdef MOD_OFFSET
+_Static_assert((MOD_OFFSET) == 1, "macro value");
+#endif
+#ifdef MOD_PPSMAX
+_Static_assert((MOD_PPSMAX) == 64, "macro value");
+#endif
+#ifdef MOD_STATUS
+_Static_assert((MOD_STATUS) == 16, "macro value");
+#endif
+#ifdef MOD_TAI
+_Static_assert((MOD_TAI) == 128, "macro value");
+#endif
+#ifdef MOD_TIMECONST
+_Static_assert((MOD_TIMECONST) == 32, "macro value");
+#endif
+#ifdef MON_1
+_Static_assert((MON_1) == 21, "macro value");
+#endif
+#ifdef MON_10
+_Static_assert((MON_10) == 30, "macro value");
+#endif
+#ifdef MON_11
+_Static_assert((MON_11) == 31, "macro value");
+#endif
+#ifdef MON_12
+_Static_assert((MON_12) == 32, "macro value");
+#endif
+#ifdef MON_2
+_Static_assert((MON_2) == 22, "macro value");
+#endif
+#ifdef MON_3
+_Static_assert((MON_3) == 23, "macro value");
+#endif
+#ifdef MON_4
+_Static_assert((MON_4) == 24, "macro value");
+#endif
+#ifdef MON_5
+_Static_assert((MON_5) == 25, "macro value");
+#endif
+#ifdef MON_6
+_Static_assert((MON_6) == 26, "macro value");
+#endif
+#ifdef MON_7
+_Static_assert((MON_7) == 27, "macro value");
+#endif
+#ifdef MON_8
+_Static_assert((MON_8) == 28, "macro value");
+#endif
+#ifdef MON_9
+_Static_assert((MON_9) == 29, "macro value");
+#endif
+#ifdef MPG_FLAGS_IMMOVABLE_PINNED
+_Static_assert((MPG_FLAGS_IMMOVABLE_PINNED) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_COPYIN
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_COPYIN) == 288230376151711744ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_DEALLOC
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_DEALLOC) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_MOD_REFS_PINNED_DESTROY
+_Static_assert((MPG_FLAGS_MOD_REFS_PINNED_DESTROY) == 144115188075855872ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_NONE
+_Static_assert((MPG_FLAGS_NONE) == 0, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_DISP
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_DISP) == 72057594037927936ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_PORT
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_REPLY_PORT) == 144115188075855872ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER
+_Static_assert((MPG_FLAGS_STRICT_REPLY_INVALID_VOUCHER) == 288230376151711744ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_MASK
+_Static_assert((MPG_FLAGS_STRICT_REPLY_MASK) == 18374686479671623680ull, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA
+_Static_assert((MPG_FLAGS_STRICT_REPLY_MISMATCHED_PERSONA) == 1152921504606846976ll, "macro value");
+#endif
+#ifdef MPG_FLAGS_STRICT_REPLY_NO_BANK_ATTR
+_Static_assert((MPG_FLAGS_STRICT_REPLY_NO_BANK_ATTR) == 576460752303423488ll, "macro value");
+#endif
+#ifdef MPG_IMMOVABLE_RECEIVE
+_Static_assert((MPG_IMMOVABLE_RECEIVE) == 2, "macro value");
+#endif
+#ifdef MPG_STRICT
+_Static_assert((MPG_STRICT) == 1, "macro value");
+#endif
+#ifdef MPO_CONNECTION_PORT
+_Static_assert((MPO_CONNECTION_PORT) == 2048, "macro value");
+#endif
+#ifdef MPO_CONTEXT_AS_GUARD
+_Static_assert((MPO_CONTEXT_AS_GUARD) == 1, "macro value");
+#endif
+#ifdef MPO_DENAP_RECEIVER
+_Static_assert((MPO_DENAP_RECEIVER) == 64, "macro value");
+#endif
+#ifdef MPO_ENFORCE_REPLY_PORT_SEMANTICS
+_Static_assert((MPO_ENFORCE_REPLY_PORT_SEMANTICS) == 8192, "macro value");
+#endif
+#ifdef MPO_EXCEPTION_PORT
+_Static_assert((MPO_EXCEPTION_PORT) == 32768, "macro value");
+#endif
+#ifdef MPO_FILTER_MSG
+_Static_assert((MPO_FILTER_MSG) == 256, "macro value");
+#endif
+#ifdef MPO_IMMOVABLE_RECEIVE
+_Static_assert((MPO_IMMOVABLE_RECEIVE) == 128, "macro value");
+#endif
+#ifdef MPO_IMPORTANCE_RECEIVER
+_Static_assert((MPO_IMPORTANCE_RECEIVER) == 8, "macro value");
+#endif
+#ifdef MPO_INSERT_SEND_RIGHT
+_Static_assert((MPO_INSERT_SEND_RIGHT) == 16, "macro value");
+#endif
+#ifdef MPO_PROVISIONAL_REPLY_PORT
+_Static_assert((MPO_PROVISIONAL_REPLY_PORT) == 16384, "macro value");
+#endif
+#ifdef MPO_QLIMIT
+_Static_assert((MPO_QLIMIT) == 2, "macro value");
+#endif
+#ifdef MPO_REPLY_PORT
+_Static_assert((MPO_REPLY_PORT) == 4096, "macro value");
+#endif
+#ifdef MPO_SERVICE_PORT
+_Static_assert((MPO_SERVICE_PORT) == 1024, "macro value");
+#endif
+#ifdef MPO_STRICT
+_Static_assert((MPO_STRICT) == 32, "macro value");
+#endif
+#ifdef MPO_TEMPOWNER
+_Static_assert((MPO_TEMPOWNER) == 4, "macro value");
+#endif
+#ifdef MPO_TG_BLOCK_TRACKING
+_Static_assert((MPO_TG_BLOCK_TRACKING) == 512, "macro value");
+#endif
+#ifdef MSEC_PER_SEC
+_Static_assert((MSEC_PER_SEC) == 1000, "macro value");
+#endif
+#ifdef MSG_CTRUNC
+_Static_assert((MSG_CTRUNC) == 32, "macro value");
+#endif
+#ifdef MSG_DONTROUTE
+_Static_assert((MSG_DONTROUTE) == 4, "macro value");
+#endif
+#ifdef MSG_DONTWAIT
+_Static_assert((MSG_DONTWAIT) == 128, "macro value");
+#endif
+#ifdef MSG_EOF
+_Static_assert((MSG_EOF) == 256, "macro value");
+#endif
+#ifdef MSG_EOR
+_Static_assert((MSG_EOR) == 8, "macro value");
+#endif
+#ifdef MSG_FLUSH
+_Static_assert((MSG_FLUSH) == 1024, "macro value");
+#endif
+#ifdef MSG_HAVEMORE
+_Static_assert((MSG_HAVEMORE) == 8192, "macro value");
+#endif
+#ifdef MSG_HOLD
+_Static_assert((MSG_HOLD) == 2048, "macro value");
+#endif
+#ifdef MSG_NEEDSA
+_Static_assert((MSG_NEEDSA) == 65536, "macro value");
+#endif
+#ifdef MSG_NOERROR
+_Static_assert((MSG_NOERROR) == 4096, "macro value");
+#endif
+#ifdef MSG_NOSIGNAL
+_Static_assert((MSG_NOSIGNAL) == 524288, "macro value");
+#endif
+#ifdef MSG_OOB
+_Static_assert((MSG_OOB) == 1, "macro value");
+#endif
+#ifdef MSG_PEEK
+_Static_assert((MSG_PEEK) == 2, "macro value");
+#endif
+#ifdef MSG_RCVMORE
+_Static_assert((MSG_RCVMORE) == 16384, "macro value");
+#endif
+#ifdef MSG_SEND
+_Static_assert((MSG_SEND) == 4096, "macro value");
+#endif
+#ifdef MSG_TRUNC
+_Static_assert((MSG_TRUNC) == 16, "macro value");
+#endif
+#ifdef MSG_WAITALL
+_Static_assert((MSG_WAITALL) == 64, "macro value");
+#endif
+#ifdef MSG_WAITSTREAM
+_Static_assert((MSG_WAITSTREAM) == 512, "macro value");
+#endif
+#ifdef MS_ASYNC
+_Static_assert((MS_ASYNC) == 1, "macro value");
+#endif
+#ifdef MS_DEACTIVATE
+_Static_assert((MS_DEACTIVATE) == 8, "macro value");
+#endif
+#ifdef MS_INVALIDATE
+_Static_assert((MS_INVALIDATE) == 2, "macro value");
+#endif
+#ifdef MS_KILLPAGES
+_Static_assert((MS_KILLPAGES) == 4, "macro value");
+#endif
+#ifdef MS_SYNC
+_Static_assert((MS_SYNC) == 16, "macro value");
+#endif
+#ifdef NAME_SERVER_SLOT
+_Static_assert((NAME_SERVER_SLOT) == 0, "macro value");
+#endif
+#ifdef NANOSECOND
+_Static_assert((NANOSECOND) == 1000000000, "macro value");
+#endif
+#ifdef NBBY
+_Static_assert((NBBY) == 8, "macro value");
+#endif
+#ifdef NCCS
+_Static_assert((NCCS) == 20, "macro value");
+#endif
+#ifdef NETDB_INTERNAL
+_Static_assert((NETDB_INTERNAL) == -1, "macro value");
+#endif
+#ifdef NETDB_SUCCESS
+_Static_assert((NETDB_SUCCESS) == 0, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L2
+_Static_assert((NETSVC_MRKNG_LVL_L2) == 1, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L3L2_ALL
+_Static_assert((NETSVC_MRKNG_LVL_L3L2_ALL) == 2, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_LVL_L3L2_BK
+_Static_assert((NETSVC_MRKNG_LVL_L3L2_BK) == 3, "macro value");
+#endif
+#ifdef NETSVC_MRKNG_UNKNOWN
+_Static_assert((NETSVC_MRKNG_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef NET_MAXID
+_Static_assert((NET_MAXID) == 41, "macro value");
+#endif
+#ifdef NET_RT_DUMP
+_Static_assert((NET_RT_DUMP) == 1, "macro value");
+#endif
+#ifdef NET_RT_DUMP2
+_Static_assert((NET_RT_DUMP2) == 7, "macro value");
+#endif
+#ifdef NET_RT_FLAGS
+_Static_assert((NET_RT_FLAGS) == 2, "macro value");
+#endif
+#ifdef NET_RT_FLAGS_PRIV
+_Static_assert((NET_RT_FLAGS_PRIV) == 10, "macro value");
+#endif
+#ifdef NET_RT_IFLIST
+_Static_assert((NET_RT_IFLIST) == 3, "macro value");
+#endif
+#ifdef NET_RT_IFLIST2
+_Static_assert((NET_RT_IFLIST2) == 6, "macro value");
+#endif
+#ifdef NET_RT_MAXID
+_Static_assert((NET_RT_MAXID) == 11, "macro value");
+#endif
+#ifdef NET_RT_STAT
+_Static_assert((NET_RT_STAT) == 4, "macro value");
+#endif
+#ifdef NET_RT_TRASH
+_Static_assert((NET_RT_TRASH) == 5, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_AV
+_Static_assert((NET_SERVICE_TYPE_AV) == 6, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_BE
+_Static_assert((NET_SERVICE_TYPE_BE) == 0, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_BK
+_Static_assert((NET_SERVICE_TYPE_BK) == 1, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_OAM
+_Static_assert((NET_SERVICE_TYPE_OAM) == 7, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_RD
+_Static_assert((NET_SERVICE_TYPE_RD) == 8, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_RV
+_Static_assert((NET_SERVICE_TYPE_RV) == 5, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_SIG
+_Static_assert((NET_SERVICE_TYPE_SIG) == 2, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_VI
+_Static_assert((NET_SERVICE_TYPE_VI) == 3, "macro value");
+#endif
+#ifdef NET_SERVICE_TYPE_VO
+_Static_assert((NET_SERVICE_TYPE_VO) == 4, "macro value");
+#endif
+#ifdef NEW_TIME
+_Static_assert((NEW_TIME) == 4, "macro value");
+#endif
+#ifdef NFDBITS
+_Static_assert((NFDBITS) == 32, "macro value");
+#endif
+#ifdef NFSV2_MAX_FH_SIZE
+_Static_assert((NFSV2_MAX_FH_SIZE) == 32, "macro value");
+#endif
+#ifdef NFSV3_MAX_FH_SIZE
+_Static_assert((NFSV3_MAX_FH_SIZE) == 64, "macro value");
+#endif
+#ifdef NFSV4_MAX_FH_SIZE
+_Static_assert((NFSV4_MAX_FH_SIZE) == 128, "macro value");
+#endif
+#ifdef NFS_MAX_FH_SIZE
+_Static_assert((NFS_MAX_FH_SIZE) == 128, "macro value");
+#endif
+#ifdef NI_DGRAM
+_Static_assert((NI_DGRAM) == 16, "macro value");
+#endif
+#ifdef NI_MAXHOST
+_Static_assert((NI_MAXHOST) == 1025, "macro value");
+#endif
+#ifdef NI_MAXSERV
+_Static_assert((NI_MAXSERV) == 32, "macro value");
+#endif
+#ifdef NI_NAMEREQD
+_Static_assert((NI_NAMEREQD) == 4, "macro value");
+#endif
+#ifdef NI_NOFQDN
+_Static_assert((NI_NOFQDN) == 1, "macro value");
+#endif
+#ifdef NI_NUMERICHOST
+_Static_assert((NI_NUMERICHOST) == 2, "macro value");
+#endif
+#ifdef NI_NUMERICSCOPE
+_Static_assert((NI_NUMERICSCOPE) == 256, "macro value");
+#endif
+#ifdef NI_NUMERICSERV
+_Static_assert((NI_NUMERICSERV) == 8, "macro value");
+#endif
+#ifdef NI_WITHSCOPEID
+_Static_assert((NI_WITHSCOPEID) == 32, "macro value");
+#endif
+#ifdef NL0
+_Static_assert((NL0) == 0, "macro value");
+#endif
+#ifdef NL1
+_Static_assert((NL1) == 256, "macro value");
+#endif
+#ifdef NL2
+_Static_assert((NL2) == 512, "macro value");
+#endif
+#ifdef NL3
+_Static_assert((NL3) == 768, "macro value");
+#endif
+#ifdef NLDLY
+_Static_assert((NLDLY) == 768, "macro value");
+#endif
+#ifdef NL_CAT_LOCALE
+_Static_assert((NL_CAT_LOCALE) == 1, "macro value");
+#endif
+#ifdef NL_SETD
+_Static_assert((NL_SETD) == 1, "macro value");
+#endif
+#ifdef NO
+_Static_assert((NO) == 0, "macro value");
+#endif
+#ifdef NOEXPR
+_Static_assert((NOEXPR) == 53, "macro value");
+#endif
+#ifdef NOFLSH
+_Static_assert((NOFLSH) == 2147483648ll, "macro value");
+#endif
+#ifdef NOKERNINFO
+_Static_assert((NOKERNINFO) == 33554432, "macro value");
+#endif
+#ifdef NOSTR
+_Static_assert((NOSTR) == 55, "macro value");
+#endif
+#ifdef NOTE_ABSOLUTE
+_Static_assert((NOTE_ABSOLUTE) == 8, "macro value");
+#endif
+#ifdef NOTE_ATTRIB
+_Static_assert((NOTE_ATTRIB) == 8, "macro value");
+#endif
+#ifdef NOTE_BACKGROUND
+_Static_assert((NOTE_BACKGROUND) == 64, "macro value");
+#endif
+#ifdef NOTE_CHILD
+_Static_assert((NOTE_CHILD) == 4, "macro value");
+#endif
+#ifdef NOTE_CRITICAL
+_Static_assert((NOTE_CRITICAL) == 32, "macro value");
+#endif
+#ifdef NOTE_DELETE
+_Static_assert((NOTE_DELETE) == 1, "macro value");
+#endif
+#ifdef NOTE_EXEC
+_Static_assert((NOTE_EXEC) == 536870912, "macro value");
+#endif
+#ifdef NOTE_EXIT
+_Static_assert((NOTE_EXIT) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_EXITSTATUS
+_Static_assert((NOTE_EXITSTATUS) == 67108864, "macro value");
+#endif
+#ifdef NOTE_EXIT_CSERROR
+_Static_assert((NOTE_EXIT_CSERROR) == 262144, "macro value");
+#endif
+#ifdef NOTE_EXIT_DECRYPTFAIL
+_Static_assert((NOTE_EXIT_DECRYPTFAIL) == 65536, "macro value");
+#endif
+#ifdef NOTE_EXIT_DETAIL
+_Static_assert((NOTE_EXIT_DETAIL) == 33554432, "macro value");
+#endif
+#ifdef NOTE_EXIT_DETAIL_MASK
+_Static_assert((NOTE_EXIT_DETAIL_MASK) == 458752, "macro value");
+#endif
+#ifdef NOTE_EXIT_MEMORY
+_Static_assert((NOTE_EXIT_MEMORY) == 131072, "macro value");
+#endif
+#ifdef NOTE_EXIT_REPARENTED
+_Static_assert((NOTE_EXIT_REPARENTED) == 524288, "macro value");
+#endif
+#ifdef NOTE_EXTEND
+_Static_assert((NOTE_EXTEND) == 4, "macro value");
+#endif
+#ifdef NOTE_FFAND
+_Static_assert((NOTE_FFAND) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_FFCOPY
+_Static_assert((NOTE_FFCOPY) == 3221225472ll, "macro value");
+#endif
+#ifdef NOTE_FFCTRLMASK
+_Static_assert((NOTE_FFCTRLMASK) == 3221225472ll, "macro value");
+#endif
+#ifdef NOTE_FFLAGSMASK
+_Static_assert((NOTE_FFLAGSMASK) == 16777215, "macro value");
+#endif
+#ifdef NOTE_FFNOP
+_Static_assert((NOTE_FFNOP) == 0, "macro value");
+#endif
+#ifdef NOTE_FFOR
+_Static_assert((NOTE_FFOR) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_FORK
+_Static_assert((NOTE_FORK) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_FUNLOCK
+_Static_assert((NOTE_FUNLOCK) == 256, "macro value");
+#endif
+#ifdef NOTE_LEASE_DOWNGRADE
+_Static_assert((NOTE_LEASE_DOWNGRADE) == 512, "macro value");
+#endif
+#ifdef NOTE_LEASE_RELEASE
+_Static_assert((NOTE_LEASE_RELEASE) == 1024, "macro value");
+#endif
+#ifdef NOTE_LEEWAY
+_Static_assert((NOTE_LEEWAY) == 16, "macro value");
+#endif
+#ifdef NOTE_LINK
+_Static_assert((NOTE_LINK) == 16, "macro value");
+#endif
+#ifdef NOTE_LOWAT
+_Static_assert((NOTE_LOWAT) == 1, "macro value");
+#endif
+#ifdef NOTE_MACHTIME
+_Static_assert((NOTE_MACHTIME) == 256, "macro value");
+#endif
+#ifdef NOTE_MACH_CONTINUOUS_TIME
+_Static_assert((NOTE_MACH_CONTINUOUS_TIME) == 128, "macro value");
+#endif
+#ifdef NOTE_NONE
+_Static_assert((NOTE_NONE) == 128, "macro value");
+#endif
+#ifdef NOTE_NSECONDS
+_Static_assert((NOTE_NSECONDS) == 4, "macro value");
+#endif
+#ifdef NOTE_OOB
+_Static_assert((NOTE_OOB) == 2, "macro value");
+#endif
+#ifdef NOTE_PCTRLMASK
+_Static_assert((NOTE_PCTRLMASK) == -1048576, "macro value");
+#endif
+#ifdef NOTE_PDATAMASK
+_Static_assert((NOTE_PDATAMASK) == 1048575, "macro value");
+#endif
+#ifdef NOTE_REAP
+_Static_assert((NOTE_REAP) == 268435456, "macro value");
+#endif
+#ifdef NOTE_RENAME
+_Static_assert((NOTE_RENAME) == 32, "macro value");
+#endif
+#ifdef NOTE_REVOKE
+_Static_assert((NOTE_REVOKE) == 64, "macro value");
+#endif
+#ifdef NOTE_SECONDS
+_Static_assert((NOTE_SECONDS) == 1, "macro value");
+#endif
+#ifdef NOTE_SIGNAL
+_Static_assert((NOTE_SIGNAL) == 134217728, "macro value");
+#endif
+#ifdef NOTE_TRACK
+_Static_assert((NOTE_TRACK) == 1, "macro value");
+#endif
+#ifdef NOTE_TRACKERR
+_Static_assert((NOTE_TRACKERR) == 2, "macro value");
+#endif
+#ifdef NOTE_TRIGGER
+_Static_assert((NOTE_TRIGGER) == 16777216, "macro value");
+#endif
+#ifdef NOTE_USECONDS
+_Static_assert((NOTE_USECONDS) == 2, "macro value");
+#endif
+#ifdef NOTE_VM_ERROR
+_Static_assert((NOTE_VM_ERROR) == 268435456, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE
+_Static_assert((NOTE_VM_PRESSURE) == 2147483648ll, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE_SUDDEN_TERMINATE
+_Static_assert((NOTE_VM_PRESSURE_SUDDEN_TERMINATE) == 536870912, "macro value");
+#endif
+#ifdef NOTE_VM_PRESSURE_TERMINATE
+_Static_assert((NOTE_VM_PRESSURE_TERMINATE) == 1073741824, "macro value");
+#endif
+#ifdef NOTE_WRITE
+_Static_assert((NOTE_WRITE) == 2, "macro value");
+#endif
+#ifdef NO_ADDRESS
+_Static_assert((NO_ADDRESS) == 4, "macro value");
+#endif
+#ifdef NO_DATA
+_Static_assert((NO_DATA) == 4, "macro value");
+#endif
+#ifdef NO_RECOVERY
+_Static_assert((NO_RECOVERY) == 3, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME
+_Static_assert((NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME) == 8, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_NONE
+_Static_assert((NSADDIMAGE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_RETURN_ONLY_IF_LOADED
+_Static_assert((NSADDIMAGE_OPTION_RETURN_ONLY_IF_LOADED) == 4, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSADDIMAGE_OPTION_RETURN_ON_ERROR) == 1, "macro value");
+#endif
+#ifdef NSADDIMAGE_OPTION_WITH_SEARCHING
+_Static_assert((NSADDIMAGE_OPTION_WITH_SEARCHING) == 2, "macro value");
+#endif
+#ifdef NSDecimalMaxSize
+_Static_assert((NSDecimalMaxSize) == 8, "macro value");
+#endif
+#ifdef NSDecimalNoScale
+_Static_assert((NSDecimalNoScale) == 32767, "macro value");
+#endif
+#ifdef NSEC_PER_MSEC
+_Static_assert((NSEC_PER_MSEC) == 1000000, "macro value");
+#endif
+#ifdef NSEC_PER_SEC
+_Static_assert((NSEC_PER_SEC) == 1000000000, "macro value");
+#endif
+#ifdef NSEC_PER_USEC
+_Static_assert((NSEC_PER_USEC) == 1000, "macro value");
+#endif
+#ifdef NSEDGEINSETS_DEFINED
+_Static_assert((NSEDGEINSETS_DEFINED) == 1, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_10_5
+_Static_assert((NSFoundationVersionNumber10_10_5) == 1154, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_10_Max
+_Static_assert((NSFoundationVersionNumber10_10_Max) == 1199, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11
+_Static_assert((NSFoundationVersionNumber10_11) == 1252, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11_4
+_Static_assert((NSFoundationVersionNumber10_11_4) == 1258, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_11_Max
+_Static_assert((NSFoundationVersionNumber10_11_Max) == 1299, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_9
+_Static_assert((NSFoundationVersionNumber10_9) == 1056, "macro value");
+#endif
+#ifdef NSFoundationVersionNumber10_9_1
+_Static_assert((NSFoundationVersionNumber10_9_1) == 1056, "macro value");
+#endif
+#ifdef NSFoundationVersionWithFileManagerResourceForkSupport
+_Static_assert((NSFoundationVersionWithFileManagerResourceForkSupport) == 412, "macro value");
+#endif
+#ifdef NSGEOMETRY_TYPES_SAME_AS_CGGEOMETRY_TYPES
+_Static_assert((NSGEOMETRY_TYPES_SAME_AS_CGGEOMETRY_TYPES) == 1, "macro value");
+#endif
+#ifdef NSIG
+_Static_assert((NSIG) == 32, "macro value");
+#endif
+#ifdef NSIMAGE_UNAVAILABLE_MACCATALYST
+_Static_assert((NSIMAGE_UNAVAILABLE_MACCATALYST) == 0, "macro value");
+#endif
+#ifdef NSINTEGER_DEFINED
+_Static_assert((NSINTEGER_DEFINED) == 1, "macro value");
+#endif
+#ifdef NSIntegerMax
+_Static_assert((NSIntegerMax) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef NSIntegerMin
+_Static_assert((NSIntegerMin) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_BINDNOW
+_Static_assert((NSLINKMODULE_OPTION_BINDNOW) == 1, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_DONT_CALL_MOD_INIT_ROUTINES
+_Static_assert((NSLINKMODULE_OPTION_DONT_CALL_MOD_INIT_ROUTINES) == 8, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_NONE
+_Static_assert((NSLINKMODULE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_PRIVATE
+_Static_assert((NSLINKMODULE_OPTION_PRIVATE) == 2, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSLINKMODULE_OPTION_RETURN_ON_ERROR) == 4, "macro value");
+#endif
+#ifdef NSLINKMODULE_OPTION_TRAILING_PHYS_NAME
+_Static_assert((NSLINKMODULE_OPTION_TRAILING_PHYS_NAME) == 16, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND) == 0, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_FULLY
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_FULLY) == 2, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_NOW
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_NOW) == 1, "macro value");
+#endif
+#ifdef NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR
+_Static_assert((NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR) == 4, "macro value");
+#endif
+#ifdef NSMaximumStringLength
+_Static_assert((NSMaximumStringLength) == 2147483646, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceBackground
+_Static_assert((NSOperationQualityOfServiceBackground) == 9, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUserInitiated
+_Static_assert((NSOperationQualityOfServiceUserInitiated) == 25, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUserInteractive
+_Static_assert((NSOperationQualityOfServiceUserInteractive) == 33, "macro value");
+#endif
+#ifdef NSOperationQualityOfServiceUtility
+_Static_assert((NSOperationQualityOfServiceUtility) == 17, "macro value");
+#endif
+#ifdef NSUIntegerMax
+_Static_assert((NSUIntegerMax) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED
+_Static_assert((NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED) == 1, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_NONE
+_Static_assert((NSUNLINKMODULE_OPTION_NONE) == 0, "macro value");
+#endif
+#ifdef NSUNLINKMODULE_OPTION_RESET_LAZY_REFERENCES
+_Static_assert((NSUNLINKMODULE_OPTION_RESET_LAZY_REFERENCES) == 2, "macro value");
+#endif
+#ifdef NSURLResponseUnknownLength
+_Static_assert((NSURLResponseUnknownLength) == -1, "macro value");
+#endif
+#ifdef NS_BLOCKS_AVAILABLE
+_Static_assert((NS_BLOCKS_AVAILABLE) == 1, "macro value");
+#endif
+#ifdef NS_UNICHAR_IS_EIGHT_BIT
+_Static_assert((NS_UNICHAR_IS_EIGHT_BIT) == 0, "macro value");
+#endif
+#ifdef NS_USER_ACTIVITY_SUPPORTED
+_Static_assert((NS_USER_ACTIVITY_SUPPORTED) == 1, "macro value");
+#endif
+#ifdef NTP_API
+_Static_assert((NTP_API) == 4, "macro value");
+#endif
+#ifdef OBJC_ADDLOADIMAGEFUNC_DEFINED
+_Static_assert((OBJC_ADDLOADIMAGEFUNC_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_BOOL_IS_BOOL
+_Static_assert((OBJC_BOOL_IS_BOOL) == 0, "macro value");
+#endif
+#ifdef OBJC_GETCLASSHOOK_DEFINED
+_Static_assert((OBJC_GETCLASSHOOK_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_REALIZECLASSFROMSWIFT_DEFINED
+_Static_assert((OBJC_REALIZECLASSFROMSWIFT_DEFINED) == 1, "macro value");
+#endif
+#ifdef OBJC_SETHOOK_LAZYCLASSNAMER_DEFINED
+_Static_assert((OBJC_SETHOOK_LAZYCLASSNAMER_DEFINED) == 1, "macro value");
+#endif
+#ifdef OCRNL
+_Static_assert((OCRNL) == 16, "macro value");
+#endif
+#ifdef OFDEL
+_Static_assert((OFDEL) == 131072, "macro value");
+#endif
+#ifdef OFILL
+_Static_assert((OFILL) == 128, "macro value");
+#endif
+#ifdef OID_AUTO
+_Static_assert((OID_AUTO) == -1, "macro value");
+#endif
+#ifdef OID_AUTO_START
+_Static_assert((OID_AUTO_START) == 100, "macro value");
+#endif
+#ifdef OLD_TIME
+_Static_assert((OLD_TIME) == 3, "macro value");
+#endif
+#ifdef ONLCR
+_Static_assert((ONLCR) == 2, "macro value");
+#endif
+#ifdef ONLRET
+_Static_assert((ONLRET) == 64, "macro value");
+#endif
+#ifdef ONOCR
+_Static_assert((ONOCR) == 32, "macro value");
+#endif
+#ifdef ONOEOT
+_Static_assert((ONOEOT) == 8, "macro value");
+#endif
+#ifdef OPENDEV_BLCK
+_Static_assert((OPENDEV_BLCK) == 4, "macro value");
+#endif
+#ifdef OPENDEV_PART
+_Static_assert((OPENDEV_PART) == 1, "macro value");
+#endif
+#ifdef OPOST
+_Static_assert((OPOST) == 1, "macro value");
+#endif
+#ifdef OSATOMIC_DEPRECATED
+_Static_assert((OSATOMIC_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef OSSPINLOCK_DEPRECATED
+_Static_assert((OSSPINLOCK_DEPRECATED) == 1, "macro value");
+#endif
+#ifdef OSTYPES_K64_REV
+_Static_assert((OSTYPES_K64_REV) == 2, "macro value");
+#endif
+#ifdef OS_LOCK_API_VERSION
+_Static_assert((OS_LOCK_API_VERSION) == 20160309, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_12_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_12_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_13_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_13_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_14_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_14_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_LOG_TARGET_HAS_10_15_FEATURES
+_Static_assert((OS_LOG_TARGET_HAS_10_15_FEATURES) == 1, "macro value");
+#endif
+#ifdef OS_SPINLOCK_INIT
+_Static_assert((OS_SPINLOCK_INIT) == 0, "macro value");
+#endif
+#ifdef OVERFLOW
+_Static_assert((OVERFLOW) == 3, "macro value");
+#endif
+#ifdef OXTABS
+_Static_assert((OXTABS) == 4, "macro value");
+#endif
+#ifdef O_ACCMODE
+_Static_assert((O_ACCMODE) == 3, "macro value");
+#endif
+#ifdef O_ALERT
+_Static_assert((O_ALERT) == 536870912, "macro value");
+#endif
+#ifdef O_APPEND
+_Static_assert((O_APPEND) == 8, "macro value");
+#endif
+#ifdef O_ASYNC
+_Static_assert((O_ASYNC) == 64, "macro value");
+#endif
+#ifdef O_CLOEXEC
+_Static_assert((O_CLOEXEC) == 16777216, "macro value");
+#endif
+#ifdef O_CREAT
+_Static_assert((O_CREAT) == 512, "macro value");
+#endif
+#ifdef O_DIRECTORY
+_Static_assert((O_DIRECTORY) == 1048576, "macro value");
+#endif
+#ifdef O_DP_AUTHENTICATE
+_Static_assert((O_DP_AUTHENTICATE) == 4, "macro value");
+#endif
+#ifdef O_DP_GETRAWENCRYPTED
+_Static_assert((O_DP_GETRAWENCRYPTED) == 1, "macro value");
+#endif
+#ifdef O_DP_GETRAWUNENCRYPTED
+_Static_assert((O_DP_GETRAWUNENCRYPTED) == 2, "macro value");
+#endif
+#ifdef O_EVTONLY
+_Static_assert((O_EVTONLY) == 32768, "macro value");
+#endif
+#ifdef O_EXCL
+_Static_assert((O_EXCL) == 2048, "macro value");
+#endif
+#ifdef O_EXEC
+_Static_assert((O_EXEC) == 1073741824, "macro value");
+#endif
+#ifdef O_EXLOCK
+_Static_assert((O_EXLOCK) == 32, "macro value");
+#endif
+#ifdef O_FSYNC
+_Static_assert((O_FSYNC) == 128, "macro value");
+#endif
+#ifdef O_NDELAY
+_Static_assert((O_NDELAY) == 4, "macro value");
+#endif
+#ifdef O_NOCTTY
+_Static_assert((O_NOCTTY) == 131072, "macro value");
+#endif
+#ifdef O_NOFOLLOW
+_Static_assert((O_NOFOLLOW) == 256, "macro value");
+#endif
+#ifdef O_NOFOLLOW_ANY
+_Static_assert((O_NOFOLLOW_ANY) == 536870912, "macro value");
+#endif
+#ifdef O_NONBLOCK
+_Static_assert((O_NONBLOCK) == 4, "macro value");
+#endif
+#ifdef O_POPUP
+_Static_assert((O_POPUP) == 2147483648ll, "macro value");
+#endif
+#ifdef O_RDONLY
+_Static_assert((O_RDONLY) == 0, "macro value");
+#endif
+#ifdef O_RDWR
+_Static_assert((O_RDWR) == 2, "macro value");
+#endif
+#ifdef O_RESOLVE_BENEATH
+_Static_assert((O_RESOLVE_BENEATH) == 4096, "macro value");
+#endif
+#ifdef O_SEARCH
+_Static_assert((O_SEARCH) == 1074790400, "macro value");
+#endif
+#ifdef O_SHLOCK
+_Static_assert((O_SHLOCK) == 16, "macro value");
+#endif
+#ifdef O_SYMLINK
+_Static_assert((O_SYMLINK) == 2097152, "macro value");
+#endif
+#ifdef O_TRUNC
+_Static_assert((O_TRUNC) == 1024, "macro value");
+#endif
+#ifdef O_WRONLY
+_Static_assert((O_WRONLY) == 1, "macro value");
+#endif
+#ifdef PARENB
+_Static_assert((PARENB) == 4096, "macro value");
+#endif
+#ifdef PARMRK
+_Static_assert((PARMRK) == 8, "macro value");
+#endif
+#ifdef PARODD
+_Static_assert((PARODD) == 8192, "macro value");
+#endif
+#ifdef PATH_MAX
+_Static_assert((PATH_MAX) == 1024, "macro value");
+#endif
+#ifdef PENDIN
+_Static_assert((PENDIN) == 536870912, "macro value");
+#endif
+#ifdef PF_APPLETALK
+_Static_assert((PF_APPLETALK) == 16, "macro value");
+#endif
+#ifdef PF_BOND
+_Static_assert((PF_BOND) == 1651469924, "macro value");
+#endif
+#ifdef PF_CCITT
+_Static_assert((PF_CCITT) == 10, "macro value");
+#endif
+#ifdef PF_CHAOS
+_Static_assert((PF_CHAOS) == 5, "macro value");
+#endif
+#ifdef PF_CNT
+_Static_assert((PF_CNT) == 21, "macro value");
+#endif
+#ifdef PF_COIP
+_Static_assert((PF_COIP) == 20, "macro value");
+#endif
+#ifdef PF_DATAKIT
+_Static_assert((PF_DATAKIT) == 9, "macro value");
+#endif
+#ifdef PF_DECnet
+_Static_assert((PF_DECnet) == 12, "macro value");
+#endif
+#ifdef PF_DLI
+_Static_assert((PF_DLI) == 13, "macro value");
+#endif
+#ifdef PF_ECMA
+_Static_assert((PF_ECMA) == 8, "macro value");
+#endif
+#ifdef PF_HYLINK
+_Static_assert((PF_HYLINK) == 15, "macro value");
+#endif
+#ifdef PF_IMPLINK
+_Static_assert((PF_IMPLINK) == 3, "macro value");
+#endif
+#ifdef PF_INET
+_Static_assert((PF_INET) == 2, "macro value");
+#endif
+#ifdef PF_INET6
+_Static_assert((PF_INET6) == 30, "macro value");
+#endif
+#ifdef PF_IPX
+_Static_assert((PF_IPX) == 23, "macro value");
+#endif
+#ifdef PF_ISDN
+_Static_assert((PF_ISDN) == 28, "macro value");
+#endif
+#ifdef PF_ISO
+_Static_assert((PF_ISO) == 7, "macro value");
+#endif
+#ifdef PF_KEY
+_Static_assert((PF_KEY) == 29, "macro value");
+#endif
+#ifdef PF_LAT
+_Static_assert((PF_LAT) == 14, "macro value");
+#endif
+#ifdef PF_LINK
+_Static_assert((PF_LINK) == 18, "macro value");
+#endif
+#ifdef PF_LOCAL
+_Static_assert((PF_LOCAL) == 1, "macro value");
+#endif
+#ifdef PF_MAX
+_Static_assert((PF_MAX) == 41, "macro value");
+#endif
+#ifdef PF_NATM
+_Static_assert((PF_NATM) == 31, "macro value");
+#endif
+#ifdef PF_NDRV
+_Static_assert((PF_NDRV) == 27, "macro value");
+#endif
+#ifdef PF_NETBIOS
+_Static_assert((PF_NETBIOS) == 33, "macro value");
+#endif
+#ifdef PF_NS
+_Static_assert((PF_NS) == 6, "macro value");
+#endif
+#ifdef PF_OSI
+_Static_assert((PF_OSI) == 7, "macro value");
+#endif
+#ifdef PF_PIP
+_Static_assert((PF_PIP) == 25, "macro value");
+#endif
+#ifdef PF_PPP
+_Static_assert((PF_PPP) == 34, "macro value");
+#endif
+#ifdef PF_PUP
+_Static_assert((PF_PUP) == 4, "macro value");
+#endif
+#ifdef PF_RESERVED_36
+_Static_assert((PF_RESERVED_36) == 36, "macro value");
+#endif
+#ifdef PF_ROUTE
+_Static_assert((PF_ROUTE) == 17, "macro value");
+#endif
+#ifdef PF_RTIP
+_Static_assert((PF_RTIP) == 22, "macro value");
+#endif
+#ifdef PF_SIP
+_Static_assert((PF_SIP) == 24, "macro value");
+#endif
+#ifdef PF_SNA
+_Static_assert((PF_SNA) == 11, "macro value");
+#endif
+#ifdef PF_SYSTEM
+_Static_assert((PF_SYSTEM) == 32, "macro value");
+#endif
+#ifdef PF_UNIX
+_Static_assert((PF_UNIX) == 1, "macro value");
+#endif
+#ifdef PF_UNSPEC
+_Static_assert((PF_UNSPEC) == 0, "macro value");
+#endif
+#ifdef PF_UTUN
+_Static_assert((PF_UTUN) == 38, "macro value");
+#endif
+#ifdef PF_VLAN
+_Static_assert((PF_VLAN) == 1986814318, "macro value");
+#endif
+#ifdef PF_VSOCK
+_Static_assert((PF_VSOCK) == 40, "macro value");
+#endif
+#ifdef PF_XTP
+_Static_assert((PF_XTP) == 19, "macro value");
+#endif
+#ifdef PIDLOCK_NONBLOCK
+_Static_assert((PIDLOCK_NONBLOCK) == 1, "macro value");
+#endif
+#ifdef PIDLOCK_USEHOSTNAME
+_Static_assert((PIDLOCK_USEHOSTNAME) == 2, "macro value");
+#endif
+#ifdef PIPE_BUF
+_Static_assert((PIPE_BUF) == 512, "macro value");
+#endif
+#ifdef PLATFORM_ANY
+_Static_assert((PLATFORM_ANY) == 4294967295ll, "macro value");
+#endif
+#ifdef PLATFORM_BRIDGEOS
+_Static_assert((PLATFORM_BRIDGEOS) == 5, "macro value");
+#endif
+#ifdef PLATFORM_DRIVERKIT
+_Static_assert((PLATFORM_DRIVERKIT) == 10, "macro value");
+#endif
+#ifdef PLATFORM_FIRMWARE
+_Static_assert((PLATFORM_FIRMWARE) == 13, "macro value");
+#endif
+#ifdef PLATFORM_IOS
+_Static_assert((PLATFORM_IOS) == 2, "macro value");
+#endif
+#ifdef PLATFORM_IOSSIMULATOR
+_Static_assert((PLATFORM_IOSSIMULATOR) == 7, "macro value");
+#endif
+#ifdef PLATFORM_IOS_EXCLAVECORE
+_Static_assert((PLATFORM_IOS_EXCLAVECORE) == 17, "macro value");
+#endif
+#ifdef PLATFORM_IOS_EXCLAVEKIT
+_Static_assert((PLATFORM_IOS_EXCLAVEKIT) == 18, "macro value");
+#endif
+#ifdef PLATFORM_MACCATALYST
+_Static_assert((PLATFORM_MACCATALYST) == 6, "macro value");
+#endif
+#ifdef PLATFORM_MACOS
+_Static_assert((PLATFORM_MACOS) == 1, "macro value");
+#endif
+#ifdef PLATFORM_MACOS_EXCLAVECORE
+_Static_assert((PLATFORM_MACOS_EXCLAVECORE) == 15, "macro value");
+#endif
+#ifdef PLATFORM_MACOS_EXCLAVEKIT
+_Static_assert((PLATFORM_MACOS_EXCLAVEKIT) == 16, "macro value");
+#endif
+#ifdef PLATFORM_SEPOS
+_Static_assert((PLATFORM_SEPOS) == 14, "macro value");
+#endif
+#ifdef PLATFORM_TVOS
+_Static_assert((PLATFORM_TVOS) == 3, "macro value");
+#endif
+#ifdef PLATFORM_TVOSSIMULATOR
+_Static_assert((PLATFORM_TVOSSIMULATOR) == 8, "macro value");
+#endif
+#ifdef PLATFORM_TVOS_EXCLAVECORE
+_Static_assert((PLATFORM_TVOS_EXCLAVECORE) == 19, "macro value");
+#endif
+#ifdef PLATFORM_TVOS_EXCLAVEKIT
+_Static_assert((PLATFORM_TVOS_EXCLAVEKIT) == 20, "macro value");
+#endif
+#ifdef PLATFORM_UNKNOWN
+_Static_assert((PLATFORM_UNKNOWN) == 0, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS
+_Static_assert((PLATFORM_VISIONOS) == 11, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOSSIMULATOR
+_Static_assert((PLATFORM_VISIONOSSIMULATOR) == 12, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS_EXCLAVECORE
+_Static_assert((PLATFORM_VISIONOS_EXCLAVECORE) == 23, "macro value");
+#endif
+#ifdef PLATFORM_VISIONOS_EXCLAVEKIT
+_Static_assert((PLATFORM_VISIONOS_EXCLAVEKIT) == 24, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS
+_Static_assert((PLATFORM_WATCHOS) == 4, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOSSIMULATOR
+_Static_assert((PLATFORM_WATCHOSSIMULATOR) == 9, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS_EXCLAVECORE
+_Static_assert((PLATFORM_WATCHOS_EXCLAVECORE) == 21, "macro value");
+#endif
+#ifdef PLATFORM_WATCHOS_EXCLAVEKIT
+_Static_assert((PLATFORM_WATCHOS_EXCLAVEKIT) == 22, "macro value");
+#endif
+#ifdef PLOSS
+_Static_assert((PLOSS) == 6, "macro value");
+#endif
+#ifdef PM_STR
+_Static_assert((PM_STR) == 6, "macro value");
+#endif
+#ifdef POLICYCLASS_FIXEDPRI
+_Static_assert((POLICYCLASS_FIXEDPRI) == 6, "macro value");
+#endif
+#ifdef POLICY_FIFO
+_Static_assert((POLICY_FIFO) == 4, "macro value");
+#endif
+#ifdef POLICY_FIFO_BASE_COUNT
+_Static_assert((POLICY_FIFO_BASE_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_FIFO_INFO_COUNT
+_Static_assert((POLICY_FIFO_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef POLICY_FIFO_LIMIT_COUNT
+_Static_assert((POLICY_FIFO_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_NULL
+_Static_assert((POLICY_NULL) == 0, "macro value");
+#endif
+#ifdef POLICY_RR
+_Static_assert((POLICY_RR) == 2, "macro value");
+#endif
+#ifdef POLICY_RR_BASE_COUNT
+_Static_assert((POLICY_RR_BASE_COUNT) == 2, "macro value");
+#endif
+#ifdef POLICY_RR_INFO_COUNT
+_Static_assert((POLICY_RR_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef POLICY_RR_LIMIT_COUNT
+_Static_assert((POLICY_RR_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE
+_Static_assert((POLICY_TIMESHARE) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_BASE_COUNT
+_Static_assert((POLICY_TIMESHARE_BASE_COUNT) == 1, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_INFO_COUNT
+_Static_assert((POLICY_TIMESHARE_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef POLICY_TIMESHARE_LIMIT_COUNT
+_Static_assert((POLICY_TIMESHARE_LIMIT_COUNT) == 1, "macro value");
+#endif
+#ifdef POLLATTRIB
+_Static_assert((POLLATTRIB) == 1024, "macro value");
+#endif
+#ifdef POLLERR
+_Static_assert((POLLERR) == 8, "macro value");
+#endif
+#ifdef POLLEXTEND
+_Static_assert((POLLEXTEND) == 512, "macro value");
+#endif
+#ifdef POLLHUP
+_Static_assert((POLLHUP) == 16, "macro value");
+#endif
+#ifdef POLLIN
+_Static_assert((POLLIN) == 1, "macro value");
+#endif
+#ifdef POLLNLINK
+_Static_assert((POLLNLINK) == 2048, "macro value");
+#endif
+#ifdef POLLNVAL
+_Static_assert((POLLNVAL) == 32, "macro value");
+#endif
+#ifdef POLLOUT
+_Static_assert((POLLOUT) == 4, "macro value");
+#endif
+#ifdef POLLPRI
+_Static_assert((POLLPRI) == 2, "macro value");
+#endif
+#ifdef POLLRDBAND
+_Static_assert((POLLRDBAND) == 128, "macro value");
+#endif
+#ifdef POLLRDNORM
+_Static_assert((POLLRDNORM) == 64, "macro value");
+#endif
+#ifdef POLLSTANDARD
+_Static_assert((POLLSTANDARD) == 511, "macro value");
+#endif
+#ifdef POLLWRBAND
+_Static_assert((POLLWRBAND) == 256, "macro value");
+#endif
+#ifdef POLLWRITE
+_Static_assert((POLLWRITE) == 4096, "macro value");
+#endif
+#ifdef POLLWRNORM
+_Static_assert((POLLWRNORM) == 4, "macro value");
+#endif
+#ifdef POLL_ERR
+_Static_assert((POLL_ERR) == 4, "macro value");
+#endif
+#ifdef POLL_HUP
+_Static_assert((POLL_HUP) == 6, "macro value");
+#endif
+#ifdef POLL_IN
+_Static_assert((POLL_IN) == 1, "macro value");
+#endif
+#ifdef POLL_MSG
+_Static_assert((POLL_MSG) == 3, "macro value");
+#endif
+#ifdef POLL_OUT
+_Static_assert((POLL_OUT) == 2, "macro value");
+#endif
+#ifdef POLL_PRI
+_Static_assert((POLL_PRI) == 5, "macro value");
+#endif
+#ifdef POSIX_MADV_DONTNEED
+_Static_assert((POSIX_MADV_DONTNEED) == 4, "macro value");
+#endif
+#ifdef POSIX_MADV_NORMAL
+_Static_assert((POSIX_MADV_NORMAL) == 0, "macro value");
+#endif
+#ifdef POSIX_MADV_RANDOM
+_Static_assert((POSIX_MADV_RANDOM) == 1, "macro value");
+#endif
+#ifdef POSIX_MADV_SEQUENTIAL
+_Static_assert((POSIX_MADV_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef POSIX_MADV_WILLNEED
+_Static_assert((POSIX_MADV_WILLNEED) == 3, "macro value");
+#endif
+#ifdef POSIX_SPAWN_CLOEXEC_DEFAULT
+_Static_assert((POSIX_SPAWN_CLOEXEC_DEFAULT) == 16384, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_ALL
+_Static_assert((POSIX_SPAWN_NP_CSM_ALL) == 1, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_NOSMT
+_Static_assert((POSIX_SPAWN_NP_CSM_NOSMT) == 2, "macro value");
+#endif
+#ifdef POSIX_SPAWN_NP_CSM_TECS
+_Static_assert((POSIX_SPAWN_NP_CSM_TECS) == 4, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETPGROUP
+_Static_assert((POSIX_SPAWN_SETPGROUP) == 2, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSID
+_Static_assert((POSIX_SPAWN_SETSID) == 1024, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSIGDEF
+_Static_assert((POSIX_SPAWN_SETSIGDEF) == 4, "macro value");
+#endif
+#ifdef POSIX_SPAWN_SETSIGMASK
+_Static_assert((POSIX_SPAWN_SETSIGMASK) == 8, "macro value");
+#endif
+#ifdef PPNUM_MAX
+_Static_assert((PPNUM_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef PPPDISC
+_Static_assert((PPPDISC) == 5, "macro value");
+#endif
+#ifdef PRIO_DARWIN_BG
+_Static_assert((PRIO_DARWIN_BG) == 4096, "macro value");
+#endif
+#ifdef PRIO_DARWIN_NONUI
+_Static_assert((PRIO_DARWIN_NONUI) == 4097, "macro value");
+#endif
+#ifdef PRIO_DARWIN_PROCESS
+_Static_assert((PRIO_DARWIN_PROCESS) == 4, "macro value");
+#endif
+#ifdef PRIO_DARWIN_THREAD
+_Static_assert((PRIO_DARWIN_THREAD) == 3, "macro value");
+#endif
+#ifdef PRIO_MAX
+_Static_assert((PRIO_MAX) == 20, "macro value");
+#endif
+#ifdef PRIO_MIN
+_Static_assert((PRIO_MIN) == -20, "macro value");
+#endif
+#ifdef PRIO_PGRP
+_Static_assert((PRIO_PGRP) == 1, "macro value");
+#endif
+#ifdef PRIO_PROCESS
+_Static_assert((PRIO_PROCESS) == 0, "macro value");
+#endif
+#ifdef PRIO_USER
+_Static_assert((PRIO_USER) == 2, "macro value");
+#endif
+#ifdef PROCESSOR_NULL
+_Static_assert((PROCESSOR_NULL) == 0, "macro value");
+#endif
+#ifdef PROCESSOR_SET_NULL
+_Static_assert((PROCESSOR_SET_NULL) == 0, "macro value");
+#endif
+#ifdef PROT_EXEC
+_Static_assert((PROT_EXEC) == 4, "macro value");
+#endif
+#ifdef PROT_NONE
+_Static_assert((PROT_NONE) == 0, "macro value");
+#endif
+#ifdef PROT_READ
+_Static_assert((PROT_READ) == 1, "macro value");
+#endif
+#ifdef PROT_WRITE
+_Static_assert((PROT_WRITE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_ASYNCHRONOUS
+_Static_assert((PTHREAD_CANCEL_ASYNCHRONOUS) == 0, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_DEFERRED
+_Static_assert((PTHREAD_CANCEL_DEFERRED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_DISABLE
+_Static_assert((PTHREAD_CANCEL_DISABLE) == 0, "macro value");
+#endif
+#ifdef PTHREAD_CANCEL_ENABLE
+_Static_assert((PTHREAD_CANCEL_ENABLE) == 1, "macro value");
+#endif
+#ifdef PTHREAD_CREATE_DETACHED
+_Static_assert((PTHREAD_CREATE_DETACHED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_CREATE_JOINABLE
+_Static_assert((PTHREAD_CREATE_JOINABLE) == 1, "macro value");
+#endif
+#ifdef PTHREAD_DESTRUCTOR_ITERATIONS
+_Static_assert((PTHREAD_DESTRUCTOR_ITERATIONS) == 4, "macro value");
+#endif
+#ifdef PTHREAD_EXPLICIT_SCHED
+_Static_assert((PTHREAD_EXPLICIT_SCHED) == 2, "macro value");
+#endif
+#ifdef PTHREAD_INHERIT_SCHED
+_Static_assert((PTHREAD_INHERIT_SCHED) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_DEFAULT
+_Static_assert((PTHREAD_MUTEX_DEFAULT) == 0, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_ERRORCHECK
+_Static_assert((PTHREAD_MUTEX_ERRORCHECK) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_NORMAL
+_Static_assert((PTHREAD_MUTEX_NORMAL) == 0, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_POLICY_FAIRSHARE_NP
+_Static_assert((PTHREAD_MUTEX_POLICY_FAIRSHARE_NP) == 1, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_POLICY_FIRSTFIT_NP
+_Static_assert((PTHREAD_MUTEX_POLICY_FIRSTFIT_NP) == 3, "macro value");
+#endif
+#ifdef PTHREAD_MUTEX_RECURSIVE
+_Static_assert((PTHREAD_MUTEX_RECURSIVE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_INHERIT
+_Static_assert((PTHREAD_PRIO_INHERIT) == 1, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_NONE
+_Static_assert((PTHREAD_PRIO_NONE) == 0, "macro value");
+#endif
+#ifdef PTHREAD_PRIO_PROTECT
+_Static_assert((PTHREAD_PRIO_PROTECT) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PROCESS_PRIVATE
+_Static_assert((PTHREAD_PROCESS_PRIVATE) == 2, "macro value");
+#endif
+#ifdef PTHREAD_PROCESS_SHARED
+_Static_assert((PTHREAD_PROCESS_SHARED) == 1, "macro value");
+#endif
+#ifdef PTHREAD_SCOPE_PROCESS
+_Static_assert((PTHREAD_SCOPE_PROCESS) == 2, "macro value");
+#endif
+#ifdef PTHREAD_SCOPE_SYSTEM
+_Static_assert((PTHREAD_SCOPE_SYSTEM) == 1, "macro value");
+#endif
+#ifdef PTHREAD_STACK_MIN
+_Static_assert((PTHREAD_STACK_MIN) == 8192, "macro value");
+#endif
+#ifdef PTRDIFF_MAX
+_Static_assert((PTRDIFF_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef PTRDIFF_MIN
+_Static_assert((PTRDIFF_MIN) == (-9223372036854775807ll - 1), "macro value");
+#endif
+#ifdef PT_ATTACHEXC
+_Static_assert((PT_ATTACHEXC) == 14, "macro value");
+#endif
+#ifdef PT_CONTINUE
+_Static_assert((PT_CONTINUE) == 7, "macro value");
+#endif
+#ifdef PT_DENY_ATTACH
+_Static_assert((PT_DENY_ATTACH) == 31, "macro value");
+#endif
+#ifdef PT_DETACH
+_Static_assert((PT_DETACH) == 11, "macro value");
+#endif
+#ifdef PT_FIRSTMACH
+_Static_assert((PT_FIRSTMACH) == 32, "macro value");
+#endif
+#ifdef PT_FORCEQUOTA
+_Static_assert((PT_FORCEQUOTA) == 30, "macro value");
+#endif
+#ifdef PT_KILL
+_Static_assert((PT_KILL) == 8, "macro value");
+#endif
+#ifdef PT_READ_D
+_Static_assert((PT_READ_D) == 2, "macro value");
+#endif
+#ifdef PT_READ_I
+_Static_assert((PT_READ_I) == 1, "macro value");
+#endif
+#ifdef PT_READ_U
+_Static_assert((PT_READ_U) == 3, "macro value");
+#endif
+#ifdef PT_SIGEXC
+_Static_assert((PT_SIGEXC) == 12, "macro value");
+#endif
+#ifdef PT_STEP
+_Static_assert((PT_STEP) == 9, "macro value");
+#endif
+#ifdef PT_THUPDATE
+_Static_assert((PT_THUPDATE) == 13, "macro value");
+#endif
+#ifdef PT_TRACE_ME
+_Static_assert((PT_TRACE_ME) == 0, "macro value");
+#endif
+#ifdef PT_WRITE_D
+_Static_assert((PT_WRITE_D) == 5, "macro value");
+#endif
+#ifdef PT_WRITE_I
+_Static_assert((PT_WRITE_I) == 4, "macro value");
+#endif
+#ifdef PT_WRITE_U
+_Static_assert((PT_WRITE_U) == 6, "macro value");
+#endif
+#ifdef P_ADOPTPERSONA
+_Static_assert((P_ADOPTPERSONA) == 67108864, "macro value");
+#endif
+#ifdef P_ADVLOCK
+_Static_assert((P_ADVLOCK) == 1, "macro value");
+#endif
+#ifdef P_AFFINITY
+_Static_assert((P_AFFINITY) == 65536, "macro value");
+#endif
+#ifdef P_CHECKOPENEVT
+_Static_assert((P_CHECKOPENEVT) == 524288, "macro value");
+#endif
+#ifdef P_CLASSIC
+_Static_assert((P_CLASSIC) == 131072, "macro value");
+#endif
+#ifdef P_CONTINUED
+_Static_assert((P_CONTINUED) == 128, "macro value");
+#endif
+#ifdef P_CONTROLT
+_Static_assert((P_CONTROLT) == 2, "macro value");
+#endif
+#ifdef P_DELAYIDLESLEEP
+_Static_assert((P_DELAYIDLESLEEP) == 262144, "macro value");
+#endif
+#ifdef P_DEPENDENCY_CAPABLE
+_Static_assert((P_DEPENDENCY_CAPABLE) == 1048576, "macro value");
+#endif
+#ifdef P_DIRTY
+_Static_assert((P_DIRTY) == 8, "macro value");
+#endif
+#ifdef P_DIRTY_AGING_IN_PROGRESS
+_Static_assert((P_DIRTY_AGING_IN_PROGRESS) == 256, "macro value");
+#endif
+#ifdef P_DIRTY_ALLOW_IDLE_EXIT
+_Static_assert((P_DIRTY_ALLOW_IDLE_EXIT) == 2, "macro value");
+#endif
+#ifdef P_DIRTY_BUSY
+_Static_assert((P_DIRTY_BUSY) == 64, "macro value");
+#endif
+#ifdef P_DIRTY_DEFER
+_Static_assert((P_DIRTY_DEFER) == 4, "macro value");
+#endif
+#ifdef P_DIRTY_DEFER_ALWAYS
+_Static_assert((P_DIRTY_DEFER_ALWAYS) == 1024, "macro value");
+#endif
+#ifdef P_DIRTY_IDLE_EXIT_ENABLED
+_Static_assert((P_DIRTY_IDLE_EXIT_ENABLED) == 3, "macro value");
+#endif
+#ifdef P_DIRTY_IS_DIRTY
+_Static_assert((P_DIRTY_IS_DIRTY) == 24, "macro value");
+#endif
+#ifdef P_DIRTY_LAUNCH_IN_PROGRESS
+_Static_assert((P_DIRTY_LAUNCH_IN_PROGRESS) == 512, "macro value");
+#endif
+#ifdef P_DIRTY_MARKED
+_Static_assert((P_DIRTY_MARKED) == 128, "macro value");
+#endif
+#ifdef P_DIRTY_SHUTDOWN
+_Static_assert((P_DIRTY_SHUTDOWN) == 16, "macro value");
+#endif
+#ifdef P_DIRTY_TERMINATED
+_Static_assert((P_DIRTY_TERMINATED) == 32, "macro value");
+#endif
+#ifdef P_DIRTY_TRACK
+_Static_assert((P_DIRTY_TRACK) == 1, "macro value");
+#endif
+#ifdef P_DISABLE_ASLR
+_Static_assert((P_DISABLE_ASLR) == 4096, "macro value");
+#endif
+#ifdef P_EXEC
+_Static_assert((P_EXEC) == 16384, "macro value");
+#endif
+#ifdef P_FORCEQUOTA
+_Static_assert((P_FORCEQUOTA) == 536870912, "macro value");
+#endif
+#ifdef P_FSTRACE
+_Static_assert((P_FSTRACE) == 0, "macro value");
+#endif
+#ifdef P_INMEM
+_Static_assert((P_INMEM) == 0, "macro value");
+#endif
+#ifdef P_LP64
+_Static_assert((P_LP64) == 4, "macro value");
+#endif
+#ifdef P_NOCLDSTOP
+_Static_assert((P_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef P_NOCLDWAIT
+_Static_assert((P_NOCLDWAIT) == 1073741824, "macro value");
+#endif
+#ifdef P_NOREMOTEHANG
+_Static_assert((P_NOREMOTEHANG) == 2147483648ll, "macro value");
+#endif
+#ifdef P_NOSHLIB
+_Static_assert((P_NOSHLIB) == 268435456, "macro value");
+#endif
+#ifdef P_NOSWAP
+_Static_assert((P_NOSWAP) == 0, "macro value");
+#endif
+#ifdef P_OWEUPC
+_Static_assert((P_OWEUPC) == 32768, "macro value");
+#endif
+#ifdef P_PHYSIO
+_Static_assert((P_PHYSIO) == 0, "macro value");
+#endif
+#ifdef P_PPWAIT
+_Static_assert((P_PPWAIT) == 16, "macro value");
+#endif
+#ifdef P_PROFIL
+_Static_assert((P_PROFIL) == 32, "macro value");
+#endif
+#ifdef P_REBOOT
+_Static_assert((P_REBOOT) == 2097152, "macro value");
+#endif
+#ifdef P_RESV11
+_Static_assert((P_RESV11) == 134217728, "macro value");
+#endif
+#ifdef P_RESV6
+_Static_assert((P_RESV6) == 4194304, "macro value");
+#endif
+#ifdef P_RESV7
+_Static_assert((P_RESV7) == 8388608, "macro value");
+#endif
+#ifdef P_RESV9
+_Static_assert((P_RESV9) == 33554432, "macro value");
+#endif
+#ifdef P_SELECT
+_Static_assert((P_SELECT) == 64, "macro value");
+#endif
+#ifdef P_SSTEP
+_Static_assert((P_SSTEP) == 0, "macro value");
+#endif
+#ifdef P_SUGID
+_Static_assert((P_SUGID) == 256, "macro value");
+#endif
+#ifdef P_SYSTEM
+_Static_assert((P_SYSTEM) == 512, "macro value");
+#endif
+#ifdef P_THCWD
+_Static_assert((P_THCWD) == 16777216, "macro value");
+#endif
+#ifdef P_TIMEOUT
+_Static_assert((P_TIMEOUT) == 1024, "macro value");
+#endif
+#ifdef P_TRACED
+_Static_assert((P_TRACED) == 2048, "macro value");
+#endif
+#ifdef P_TRANSLATED
+_Static_assert((P_TRANSLATED) == 131072, "macro value");
+#endif
+#ifdef P_WEXIT
+_Static_assert((P_WEXIT) == 8192, "macro value");
+#endif
+#ifdef QD_HEADERS_ARE_PRIVATE
+_Static_assert((QD_HEADERS_ARE_PRIVATE) == 1, "macro value");
+#endif
+#ifdef QOS_MIN_RELATIVE_PRIORITY
+_Static_assert((QOS_MIN_RELATIVE_PRIORITY) == -15, "macro value");
+#endif
+#ifdef RADIXCHAR
+_Static_assert((RADIXCHAR) == 50, "macro value");
+#endif
+#ifdef RAND_MAX
+_Static_assert((RAND_MAX) == 2147483647, "macro value");
+#endif
+#ifdef RB_ALTBOOT
+_Static_assert((RB_ALTBOOT) == 64, "macro value");
+#endif
+#ifdef RB_ASKNAME
+_Static_assert((RB_ASKNAME) == 1, "macro value");
+#endif
+#ifdef RB_AUTOBOOT
+_Static_assert((RB_AUTOBOOT) == 0, "macro value");
+#endif
+#ifdef RB_DFLTROOT
+_Static_assert((RB_DFLTROOT) == 32, "macro value");
+#endif
+#ifdef RB_HALT
+_Static_assert((RB_HALT) == 8, "macro value");
+#endif
+#ifdef RB_INITNAME
+_Static_assert((RB_INITNAME) == 16, "macro value");
+#endif
+#ifdef RB_NOSYNC
+_Static_assert((RB_NOSYNC) == 4, "macro value");
+#endif
+#ifdef RB_PANIC
+_Static_assert((RB_PANIC) == 2048, "macro value");
+#endif
+#ifdef RB_PANIC_FORCERESET
+_Static_assert((RB_PANIC_FORCERESET) == 8192, "macro value");
+#endif
+#ifdef RB_PANIC_ZPRINT
+_Static_assert((RB_PANIC_ZPRINT) == 4096, "macro value");
+#endif
+#ifdef RB_QUICK
+_Static_assert((RB_QUICK) == 1024, "macro value");
+#endif
+#ifdef RB_SAFEBOOT
+_Static_assert((RB_SAFEBOOT) == 256, "macro value");
+#endif
+#ifdef RB_SINGLE
+_Static_assert((RB_SINGLE) == 2, "macro value");
+#endif
+#ifdef RB_UNIPROC
+_Static_assert((RB_UNIPROC) == 128, "macro value");
+#endif
+#ifdef RB_UPSDELAY
+_Static_assert((RB_UPSDELAY) == 512, "macro value");
+#endif
+#ifdef REBASE_IMMEDIATE_MASK
+_Static_assert((REBASE_IMMEDIATE_MASK) == 15, "macro value");
+#endif
+#ifdef REBASE_OPCODE_ADD_ADDR_IMM_SCALED
+_Static_assert((REBASE_OPCODE_ADD_ADDR_IMM_SCALED) == 64, "macro value");
+#endif
+#ifdef REBASE_OPCODE_ADD_ADDR_ULEB
+_Static_assert((REBASE_OPCODE_ADD_ADDR_ULEB) == 48, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DONE
+_Static_assert((REBASE_OPCODE_DONE) == 0, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB
+_Static_assert((REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB) == 112, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_IMM_TIMES
+_Static_assert((REBASE_OPCODE_DO_REBASE_IMM_TIMES) == 80, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ULEB_TIMES
+_Static_assert((REBASE_OPCODE_DO_REBASE_ULEB_TIMES) == 96, "macro value");
+#endif
+#ifdef REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB
+_Static_assert((REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB) == 128, "macro value");
+#endif
+#ifdef REBASE_OPCODE_MASK
+_Static_assert((REBASE_OPCODE_MASK) == 240, "macro value");
+#endif
+#ifdef REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB
+_Static_assert((REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB) == 32, "macro value");
+#endif
+#ifdef REBASE_OPCODE_SET_TYPE_IMM
+_Static_assert((REBASE_OPCODE_SET_TYPE_IMM) == 16, "macro value");
+#endif
+#ifdef REBASE_TYPE_POINTER
+_Static_assert((REBASE_TYPE_POINTER) == 1, "macro value");
+#endif
+#ifdef REBASE_TYPE_TEXT_ABSOLUTE32
+_Static_assert((REBASE_TYPE_TEXT_ABSOLUTE32) == 2, "macro value");
+#endif
+#ifdef REBASE_TYPE_TEXT_PCREL32
+_Static_assert((REBASE_TYPE_TEXT_PCREL32) == 3, "macro value");
+#endif
+#ifdef REG_ASSERT
+_Static_assert((REG_ASSERT) == 15, "macro value");
+#endif
+#ifdef REG_ATOI
+_Static_assert((REG_ATOI) == 255, "macro value");
+#endif
+#ifdef REG_BACKR
+_Static_assert((REG_BACKR) == 1024, "macro value");
+#endif
+#ifdef REG_BACKTRACKING_MATCHER
+_Static_assert((REG_BACKTRACKING_MATCHER) == 1024, "macro value");
+#endif
+#ifdef REG_BADBR
+_Static_assert((REG_BADBR) == 10, "macro value");
+#endif
+#ifdef REG_BADPAT
+_Static_assert((REG_BADPAT) == 2, "macro value");
+#endif
+#ifdef REG_BADRPT
+_Static_assert((REG_BADRPT) == 13, "macro value");
+#endif
+#ifdef REG_BASIC
+_Static_assert((REG_BASIC) == 0, "macro value");
+#endif
+#ifdef REG_DUMP
+_Static_assert((REG_DUMP) == 128, "macro value");
+#endif
+#ifdef REG_EBRACE
+_Static_assert((REG_EBRACE) == 9, "macro value");
+#endif
+#ifdef REG_EBRACK
+_Static_assert((REG_EBRACK) == 7, "macro value");
+#endif
+#ifdef REG_ECOLLATE
+_Static_assert((REG_ECOLLATE) == 3, "macro value");
+#endif
+#ifdef REG_ECTYPE
+_Static_assert((REG_ECTYPE) == 4, "macro value");
+#endif
+#ifdef REG_EESCAPE
+_Static_assert((REG_EESCAPE) == 5, "macro value");
+#endif
+#ifdef REG_EMPTY
+_Static_assert((REG_EMPTY) == 14, "macro value");
+#endif
+#ifdef REG_ENHANCED
+_Static_assert((REG_ENHANCED) == 256, "macro value");
+#endif
+#ifdef REG_ENOSYS
+_Static_assert((REG_ENOSYS) == -1, "macro value");
+#endif
+#ifdef REG_EPAREN
+_Static_assert((REG_EPAREN) == 8, "macro value");
+#endif
+#ifdef REG_ERANGE
+_Static_assert((REG_ERANGE) == 11, "macro value");
+#endif
+#ifdef REG_ESPACE
+_Static_assert((REG_ESPACE) == 12, "macro value");
+#endif
+#ifdef REG_ESUBREG
+_Static_assert((REG_ESUBREG) == 6, "macro value");
+#endif
+#ifdef REG_EXTENDED
+_Static_assert((REG_EXTENDED) == 1, "macro value");
+#endif
+#ifdef REG_ICASE
+_Static_assert((REG_ICASE) == 2, "macro value");
+#endif
+#ifdef REG_ILLSEQ
+_Static_assert((REG_ILLSEQ) == 17, "macro value");
+#endif
+#ifdef REG_INVARG
+_Static_assert((REG_INVARG) == 16, "macro value");
+#endif
+#ifdef REG_ITOA
+_Static_assert((REG_ITOA) == 256, "macro value");
+#endif
+#ifdef REG_LARGE
+_Static_assert((REG_LARGE) == 512, "macro value");
+#endif
+#ifdef REG_LITERAL
+_Static_assert((REG_LITERAL) == 16, "macro value");
+#endif
+#ifdef REG_MINIMAL
+_Static_assert((REG_MINIMAL) == 64, "macro value");
+#endif
+#ifdef REG_NEWLINE
+_Static_assert((REG_NEWLINE) == 8, "macro value");
+#endif
+#ifdef REG_NOMATCH
+_Static_assert((REG_NOMATCH) == 1, "macro value");
+#endif
+#ifdef REG_NOSPEC
+_Static_assert((REG_NOSPEC) == 16, "macro value");
+#endif
+#ifdef REG_NOSUB
+_Static_assert((REG_NOSUB) == 4, "macro value");
+#endif
+#ifdef REG_NOTBOL
+_Static_assert((REG_NOTBOL) == 1, "macro value");
+#endif
+#ifdef REG_NOTEOL
+_Static_assert((REG_NOTEOL) == 2, "macro value");
+#endif
+#ifdef REG_PEND
+_Static_assert((REG_PEND) == 32, "macro value");
+#endif
+#ifdef REG_STARTEND
+_Static_assert((REG_STARTEND) == 4, "macro value");
+#endif
+#ifdef REG_TRACE
+_Static_assert((REG_TRACE) == 256, "macro value");
+#endif
+#ifdef REG_UNGREEDY
+_Static_assert((REG_UNGREEDY) == 64, "macro value");
+#endif
+#ifdef RENAME_EXCL
+_Static_assert((RENAME_EXCL) == 4, "macro value");
+#endif
+#ifdef RENAME_NOFOLLOW_ANY
+_Static_assert((RENAME_NOFOLLOW_ANY) == 16, "macro value");
+#endif
+#ifdef RENAME_RESERVED1
+_Static_assert((RENAME_RESERVED1) == 8, "macro value");
+#endif
+#ifdef RENAME_SECLUDE
+_Static_assert((RENAME_SECLUDE) == 1, "macro value");
+#endif
+#ifdef RENAME_SWAP
+_Static_assert((RENAME_SWAP) == 2, "macro value");
+#endif
+#ifdef RLIMIT_AS
+_Static_assert((RLIMIT_AS) == 5, "macro value");
+#endif
+#ifdef RLIMIT_CORE
+_Static_assert((RLIMIT_CORE) == 4, "macro value");
+#endif
+#ifdef RLIMIT_CPU
+_Static_assert((RLIMIT_CPU) == 0, "macro value");
+#endif
+#ifdef RLIMIT_CPU_USAGE_MONITOR
+_Static_assert((RLIMIT_CPU_USAGE_MONITOR) == 2, "macro value");
+#endif
+#ifdef RLIMIT_DATA
+_Static_assert((RLIMIT_DATA) == 2, "macro value");
+#endif
+#ifdef RLIMIT_FOOTPRINT_INTERVAL
+_Static_assert((RLIMIT_FOOTPRINT_INTERVAL) == 4, "macro value");
+#endif
+#ifdef RLIMIT_FSIZE
+_Static_assert((RLIMIT_FSIZE) == 1, "macro value");
+#endif
+#ifdef RLIMIT_MEMLOCK
+_Static_assert((RLIMIT_MEMLOCK) == 6, "macro value");
+#endif
+#ifdef RLIMIT_NOFILE
+_Static_assert((RLIMIT_NOFILE) == 8, "macro value");
+#endif
+#ifdef RLIMIT_NPROC
+_Static_assert((RLIMIT_NPROC) == 7, "macro value");
+#endif
+#ifdef RLIMIT_RSS
+_Static_assert((RLIMIT_RSS) == 5, "macro value");
+#endif
+#ifdef RLIMIT_STACK
+_Static_assert((RLIMIT_STACK) == 3, "macro value");
+#endif
+#ifdef RLIMIT_THREAD_CPULIMITS
+_Static_assert((RLIMIT_THREAD_CPULIMITS) == 3, "macro value");
+#endif
+#ifdef RLIMIT_WAKEUPS_MONITOR
+_Static_assert((RLIMIT_WAKEUPS_MONITOR) == 1, "macro value");
+#endif
+#ifdef RLIM_INFINITY
+_Static_assert((RLIM_INFINITY) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RLIM_NLIMITS
+_Static_assert((RLIM_NLIMITS) == 9, "macro value");
+#endif
+#ifdef RLIM_SAVED_CUR
+_Static_assert((RLIM_SAVED_CUR) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RLIM_SAVED_MAX
+_Static_assert((RLIM_SAVED_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RSIZE_MAX
+_Static_assert((RSIZE_MAX) == 9223372036854775807ll, "macro value");
+#endif
+#ifdef RTLD_FIRST
+_Static_assert((RTLD_FIRST) == 256, "macro value");
+#endif
+#ifdef RTLD_GLOBAL
+_Static_assert((RTLD_GLOBAL) == 8, "macro value");
+#endif
+#ifdef RTLD_LAZY
+_Static_assert((RTLD_LAZY) == 1, "macro value");
+#endif
+#ifdef RTLD_LOCAL
+_Static_assert((RTLD_LOCAL) == 4, "macro value");
+#endif
+#ifdef RTLD_NODELETE
+_Static_assert((RTLD_NODELETE) == 128, "macro value");
+#endif
+#ifdef RTLD_NOLOAD
+_Static_assert((RTLD_NOLOAD) == 16, "macro value");
+#endif
+#ifdef RTLD_NOW
+_Static_assert((RTLD_NOW) == 2, "macro value");
+#endif
+#ifdef RUN_LVL
+_Static_assert((RUN_LVL) == 1, "macro value");
+#endif
+#ifdef RUSAGE_CHILDREN
+_Static_assert((RUSAGE_CHILDREN) == -1, "macro value");
+#endif
+#ifdef RUSAGE_INFO_CURRENT
+_Static_assert((RUSAGE_INFO_CURRENT) == 6, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V0
+_Static_assert((RUSAGE_INFO_V0) == 0, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V1
+_Static_assert((RUSAGE_INFO_V1) == 1, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V2
+_Static_assert((RUSAGE_INFO_V2) == 2, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V3
+_Static_assert((RUSAGE_INFO_V3) == 3, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V4
+_Static_assert((RUSAGE_INFO_V4) == 4, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V5
+_Static_assert((RUSAGE_INFO_V5) == 5, "macro value");
+#endif
+#ifdef RUSAGE_INFO_V6
+_Static_assert((RUSAGE_INFO_V6) == 6, "macro value");
+#endif
+#ifdef RUSAGE_SELF
+_Static_assert((RUSAGE_SELF) == 0, "macro value");
+#endif
+#ifdef RU_PROC_RUNS_RESLIDE
+_Static_assert((RU_PROC_RUNS_RESLIDE) == 1, "macro value");
+#endif
+#ifdef R_OK
+_Static_assert((R_OK) == 4, "macro value");
+#endif
+#ifdef SAE_ASSOCID_ALL
+_Static_assert((SAE_ASSOCID_ALL) == 4294967295ll, "macro value");
+#endif
+#ifdef SAE_ASSOCID_ANY
+_Static_assert((SAE_ASSOCID_ANY) == 0, "macro value");
+#endif
+#ifdef SAE_CONNID_ALL
+_Static_assert((SAE_CONNID_ALL) == 4294967295ll, "macro value");
+#endif
+#ifdef SAE_CONNID_ANY
+_Static_assert((SAE_CONNID_ANY) == 0, "macro value");
+#endif
+#ifdef SA_64REGSET
+_Static_assert((SA_64REGSET) == 512, "macro value");
+#endif
+#ifdef SA_NOCLDSTOP
+_Static_assert((SA_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef SA_NOCLDWAIT
+_Static_assert((SA_NOCLDWAIT) == 32, "macro value");
+#endif
+#ifdef SA_NODEFER
+_Static_assert((SA_NODEFER) == 16, "macro value");
+#endif
+#ifdef SA_ONSTACK
+_Static_assert((SA_ONSTACK) == 1, "macro value");
+#endif
+#ifdef SA_RESETHAND
+_Static_assert((SA_RESETHAND) == 4, "macro value");
+#endif
+#ifdef SA_RESTART
+_Static_assert((SA_RESTART) == 2, "macro value");
+#endif
+#ifdef SA_SIGINFO
+_Static_assert((SA_SIGINFO) == 64, "macro value");
+#endif
+#ifdef SA_USERSPACE_MASK
+_Static_assert((SA_USERSPACE_MASK) == 127, "macro value");
+#endif
+#ifdef SA_USERTRAMP
+_Static_assert((SA_USERTRAMP) == 256, "macro value");
+#endif
+#ifdef SCALE_PPM
+_Static_assert((SCALE_PPM) == 65, "macro value");
+#endif
+#ifdef SCHED_FIFO
+_Static_assert((SCHED_FIFO) == 4, "macro value");
+#endif
+#ifdef SCM_CREDS
+_Static_assert((SCM_CREDS) == 3, "macro value");
+#endif
+#ifdef SCM_RIGHTS
+_Static_assert((SCM_RIGHTS) == 1, "macro value");
+#endif
+#ifdef SCM_TIMESTAMP
+_Static_assert((SCM_TIMESTAMP) == 2, "macro value");
+#endif
+#ifdef SCM_TIMESTAMP_MONOTONIC
+_Static_assert((SCM_TIMESTAMP_MONOTONIC) == 4, "macro value");
+#endif
+#ifdef SCOPE_DELIMITER
+_Static_assert((SCOPE_DELIMITER) == 37, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES
+_Static_assert((SECTION_ATTRIBUTES) == 4294967040ll, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES_SYS
+_Static_assert((SECTION_ATTRIBUTES_SYS) == 16776960, "macro value");
+#endif
+#ifdef SECTION_ATTRIBUTES_USR
+_Static_assert((SECTION_ATTRIBUTES_USR) == 4278190080ll, "macro value");
+#endif
+#ifdef SECTION_TYPE
+_Static_assert((SECTION_TYPE) == 255, "macro value");
+#endif
+#ifdef SEEK_CUR
+_Static_assert((SEEK_CUR) == 1, "macro value");
+#endif
+#ifdef SEEK_END
+_Static_assert((SEEK_END) == 2, "macro value");
+#endif
+#ifdef SEEK_SET
+_Static_assert((SEEK_SET) == 0, "macro value");
+#endif
+#ifdef SEGV_ACCERR
+_Static_assert((SEGV_ACCERR) == 2, "macro value");
+#endif
+#ifdef SEGV_MAPERR
+_Static_assert((SEGV_MAPERR) == 1, "macro value");
+#endif
+#ifdef SEGV_NOOP
+_Static_assert((SEGV_NOOP) == 0, "macro value");
+#endif
+#ifdef SEMAPHORE_NULL
+_Static_assert((SEMAPHORE_NULL) == 0, "macro value");
+#endif
+#ifdef SEM_VALUE_MAX
+_Static_assert((SEM_VALUE_MAX) == 32767, "macro value");
+#endif
+#ifdef SERVICE_SLOT
+_Static_assert((SERVICE_SLOT) == 2, "macro value");
+#endif
+#ifdef SEVERITY_ERROR
+_Static_assert((SEVERITY_ERROR) == 1, "macro value");
+#endif
+#ifdef SEVERITY_SUCCESS
+_Static_assert((SEVERITY_SUCCESS) == 0, "macro value");
+#endif
+#ifdef SF_APPEND
+_Static_assert((SF_APPEND) == 262144, "macro value");
+#endif
+#ifdef SF_ARCHIVED
+_Static_assert((SF_ARCHIVED) == 65536, "macro value");
+#endif
+#ifdef SF_DATALESS
+_Static_assert((SF_DATALESS) == 1073741824, "macro value");
+#endif
+#ifdef SF_FIRMLINK
+_Static_assert((SF_FIRMLINK) == 8388608, "macro value");
+#endif
+#ifdef SF_IMMUTABLE
+_Static_assert((SF_IMMUTABLE) == 131072, "macro value");
+#endif
+#ifdef SF_NOUNLINK
+_Static_assert((SF_NOUNLINK) == 1048576, "macro value");
+#endif
+#ifdef SF_RESTRICTED
+_Static_assert((SF_RESTRICTED) == 524288, "macro value");
+#endif
+#ifdef SF_SETTABLE
+_Static_assert((SF_SETTABLE) == 1073676288, "macro value");
+#endif
+#ifdef SF_SUPPORTED
+_Static_assert((SF_SUPPORTED) == 10420224, "macro value");
+#endif
+#ifdef SF_SYNTHETIC
+_Static_assert((SF_SYNTHETIC) == 3221225472ll, "macro value");
+#endif
+#ifdef SG_FVMLIB
+_Static_assert((SG_FVMLIB) == 2, "macro value");
+#endif
+#ifdef SG_HIGHVM
+_Static_assert((SG_HIGHVM) == 1, "macro value");
+#endif
+#ifdef SG_NORELOC
+_Static_assert((SG_NORELOC) == 4, "macro value");
+#endif
+#ifdef SG_PROTECTED_VERSION_1
+_Static_assert((SG_PROTECTED_VERSION_1) == 8, "macro value");
+#endif
+#ifdef SG_READ_ONLY
+_Static_assert((SG_READ_ONLY) == 16, "macro value");
+#endif
+#ifdef SHMLBA
+_Static_assert((SHMLBA) == 4096, "macro value");
+#endif
+#ifdef SHM_R
+_Static_assert((SHM_R) == 256, "macro value");
+#endif
+#ifdef SHM_RDONLY
+_Static_assert((SHM_RDONLY) == 4096, "macro value");
+#endif
+#ifdef SHM_RND
+_Static_assert((SHM_RND) == 8192, "macro value");
+#endif
+#ifdef SHM_W
+_Static_assert((SHM_W) == 128, "macro value");
+#endif
+#ifdef SHUTDOWN_TIME
+_Static_assert((SHUTDOWN_TIME) == 11, "macro value");
+#endif
+#ifdef SHUT_RD
+_Static_assert((SHUT_RD) == 0, "macro value");
+#endif
+#ifdef SHUT_RDWR
+_Static_assert((SHUT_RDWR) == 2, "macro value");
+#endif
+#ifdef SHUT_WR
+_Static_assert((SHUT_WR) == 1, "macro value");
+#endif
+#ifdef SIDL
+_Static_assert((SIDL) == 1, "macro value");
+#endif
+#ifdef SIGABRT
+_Static_assert((SIGABRT) == 6, "macro value");
+#endif
+#ifdef SIGALRM
+_Static_assert((SIGALRM) == 14, "macro value");
+#endif
+#ifdef SIGBUS
+_Static_assert((SIGBUS) == 10, "macro value");
+#endif
+#ifdef SIGCHLD
+_Static_assert((SIGCHLD) == 20, "macro value");
+#endif
+#ifdef SIGCONT
+_Static_assert((SIGCONT) == 19, "macro value");
+#endif
+#ifdef SIGDIGLEN
+_Static_assert((SIGDIGLEN) == 36, "macro value");
+#endif
+#ifdef SIGEMT
+_Static_assert((SIGEMT) == 7, "macro value");
+#endif
+#ifdef SIGEV_NONE
+_Static_assert((SIGEV_NONE) == 0, "macro value");
+#endif
+#ifdef SIGEV_SIGNAL
+_Static_assert((SIGEV_SIGNAL) == 1, "macro value");
+#endif
+#ifdef SIGEV_THREAD
+_Static_assert((SIGEV_THREAD) == 3, "macro value");
+#endif
+#ifdef SIGFPE
+_Static_assert((SIGFPE) == 8, "macro value");
+#endif
+#ifdef SIGHUP
+_Static_assert((SIGHUP) == 1, "macro value");
+#endif
+#ifdef SIGILL
+_Static_assert((SIGILL) == 4, "macro value");
+#endif
+#ifdef SIGINFO
+_Static_assert((SIGINFO) == 29, "macro value");
+#endif
+#ifdef SIGINT
+_Static_assert((SIGINT) == 2, "macro value");
+#endif
+#ifdef SIGIO
+_Static_assert((SIGIO) == 23, "macro value");
+#endif
+#ifdef SIGIOT
+_Static_assert((SIGIOT) == 6, "macro value");
+#endif
+#ifdef SIGKILL
+_Static_assert((SIGKILL) == 9, "macro value");
+#endif
+#ifdef SIGNATURE
+_Static_assert((SIGNATURE) == 10, "macro value");
+#endif
+#ifdef SIGPIPE
+_Static_assert((SIGPIPE) == 13, "macro value");
+#endif
+#ifdef SIGPROF
+_Static_assert((SIGPROF) == 27, "macro value");
+#endif
+#ifdef SIGQUIT
+_Static_assert((SIGQUIT) == 3, "macro value");
+#endif
+#ifdef SIGSEGV
+_Static_assert((SIGSEGV) == 11, "macro value");
+#endif
+#ifdef SIGSTKSZ
+_Static_assert((SIGSTKSZ) == 131072, "macro value");
+#endif
+#ifdef SIGSTOP
+_Static_assert((SIGSTOP) == 17, "macro value");
+#endif
+#ifdef SIGSYS
+_Static_assert((SIGSYS) == 12, "macro value");
+#endif
+#ifdef SIGTERM
+_Static_assert((SIGTERM) == 15, "macro value");
+#endif
+#ifdef SIGTRAP
+_Static_assert((SIGTRAP) == 5, "macro value");
+#endif
+#ifdef SIGTSTP
+_Static_assert((SIGTSTP) == 18, "macro value");
+#endif
+#ifdef SIGTTIN
+_Static_assert((SIGTTIN) == 21, "macro value");
+#endif
+#ifdef SIGTTOU
+_Static_assert((SIGTTOU) == 22, "macro value");
+#endif
+#ifdef SIGURG
+_Static_assert((SIGURG) == 16, "macro value");
+#endif
+#ifdef SIGUSR1
+_Static_assert((SIGUSR1) == 30, "macro value");
+#endif
+#ifdef SIGUSR2
+_Static_assert((SIGUSR2) == 31, "macro value");
+#endif
+#ifdef SIGVTALRM
+_Static_assert((SIGVTALRM) == 26, "macro value");
+#endif
+#ifdef SIGWINCH
+_Static_assert((SIGWINCH) == 28, "macro value");
+#endif
+#ifdef SIGXCPU
+_Static_assert((SIGXCPU) == 24, "macro value");
+#endif
+#ifdef SIGXFSZ
+_Static_assert((SIGXFSZ) == 25, "macro value");
+#endif
+#ifdef SIG_ATOMIC_MAX
+_Static_assert((SIG_ATOMIC_MAX) == 2147483647, "macro value");
+#endif
+#ifdef SIG_ATOMIC_MIN
+_Static_assert((SIG_ATOMIC_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef SIG_BLOCK
+_Static_assert((SIG_BLOCK) == 1, "macro value");
+#endif
+#ifdef SIG_SETMASK
+_Static_assert((SIG_SETMASK) == 3, "macro value");
+#endif
+#ifdef SIG_UNBLOCK
+_Static_assert((SIG_UNBLOCK) == 2, "macro value");
+#endif
+#ifdef SING
+_Static_assert((SING) == 2, "macro value");
+#endif
+#ifdef SIOCADDMULTI
+_Static_assert((SIOCADDMULTI) == 2149607729ll, "macro value");
+#endif
+#ifdef SIOCATMARK
+_Static_assert((SIOCATMARK) == 1074033415, "macro value");
+#endif
+#ifdef SIOCDELMULTI
+_Static_assert((SIOCDELMULTI) == 2149607730ll, "macro value");
+#endif
+#ifdef SIOCGIFADDR
+_Static_assert((SIOCGIFADDR) == 3223349537ll, "macro value");
+#endif
+#ifdef SIOCGIFBRDADDR
+_Static_assert((SIOCGIFBRDADDR) == 3223349539ll, "macro value");
+#endif
+#ifdef SIOCGIFCONF
+_Static_assert((SIOCGIFCONF) == 3222038820ll, "macro value");
+#endif
+#ifdef SIOCGIFDSTADDR
+_Static_assert((SIOCGIFDSTADDR) == 3223349538ll, "macro value");
+#endif
+#ifdef SIOCGIFFLAGS
+_Static_assert((SIOCGIFFLAGS) == 3223349521ll, "macro value");
+#endif
+#ifdef SIOCGIFMETRIC
+_Static_assert((SIOCGIFMETRIC) == 3223349527ll, "macro value");
+#endif
+#ifdef SIOCGIFMTU
+_Static_assert((SIOCGIFMTU) == 3223349555ll, "macro value");
+#endif
+#ifdef SIOCGIFNETMASK
+_Static_assert((SIOCGIFNETMASK) == 3223349541ll, "macro value");
+#endif
+#ifdef SIOCGPGRP
+_Static_assert((SIOCGPGRP) == 1074033417, "macro value");
+#endif
+#ifdef SIOCSIFADDR
+_Static_assert((SIOCSIFADDR) == 2149607692ll, "macro value");
+#endif
+#ifdef SIOCSIFBRDADDR
+_Static_assert((SIOCSIFBRDADDR) == 2149607699ll, "macro value");
+#endif
+#ifdef SIOCSIFDSTADDR
+_Static_assert((SIOCSIFDSTADDR) == 2149607694ll, "macro value");
+#endif
+#ifdef SIOCSIFFLAGS
+_Static_assert((SIOCSIFFLAGS) == 2149607696ll, "macro value");
+#endif
+#ifdef SIOCSIFMETRIC
+_Static_assert((SIOCSIFMETRIC) == 2149607704ll, "macro value");
+#endif
+#ifdef SIOCSIFMTU
+_Static_assert((SIOCSIFMTU) == 2149607732ll, "macro value");
+#endif
+#ifdef SIOCSIFNETMASK
+_Static_assert((SIOCSIFNETMASK) == 2149607702ll, "macro value");
+#endif
+#ifdef SIOCSPGRP
+_Static_assert((SIOCSPGRP) == 2147775240ll, "macro value");
+#endif
+#ifdef SIZE_MAX
+_Static_assert((SIZE_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef SI_ASYNCIO
+_Static_assert((SI_ASYNCIO) == 65540, "macro value");
+#endif
+#ifdef SI_MESGQ
+_Static_assert((SI_MESGQ) == 65541, "macro value");
+#endif
+#ifdef SI_QUEUE
+_Static_assert((SI_QUEUE) == 65538, "macro value");
+#endif
+#ifdef SI_TIMER
+_Static_assert((SI_TIMER) == 65539, "macro value");
+#endif
+#ifdef SI_USER
+_Static_assert((SI_USER) == 65537, "macro value");
+#endif
+#ifdef SLIPDISC
+_Static_assert((SLIPDISC) == 4, "macro value");
+#endif
+#ifdef SM_COW
+_Static_assert((SM_COW) == 1, "macro value");
+#endif
+#ifdef SM_EMPTY
+_Static_assert((SM_EMPTY) == 3, "macro value");
+#endif
+#ifdef SM_LARGE_PAGE
+_Static_assert((SM_LARGE_PAGE) == 8, "macro value");
+#endif
+#ifdef SM_PRIVATE
+_Static_assert((SM_PRIVATE) == 2, "macro value");
+#endif
+#ifdef SM_PRIVATE_ALIASED
+_Static_assert((SM_PRIVATE_ALIASED) == 6, "macro value");
+#endif
+#ifdef SM_SHARED
+_Static_assert((SM_SHARED) == 4, "macro value");
+#endif
+#ifdef SM_SHARED_ALIASED
+_Static_assert((SM_SHARED_ALIASED) == 7, "macro value");
+#endif
+#ifdef SM_TRUESHARED
+_Static_assert((SM_TRUESHARED) == 5, "macro value");
+#endif
+#ifdef SOCK_DGRAM
+_Static_assert((SOCK_DGRAM) == 2, "macro value");
+#endif
+#ifdef SOCK_MAXADDRLEN
+_Static_assert((SOCK_MAXADDRLEN) == 255, "macro value");
+#endif
+#ifdef SOCK_RAW
+_Static_assert((SOCK_RAW) == 3, "macro value");
+#endif
+#ifdef SOCK_RDM
+_Static_assert((SOCK_RDM) == 4, "macro value");
+#endif
+#ifdef SOCK_SEQPACKET
+_Static_assert((SOCK_SEQPACKET) == 5, "macro value");
+#endif
+#ifdef SOCK_STREAM
+_Static_assert((SOCK_STREAM) == 1, "macro value");
+#endif
+#ifdef SOL_LOCAL
+_Static_assert((SOL_LOCAL) == 0, "macro value");
+#endif
+#ifdef SOL_SOCKET
+_Static_assert((SOL_SOCKET) == 65535, "macro value");
+#endif
+#ifdef SOMAXCONN
+_Static_assert((SOMAXCONN) == 128, "macro value");
+#endif
+#ifdef SONPX_SETOPTSHUT
+_Static_assert((SONPX_SETOPTSHUT) == 1, "macro value");
+#endif
+#ifdef SO_ACCEPTCONN
+_Static_assert((SO_ACCEPTCONN) == 2, "macro value");
+#endif
+#ifdef SO_BINDTODEVICE
+_Static_assert((SO_BINDTODEVICE) == 4404, "macro value");
+#endif
+#ifdef SO_BROADCAST
+_Static_assert((SO_BROADCAST) == 32, "macro value");
+#endif
+#ifdef SO_DEBUG
+_Static_assert((SO_DEBUG) == 1, "macro value");
+#endif
+#ifdef SO_DONTROUTE
+_Static_assert((SO_DONTROUTE) == 16, "macro value");
+#endif
+#ifdef SO_DONTTRUNC
+_Static_assert((SO_DONTTRUNC) == 8192, "macro value");
+#endif
+#ifdef SO_ERROR
+_Static_assert((SO_ERROR) == 4103, "macro value");
+#endif
+#ifdef SO_KEEPALIVE
+_Static_assert((SO_KEEPALIVE) == 8, "macro value");
+#endif
+#ifdef SO_LABEL
+_Static_assert((SO_LABEL) == 4112, "macro value");
+#endif
+#ifdef SO_LINGER
+_Static_assert((SO_LINGER) == 128, "macro value");
+#endif
+#ifdef SO_LINGER_SEC
+_Static_assert((SO_LINGER_SEC) == 4224, "macro value");
+#endif
+#ifdef SO_NETSVC_MARKING_LEVEL
+_Static_assert((SO_NETSVC_MARKING_LEVEL) == 4377, "macro value");
+#endif
+#ifdef SO_NET_SERVICE_TYPE
+_Static_assert((SO_NET_SERVICE_TYPE) == 4374, "macro value");
+#endif
+#ifdef SO_NKE
+_Static_assert((SO_NKE) == 4129, "macro value");
+#endif
+#ifdef SO_NOADDRERR
+_Static_assert((SO_NOADDRERR) == 4131, "macro value");
+#endif
+#ifdef SO_NOSIGPIPE
+_Static_assert((SO_NOSIGPIPE) == 4130, "macro value");
+#endif
+#ifdef SO_NOTIFYCONFLICT
+_Static_assert((SO_NOTIFYCONFLICT) == 4134, "macro value");
+#endif
+#ifdef SO_NP_EXTENSIONS
+_Static_assert((SO_NP_EXTENSIONS) == 4227, "macro value");
+#endif
+#ifdef SO_NREAD
+_Static_assert((SO_NREAD) == 4128, "macro value");
+#endif
+#ifdef SO_NUMRCVPKT
+_Static_assert((SO_NUMRCVPKT) == 4370, "macro value");
+#endif
+#ifdef SO_NWRITE
+_Static_assert((SO_NWRITE) == 4132, "macro value");
+#endif
+#ifdef SO_OOBINLINE
+_Static_assert((SO_OOBINLINE) == 256, "macro value");
+#endif
+#ifdef SO_PEERCRED
+_Static_assert((SO_PEERCRED) == 1, "macro value");
+#endif
+#ifdef SO_PEERLABEL
+_Static_assert((SO_PEERLABEL) == 4113, "macro value");
+#endif
+#ifdef SO_RANDOMPORT
+_Static_assert((SO_RANDOMPORT) == 4226, "macro value");
+#endif
+#ifdef SO_RCVBUF
+_Static_assert((SO_RCVBUF) == 4098, "macro value");
+#endif
+#ifdef SO_RCVLOWAT
+_Static_assert((SO_RCVLOWAT) == 4100, "macro value");
+#endif
+#ifdef SO_RCVTIMEO
+_Static_assert((SO_RCVTIMEO) == 4102, "macro value");
+#endif
+#ifdef SO_RESOLVER_SIGNATURE
+_Static_assert((SO_RESOLVER_SIGNATURE) == 4401, "macro value");
+#endif
+#ifdef SO_REUSEADDR
+_Static_assert((SO_REUSEADDR) == 4, "macro value");
+#endif
+#ifdef SO_REUSEPORT
+_Static_assert((SO_REUSEPORT) == 512, "macro value");
+#endif
+#ifdef SO_REUSESHAREUID
+_Static_assert((SO_REUSESHAREUID) == 4133, "macro value");
+#endif
+#ifdef SO_SNDBUF
+_Static_assert((SO_SNDBUF) == 4097, "macro value");
+#endif
+#ifdef SO_SNDLOWAT
+_Static_assert((SO_SNDLOWAT) == 4099, "macro value");
+#endif
+#ifdef SO_SNDTIMEO
+_Static_assert((SO_SNDTIMEO) == 4101, "macro value");
+#endif
+#ifdef SO_TIMESTAMP
+_Static_assert((SO_TIMESTAMP) == 1024, "macro value");
+#endif
+#ifdef SO_TIMESTAMP_MONOTONIC
+_Static_assert((SO_TIMESTAMP_MONOTONIC) == 2048, "macro value");
+#endif
+#ifdef SO_TYPE
+_Static_assert((SO_TYPE) == 4104, "macro value");
+#endif
+#ifdef SO_UPCALLCLOSEWAIT
+_Static_assert((SO_UPCALLCLOSEWAIT) == 4135, "macro value");
+#endif
+#ifdef SO_USELOOPBACK
+_Static_assert((SO_USELOOPBACK) == 64, "macro value");
+#endif
+#ifdef SO_WANTMORE
+_Static_assert((SO_WANTMORE) == 16384, "macro value");
+#endif
+#ifdef SO_WANTOOBFLAG
+_Static_assert((SO_WANTOOBFLAG) == 32768, "macro value");
+#endif
+#ifdef SRUN
+_Static_assert((SRUN) == 2, "macro value");
+#endif
+#ifdef SSLEEP
+_Static_assert((SSLEEP) == 3, "macro value");
+#endif
+#ifdef SSTOP
+_Static_assert((SSTOP) == 4, "macro value");
+#endif
+#ifdef SS_DISABLE
+_Static_assert((SS_DISABLE) == 4, "macro value");
+#endif
+#ifdef SS_ONSTACK
+_Static_assert((SS_ONSTACK) == 1, "macro value");
+#endif
+#ifdef STA_CLK
+_Static_assert((STA_CLK) == 32768, "macro value");
+#endif
+#ifdef STA_CLOCKERR
+_Static_assert((STA_CLOCKERR) == 4096, "macro value");
+#endif
+#ifdef STA_DEL
+_Static_assert((STA_DEL) == 32, "macro value");
+#endif
+#ifdef STA_FLL
+_Static_assert((STA_FLL) == 8, "macro value");
+#endif
+#ifdef STA_FREQHOLD
+_Static_assert((STA_FREQHOLD) == 128, "macro value");
+#endif
+#ifdef STA_INS
+_Static_assert((STA_INS) == 16, "macro value");
+#endif
+#ifdef STA_MODE
+_Static_assert((STA_MODE) == 16384, "macro value");
+#endif
+#ifdef STA_NANO
+_Static_assert((STA_NANO) == 8192, "macro value");
+#endif
+#ifdef STA_PLL
+_Static_assert((STA_PLL) == 1, "macro value");
+#endif
+#ifdef STA_PPSERROR
+_Static_assert((STA_PPSERROR) == 2048, "macro value");
+#endif
+#ifdef STA_PPSFREQ
+_Static_assert((STA_PPSFREQ) == 2, "macro value");
+#endif
+#ifdef STA_PPSJITTER
+_Static_assert((STA_PPSJITTER) == 512, "macro value");
+#endif
+#ifdef STA_PPSSIGNAL
+_Static_assert((STA_PPSSIGNAL) == 256, "macro value");
+#endif
+#ifdef STA_PPSTIME
+_Static_assert((STA_PPSTIME) == 4, "macro value");
+#endif
+#ifdef STA_PPSWANDER
+_Static_assert((STA_PPSWANDER) == 1024, "macro value");
+#endif
+#ifdef STA_RONLY
+_Static_assert((STA_RONLY) == 65280, "macro value");
+#endif
+#ifdef STA_SUPPORTED
+_Static_assert((STA_SUPPORTED) == 61641, "macro value");
+#endif
+#ifdef STA_UNSYNC
+_Static_assert((STA_UNSYNC) == 64, "macro value");
+#endif
+#ifdef STDERR_FILENO
+_Static_assert((STDERR_FILENO) == 2, "macro value");
+#endif
+#ifdef STDIN_FILENO
+_Static_assert((STDIN_FILENO) == 0, "macro value");
+#endif
+#ifdef STDOUT_FILENO
+_Static_assert((STDOUT_FILENO) == 1, "macro value");
+#endif
+#ifdef ST_NOSUID
+_Static_assert((ST_NOSUID) == 2, "macro value");
+#endif
+#ifdef ST_RDONLY
+_Static_assert((ST_RDONLY) == 1, "macro value");
+#endif
+#ifdef SV_INTERRUPT
+_Static_assert((SV_INTERRUPT) == 2, "macro value");
+#endif
+#ifdef SV_NOCLDSTOP
+_Static_assert((SV_NOCLDSTOP) == 8, "macro value");
+#endif
+#ifdef SV_NODEFER
+_Static_assert((SV_NODEFER) == 16, "macro value");
+#endif
+#ifdef SV_ONSTACK
+_Static_assert((SV_ONSTACK) == 1, "macro value");
+#endif
+#ifdef SV_RESETHAND
+_Static_assert((SV_RESETHAND) == 4, "macro value");
+#endif
+#ifdef SV_SIGINFO
+_Static_assert((SV_SIGINFO) == 64, "macro value");
+#endif
+#ifdef SYNC_VOLUME_FULLSYNC
+_Static_assert((SYNC_VOLUME_FULLSYNC) == 1, "macro value");
+#endif
+#ifdef SYNC_VOLUME_WAIT
+_Static_assert((SYNC_VOLUME_WAIT) == 2, "macro value");
+#endif
+#ifdef SYS_gettid
+_Static_assert((SYS_gettid) == 286, "macro value");
+#endif
+#ifdef SZOMB
+_Static_assert((SZOMB) == 5, "macro value");
+#endif
+#ifdef S_16BYTE_LITERALS
+_Static_assert((S_16BYTE_LITERALS) == 14, "macro value");
+#endif
+#ifdef S_4BYTE_LITERALS
+_Static_assert((S_4BYTE_LITERALS) == 3, "macro value");
+#endif
+#ifdef S_8BYTE_LITERALS
+_Static_assert((S_8BYTE_LITERALS) == 4, "macro value");
+#endif
+#ifdef S_ATTR_DEBUG
+_Static_assert((S_ATTR_DEBUG) == 33554432, "macro value");
+#endif
+#ifdef S_ATTR_EXT_RELOC
+_Static_assert((S_ATTR_EXT_RELOC) == 512, "macro value");
+#endif
+#ifdef S_ATTR_LIVE_SUPPORT
+_Static_assert((S_ATTR_LIVE_SUPPORT) == 134217728, "macro value");
+#endif
+#ifdef S_ATTR_LOC_RELOC
+_Static_assert((S_ATTR_LOC_RELOC) == 256, "macro value");
+#endif
+#ifdef S_ATTR_NO_DEAD_STRIP
+_Static_assert((S_ATTR_NO_DEAD_STRIP) == 268435456, "macro value");
+#endif
+#ifdef S_ATTR_NO_TOC
+_Static_assert((S_ATTR_NO_TOC) == 1073741824, "macro value");
+#endif
+#ifdef S_ATTR_PURE_INSTRUCTIONS
+_Static_assert((S_ATTR_PURE_INSTRUCTIONS) == 2147483648ll, "macro value");
+#endif
+#ifdef S_ATTR_SELF_MODIFYING_CODE
+_Static_assert((S_ATTR_SELF_MODIFYING_CODE) == 67108864, "macro value");
+#endif
+#ifdef S_ATTR_SOME_INSTRUCTIONS
+_Static_assert((S_ATTR_SOME_INSTRUCTIONS) == 1024, "macro value");
+#endif
+#ifdef S_ATTR_STRIP_STATIC_SYMS
+_Static_assert((S_ATTR_STRIP_STATIC_SYMS) == 536870912, "macro value");
+#endif
+#ifdef S_BLKSIZE
+_Static_assert((S_BLKSIZE) == 512, "macro value");
+#endif
+#ifdef S_COALESCED
+_Static_assert((S_COALESCED) == 11, "macro value");
+#endif
+#ifdef S_CSTRING_LITERALS
+_Static_assert((S_CSTRING_LITERALS) == 2, "macro value");
+#endif
+#ifdef S_DTRACE_DOF
+_Static_assert((S_DTRACE_DOF) == 15, "macro value");
+#endif
+#ifdef S_FALSE
+_Static_assert((S_FALSE) == 1, "macro value");
+#endif
+#ifdef S_GB_ZEROFILL
+_Static_assert((S_GB_ZEROFILL) == 12, "macro value");
+#endif
+#ifdef S_INIT_FUNC_OFFSETS
+_Static_assert((S_INIT_FUNC_OFFSETS) == 22, "macro value");
+#endif
+#ifdef S_INTERPOSING
+_Static_assert((S_INTERPOSING) == 13, "macro value");
+#endif
+#ifdef S_IRUSR
+_Static_assert((S_IRUSR) == 256, "macro value");
+#endif
+#ifdef S_IRWXU
+_Static_assert((S_IRWXU) == 448, "macro value");
+#endif
+#ifdef S_IWUSR
+_Static_assert((S_IWUSR) == 128, "macro value");
+#endif
+#ifdef S_LAZY_DYLIB_SYMBOL_POINTERS
+_Static_assert((S_LAZY_DYLIB_SYMBOL_POINTERS) == 16, "macro value");
+#endif
+#ifdef S_LAZY_SYMBOL_POINTERS
+_Static_assert((S_LAZY_SYMBOL_POINTERS) == 7, "macro value");
+#endif
+#ifdef S_LITERAL_POINTERS
+_Static_assert((S_LITERAL_POINTERS) == 5, "macro value");
+#endif
+#ifdef S_MOD_INIT_FUNC_POINTERS
+_Static_assert((S_MOD_INIT_FUNC_POINTERS) == 9, "macro value");
+#endif
+#ifdef S_MOD_TERM_FUNC_POINTERS
+_Static_assert((S_MOD_TERM_FUNC_POINTERS) == 10, "macro value");
+#endif
+#ifdef S_NON_LAZY_SYMBOL_POINTERS
+_Static_assert((S_NON_LAZY_SYMBOL_POINTERS) == 6, "macro value");
+#endif
+#ifdef S_OK
+_Static_assert((S_OK) == 0, "macro value");
+#endif
+#ifdef S_REGULAR
+_Static_assert((S_REGULAR) == 0, "macro value");
+#endif
+#ifdef S_SYMBOL_STUBS
+_Static_assert((S_SYMBOL_STUBS) == 8, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_INIT_FUNCTION_POINTERS
+_Static_assert((S_THREAD_LOCAL_INIT_FUNCTION_POINTERS) == 21, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_REGULAR
+_Static_assert((S_THREAD_LOCAL_REGULAR) == 17, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_VARIABLES
+_Static_assert((S_THREAD_LOCAL_VARIABLES) == 19, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_VARIABLE_POINTERS
+_Static_assert((S_THREAD_LOCAL_VARIABLE_POINTERS) == 20, "macro value");
+#endif
+#ifdef S_THREAD_LOCAL_ZEROFILL
+_Static_assert((S_THREAD_LOCAL_ZEROFILL) == 18, "macro value");
+#endif
+#ifdef S_ZEROFILL
+_Static_assert((S_ZEROFILL) == 1, "macro value");
+#endif
+#ifdef TAB0
+_Static_assert((TAB0) == 0, "macro value");
+#endif
+#ifdef TAB1
+_Static_assert((TAB1) == 1024, "macro value");
+#endif
+#ifdef TAB2
+_Static_assert((TAB2) == 2048, "macro value");
+#endif
+#ifdef TAB3
+_Static_assert((TAB3) == 4, "macro value");
+#endif
+#ifdef TABDLY
+_Static_assert((TABDLY) == 3076, "macro value");
+#endif
+#ifdef TABLDISC
+_Static_assert((TABLDISC) == 3, "macro value");
+#endif
+#ifdef TASK_ABSOLUTETIME_INFO
+_Static_assert((TASK_ABSOLUTETIME_INFO) == 1, "macro value");
+#endif
+#ifdef TASK_ABSOLUTETIME_INFO_COUNT
+_Static_assert((TASK_ABSOLUTETIME_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_AFFINITY_TAG_INFO
+_Static_assert((TASK_AFFINITY_TAG_INFO) == 16, "macro value");
+#endif
+#ifdef TASK_AFFINITY_TAG_INFO_COUNT
+_Static_assert((TASK_AFFINITY_TAG_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef TASK_AUDIT_TOKEN
+_Static_assert((TASK_AUDIT_TOKEN) == 15, "macro value");
+#endif
+#ifdef TASK_AUDIT_TOKEN_COUNT
+_Static_assert((TASK_AUDIT_TOKEN_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_BASIC2_INFO_32
+_Static_assert((TASK_BASIC2_INFO_32) == 6, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO
+_Static_assert((TASK_BASIC_INFO) == 5, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_32
+_Static_assert((TASK_BASIC_INFO_32) == 4, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_32_COUNT
+_Static_assert((TASK_BASIC_INFO_32_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_64
+_Static_assert((TASK_BASIC_INFO_64) == 5, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_64_COUNT
+_Static_assert((TASK_BASIC_INFO_64_COUNT) == 10, "macro value");
+#endif
+#ifdef TASK_BASIC_INFO_COUNT
+_Static_assert((TASK_BASIC_INFO_COUNT) == 10, "macro value");
+#endif
+#ifdef TASK_CORPSE_FORKING_DISABLED_MEM_DIAG
+_Static_assert((TASK_CORPSE_FORKING_DISABLED_MEM_DIAG) == 1, "macro value");
+#endif
+#ifdef TASK_DEBUG_INFO_INTERNAL
+_Static_assert((TASK_DEBUG_INFO_INTERNAL) == 29, "macro value");
+#endif
+#ifdef TASK_DYLD_ALL_IMAGE_INFO_32
+_Static_assert((TASK_DYLD_ALL_IMAGE_INFO_32) == 0, "macro value");
+#endif
+#ifdef TASK_DYLD_ALL_IMAGE_INFO_64
+_Static_assert((TASK_DYLD_ALL_IMAGE_INFO_64) == 1, "macro value");
+#endif
+#ifdef TASK_DYLD_INFO
+_Static_assert((TASK_DYLD_INFO) == 17, "macro value");
+#endif
+#ifdef TASK_DYLD_INFO_COUNT
+_Static_assert((TASK_DYLD_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef TASK_EVENTS_INFO
+_Static_assert((TASK_EVENTS_INFO) == 2, "macro value");
+#endif
+#ifdef TASK_EVENTS_INFO_COUNT
+_Static_assert((TASK_EVENTS_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_ALL
+_Static_assert((TASK_EXC_GUARD_ALL) == 255, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_ALL
+_Static_assert((TASK_EXC_GUARD_MP_ALL) == 240, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_CORPSE
+_Static_assert((TASK_EXC_GUARD_MP_CORPSE) == 64, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_DELIVER
+_Static_assert((TASK_EXC_GUARD_MP_DELIVER) == 16, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_FATAL
+_Static_assert((TASK_EXC_GUARD_MP_FATAL) == 128, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_MP_ONCE
+_Static_assert((TASK_EXC_GUARD_MP_ONCE) == 32, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_NONE
+_Static_assert((TASK_EXC_GUARD_NONE) == 0, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_ALL
+_Static_assert((TASK_EXC_GUARD_VM_ALL) == 15, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_CORPSE
+_Static_assert((TASK_EXC_GUARD_VM_CORPSE) == 4, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_DELIVER
+_Static_assert((TASK_EXC_GUARD_VM_DELIVER) == 1, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_FATAL
+_Static_assert((TASK_EXC_GUARD_VM_FATAL) == 8, "macro value");
+#endif
+#ifdef TASK_EXC_GUARD_VM_ONCE
+_Static_assert((TASK_EXC_GUARD_VM_ONCE) == 2, "macro value");
+#endif
+#ifdef TASK_EXTMOD_INFO
+_Static_assert((TASK_EXTMOD_INFO) == 19, "macro value");
+#endif
+#ifdef TASK_EXTMOD_INFO_COUNT
+_Static_assert((TASK_EXTMOD_INFO_COUNT) == 16, "macro value");
+#endif
+#ifdef TASK_FLAGS_INFO
+_Static_assert((TASK_FLAGS_INFO) == 28, "macro value");
+#endif
+#ifdef TASK_FLAGS_INFO_COUNT
+_Static_assert((TASK_FLAGS_INFO_COUNT) == 1, "macro value");
+#endif
+#ifdef TASK_FLAVOR_CONTROL
+_Static_assert((TASK_FLAVOR_CONTROL) == 0, "macro value");
+#endif
+#ifdef TASK_FLAVOR_INSPECT
+_Static_assert((TASK_FLAVOR_INSPECT) == 2, "macro value");
+#endif
+#ifdef TASK_FLAVOR_MAX
+_Static_assert((TASK_FLAVOR_MAX) == 3, "macro value");
+#endif
+#ifdef TASK_FLAVOR_NAME
+_Static_assert((TASK_FLAVOR_NAME) == 3, "macro value");
+#endif
+#ifdef TASK_FLAVOR_READ
+_Static_assert((TASK_FLAVOR_READ) == 1, "macro value");
+#endif
+#ifdef TASK_ID_TOKEN_NULL
+_Static_assert((TASK_ID_TOKEN_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_INFO_MAX
+_Static_assert((TASK_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef TASK_INSPECT_NULL
+_Static_assert((TASK_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_KERNELMEMORY_INFO
+_Static_assert((TASK_KERNELMEMORY_INFO) == 7, "macro value");
+#endif
+#ifdef TASK_KERNELMEMORY_INFO_COUNT
+_Static_assert((TASK_KERNELMEMORY_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TASK_NAME_NULL
+_Static_assert((TASK_NAME_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_NULL
+_Static_assert((TASK_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_POWER_INFO
+_Static_assert((TASK_POWER_INFO) == 21, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_COUNT
+_Static_assert((TASK_POWER_INFO_COUNT) == 12, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2
+_Static_assert((TASK_POWER_INFO_V2) == 26, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2_COUNT
+_Static_assert((TASK_POWER_INFO_V2_COUNT) == 24, "macro value");
+#endif
+#ifdef TASK_POWER_INFO_V2_COUNT_OLD
+_Static_assert((TASK_POWER_INFO_V2_COUNT_OLD) == 20, "macro value");
+#endif
+#ifdef TASK_READ_NULL
+_Static_assert((TASK_READ_NULL) == 0, "macro value");
+#endif
+#ifdef TASK_SCHED_FIFO_INFO
+_Static_assert((TASK_SCHED_FIFO_INFO) == 12, "macro value");
+#endif
+#ifdef TASK_SCHED_INFO
+_Static_assert((TASK_SCHED_INFO) == 14, "macro value");
+#endif
+#ifdef TASK_SCHED_RR_INFO
+_Static_assert((TASK_SCHED_RR_INFO) == 11, "macro value");
+#endif
+#ifdef TASK_SCHED_TIMESHARE_INFO
+_Static_assert((TASK_SCHED_TIMESHARE_INFO) == 10, "macro value");
+#endif
+#ifdef TASK_SECURITY_TOKEN
+_Static_assert((TASK_SECURITY_TOKEN) == 13, "macro value");
+#endif
+#ifdef TASK_SECURITY_TOKEN_COUNT
+_Static_assert((TASK_SECURITY_TOKEN_COUNT) == 2, "macro value");
+#endif
+#ifdef TASK_THREAD_TIMES_INFO
+_Static_assert((TASK_THREAD_TIMES_INFO) == 3, "macro value");
+#endif
+#ifdef TASK_THREAD_TIMES_INFO_COUNT
+_Static_assert((TASK_THREAD_TIMES_INFO_COUNT) == 4, "macro value");
+#endif
+#ifdef TASK_TRACE_MEMORY_INFO
+_Static_assert((TASK_TRACE_MEMORY_INFO) == 24, "macro value");
+#endif
+#ifdef TASK_TRACE_MEMORY_INFO_COUNT
+_Static_assert((TASK_TRACE_MEMORY_INFO_COUNT) == 6, "macro value");
+#endif
+#ifdef TASK_VM_INFO
+_Static_assert((TASK_VM_INFO) == 22, "macro value");
+#endif
+#ifdef TASK_VM_INFO_COUNT
+_Static_assert((TASK_VM_INFO_COUNT) == 93, "macro value");
+#endif
+#ifdef TASK_VM_INFO_PURGEABLE
+_Static_assert((TASK_VM_INFO_PURGEABLE) == 23, "macro value");
+#endif
+#ifdef TASK_VM_INFO_PURGEABLE_ACCOUNT
+_Static_assert((TASK_VM_INFO_PURGEABLE_ACCOUNT) == 27, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV0_COUNT
+_Static_assert((TASK_VM_INFO_REV0_COUNT) == 36, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV1_COUNT
+_Static_assert((TASK_VM_INFO_REV1_COUNT) == 38, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV2_COUNT
+_Static_assert((TASK_VM_INFO_REV2_COUNT) == 42, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV3_COUNT
+_Static_assert((TASK_VM_INFO_REV3_COUNT) == 84, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV4_COUNT
+_Static_assert((TASK_VM_INFO_REV4_COUNT) == 86, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV5_COUNT
+_Static_assert((TASK_VM_INFO_REV5_COUNT) == 87, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV6_COUNT
+_Static_assert((TASK_VM_INFO_REV6_COUNT) == 89, "macro value");
+#endif
+#ifdef TASK_VM_INFO_REV7_COUNT
+_Static_assert((TASK_VM_INFO_REV7_COUNT) == 93, "macro value");
+#endif
+#ifdef TASK_WAIT_STATE_INFO
+_Static_assert((TASK_WAIT_STATE_INFO) == 25, "macro value");
+#endif
+#ifdef TASK_WAIT_STATE_INFO_COUNT
+_Static_assert((TASK_WAIT_STATE_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef TCIFLUSH
+_Static_assert((TCIFLUSH) == 1, "macro value");
+#endif
+#ifdef TCIOFF
+_Static_assert((TCIOFF) == 3, "macro value");
+#endif
+#ifdef TCIOFLUSH
+_Static_assert((TCIOFLUSH) == 3, "macro value");
+#endif
+#ifdef TCION
+_Static_assert((TCION) == 4, "macro value");
+#endif
+#ifdef TCOFLUSH
+_Static_assert((TCOFLUSH) == 2, "macro value");
+#endif
+#ifdef TCOOFF
+_Static_assert((TCOOFF) == 1, "macro value");
+#endif
+#ifdef TCOON
+_Static_assert((TCOON) == 2, "macro value");
+#endif
+#ifdef TCSADRAIN
+_Static_assert((TCSADRAIN) == 1, "macro value");
+#endif
+#ifdef TCSAFLUSH
+_Static_assert((TCSAFLUSH) == 2, "macro value");
+#endif
+#ifdef TCSANOW
+_Static_assert((TCSANOW) == 0, "macro value");
+#endif
+#ifdef TCSASOFT
+_Static_assert((TCSASOFT) == 16, "macro value");
+#endif
+#ifdef TF_64B_DATA
+_Static_assert((TF_64B_DATA) == 2, "macro value");
+#endif
+#ifdef TF_LP64
+_Static_assert((TF_LP64) == 1, "macro value");
+#endif
+#ifdef THOUSEP
+_Static_assert((THOUSEP) == 51, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_POLICY
+_Static_assert((THREAD_AFFINITY_POLICY) == 4, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_POLICY_COUNT
+_Static_assert((THREAD_AFFINITY_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_AFFINITY_TAG_NULL
+_Static_assert((THREAD_AFFINITY_TAG_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY
+_Static_assert((THREAD_BACKGROUND_POLICY) == 5, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY_COUNT
+_Static_assert((THREAD_BACKGROUND_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_BACKGROUND_POLICY_DARWIN_BG
+_Static_assert((THREAD_BACKGROUND_POLICY_DARWIN_BG) == 4096, "macro value");
+#endif
+#ifdef THREAD_BASIC_INFO
+_Static_assert((THREAD_BASIC_INFO) == 3, "macro value");
+#endif
+#ifdef THREAD_BASIC_INFO_COUNT
+_Static_assert((THREAD_BASIC_INFO_COUNT) == 10, "macro value");
+#endif
+#ifdef THREAD_CONVERT_THREAD_STATE_FROM_SELF
+_Static_assert((THREAD_CONVERT_THREAD_STATE_FROM_SELF) == 2, "macro value");
+#endif
+#ifdef THREAD_CONVERT_THREAD_STATE_TO_SELF
+_Static_assert((THREAD_CONVERT_THREAD_STATE_TO_SELF) == 1, "macro value");
+#endif
+#ifdef THREAD_DEBUG_INFO_INTERNAL
+_Static_assert((THREAD_DEBUG_INFO_INTERNAL) == 6, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_INFO
+_Static_assert((THREAD_EXTENDED_INFO) == 5, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_INFO_COUNT
+_Static_assert((THREAD_EXTENDED_INFO_COUNT) == 28, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_POLICY
+_Static_assert((THREAD_EXTENDED_POLICY) == 1, "macro value");
+#endif
+#ifdef THREAD_EXTENDED_POLICY_COUNT
+_Static_assert((THREAD_EXTENDED_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_CONTROL
+_Static_assert((THREAD_FLAVOR_CONTROL) == 0, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_INSPECT
+_Static_assert((THREAD_FLAVOR_INSPECT) == 2, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_MAX
+_Static_assert((THREAD_FLAVOR_MAX) == 2, "macro value");
+#endif
+#ifdef THREAD_FLAVOR_READ
+_Static_assert((THREAD_FLAVOR_READ) == 1, "macro value");
+#endif
+#ifdef THREAD_IDENTIFIER_INFO
+_Static_assert((THREAD_IDENTIFIER_INFO) == 4, "macro value");
+#endif
+#ifdef THREAD_IDENTIFIER_INFO_COUNT
+_Static_assert((THREAD_IDENTIFIER_INFO_COUNT) == 6, "macro value");
+#endif
+#ifdef THREAD_INFO_MAX
+_Static_assert((THREAD_INFO_MAX) == 32, "macro value");
+#endif
+#ifdef THREAD_INSPECT_NULL
+_Static_assert((THREAD_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_LATENCY_QOS_POLICY
+_Static_assert((THREAD_LATENCY_QOS_POLICY) == 7, "macro value");
+#endif
+#ifdef THREAD_LATENCY_QOS_POLICY_COUNT
+_Static_assert((THREAD_LATENCY_QOS_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_MACHINE_STATE_MAX
+_Static_assert((THREAD_MACHINE_STATE_MAX) == 1296, "macro value");
+#endif
+#ifdef THREAD_NULL
+_Static_assert((THREAD_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_PRECEDENCE_POLICY
+_Static_assert((THREAD_PRECEDENCE_POLICY) == 3, "macro value");
+#endif
+#ifdef THREAD_PRECEDENCE_POLICY_COUNT
+_Static_assert((THREAD_PRECEDENCE_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_READ_NULL
+_Static_assert((THREAD_READ_NULL) == 0, "macro value");
+#endif
+#ifdef THREAD_SCHED_FIFO_INFO
+_Static_assert((THREAD_SCHED_FIFO_INFO) == 12, "macro value");
+#endif
+#ifdef THREAD_SCHED_RR_INFO
+_Static_assert((THREAD_SCHED_RR_INFO) == 11, "macro value");
+#endif
+#ifdef THREAD_SCHED_TIMESHARE_INFO
+_Static_assert((THREAD_SCHED_TIMESHARE_INFO) == 10, "macro value");
+#endif
+#ifdef THREAD_STANDARD_POLICY
+_Static_assert((THREAD_STANDARD_POLICY) == 1, "macro value");
+#endif
+#ifdef THREAD_STANDARD_POLICY_COUNT
+_Static_assert((THREAD_STANDARD_POLICY_COUNT) == 0, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVORS
+_Static_assert((THREAD_STATE_FLAVORS) == 26, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST
+_Static_assert((THREAD_STATE_FLAVOR_LIST) == 0, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_13
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_13) == 130, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_15
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_15) == 131, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_10_9
+_Static_assert((THREAD_STATE_FLAVOR_LIST_10_9) == 129, "macro value");
+#endif
+#ifdef THREAD_STATE_FLAVOR_LIST_NEW
+_Static_assert((THREAD_STATE_FLAVOR_LIST_NEW) == 128, "macro value");
+#endif
+#ifdef THREAD_STATE_NONE
+_Static_assert((THREAD_STATE_NONE) == 13, "macro value");
+#endif
+#ifdef THREAD_THROUGHPUT_QOS_POLICY
+_Static_assert((THREAD_THROUGHPUT_QOS_POLICY) == 8, "macro value");
+#endif
+#ifdef THREAD_THROUGHPUT_QOS_POLICY_COUNT
+_Static_assert((THREAD_THROUGHPUT_QOS_POLICY_COUNT) == 1, "macro value");
+#endif
+#ifdef THREAD_TIME_CONSTRAINT_POLICY
+_Static_assert((THREAD_TIME_CONSTRAINT_POLICY) == 2, "macro value");
+#endif
+#ifdef THREAD_TIME_CONSTRAINT_POLICY_COUNT
+_Static_assert((THREAD_TIME_CONSTRAINT_POLICY_COUNT) == 4, "macro value");
+#endif
+#ifdef THR_ACT_NULL
+_Static_assert((THR_ACT_NULL) == 0, "macro value");
+#endif
+#ifdef TH_FLAGS_GLOBAL_FORCED_IDLE
+_Static_assert((TH_FLAGS_GLOBAL_FORCED_IDLE) == 4, "macro value");
+#endif
+#ifdef TH_FLAGS_IDLE
+_Static_assert((TH_FLAGS_IDLE) == 2, "macro value");
+#endif
+#ifdef TH_FLAGS_SWAPPED
+_Static_assert((TH_FLAGS_SWAPPED) == 1, "macro value");
+#endif
+#ifdef TH_STATE_HALTED
+_Static_assert((TH_STATE_HALTED) == 5, "macro value");
+#endif
+#ifdef TH_STATE_RUNNING
+_Static_assert((TH_STATE_RUNNING) == 1, "macro value");
+#endif
+#ifdef TH_STATE_STOPPED
+_Static_assert((TH_STATE_STOPPED) == 2, "macro value");
+#endif
+#ifdef TH_STATE_UNINTERRUPTIBLE
+_Static_assert((TH_STATE_UNINTERRUPTIBLE) == 4, "macro value");
+#endif
+#ifdef TH_STATE_WAITING
+_Static_assert((TH_STATE_WAITING) == 3, "macro value");
+#endif
+#ifdef TH_USAGE_SCALE
+_Static_assert((TH_USAGE_SCALE) == 1000, "macro value");
+#endif
+#ifdef TID_NULL
+_Static_assert((TID_NULL) == 0, "macro value");
+#endif
+#ifdef TIME_DEL
+_Static_assert((TIME_DEL) == 2, "macro value");
+#endif
+#ifdef TIME_ERROR
+_Static_assert((TIME_ERROR) == 5, "macro value");
+#endif
+#ifdef TIME_INS
+_Static_assert((TIME_INS) == 1, "macro value");
+#endif
+#ifdef TIME_MICROS_MAX
+_Static_assert((TIME_MICROS_MAX) == 1000000, "macro value");
+#endif
+#ifdef TIME_OK
+_Static_assert((TIME_OK) == 0, "macro value");
+#endif
+#ifdef TIME_OOP
+_Static_assert((TIME_OOP) == 3, "macro value");
+#endif
+#ifdef TIME_UTC
+_Static_assert((TIME_UTC) == 1, "macro value");
+#endif
+#ifdef TIME_WAIT
+_Static_assert((TIME_WAIT) == 4, "macro value");
+#endif
+#ifdef TIOCCBRK
+_Static_assert((TIOCCBRK) == 536900730, "macro value");
+#endif
+#ifdef TIOCCDTR
+_Static_assert((TIOCCDTR) == 536900728, "macro value");
+#endif
+#ifdef TIOCCONS
+_Static_assert((TIOCCONS) == 2147775586ll, "macro value");
+#endif
+#ifdef TIOCDCDTIMESTAMP
+_Static_assert((TIOCDCDTIMESTAMP) == 1074820184, "macro value");
+#endif
+#ifdef TIOCDRAIN
+_Static_assert((TIOCDRAIN) == 536900702, "macro value");
+#endif
+#ifdef TIOCDSIMICROCODE
+_Static_assert((TIOCDSIMICROCODE) == 536900693, "macro value");
+#endif
+#ifdef TIOCEXCL
+_Static_assert((TIOCEXCL) == 536900621, "macro value");
+#endif
+#ifdef TIOCEXT
+_Static_assert((TIOCEXT) == 2147775584ll, "macro value");
+#endif
+#ifdef TIOCFLUSH
+_Static_assert((TIOCFLUSH) == 2147775504ll, "macro value");
+#endif
+#ifdef TIOCGDRAINWAIT
+_Static_assert((TIOCGDRAINWAIT) == 1074033750, "macro value");
+#endif
+#ifdef TIOCGETA
+_Static_assert((TIOCGETA) == 1078490131, "macro value");
+#endif
+#ifdef TIOCGETD
+_Static_assert((TIOCGETD) == 1074033690, "macro value");
+#endif
+#ifdef TIOCGPGRP
+_Static_assert((TIOCGPGRP) == 1074033783, "macro value");
+#endif
+#ifdef TIOCGSIZE
+_Static_assert((TIOCGSIZE) == 1074295912, "macro value");
+#endif
+#ifdef TIOCGWINSZ
+_Static_assert((TIOCGWINSZ) == 1074295912, "macro value");
+#endif
+#ifdef TIOCIXOFF
+_Static_assert((TIOCIXOFF) == 536900736, "macro value");
+#endif
+#ifdef TIOCIXON
+_Static_assert((TIOCIXON) == 536900737, "macro value");
+#endif
+#ifdef TIOCMBIC
+_Static_assert((TIOCMBIC) == 2147775595ll, "macro value");
+#endif
+#ifdef TIOCMBIS
+_Static_assert((TIOCMBIS) == 2147775596ll, "macro value");
+#endif
+#ifdef TIOCMGDTRWAIT
+_Static_assert((TIOCMGDTRWAIT) == 1074033754, "macro value");
+#endif
+#ifdef TIOCMGET
+_Static_assert((TIOCMGET) == 1074033770, "macro value");
+#endif
+#ifdef TIOCMODG
+_Static_assert((TIOCMODG) == 1074033667, "macro value");
+#endif
+#ifdef TIOCMODS
+_Static_assert((TIOCMODS) == 2147775492ll, "macro value");
+#endif
+#ifdef TIOCMSDTRWAIT
+_Static_assert((TIOCMSDTRWAIT) == 2147775579ll, "macro value");
+#endif
+#ifdef TIOCMSET
+_Static_assert((TIOCMSET) == 2147775597ll, "macro value");
+#endif
+#ifdef TIOCM_CAR
+_Static_assert((TIOCM_CAR) == 64, "macro value");
+#endif
+#ifdef TIOCM_CD
+_Static_assert((TIOCM_CD) == 64, "macro value");
+#endif
+#ifdef TIOCM_CTS
+_Static_assert((TIOCM_CTS) == 32, "macro value");
+#endif
+#ifdef TIOCM_DSR
+_Static_assert((TIOCM_DSR) == 256, "macro value");
+#endif
+#ifdef TIOCM_DTR
+_Static_assert((TIOCM_DTR) == 2, "macro value");
+#endif
+#ifdef TIOCM_LE
+_Static_assert((TIOCM_LE) == 1, "macro value");
+#endif
+#ifdef TIOCM_RI
+_Static_assert((TIOCM_RI) == 128, "macro value");
+#endif
+#ifdef TIOCM_RNG
+_Static_assert((TIOCM_RNG) == 128, "macro value");
+#endif
+#ifdef TIOCM_RTS
+_Static_assert((TIOCM_RTS) == 4, "macro value");
+#endif
+#ifdef TIOCM_SR
+_Static_assert((TIOCM_SR) == 16, "macro value");
+#endif
+#ifdef TIOCM_ST
+_Static_assert((TIOCM_ST) == 8, "macro value");
+#endif
+#ifdef TIOCNOTTY
+_Static_assert((TIOCNOTTY) == 536900721, "macro value");
+#endif
+#ifdef TIOCNXCL
+_Static_assert((TIOCNXCL) == 536900622, "macro value");
+#endif
+#ifdef TIOCOUTQ
+_Static_assert((TIOCOUTQ) == 1074033779, "macro value");
+#endif
+#ifdef TIOCPKT
+_Static_assert((TIOCPKT) == 2147775600ll, "macro value");
+#endif
+#ifdef TIOCPKT_DATA
+_Static_assert((TIOCPKT_DATA) == 0, "macro value");
+#endif
+#ifdef TIOCPKT_DOSTOP
+_Static_assert((TIOCPKT_DOSTOP) == 32, "macro value");
+#endif
+#ifdef TIOCPKT_FLUSHREAD
+_Static_assert((TIOCPKT_FLUSHREAD) == 1, "macro value");
+#endif
+#ifdef TIOCPKT_FLUSHWRITE
+_Static_assert((TIOCPKT_FLUSHWRITE) == 2, "macro value");
+#endif
+#ifdef TIOCPKT_IOCTL
+_Static_assert((TIOCPKT_IOCTL) == 64, "macro value");
+#endif
+#ifdef TIOCPKT_NOSTOP
+_Static_assert((TIOCPKT_NOSTOP) == 16, "macro value");
+#endif
+#ifdef TIOCPKT_START
+_Static_assert((TIOCPKT_START) == 8, "macro value");
+#endif
+#ifdef TIOCPKT_STOP
+_Static_assert((TIOCPKT_STOP) == 4, "macro value");
+#endif
+#ifdef TIOCPTYGNAME
+_Static_assert((TIOCPTYGNAME) == 1082160211, "macro value");
+#endif
+#ifdef TIOCPTYGRANT
+_Static_assert((TIOCPTYGRANT) == 536900692, "macro value");
+#endif
+#ifdef TIOCPTYUNLK
+_Static_assert((TIOCPTYUNLK) == 536900690, "macro value");
+#endif
+#ifdef TIOCSBRK
+_Static_assert((TIOCSBRK) == 536900731, "macro value");
+#endif
+#ifdef TIOCSCONS
+_Static_assert((TIOCSCONS) == 536900707, "macro value");
+#endif
+#ifdef TIOCSCTTY
+_Static_assert((TIOCSCTTY) == 536900705, "macro value");
+#endif
+#ifdef TIOCSDRAINWAIT
+_Static_assert((TIOCSDRAINWAIT) == 2147775575ll, "macro value");
+#endif
+#ifdef TIOCSDTR
+_Static_assert((TIOCSDTR) == 536900729, "macro value");
+#endif
+#ifdef TIOCSETA
+_Static_assert((TIOCSETA) == 2152231956ll, "macro value");
+#endif
+#ifdef TIOCSETAF
+_Static_assert((TIOCSETAF) == 2152231958ll, "macro value");
+#endif
+#ifdef TIOCSETAW
+_Static_assert((TIOCSETAW) == 2152231957ll, "macro value");
+#endif
+#ifdef TIOCSETD
+_Static_assert((TIOCSETD) == 2147775515ll, "macro value");
+#endif
+#ifdef TIOCSIG
+_Static_assert((TIOCSIG) == 536900703, "macro value");
+#endif
+#ifdef TIOCSPGRP
+_Static_assert((TIOCSPGRP) == 2147775606ll, "macro value");
+#endif
+#ifdef TIOCSSIZE
+_Static_assert((TIOCSSIZE) == 2148037735ll, "macro value");
+#endif
+#ifdef TIOCSTART
+_Static_assert((TIOCSTART) == 536900718, "macro value");
+#endif
+#ifdef TIOCSTAT
+_Static_assert((TIOCSTAT) == 536900709, "macro value");
+#endif
+#ifdef TIOCSTI
+_Static_assert((TIOCSTI) == 2147578994ll, "macro value");
+#endif
+#ifdef TIOCSTOP
+_Static_assert((TIOCSTOP) == 536900719, "macro value");
+#endif
+#ifdef TIOCSWINSZ
+_Static_assert((TIOCSWINSZ) == 2148037735ll, "macro value");
+#endif
+#ifdef TIOCTIMESTAMP
+_Static_assert((TIOCTIMESTAMP) == 1074820185, "macro value");
+#endif
+#ifdef TIOCUCNTL
+_Static_assert((TIOCUCNTL) == 2147775590ll, "macro value");
+#endif
+#ifdef TLOSS
+_Static_assert((TLOSS) == 5, "macro value");
+#endif
+#ifdef TMP_MAX
+_Static_assert((TMP_MAX) == 308915776, "macro value");
+#endif
+#ifdef TOOL_AIRLLD
+_Static_assert((TOOL_AIRLLD) == 1025, "macro value");
+#endif
+#ifdef TOOL_AIRNT
+_Static_assert((TOOL_AIRNT) == 1026, "macro value");
+#endif
+#ifdef TOOL_AIRNT_PLUGIN
+_Static_assert((TOOL_AIRNT_PLUGIN) == 1027, "macro value");
+#endif
+#ifdef TOOL_AIRPACK
+_Static_assert((TOOL_AIRPACK) == 1028, "macro value");
+#endif
+#ifdef TOOL_CLANG
+_Static_assert((TOOL_CLANG) == 1, "macro value");
+#endif
+#ifdef TOOL_GPUARCHIVER
+_Static_assert((TOOL_GPUARCHIVER) == 1031, "macro value");
+#endif
+#ifdef TOOL_LD
+_Static_assert((TOOL_LD) == 3, "macro value");
+#endif
+#ifdef TOOL_LLD
+_Static_assert((TOOL_LLD) == 4, "macro value");
+#endif
+#ifdef TOOL_METAL
+_Static_assert((TOOL_METAL) == 1024, "macro value");
+#endif
+#ifdef TOOL_METAL_FRAMEWORK
+_Static_assert((TOOL_METAL_FRAMEWORK) == 1032, "macro value");
+#endif
+#ifdef TOOL_SWIFT
+_Static_assert((TOOL_SWIFT) == 2, "macro value");
+#endif
+#ifdef TOSTOP
+_Static_assert((TOSTOP) == 4194304, "macro value");
+#endif
+#ifdef TRAP_BRKPT
+_Static_assert((TRAP_BRKPT) == 1, "macro value");
+#endif
+#ifdef TRAP_TRACE
+_Static_assert((TRAP_TRACE) == 2, "macro value");
+#endif
+#ifdef TRY_AGAIN
+_Static_assert((TRY_AGAIN) == 2, "macro value");
+#endif
+#ifdef TTYDISC
+_Static_assert((TTYDISC) == 0, "macro value");
+#endif
+#ifdef T_FMT
+_Static_assert((T_FMT) == 3, "macro value");
+#endif
+#ifdef T_FMT_AMPM
+_Static_assert((T_FMT_AMPM) == 4, "macro value");
+#endif
+#ifdef UF_APPEND
+_Static_assert((UF_APPEND) == 4, "macro value");
+#endif
+#ifdef UF_COMPRESSED
+_Static_assert((UF_COMPRESSED) == 32, "macro value");
+#endif
+#ifdef UF_DATAVAULT
+_Static_assert((UF_DATAVAULT) == 128, "macro value");
+#endif
+#ifdef UF_HIDDEN
+_Static_assert((UF_HIDDEN) == 32768, "macro value");
+#endif
+#ifdef UF_IMMUTABLE
+_Static_assert((UF_IMMUTABLE) == 2, "macro value");
+#endif
+#ifdef UF_NODUMP
+_Static_assert((UF_NODUMP) == 1, "macro value");
+#endif
+#ifdef UF_OPAQUE
+_Static_assert((UF_OPAQUE) == 8, "macro value");
+#endif
+#ifdef UF_SETTABLE
+_Static_assert((UF_SETTABLE) == 65535, "macro value");
+#endif
+#ifdef UF_TRACKED
+_Static_assert((UF_TRACKED) == 64, "macro value");
+#endif
+#ifdef UINT16_MAX
+_Static_assert((UINT16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT32_MAX
+_Static_assert((UINT32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT64_MAX
+_Static_assert((UINT64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT8_MAX
+_Static_assert((UINT8_MAX) == 255, "macro value");
+#endif
+#ifdef UINTMAX_MAX
+_Static_assert((UINTMAX_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINTPTR_MAX
+_Static_assert((UINTPTR_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_FAST16_MAX
+_Static_assert((UINT_FAST16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT_FAST32_MAX
+_Static_assert((UINT_FAST32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT_FAST64_MAX
+_Static_assert((UINT_FAST64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_FAST8_MAX
+_Static_assert((UINT_FAST8_MAX) == 255, "macro value");
+#endif
+#ifdef UINT_LEAST16_MAX
+_Static_assert((UINT_LEAST16_MAX) == 65535, "macro value");
+#endif
+#ifdef UINT_LEAST32_MAX
+_Static_assert((UINT_LEAST32_MAX) == 4294967295ll, "macro value");
+#endif
+#ifdef UINT_LEAST64_MAX
+_Static_assert((UINT_LEAST64_MAX) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef UINT_LEAST8_MAX
+_Static_assert((UINT_LEAST8_MAX) == 255, "macro value");
+#endif
+#ifdef UNDERFLOW
+_Static_assert((UNDERFLOW) == 4, "macro value");
+#endif
+#ifdef UND_SERVER_NULL
+_Static_assert((UND_SERVER_NULL) == 0, "macro value");
+#endif
+#ifdef UPL_NULL
+_Static_assert((UPL_NULL) == 0, "macro value");
+#endif
+#ifdef USEC_PER_SEC
+_Static_assert((USEC_PER_SEC) == 1000000, "macro value");
+#endif
+#ifdef USER_BC_BASE_MAX
+_Static_assert((USER_BC_BASE_MAX) == 2, "macro value");
+#endif
+#ifdef USER_BC_DIM_MAX
+_Static_assert((USER_BC_DIM_MAX) == 3, "macro value");
+#endif
+#ifdef USER_BC_SCALE_MAX
+_Static_assert((USER_BC_SCALE_MAX) == 4, "macro value");
+#endif
+#ifdef USER_BC_STRING_MAX
+_Static_assert((USER_BC_STRING_MAX) == 5, "macro value");
+#endif
+#ifdef USER_COLL_WEIGHTS_MAX
+_Static_assert((USER_COLL_WEIGHTS_MAX) == 6, "macro value");
+#endif
+#ifdef USER_CS_PATH
+_Static_assert((USER_CS_PATH) == 1, "macro value");
+#endif
+#ifdef USER_EXPR_NEST_MAX
+_Static_assert((USER_EXPR_NEST_MAX) == 7, "macro value");
+#endif
+#ifdef USER_FSIGNATURES_CDHASH_LEN
+_Static_assert((USER_FSIGNATURES_CDHASH_LEN) == 20, "macro value");
+#endif
+#ifdef USER_LINE_MAX
+_Static_assert((USER_LINE_MAX) == 8, "macro value");
+#endif
+#ifdef USER_MAXID
+_Static_assert((USER_MAXID) == 21, "macro value");
+#endif
+#ifdef USER_POSIX2_CHAR_TERM
+_Static_assert((USER_POSIX2_CHAR_TERM) == 13, "macro value");
+#endif
+#ifdef USER_POSIX2_C_BIND
+_Static_assert((USER_POSIX2_C_BIND) == 11, "macro value");
+#endif
+#ifdef USER_POSIX2_C_DEV
+_Static_assert((USER_POSIX2_C_DEV) == 12, "macro value");
+#endif
+#ifdef USER_POSIX2_FORT_DEV
+_Static_assert((USER_POSIX2_FORT_DEV) == 14, "macro value");
+#endif
+#ifdef USER_POSIX2_FORT_RUN
+_Static_assert((USER_POSIX2_FORT_RUN) == 15, "macro value");
+#endif
+#ifdef USER_POSIX2_LOCALEDEF
+_Static_assert((USER_POSIX2_LOCALEDEF) == 16, "macro value");
+#endif
+#ifdef USER_POSIX2_SW_DEV
+_Static_assert((USER_POSIX2_SW_DEV) == 17, "macro value");
+#endif
+#ifdef USER_POSIX2_UPE
+_Static_assert((USER_POSIX2_UPE) == 18, "macro value");
+#endif
+#ifdef USER_POSIX2_VERSION
+_Static_assert((USER_POSIX2_VERSION) == 10, "macro value");
+#endif
+#ifdef USER_PROCESS
+_Static_assert((USER_PROCESS) == 7, "macro value");
+#endif
+#ifdef USER_RE_DUP_MAX
+_Static_assert((USER_RE_DUP_MAX) == 9, "macro value");
+#endif
+#ifdef USER_STREAM_MAX
+_Static_assert((USER_STREAM_MAX) == 19, "macro value");
+#endif
+#ifdef USER_TZNAME_MAX
+_Static_assert((USER_TZNAME_MAX) == 20, "macro value");
+#endif
+#ifdef UTIME_NOW
+_Static_assert((UTIME_NOW) == -1, "macro value");
+#endif
+#ifdef UTIME_OMIT
+_Static_assert((UTIME_OMIT) == -2, "macro value");
+#endif
+#ifdef UTMPX_AUTOFILL_MASK
+_Static_assert((UTMPX_AUTOFILL_MASK) == 32768, "macro value");
+#endif
+#ifdef UTMPX_DEAD_IF_CORRESPONDING_MASK
+_Static_assert((UTMPX_DEAD_IF_CORRESPONDING_MASK) == 16384, "macro value");
+#endif
+#ifdef UT_HOSTSIZE
+_Static_assert((UT_HOSTSIZE) == 16, "macro value");
+#endif
+#ifdef UT_LINESIZE
+_Static_assert((UT_LINESIZE) == 8, "macro value");
+#endif
+#ifdef UT_NAMESIZE
+_Static_assert((UT_NAMESIZE) == 8, "macro value");
+#endif
+#ifdef VDISCARD
+_Static_assert((VDISCARD) == 15, "macro value");
+#endif
+#ifdef VDSUSP
+_Static_assert((VDSUSP) == 11, "macro value");
+#endif
+#ifdef VEOF
+_Static_assert((VEOF) == 0, "macro value");
+#endif
+#ifdef VEOL
+_Static_assert((VEOL) == 1, "macro value");
+#endif
+#ifdef VEOL2
+_Static_assert((VEOL2) == 2, "macro value");
+#endif
+#ifdef VERASE
+_Static_assert((VERASE) == 3, "macro value");
+#endif
+#ifdef VFS_CONF
+_Static_assert((VFS_CONF) == 2, "macro value");
+#endif
+#ifdef VFS_CTL_DISC
+_Static_assert((VFS_CTL_DISC) == 65544, "macro value");
+#endif
+#ifdef VFS_CTL_NEWADDR
+_Static_assert((VFS_CTL_NEWADDR) == 65540, "macro value");
+#endif
+#ifdef VFS_CTL_NOLOCKS
+_Static_assert((VFS_CTL_NOLOCKS) == 65542, "macro value");
+#endif
+#ifdef VFS_CTL_NSTATUS
+_Static_assert((VFS_CTL_NSTATUS) == 65546, "macro value");
+#endif
+#ifdef VFS_CTL_OSTATFS
+_Static_assert((VFS_CTL_OSTATFS) == 65537, "macro value");
+#endif
+#ifdef VFS_CTL_QUERY
+_Static_assert((VFS_CTL_QUERY) == 65539, "macro value");
+#endif
+#ifdef VFS_CTL_SADDR
+_Static_assert((VFS_CTL_SADDR) == 65543, "macro value");
+#endif
+#ifdef VFS_CTL_SERVERINFO
+_Static_assert((VFS_CTL_SERVERINFO) == 65545, "macro value");
+#endif
+#ifdef VFS_CTL_STATFS
+_Static_assert((VFS_CTL_STATFS) == 65547, "macro value");
+#endif
+#ifdef VFS_CTL_STATFS64
+_Static_assert((VFS_CTL_STATFS64) == 65547, "macro value");
+#endif
+#ifdef VFS_CTL_TIMEO
+_Static_assert((VFS_CTL_TIMEO) == 65541, "macro value");
+#endif
+#ifdef VFS_CTL_UMOUNT
+_Static_assert((VFS_CTL_UMOUNT) == 65538, "macro value");
+#endif
+#ifdef VFS_CTL_VERS1
+_Static_assert((VFS_CTL_VERS1) == 1, "macro value");
+#endif
+#ifdef VFS_GENERIC
+_Static_assert((VFS_GENERIC) == 0, "macro value");
+#endif
+#ifdef VFS_MAXTYPENUM
+_Static_assert((VFS_MAXTYPENUM) == 1, "macro value");
+#endif
+#ifdef VFS_NUMMNTOPS
+_Static_assert((VFS_NUMMNTOPS) == 1, "macro value");
+#endif
+#ifdef VINTR
+_Static_assert((VINTR) == 8, "macro value");
+#endif
+#ifdef VKILL
+_Static_assert((VKILL) == 5, "macro value");
+#endif
+#ifdef VLNEXT
+_Static_assert((VLNEXT) == 14, "macro value");
+#endif
+#ifdef VMIN
+_Static_assert((VMIN) == 16, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_CAN_REUSE
+_Static_assert((VM_BEHAVIOR_CAN_REUSE) == 10, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_DEFAULT
+_Static_assert((VM_BEHAVIOR_DEFAULT) == 0, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_DONTNEED
+_Static_assert((VM_BEHAVIOR_DONTNEED) == 5, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_FREE
+_Static_assert((VM_BEHAVIOR_FREE) == 6, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_LAST_VALID
+_Static_assert((VM_BEHAVIOR_LAST_VALID) == 12, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_PAGEOUT
+_Static_assert((VM_BEHAVIOR_PAGEOUT) == 11, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_RANDOM
+_Static_assert((VM_BEHAVIOR_RANDOM) == 1, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_REUSABLE
+_Static_assert((VM_BEHAVIOR_REUSABLE) == 8, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_REUSE
+_Static_assert((VM_BEHAVIOR_REUSE) == 9, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_RSEQNTL
+_Static_assert((VM_BEHAVIOR_RSEQNTL) == 3, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_SEQUENTIAL
+_Static_assert((VM_BEHAVIOR_SEQUENTIAL) == 2, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_WILLNEED
+_Static_assert((VM_BEHAVIOR_WILLNEED) == 4, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_ZERO
+_Static_assert((VM_BEHAVIOR_ZERO) == 12, "macro value");
+#endif
+#ifdef VM_BEHAVIOR_ZERO_WIRED_PAGES
+_Static_assert((VM_BEHAVIOR_ZERO_WIRED_PAGES) == 7, "macro value");
+#endif
+#ifdef VM_FLAGS_ANYWHERE
+_Static_assert((VM_FLAGS_ANYWHERE) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_COPY
+_Static_assert((VM_INHERIT_COPY) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_DEFAULT
+_Static_assert((VM_INHERIT_DEFAULT) == 1, "macro value");
+#endif
+#ifdef VM_INHERIT_DONATE_COPY
+_Static_assert((VM_INHERIT_DONATE_COPY) == 3, "macro value");
+#endif
+#ifdef VM_INHERIT_LAST_VALID
+_Static_assert((VM_INHERIT_LAST_VALID) == 2, "macro value");
+#endif
+#ifdef VM_INHERIT_NONE
+_Static_assert((VM_INHERIT_NONE) == 2, "macro value");
+#endif
+#ifdef VM_INHERIT_SHARE
+_Static_assert((VM_INHERIT_SHARE) == 0, "macro value");
+#endif
+#ifdef VM_LOADAVG
+_Static_assert((VM_LOADAVG) == 2, "macro value");
+#endif
+#ifdef VM_MACHFACTOR
+_Static_assert((VM_MACHFACTOR) == 4, "macro value");
+#endif
+#ifdef VM_MAP_ENTRY_MAX
+_Static_assert((VM_MAP_ENTRY_MAX) == 256, "macro value");
+#endif
+#ifdef VM_MAP_INSPECT_NULL
+_Static_assert((VM_MAP_INSPECT_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAP_NULL
+_Static_assert((VM_MAP_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAP_READ_NULL
+_Static_assert((VM_MAP_READ_NULL) == 0, "macro value");
+#endif
+#ifdef VM_MAXID
+_Static_assert((VM_MAXID) == 6, "macro value");
+#endif
+#ifdef VM_MEMORY_FOUNDATION
+_Static_assert((VM_MEMORY_FOUNDATION) == 41, "macro value");
+#endif
+#ifdef VM_MEMORY_LIBDISPATCH
+_Static_assert((VM_MEMORY_LIBDISPATCH) == 74, "macro value");
+#endif
+#ifdef VM_MEMORY_OS_ALLOC_ONCE
+_Static_assert((VM_MEMORY_OS_ALLOC_ONCE) == 73, "macro value");
+#endif
+#ifdef VM_MEMORY_SANITIZER
+_Static_assert((VM_MEMORY_SANITIZER) == 99, "macro value");
+#endif
+#ifdef VM_METER
+_Static_assert((VM_METER) == 1, "macro value");
+#endif
+#ifdef VM_NAMED_ENTRY_NULL
+_Static_assert((VM_NAMED_ENTRY_NULL) == 0, "macro value");
+#endif
+#ifdef VM_PAGE_INFO_BASIC
+_Static_assert((VM_PAGE_INFO_BASIC) == 1, "macro value");
+#endif
+#ifdef VM_PAGE_INFO_BASIC_COUNT
+_Static_assert((VM_PAGE_INFO_BASIC_COUNT) == 8, "macro value");
+#endif
+#ifdef VM_PROT_ALL
+_Static_assert((VM_PROT_ALL) == 7, "macro value");
+#endif
+#ifdef VM_PROT_ALLEXEC
+_Static_assert((VM_PROT_ALLEXEC) == 12, "macro value");
+#endif
+#ifdef VM_PROT_COPY
+_Static_assert((VM_PROT_COPY) == 16, "macro value");
+#endif
+#ifdef VM_PROT_DEFAULT
+_Static_assert((VM_PROT_DEFAULT) == 3, "macro value");
+#endif
+#ifdef VM_PROT_EXECUTE
+_Static_assert((VM_PROT_EXECUTE) == 4, "macro value");
+#endif
+#ifdef VM_PROT_EXECUTE_ONLY
+_Static_assert((VM_PROT_EXECUTE_ONLY) == 132, "macro value");
+#endif
+#ifdef VM_PROT_IS_MASK
+_Static_assert((VM_PROT_IS_MASK) == 64, "macro value");
+#endif
+#ifdef VM_PROT_NONE
+_Static_assert((VM_PROT_NONE) == 0, "macro value");
+#endif
+#ifdef VM_PROT_NO_CHANGE
+_Static_assert((VM_PROT_NO_CHANGE) == 16777216, "macro value");
+#endif
+#ifdef VM_PROT_NO_CHANGE_LEGACY
+_Static_assert((VM_PROT_NO_CHANGE_LEGACY) == 8, "macro value");
+#endif
+#ifdef VM_PROT_READ
+_Static_assert((VM_PROT_READ) == 1, "macro value");
+#endif
+#ifdef VM_PROT_RORW_TP
+_Static_assert((VM_PROT_RORW_TP) == 4, "macro value");
+#endif
+#ifdef VM_PROT_STRIP_READ
+_Static_assert((VM_PROT_STRIP_READ) == 128, "macro value");
+#endif
+#ifdef VM_PROT_TPRO
+_Static_assert((VM_PROT_TPRO) == 512, "macro value");
+#endif
+#ifdef VM_PROT_WANTS_COPY
+_Static_assert((VM_PROT_WANTS_COPY) == 16, "macro value");
+#endif
+#ifdef VM_PROT_WRITE
+_Static_assert((VM_PROT_WRITE) == 2, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO
+_Static_assert((VM_REGION_BASIC_INFO) == 10, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_64
+_Static_assert((VM_REGION_BASIC_INFO_64) == 9, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_COUNT
+_Static_assert((VM_REGION_BASIC_INFO_COUNT) == 8, "macro value");
+#endif
+#ifdef VM_REGION_BASIC_INFO_COUNT_64
+_Static_assert((VM_REGION_BASIC_INFO_COUNT_64) == 9, "macro value");
+#endif
+#ifdef VM_REGION_EXTENDED_INFO
+_Static_assert((VM_REGION_EXTENDED_INFO) == 13, "macro value");
+#endif
+#ifdef VM_REGION_EXTENDED_INFO_COUNT
+_Static_assert((VM_REGION_EXTENDED_INFO_COUNT) == 9, "macro value");
+#endif
+#ifdef VM_REGION_INFO_MAX
+_Static_assert((VM_REGION_INFO_MAX) == 1024, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_COUNT
+_Static_assert((VM_REGION_SUBMAP_INFO_COUNT) == 15, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_COUNT_64) == 19, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V0_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V0_COUNT_64) == 16, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V0_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V0_SIZE) == 64, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V1_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V1_COUNT_64) == 17, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V1_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V1_SIZE) == 68, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V2_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_INFO_V2_COUNT_64) == 19, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_INFO_V2_SIZE
+_Static_assert((VM_REGION_SUBMAP_INFO_V2_SIZE) == 76, "macro value");
+#endif
+#ifdef VM_REGION_SUBMAP_SHORT_INFO_COUNT_64
+_Static_assert((VM_REGION_SUBMAP_SHORT_INFO_COUNT_64) == 12, "macro value");
+#endif
+#ifdef VM_REGION_TOP_INFO
+_Static_assert((VM_REGION_TOP_INFO) == 12, "macro value");
+#endif
+#ifdef VM_REGION_TOP_INFO_COUNT
+_Static_assert((VM_REGION_TOP_INFO_COUNT) == 5, "macro value");
+#endif
+#ifdef VM_SWAPUSAGE
+_Static_assert((VM_SWAPUSAGE) == 5, "macro value");
+#endif
+#ifdef VOUCHER_MACH_MSG_API_VERSION
+_Static_assert((VOUCHER_MACH_MSG_API_VERSION) == 20140205, "macro value");
+#endif
+#ifdef VQUIT
+_Static_assert((VQUIT) == 9, "macro value");
+#endif
+#ifdef VQ_ASSIST
+_Static_assert((VQ_ASSIST) == 64, "macro value");
+#endif
+#ifdef VQ_DEAD
+_Static_assert((VQ_DEAD) == 32, "macro value");
+#endif
+#ifdef VQ_DESIRED_DISK
+_Static_assert((VQ_DESIRED_DISK) == 16384, "macro value");
+#endif
+#ifdef VQ_FLAG20000
+_Static_assert((VQ_FLAG20000) == 131072, "macro value");
+#endif
+#ifdef VQ_FREE_SPACE_CHANGE
+_Static_assert((VQ_FREE_SPACE_CHANGE) == 32768, "macro value");
+#endif
+#ifdef VQ_LOWDISK
+_Static_assert((VQ_LOWDISK) == 4, "macro value");
+#endif
+#ifdef VQ_MOUNT
+_Static_assert((VQ_MOUNT) == 8, "macro value");
+#endif
+#ifdef VQ_NEARLOWDISK
+_Static_assert((VQ_NEARLOWDISK) == 8192, "macro value");
+#endif
+#ifdef VQ_NEEDAUTH
+_Static_assert((VQ_NEEDAUTH) == 2, "macro value");
+#endif
+#ifdef VQ_NOTRESP
+_Static_assert((VQ_NOTRESP) == 1, "macro value");
+#endif
+#ifdef VQ_NOTRESPLOCK
+_Static_assert((VQ_NOTRESPLOCK) == 128, "macro value");
+#endif
+#ifdef VQ_PURGEABLE_SPACE_CHANGE
+_Static_assert((VQ_PURGEABLE_SPACE_CHANGE) == 65536, "macro value");
+#endif
+#ifdef VQ_QUOTA
+_Static_assert((VQ_QUOTA) == 4096, "macro value");
+#endif
+#ifdef VQ_SERVEREVENT
+_Static_assert((VQ_SERVEREVENT) == 2048, "macro value");
+#endif
+#ifdef VQ_SYNCEVENT
+_Static_assert((VQ_SYNCEVENT) == 1024, "macro value");
+#endif
+#ifdef VQ_UNMOUNT
+_Static_assert((VQ_UNMOUNT) == 16, "macro value");
+#endif
+#ifdef VQ_UPDATE
+_Static_assert((VQ_UPDATE) == 256, "macro value");
+#endif
+#ifdef VQ_VERYLOWDISK
+_Static_assert((VQ_VERYLOWDISK) == 512, "macro value");
+#endif
+#ifdef VREPRINT
+_Static_assert((VREPRINT) == 6, "macro value");
+#endif
+#ifdef VSTART
+_Static_assert((VSTART) == 12, "macro value");
+#endif
+#ifdef VSTATUS
+_Static_assert((VSTATUS) == 18, "macro value");
+#endif
+#ifdef VSTOP
+_Static_assert((VSTOP) == 13, "macro value");
+#endif
+#ifdef VSUSP
+_Static_assert((VSUSP) == 10, "macro value");
+#endif
+#ifdef VT0
+_Static_assert((VT0) == 0, "macro value");
+#endif
+#ifdef VT1
+_Static_assert((VT1) == 65536, "macro value");
+#endif
+#ifdef VTDLY
+_Static_assert((VTDLY) == 65536, "macro value");
+#endif
+#ifdef VTIME
+_Static_assert((VTIME) == 17, "macro value");
+#endif
+#ifdef VWERASE
+_Static_assert((VWERASE) == 4, "macro value");
+#endif
+#ifdef WAIT_ANY
+_Static_assert((WAIT_ANY) == -1, "macro value");
+#endif
+#ifdef WAIT_MYPGRP
+_Static_assert((WAIT_MYPGRP) == 0, "macro value");
+#endif
+#ifdef WAKEMON_DISABLE
+_Static_assert((WAKEMON_DISABLE) == 2, "macro value");
+#endif
+#ifdef WAKEMON_ENABLE
+_Static_assert((WAKEMON_ENABLE) == 1, "macro value");
+#endif
+#ifdef WAKEMON_GET_PARAMS
+_Static_assert((WAKEMON_GET_PARAMS) == 4, "macro value");
+#endif
+#ifdef WAKEMON_MAKE_FATAL
+_Static_assert((WAKEMON_MAKE_FATAL) == 16, "macro value");
+#endif
+#ifdef WAKEMON_SET_DEFAULTS
+_Static_assert((WAKEMON_SET_DEFAULTS) == 8, "macro value");
+#endif
+#ifdef WCHAR_MAX
+_Static_assert((WCHAR_MAX) == 2147483647, "macro value");
+#endif
+#ifdef WCHAR_MIN
+_Static_assert((WCHAR_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef WCONTINUED
+_Static_assert((WCONTINUED) == 16, "macro value");
+#endif
+#ifdef WCOREFLAG
+_Static_assert((WCOREFLAG) == 128, "macro value");
+#endif
+#ifdef WEOF
+_Static_assert((WEOF) == -1, "macro value");
+#endif
+#ifdef WEXITED
+_Static_assert((WEXITED) == 4, "macro value");
+#endif
+#ifdef WINT_MAX
+_Static_assert((WINT_MAX) == 2147483647, "macro value");
+#endif
+#ifdef WINT_MIN
+_Static_assert((WINT_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef WMESGLEN
+_Static_assert((WMESGLEN) == 7, "macro value");
+#endif
+#ifdef WNOHANG
+_Static_assert((WNOHANG) == 1, "macro value");
+#endif
+#ifdef WNOWAIT
+_Static_assert((WNOWAIT) == 32, "macro value");
+#endif
+#ifdef WRDE_APPEND
+_Static_assert((WRDE_APPEND) == 1, "macro value");
+#endif
+#ifdef WRDE_BADCHAR
+_Static_assert((WRDE_BADCHAR) == 1, "macro value");
+#endif
+#ifdef WRDE_BADVAL
+_Static_assert((WRDE_BADVAL) == 2, "macro value");
+#endif
+#ifdef WRDE_CMDSUB
+_Static_assert((WRDE_CMDSUB) == 3, "macro value");
+#endif
+#ifdef WRDE_DOOFFS
+_Static_assert((WRDE_DOOFFS) == 2, "macro value");
+#endif
+#ifdef WRDE_NOCMD
+_Static_assert((WRDE_NOCMD) == 4, "macro value");
+#endif
+#ifdef WRDE_NOSPACE
+_Static_assert((WRDE_NOSPACE) == 4, "macro value");
+#endif
+#ifdef WRDE_NOSYS
+_Static_assert((WRDE_NOSYS) == 5, "macro value");
+#endif
+#ifdef WRDE_REUSE
+_Static_assert((WRDE_REUSE) == 8, "macro value");
+#endif
+#ifdef WRDE_SHOWERR
+_Static_assert((WRDE_SHOWERR) == 16, "macro value");
+#endif
+#ifdef WRDE_SYNTAX
+_Static_assert((WRDE_SYNTAX) == 6, "macro value");
+#endif
+#ifdef WRDE_UNDEF
+_Static_assert((WRDE_UNDEF) == 32, "macro value");
+#endif
+#ifdef WSTOPPED
+_Static_assert((WSTOPPED) == 8, "macro value");
+#endif
+#ifdef WUNTRACED
+_Static_assert((WUNTRACED) == 2, "macro value");
+#endif
+#ifdef W_OK
+_Static_assert((W_OK) == 2, "macro value");
+#endif
+#ifdef XATTR_CREATE
+_Static_assert((XATTR_CREATE) == 2, "macro value");
+#endif
+#ifdef XATTR_MAXNAMELEN
+_Static_assert((XATTR_MAXNAMELEN) == 127, "macro value");
+#endif
+#ifdef XATTR_NODEFAULT
+_Static_assert((XATTR_NODEFAULT) == 16, "macro value");
+#endif
+#ifdef XATTR_NOFOLLOW
+_Static_assert((XATTR_NOFOLLOW) == 1, "macro value");
+#endif
+#ifdef XATTR_NOFOLLOW_ANY
+_Static_assert((XATTR_NOFOLLOW_ANY) == 64, "macro value");
+#endif
+#ifdef XATTR_NOSECURITY
+_Static_assert((XATTR_NOSECURITY) == 8, "macro value");
+#endif
+#ifdef XATTR_REPLACE
+_Static_assert((XATTR_REPLACE) == 4, "macro value");
+#endif
+#ifdef XATTR_SHOWCOMPRESSION
+_Static_assert((XATTR_SHOWCOMPRESSION) == 32, "macro value");
+#endif
+#ifdef XPC_API_VERSION
+_Static_assert((XPC_API_VERSION) == 20200610, "macro value");
+#endif
+#ifdef XPC_ARRAY_APPEND
+_Static_assert((XPC_ARRAY_APPEND) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef XPC_CONNECTION_MACH_SERVICE_LISTENER
+_Static_assert((XPC_CONNECTION_MACH_SERVICE_LISTENER) == 1, "macro value");
+#endif
+#ifdef XPC_CONNECTION_MACH_SERVICE_PRIVILEGED
+_Static_assert((XPC_CONNECTION_MACH_SERVICE_PRIVILEGED) == 2, "macro value");
+#endif
+#ifdef XUCRED_VERSION
+_Static_assert((XUCRED_VERSION) == 0, "macro value");
+#endif
+#ifdef X_OK
+_Static_assert((X_OK) == 1, "macro value");
+#endif
+#ifdef YES
+_Static_assert((YES) == 1, "macro value");
+#endif
+#ifdef YESEXPR
+_Static_assert((YESEXPR) == 52, "macro value");
+#endif
+#ifdef YESSTR
+_Static_assert((YESSTR) == 54, "macro value");
+#endif
+#ifdef ZLIB_VERNUM
+_Static_assert((ZLIB_VERNUM) == 4800, "macro value");
+#endif
+#ifdef ZLIB_VER_MAJOR
+_Static_assert((ZLIB_VER_MAJOR) == 1, "macro value");
+#endif
+#ifdef ZLIB_VER_MINOR
+_Static_assert((ZLIB_VER_MINOR) == 2, "macro value");
+#endif
+#ifdef ZLIB_VER_REVISION
+_Static_assert((ZLIB_VER_REVISION) == 12, "macro value");
+#endif
+#ifdef ZLIB_VER_SUBREVISION
+_Static_assert((ZLIB_VER_SUBREVISION) == 0, "macro value");
+#endif
+#ifdef ZONE_NAME_MAX_LEN
+_Static_assert((ZONE_NAME_MAX_LEN) == 80, "macro value");
+#endif
+#ifdef ZOP_ALLOC
+_Static_assert((ZOP_ALLOC) == 1, "macro value");
+#endif
+#ifdef ZOP_FREE
+_Static_assert((ZOP_FREE) == 0, "macro value");
+#endif
+#ifdef Z_ASCII
+_Static_assert((Z_ASCII) == 1, "macro value");
+#endif
+#ifdef Z_BEST_COMPRESSION
+_Static_assert((Z_BEST_COMPRESSION) == 9, "macro value");
+#endif
+#ifdef Z_BEST_SPEED
+_Static_assert((Z_BEST_SPEED) == 1, "macro value");
+#endif
+#ifdef Z_BINARY
+_Static_assert((Z_BINARY) == 0, "macro value");
+#endif
+#ifdef Z_BLOCK
+_Static_assert((Z_BLOCK) == 5, "macro value");
+#endif
+#ifdef Z_BUF_ERROR
+_Static_assert((Z_BUF_ERROR) == -5, "macro value");
+#endif
+#ifdef Z_DATA_ERROR
+_Static_assert((Z_DATA_ERROR) == -3, "macro value");
+#endif
+#ifdef Z_DEFAULT_COMPRESSION
+_Static_assert((Z_DEFAULT_COMPRESSION) == -1, "macro value");
+#endif
+#ifdef Z_DEFAULT_STRATEGY
+_Static_assert((Z_DEFAULT_STRATEGY) == 0, "macro value");
+#endif
+#ifdef Z_DEFLATED
+_Static_assert((Z_DEFLATED) == 8, "macro value");
+#endif
+#ifdef Z_ERRNO
+_Static_assert((Z_ERRNO) == -1, "macro value");
+#endif
+#ifdef Z_FILTERED
+_Static_assert((Z_FILTERED) == 1, "macro value");
+#endif
+#ifdef Z_FINISH
+_Static_assert((Z_FINISH) == 4, "macro value");
+#endif
+#ifdef Z_FIXED
+_Static_assert((Z_FIXED) == 4, "macro value");
+#endif
+#ifdef Z_FULL_FLUSH
+_Static_assert((Z_FULL_FLUSH) == 3, "macro value");
+#endif
+#ifdef Z_HUFFMAN_ONLY
+_Static_assert((Z_HUFFMAN_ONLY) == 2, "macro value");
+#endif
+#ifdef Z_MEM_ERROR
+_Static_assert((Z_MEM_ERROR) == -4, "macro value");
+#endif
+#ifdef Z_NEED_DICT
+_Static_assert((Z_NEED_DICT) == 2, "macro value");
+#endif
+#ifdef Z_NO_COMPRESSION
+_Static_assert((Z_NO_COMPRESSION) == 0, "macro value");
+#endif
+#ifdef Z_NO_FLUSH
+_Static_assert((Z_NO_FLUSH) == 0, "macro value");
+#endif
+#ifdef Z_NULL
+_Static_assert((Z_NULL) == 0, "macro value");
+#endif
+#ifdef Z_OK
+_Static_assert((Z_OK) == 0, "macro value");
+#endif
+#ifdef Z_PARTIAL_FLUSH
+_Static_assert((Z_PARTIAL_FLUSH) == 1, "macro value");
+#endif
+#ifdef Z_RLE
+_Static_assert((Z_RLE) == 3, "macro value");
+#endif
+#ifdef Z_STREAM_END
+_Static_assert((Z_STREAM_END) == 1, "macro value");
+#endif
+#ifdef Z_STREAM_ERROR
+_Static_assert((Z_STREAM_ERROR) == -2, "macro value");
+#endif
+#ifdef Z_SYNC_FLUSH
+_Static_assert((Z_SYNC_FLUSH) == 2, "macro value");
+#endif
+#ifdef Z_TEXT
+_Static_assert((Z_TEXT) == 1, "macro value");
+#endif
+#ifdef Z_TREES
+_Static_assert((Z_TREES) == 6, "macro value");
+#endif
+#ifdef Z_UNKNOWN
+_Static_assert((Z_UNKNOWN) == 2, "macro value");
+#endif
+#ifdef Z_VERSION_ERROR
+_Static_assert((Z_VERSION_ERROR) == -6, "macro value");
+#endif
+#ifdef _ACCESS_EXTENDED_MASK
+_Static_assert((_ACCESS_EXTENDED_MASK) == 4193792, "macro value");
+#endif
+#ifdef _APPEND_OK
+_Static_assert((_APPEND_OK) == 8192, "macro value");
+#endif
+#ifdef _CACHED_RUNES
+_Static_assert((_CACHED_RUNES) == 256, "macro value");
+#endif
+#ifdef _CHOWN_OK
+_Static_assert((_CHOWN_OK) == 2097152, "macro value");
+#endif
+#ifdef _CRMASK
+_Static_assert((_CRMASK) == -256, "macro value");
+#endif
+#ifdef _CSSMCONFIG_H_
+_Static_assert((_CSSMCONFIG_H_) == 1, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_CACHE_DIR
+_Static_assert((_CS_DARWIN_USER_CACHE_DIR) == 65538, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_DIR
+_Static_assert((_CS_DARWIN_USER_DIR) == 65536, "macro value");
+#endif
+#ifdef _CS_DARWIN_USER_TEMP_DIR
+_Static_assert((_CS_DARWIN_USER_TEMP_DIR) == 65537, "macro value");
+#endif
+#ifdef _CS_PATH
+_Static_assert((_CS_PATH) == 1, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_CFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_CFLAGS) == 2, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_LDFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_LDFLAGS) == 3, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFF32_LIBS
+_Static_assert((_CS_POSIX_V6_ILP32_OFF32_LIBS) == 4, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_CFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_CFLAGS) == 5, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_LDFLAGS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_LDFLAGS) == 6, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_ILP32_OFFBIG_LIBS
+_Static_assert((_CS_POSIX_V6_ILP32_OFFBIG_LIBS) == 7, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_CFLAGS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_CFLAGS) == 8, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_LDFLAGS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_LDFLAGS) == 9, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LP64_OFF64_LIBS
+_Static_assert((_CS_POSIX_V6_LP64_OFF64_LIBS) == 10, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS) == 11, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS) == 12, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_LPBIG_OFFBIG_LIBS
+_Static_assert((_CS_POSIX_V6_LPBIG_OFFBIG_LIBS) == 13, "macro value");
+#endif
+#ifdef _CS_POSIX_V6_WIDTH_RESTRICTED_ENVS
+_Static_assert((_CS_POSIX_V6_WIDTH_RESTRICTED_ENVS) == 14, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_CFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_CFLAGS) == 20, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LDFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LDFLAGS) == 21, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LIBS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LIBS) == 22, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFF32_LINTFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFF32_LINTFLAGS) == 23, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_CFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_CFLAGS) == 24, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LDFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LDFLAGS) == 25, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LIBS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LIBS) == 26, "macro value");
+#endif
+#ifdef _CS_XBS5_ILP32_OFFBIG_LINTFLAGS
+_Static_assert((_CS_XBS5_ILP32_OFFBIG_LINTFLAGS) == 27, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_CFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_CFLAGS) == 28, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LDFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_LDFLAGS) == 29, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LIBS
+_Static_assert((_CS_XBS5_LP64_OFF64_LIBS) == 30, "macro value");
+#endif
+#ifdef _CS_XBS5_LP64_OFF64_LINTFLAGS
+_Static_assert((_CS_XBS5_LP64_OFF64_LINTFLAGS) == 31, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_CFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_CFLAGS) == 32, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LDFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LDFLAGS) == 33, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LIBS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LIBS) == 34, "macro value");
+#endif
+#ifdef _CS_XBS5_LPBIG_OFFBIG_LINTFLAGS
+_Static_assert((_CS_XBS5_LPBIG_OFFBIG_LINTFLAGS) == 35, "macro value");
+#endif
+#ifdef _CTYPE_A
+_Static_assert((_CTYPE_A) == 256, "macro value");
+#endif
+#ifdef _CTYPE_B
+_Static_assert((_CTYPE_B) == 131072, "macro value");
+#endif
+#ifdef _CTYPE_C
+_Static_assert((_CTYPE_C) == 512, "macro value");
+#endif
+#ifdef _CTYPE_D
+_Static_assert((_CTYPE_D) == 1024, "macro value");
+#endif
+#ifdef _CTYPE_G
+_Static_assert((_CTYPE_G) == 2048, "macro value");
+#endif
+#ifdef _CTYPE_I
+_Static_assert((_CTYPE_I) == 524288, "macro value");
+#endif
+#ifdef _CTYPE_L
+_Static_assert((_CTYPE_L) == 4096, "macro value");
+#endif
+#ifdef _CTYPE_P
+_Static_assert((_CTYPE_P) == 8192, "macro value");
+#endif
+#ifdef _CTYPE_Q
+_Static_assert((_CTYPE_Q) == 2097152, "macro value");
+#endif
+#ifdef _CTYPE_R
+_Static_assert((_CTYPE_R) == 262144, "macro value");
+#endif
+#ifdef _CTYPE_S
+_Static_assert((_CTYPE_S) == 16384, "macro value");
+#endif
+#ifdef _CTYPE_SW0
+_Static_assert((_CTYPE_SW0) == 536870912, "macro value");
+#endif
+#ifdef _CTYPE_SW1
+_Static_assert((_CTYPE_SW1) == 1073741824, "macro value");
+#endif
+#ifdef _CTYPE_SW2
+_Static_assert((_CTYPE_SW2) == 2147483648ll, "macro value");
+#endif
+#ifdef _CTYPE_SW3
+_Static_assert((_CTYPE_SW3) == 3221225472ll, "macro value");
+#endif
+#ifdef _CTYPE_SWM
+_Static_assert((_CTYPE_SWM) == 3758096384ll, "macro value");
+#endif
+#ifdef _CTYPE_SWS
+_Static_assert((_CTYPE_SWS) == 30, "macro value");
+#endif
+#ifdef _CTYPE_T
+_Static_assert((_CTYPE_T) == 1048576, "macro value");
+#endif
+#ifdef _CTYPE_U
+_Static_assert((_CTYPE_U) == 32768, "macro value");
+#endif
+#ifdef _CTYPE_X
+_Static_assert((_CTYPE_X) == 65536, "macro value");
+#endif
+#ifdef _C_ARY_B
+_Static_assert((_C_ARY_B) == 91, "macro value");
+#endif
+#ifdef _C_ARY_E
+_Static_assert((_C_ARY_E) == 93, "macro value");
+#endif
+#ifdef _C_ATOM
+_Static_assert((_C_ATOM) == 37, "macro value");
+#endif
+#ifdef _C_ATOMIC
+_Static_assert((_C_ATOMIC) == 65, "macro value");
+#endif
+#ifdef _C_BFLD
+_Static_assert((_C_BFLD) == 98, "macro value");
+#endif
+#ifdef _C_BOOL
+_Static_assert((_C_BOOL) == 66, "macro value");
+#endif
+#ifdef _C_BYCOPY
+_Static_assert((_C_BYCOPY) == 79, "macro value");
+#endif
+#ifdef _C_BYREF
+_Static_assert((_C_BYREF) == 82, "macro value");
+#endif
+#ifdef _C_CHARPTR
+_Static_assert((_C_CHARPTR) == 42, "macro value");
+#endif
+#ifdef _C_CHR
+_Static_assert((_C_CHR) == 99, "macro value");
+#endif
+#ifdef _C_CLASS
+_Static_assert((_C_CLASS) == 35, "macro value");
+#endif
+#ifdef _C_COMPLEX
+_Static_assert((_C_COMPLEX) == 106, "macro value");
+#endif
+#ifdef _C_CONST
+_Static_assert((_C_CONST) == 114, "macro value");
+#endif
+#ifdef _C_DBL
+_Static_assert((_C_DBL) == 100, "macro value");
+#endif
+#ifdef _C_FLT
+_Static_assert((_C_FLT) == 102, "macro value");
+#endif
+#ifdef _C_GNUREGISTER
+_Static_assert((_C_GNUREGISTER) == 43, "macro value");
+#endif
+#ifdef _C_ID
+_Static_assert((_C_ID) == 64, "macro value");
+#endif
+#ifdef _C_IN
+_Static_assert((_C_IN) == 110, "macro value");
+#endif
+#ifdef _C_INOUT
+_Static_assert((_C_INOUT) == 78, "macro value");
+#endif
+#ifdef _C_INT
+_Static_assert((_C_INT) == 105, "macro value");
+#endif
+#ifdef _C_INT128
+_Static_assert((_C_INT128) == 116, "macro value");
+#endif
+#ifdef _C_LNG
+_Static_assert((_C_LNG) == 108, "macro value");
+#endif
+#ifdef _C_LNG_DBL
+_Static_assert((_C_LNG_DBL) == 68, "macro value");
+#endif
+#ifdef _C_LNG_LNG
+_Static_assert((_C_LNG_LNG) == 113, "macro value");
+#endif
+#ifdef _C_ONEWAY
+_Static_assert((_C_ONEWAY) == 86, "macro value");
+#endif
+#ifdef _C_OUT
+_Static_assert((_C_OUT) == 111, "macro value");
+#endif
+#ifdef _C_PTR
+_Static_assert((_C_PTR) == 94, "macro value");
+#endif
+#ifdef _C_SEL
+_Static_assert((_C_SEL) == 58, "macro value");
+#endif
+#ifdef _C_SHT
+_Static_assert((_C_SHT) == 115, "macro value");
+#endif
+#ifdef _C_STRUCT_B
+_Static_assert((_C_STRUCT_B) == 123, "macro value");
+#endif
+#ifdef _C_STRUCT_E
+_Static_assert((_C_STRUCT_E) == 125, "macro value");
+#endif
+#ifdef _C_UCHR
+_Static_assert((_C_UCHR) == 67, "macro value");
+#endif
+#ifdef _C_UINT
+_Static_assert((_C_UINT) == 73, "macro value");
+#endif
+#ifdef _C_UINT128
+_Static_assert((_C_UINT128) == 84, "macro value");
+#endif
+#ifdef _C_ULNG
+_Static_assert((_C_ULNG) == 76, "macro value");
+#endif
+#ifdef _C_ULNG_LNG
+_Static_assert((_C_ULNG_LNG) == 81, "macro value");
+#endif
+#ifdef _C_UNDEF
+_Static_assert((_C_UNDEF) == 63, "macro value");
+#endif
+#ifdef _C_UNION_B
+_Static_assert((_C_UNION_B) == 40, "macro value");
+#endif
+#ifdef _C_UNION_E
+_Static_assert((_C_UNION_E) == 41, "macro value");
+#endif
+#ifdef _C_USHT
+_Static_assert((_C_USHT) == 83, "macro value");
+#endif
+#ifdef _C_VECTOR
+_Static_assert((_C_VECTOR) == 33, "macro value");
+#endif
+#ifdef _C_VOID
+_Static_assert((_C_VOID) == 118, "macro value");
+#endif
+#ifdef _DELETE_OK
+_Static_assert((_DELETE_OK) == 4096, "macro value");
+#endif
+#ifdef _EXECINFO_H_
+_Static_assert((_EXECINFO_H_) == 1, "macro value");
+#endif
+#ifdef _EXECUTE_OK
+_Static_assert((_EXECUTE_OK) == 2048, "macro value");
+#endif
+#ifdef _FORTIFY_SOURCE
+_Static_assert((_FORTIFY_SOURCE) == 2, "macro value");
+#endif
+#ifdef _GLOB_ERR_BLOCK
+_Static_assert((_GLOB_ERR_BLOCK) == 2147483648ll, "macro value");
+#endif
+#ifdef _IOFBF
+_Static_assert((_IOFBF) == 0, "macro value");
+#endif
+#ifdef _IOLBF
+_Static_assert((_IOLBF) == 1, "macro value");
+#endif
+#ifdef _IONBF
+_Static_assert((_IONBF) == 2, "macro value");
+#endif
+#ifdef _JBLEN
+_Static_assert((_JBLEN) == 37, "macro value");
+#endif
+#ifdef _LC_LAST
+_Static_assert((_LC_LAST) == 7, "macro value");
+#endif
+#ifdef _LC_LAST_MASK
+_Static_assert((_LC_LAST_MASK) == 32, "macro value");
+#endif
+#ifdef _LC_NUM_MASK
+_Static_assert((_LC_NUM_MASK) == 6, "macro value");
+#endif
+#ifdef _MACH_ERROR_
+_Static_assert((_MACH_ERROR_) == 1, "macro value");
+#endif
+#ifdef _MACH_INIT_
+_Static_assert((_MACH_INIT_) == 1, "macro value");
+#endif
+#ifdef _PASSWORD_CHGNOW
+_Static_assert((_PASSWORD_CHGNOW) == -1, "macro value");
+#endif
+#ifdef _PASSWORD_EFMT1
+_Static_assert((_PASSWORD_EFMT1) == 95, "macro value");
+#endif
+#ifdef _PASSWORD_LEN
+_Static_assert((_PASSWORD_LEN) == 128, "macro value");
+#endif
+#ifdef _PASSWORD_NOCHG
+_Static_assert((_PASSWORD_NOCHG) == 4, "macro value");
+#endif
+#ifdef _PASSWORD_NOEXP
+_Static_assert((_PASSWORD_NOEXP) == 8, "macro value");
+#endif
+#ifdef _PASSWORD_NOGID
+_Static_assert((_PASSWORD_NOGID) == 2, "macro value");
+#endif
+#ifdef _PASSWORD_NOUID
+_Static_assert((_PASSWORD_NOUID) == 1, "macro value");
+#endif
+#ifdef _PASSWORD_WARNDAYS
+_Static_assert((_PASSWORD_WARNDAYS) == 14, "macro value");
+#endif
+#ifdef _PC_2_SYMLINKS
+_Static_assert((_PC_2_SYMLINKS) == 15, "macro value");
+#endif
+#ifdef _PC_ALLOC_SIZE_MIN
+_Static_assert((_PC_ALLOC_SIZE_MIN) == 16, "macro value");
+#endif
+#ifdef _PC_ASYNC_IO
+_Static_assert((_PC_ASYNC_IO) == 17, "macro value");
+#endif
+#ifdef _PC_AUTH_OPAQUE_NP
+_Static_assert((_PC_AUTH_OPAQUE_NP) == 14, "macro value");
+#endif
+#ifdef _PC_CASE_PRESERVING
+_Static_assert((_PC_CASE_PRESERVING) == 12, "macro value");
+#endif
+#ifdef _PC_CASE_SENSITIVE
+_Static_assert((_PC_CASE_SENSITIVE) == 11, "macro value");
+#endif
+#ifdef _PC_CHOWN_RESTRICTED
+_Static_assert((_PC_CHOWN_RESTRICTED) == 7, "macro value");
+#endif
+#ifdef _PC_EXTENDED_SECURITY_NP
+_Static_assert((_PC_EXTENDED_SECURITY_NP) == 13, "macro value");
+#endif
+#ifdef _PC_FILESIZEBITS
+_Static_assert((_PC_FILESIZEBITS) == 18, "macro value");
+#endif
+#ifdef _PC_LINK_MAX
+_Static_assert((_PC_LINK_MAX) == 1, "macro value");
+#endif
+#ifdef _PC_MAX_CANON
+_Static_assert((_PC_MAX_CANON) == 2, "macro value");
+#endif
+#ifdef _PC_MAX_INPUT
+_Static_assert((_PC_MAX_INPUT) == 3, "macro value");
+#endif
+#ifdef _PC_MIN_HOLE_SIZE
+_Static_assert((_PC_MIN_HOLE_SIZE) == 27, "macro value");
+#endif
+#ifdef _PC_NAME_CHARS_MAX
+_Static_assert((_PC_NAME_CHARS_MAX) == 10, "macro value");
+#endif
+#ifdef _PC_NAME_MAX
+_Static_assert((_PC_NAME_MAX) == 4, "macro value");
+#endif
+#ifdef _PC_NO_TRUNC
+_Static_assert((_PC_NO_TRUNC) == 8, "macro value");
+#endif
+#ifdef _PC_PATH_MAX
+_Static_assert((_PC_PATH_MAX) == 5, "macro value");
+#endif
+#ifdef _PC_PIPE_BUF
+_Static_assert((_PC_PIPE_BUF) == 6, "macro value");
+#endif
+#ifdef _PC_PRIO_IO
+_Static_assert((_PC_PRIO_IO) == 19, "macro value");
+#endif
+#ifdef _PC_REC_INCR_XFER_SIZE
+_Static_assert((_PC_REC_INCR_XFER_SIZE) == 20, "macro value");
+#endif
+#ifdef _PC_REC_MAX_XFER_SIZE
+_Static_assert((_PC_REC_MAX_XFER_SIZE) == 21, "macro value");
+#endif
+#ifdef _PC_REC_MIN_XFER_SIZE
+_Static_assert((_PC_REC_MIN_XFER_SIZE) == 22, "macro value");
+#endif
+#ifdef _PC_REC_XFER_ALIGN
+_Static_assert((_PC_REC_XFER_ALIGN) == 23, "macro value");
+#endif
+#ifdef _PC_SYMLINK_MAX
+_Static_assert((_PC_SYMLINK_MAX) == 24, "macro value");
+#endif
+#ifdef _PC_SYNC_IO
+_Static_assert((_PC_SYNC_IO) == 25, "macro value");
+#endif
+#ifdef _PC_VDISABLE
+_Static_assert((_PC_VDISABLE) == 9, "macro value");
+#endif
+#ifdef _PC_XATTR_SIZE_BITS
+_Static_assert((_PC_XATTR_SIZE_BITS) == 26, "macro value");
+#endif
+#ifdef _POSIX2_CHAR_TERM
+_Static_assert((_POSIX2_CHAR_TERM) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_C_BIND
+_Static_assert((_POSIX2_C_BIND) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_C_DEV
+_Static_assert((_POSIX2_C_DEV) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_FORT_DEV
+_Static_assert((_POSIX2_FORT_DEV) == -1, "macro value");
+#endif
+#ifdef _POSIX2_FORT_RUN
+_Static_assert((_POSIX2_FORT_RUN) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_LOCALEDEF
+_Static_assert((_POSIX2_LOCALEDEF) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_PBS
+_Static_assert((_POSIX2_PBS) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_ACCOUNTING
+_Static_assert((_POSIX2_PBS_ACCOUNTING) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_CHECKPOINT
+_Static_assert((_POSIX2_PBS_CHECKPOINT) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_LOCATE
+_Static_assert((_POSIX2_PBS_LOCATE) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_MESSAGE
+_Static_assert((_POSIX2_PBS_MESSAGE) == -1, "macro value");
+#endif
+#ifdef _POSIX2_PBS_TRACK
+_Static_assert((_POSIX2_PBS_TRACK) == -1, "macro value");
+#endif
+#ifdef _POSIX2_SW_DEV
+_Static_assert((_POSIX2_SW_DEV) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_UPE
+_Static_assert((_POSIX2_UPE) == 200112, "macro value");
+#endif
+#ifdef _POSIX2_VERSION
+_Static_assert((_POSIX2_VERSION) == 200112, "macro value");
+#endif
+#ifdef _POSIX_ADVISORY_INFO
+_Static_assert((_POSIX_ADVISORY_INFO) == -1, "macro value");
+#endif
+#ifdef _POSIX_ASYNCHRONOUS_IO
+_Static_assert((_POSIX_ASYNCHRONOUS_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_BARRIERS
+_Static_assert((_POSIX_BARRIERS) == -1, "macro value");
+#endif
+#ifdef _POSIX_CHOWN_RESTRICTED
+_Static_assert((_POSIX_CHOWN_RESTRICTED) == 200112, "macro value");
+#endif
+#ifdef _POSIX_CLOCK_SELECTION
+_Static_assert((_POSIX_CLOCK_SELECTION) == -1, "macro value");
+#endif
+#ifdef _POSIX_CPUTIME
+_Static_assert((_POSIX_CPUTIME) == -1, "macro value");
+#endif
+#ifdef _POSIX_FSYNC
+_Static_assert((_POSIX_FSYNC) == 200112, "macro value");
+#endif
+#ifdef _POSIX_IPV6
+_Static_assert((_POSIX_IPV6) == 200112, "macro value");
+#endif
+#ifdef _POSIX_JOB_CONTROL
+_Static_assert((_POSIX_JOB_CONTROL) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MAPPED_FILES
+_Static_assert((_POSIX_MAPPED_FILES) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MEMLOCK
+_Static_assert((_POSIX_MEMLOCK) == -1, "macro value");
+#endif
+#ifdef _POSIX_MEMLOCK_RANGE
+_Static_assert((_POSIX_MEMLOCK_RANGE) == -1, "macro value");
+#endif
+#ifdef _POSIX_MEMORY_PROTECTION
+_Static_assert((_POSIX_MEMORY_PROTECTION) == 200112, "macro value");
+#endif
+#ifdef _POSIX_MESSAGE_PASSING
+_Static_assert((_POSIX_MESSAGE_PASSING) == -1, "macro value");
+#endif
+#ifdef _POSIX_MONOTONIC_CLOCK
+_Static_assert((_POSIX_MONOTONIC_CLOCK) == -1, "macro value");
+#endif
+#ifdef _POSIX_NO_TRUNC
+_Static_assert((_POSIX_NO_TRUNC) == 200112, "macro value");
+#endif
+#ifdef _POSIX_PRIORITIZED_IO
+_Static_assert((_POSIX_PRIORITIZED_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_PRIORITY_SCHEDULING
+_Static_assert((_POSIX_PRIORITY_SCHEDULING) == -1, "macro value");
+#endif
+#ifdef _POSIX_RAW_SOCKETS
+_Static_assert((_POSIX_RAW_SOCKETS) == -1, "macro value");
+#endif
+#ifdef _POSIX_READER_WRITER_LOCKS
+_Static_assert((_POSIX_READER_WRITER_LOCKS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_REALTIME_SIGNALS
+_Static_assert((_POSIX_REALTIME_SIGNALS) == -1, "macro value");
+#endif
+#ifdef _POSIX_REGEXP
+_Static_assert((_POSIX_REGEXP) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SAVED_IDS
+_Static_assert((_POSIX_SAVED_IDS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SEMAPHORES
+_Static_assert((_POSIX_SEMAPHORES) == -1, "macro value");
+#endif
+#ifdef _POSIX_SHARED_MEMORY_OBJECTS
+_Static_assert((_POSIX_SHARED_MEMORY_OBJECTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_SHELL
+_Static_assert((_POSIX_SHELL) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SPAWN
+_Static_assert((_POSIX_SPAWN) == 200112, "macro value");
+#endif
+#ifdef _POSIX_SPIN_LOCKS
+_Static_assert((_POSIX_SPIN_LOCKS) == -1, "macro value");
+#endif
+#ifdef _POSIX_SPORADIC_SERVER
+_Static_assert((_POSIX_SPORADIC_SERVER) == -1, "macro value");
+#endif
+#ifdef _POSIX_SYNCHRONIZED_IO
+_Static_assert((_POSIX_SYNCHRONIZED_IO) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREADS
+_Static_assert((_POSIX_THREADS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_ATTR_STACKADDR
+_Static_assert((_POSIX_THREAD_ATTR_STACKADDR) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_ATTR_STACKSIZE
+_Static_assert((_POSIX_THREAD_ATTR_STACKSIZE) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_CPUTIME
+_Static_assert((_POSIX_THREAD_CPUTIME) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_KEYS_MAX
+_Static_assert((_POSIX_THREAD_KEYS_MAX) == 128, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIORITY_SCHEDULING
+_Static_assert((_POSIX_THREAD_PRIORITY_SCHEDULING) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIO_INHERIT
+_Static_assert((_POSIX_THREAD_PRIO_INHERIT) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PRIO_PROTECT
+_Static_assert((_POSIX_THREAD_PRIO_PROTECT) == -1, "macro value");
+#endif
+#ifdef _POSIX_THREAD_PROCESS_SHARED
+_Static_assert((_POSIX_THREAD_PROCESS_SHARED) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_SAFE_FUNCTIONS
+_Static_assert((_POSIX_THREAD_SAFE_FUNCTIONS) == 200112, "macro value");
+#endif
+#ifdef _POSIX_THREAD_SPORADIC_SERVER
+_Static_assert((_POSIX_THREAD_SPORADIC_SERVER) == -1, "macro value");
+#endif
+#ifdef _POSIX_TIMEOUTS
+_Static_assert((_POSIX_TIMEOUTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_TIMERS
+_Static_assert((_POSIX_TIMERS) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE
+_Static_assert((_POSIX_TRACE) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_EVENT_FILTER
+_Static_assert((_POSIX_TRACE_EVENT_FILTER) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_INHERIT
+_Static_assert((_POSIX_TRACE_INHERIT) == -1, "macro value");
+#endif
+#ifdef _POSIX_TRACE_LOG
+_Static_assert((_POSIX_TRACE_LOG) == -1, "macro value");
+#endif
+#ifdef _POSIX_TYPED_MEMORY_OBJECTS
+_Static_assert((_POSIX_TYPED_MEMORY_OBJECTS) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_ILP32_OFF32
+_Static_assert((_POSIX_V6_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_ILP32_OFFBIG
+_Static_assert((_POSIX_V6_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _POSIX_V6_LP64_OFF64
+_Static_assert((_POSIX_V6_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _POSIX_V6_LPBIG_OFFBIG
+_Static_assert((_POSIX_V6_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _POSIX_V7_ILP32_OFF32
+_Static_assert((_POSIX_V7_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _POSIX_V7_ILP32_OFFBIG
+_Static_assert((_POSIX_V7_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _POSIX_V7_LP64_OFF64
+_Static_assert((_POSIX_V7_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _POSIX_V7_LPBIG_OFFBIG
+_Static_assert((_POSIX_V7_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _POSIX_VERSION
+_Static_assert((_POSIX_VERSION) == 200112, "macro value");
+#endif
+#ifdef _PW_KEYBYNAME
+_Static_assert((_PW_KEYBYNAME) == 49, "macro value");
+#endif
+#ifdef _PW_KEYBYNUM
+_Static_assert((_PW_KEYBYNUM) == 50, "macro value");
+#endif
+#ifdef _PW_KEYBYUID
+_Static_assert((_PW_KEYBYUID) == 51, "macro value");
+#endif
+#ifdef _RATTR_OK
+_Static_assert((_RATTR_OK) == 32768, "macro value");
+#endif
+#ifdef _READ_OK
+_Static_assert((_READ_OK) == 512, "macro value");
+#endif
+#ifdef _REXT_OK
+_Static_assert((_REXT_OK) == 131072, "macro value");
+#endif
+#ifdef _RLIMIT_POSIX_FLAG
+_Static_assert((_RLIMIT_POSIX_FLAG) == 4096, "macro value");
+#endif
+#ifdef _RMFILE_OK
+_Static_assert((_RMFILE_OK) == 16384, "macro value");
+#endif
+#ifdef _RPERM_OK
+_Static_assert((_RPERM_OK) == 524288, "macro value");
+#endif
+#ifdef _SC_2_CHAR_TERM
+_Static_assert((_SC_2_CHAR_TERM) == 20, "macro value");
+#endif
+#ifdef _SC_2_C_BIND
+_Static_assert((_SC_2_C_BIND) == 18, "macro value");
+#endif
+#ifdef _SC_2_C_DEV
+_Static_assert((_SC_2_C_DEV) == 19, "macro value");
+#endif
+#ifdef _SC_2_FORT_DEV
+_Static_assert((_SC_2_FORT_DEV) == 21, "macro value");
+#endif
+#ifdef _SC_2_FORT_RUN
+_Static_assert((_SC_2_FORT_RUN) == 22, "macro value");
+#endif
+#ifdef _SC_2_LOCALEDEF
+_Static_assert((_SC_2_LOCALEDEF) == 23, "macro value");
+#endif
+#ifdef _SC_2_PBS
+_Static_assert((_SC_2_PBS) == 59, "macro value");
+#endif
+#ifdef _SC_2_PBS_ACCOUNTING
+_Static_assert((_SC_2_PBS_ACCOUNTING) == 60, "macro value");
+#endif
+#ifdef _SC_2_PBS_CHECKPOINT
+_Static_assert((_SC_2_PBS_CHECKPOINT) == 61, "macro value");
+#endif
+#ifdef _SC_2_PBS_LOCATE
+_Static_assert((_SC_2_PBS_LOCATE) == 62, "macro value");
+#endif
+#ifdef _SC_2_PBS_MESSAGE
+_Static_assert((_SC_2_PBS_MESSAGE) == 63, "macro value");
+#endif
+#ifdef _SC_2_PBS_TRACK
+_Static_assert((_SC_2_PBS_TRACK) == 64, "macro value");
+#endif
+#ifdef _SC_2_SW_DEV
+_Static_assert((_SC_2_SW_DEV) == 24, "macro value");
+#endif
+#ifdef _SC_2_UPE
+_Static_assert((_SC_2_UPE) == 25, "macro value");
+#endif
+#ifdef _SC_2_VERSION
+_Static_assert((_SC_2_VERSION) == 17, "macro value");
+#endif
+#ifdef _SC_ADVISORY_INFO
+_Static_assert((_SC_ADVISORY_INFO) == 65, "macro value");
+#endif
+#ifdef _SC_AIO_LISTIO_MAX
+_Static_assert((_SC_AIO_LISTIO_MAX) == 42, "macro value");
+#endif
+#ifdef _SC_AIO_MAX
+_Static_assert((_SC_AIO_MAX) == 43, "macro value");
+#endif
+#ifdef _SC_AIO_PRIO_DELTA_MAX
+_Static_assert((_SC_AIO_PRIO_DELTA_MAX) == 44, "macro value");
+#endif
+#ifdef _SC_ARG_MAX
+_Static_assert((_SC_ARG_MAX) == 1, "macro value");
+#endif
+#ifdef _SC_ASYNCHRONOUS_IO
+_Static_assert((_SC_ASYNCHRONOUS_IO) == 28, "macro value");
+#endif
+#ifdef _SC_ATEXIT_MAX
+_Static_assert((_SC_ATEXIT_MAX) == 107, "macro value");
+#endif
+#ifdef _SC_BARRIERS
+_Static_assert((_SC_BARRIERS) == 66, "macro value");
+#endif
+#ifdef _SC_BC_BASE_MAX
+_Static_assert((_SC_BC_BASE_MAX) == 9, "macro value");
+#endif
+#ifdef _SC_BC_DIM_MAX
+_Static_assert((_SC_BC_DIM_MAX) == 10, "macro value");
+#endif
+#ifdef _SC_BC_SCALE_MAX
+_Static_assert((_SC_BC_SCALE_MAX) == 11, "macro value");
+#endif
+#ifdef _SC_BC_STRING_MAX
+_Static_assert((_SC_BC_STRING_MAX) == 12, "macro value");
+#endif
+#ifdef _SC_CHILD_MAX
+_Static_assert((_SC_CHILD_MAX) == 2, "macro value");
+#endif
+#ifdef _SC_CLK_TCK
+_Static_assert((_SC_CLK_TCK) == 3, "macro value");
+#endif
+#ifdef _SC_CLOCK_SELECTION
+_Static_assert((_SC_CLOCK_SELECTION) == 67, "macro value");
+#endif
+#ifdef _SC_COLL_WEIGHTS_MAX
+_Static_assert((_SC_COLL_WEIGHTS_MAX) == 13, "macro value");
+#endif
+#ifdef _SC_CPUTIME
+_Static_assert((_SC_CPUTIME) == 68, "macro value");
+#endif
+#ifdef _SC_DELAYTIMER_MAX
+_Static_assert((_SC_DELAYTIMER_MAX) == 45, "macro value");
+#endif
+#ifdef _SC_EXPR_NEST_MAX
+_Static_assert((_SC_EXPR_NEST_MAX) == 14, "macro value");
+#endif
+#ifdef _SC_FILE_LOCKING
+_Static_assert((_SC_FILE_LOCKING) == 69, "macro value");
+#endif
+#ifdef _SC_FSYNC
+_Static_assert((_SC_FSYNC) == 38, "macro value");
+#endif
+#ifdef _SC_GETGR_R_SIZE_MAX
+_Static_assert((_SC_GETGR_R_SIZE_MAX) == 70, "macro value");
+#endif
+#ifdef _SC_GETPW_R_SIZE_MAX
+_Static_assert((_SC_GETPW_R_SIZE_MAX) == 71, "macro value");
+#endif
+#ifdef _SC_HOST_NAME_MAX
+_Static_assert((_SC_HOST_NAME_MAX) == 72, "macro value");
+#endif
+#ifdef _SC_IOV_MAX
+_Static_assert((_SC_IOV_MAX) == 56, "macro value");
+#endif
+#ifdef _SC_IPV6
+_Static_assert((_SC_IPV6) == 118, "macro value");
+#endif
+#ifdef _SC_JOB_CONTROL
+_Static_assert((_SC_JOB_CONTROL) == 6, "macro value");
+#endif
+#ifdef _SC_LINE_MAX
+_Static_assert((_SC_LINE_MAX) == 15, "macro value");
+#endif
+#ifdef _SC_LOGIN_NAME_MAX
+_Static_assert((_SC_LOGIN_NAME_MAX) == 73, "macro value");
+#endif
+#ifdef _SC_MAPPED_FILES
+_Static_assert((_SC_MAPPED_FILES) == 47, "macro value");
+#endif
+#ifdef _SC_MEMLOCK
+_Static_assert((_SC_MEMLOCK) == 30, "macro value");
+#endif
+#ifdef _SC_MEMLOCK_RANGE
+_Static_assert((_SC_MEMLOCK_RANGE) == 31, "macro value");
+#endif
+#ifdef _SC_MEMORY_PROTECTION
+_Static_assert((_SC_MEMORY_PROTECTION) == 32, "macro value");
+#endif
+#ifdef _SC_MESSAGE_PASSING
+_Static_assert((_SC_MESSAGE_PASSING) == 33, "macro value");
+#endif
+#ifdef _SC_MONOTONIC_CLOCK
+_Static_assert((_SC_MONOTONIC_CLOCK) == 74, "macro value");
+#endif
+#ifdef _SC_MQ_OPEN_MAX
+_Static_assert((_SC_MQ_OPEN_MAX) == 46, "macro value");
+#endif
+#ifdef _SC_MQ_PRIO_MAX
+_Static_assert((_SC_MQ_PRIO_MAX) == 75, "macro value");
+#endif
+#ifdef _SC_NGROUPS_MAX
+_Static_assert((_SC_NGROUPS_MAX) == 4, "macro value");
+#endif
+#ifdef _SC_NPROCESSORS_CONF
+_Static_assert((_SC_NPROCESSORS_CONF) == 57, "macro value");
+#endif
+#ifdef _SC_NPROCESSORS_ONLN
+_Static_assert((_SC_NPROCESSORS_ONLN) == 58, "macro value");
+#endif
+#ifdef _SC_OPEN_MAX
+_Static_assert((_SC_OPEN_MAX) == 5, "macro value");
+#endif
+#ifdef _SC_PAGESIZE
+_Static_assert((_SC_PAGESIZE) == 29, "macro value");
+#endif
+#ifdef _SC_PAGE_SIZE
+_Static_assert((_SC_PAGE_SIZE) == 29, "macro value");
+#endif
+#ifdef _SC_PASS_MAX
+_Static_assert((_SC_PASS_MAX) == 131, "macro value");
+#endif
+#ifdef _SC_PHYS_PAGES
+_Static_assert((_SC_PHYS_PAGES) == 200, "macro value");
+#endif
+#ifdef _SC_PRIORITIZED_IO
+_Static_assert((_SC_PRIORITIZED_IO) == 34, "macro value");
+#endif
+#ifdef _SC_PRIORITY_SCHEDULING
+_Static_assert((_SC_PRIORITY_SCHEDULING) == 35, "macro value");
+#endif
+#ifdef _SC_RAW_SOCKETS
+_Static_assert((_SC_RAW_SOCKETS) == 119, "macro value");
+#endif
+#ifdef _SC_READER_WRITER_LOCKS
+_Static_assert((_SC_READER_WRITER_LOCKS) == 76, "macro value");
+#endif
+#ifdef _SC_REALTIME_SIGNALS
+_Static_assert((_SC_REALTIME_SIGNALS) == 36, "macro value");
+#endif
+#ifdef _SC_REGEXP
+_Static_assert((_SC_REGEXP) == 77, "macro value");
+#endif
+#ifdef _SC_RE_DUP_MAX
+_Static_assert((_SC_RE_DUP_MAX) == 16, "macro value");
+#endif
+#ifdef _SC_RTSIG_MAX
+_Static_assert((_SC_RTSIG_MAX) == 48, "macro value");
+#endif
+#ifdef _SC_SAVED_IDS
+_Static_assert((_SC_SAVED_IDS) == 7, "macro value");
+#endif
+#ifdef _SC_SEMAPHORES
+_Static_assert((_SC_SEMAPHORES) == 37, "macro value");
+#endif
+#ifdef _SC_SEM_NSEMS_MAX
+_Static_assert((_SC_SEM_NSEMS_MAX) == 49, "macro value");
+#endif
+#ifdef _SC_SEM_VALUE_MAX
+_Static_assert((_SC_SEM_VALUE_MAX) == 50, "macro value");
+#endif
+#ifdef _SC_SHARED_MEMORY_OBJECTS
+_Static_assert((_SC_SHARED_MEMORY_OBJECTS) == 39, "macro value");
+#endif
+#ifdef _SC_SHELL
+_Static_assert((_SC_SHELL) == 78, "macro value");
+#endif
+#ifdef _SC_SIGQUEUE_MAX
+_Static_assert((_SC_SIGQUEUE_MAX) == 51, "macro value");
+#endif
+#ifdef _SC_SPAWN
+_Static_assert((_SC_SPAWN) == 79, "macro value");
+#endif
+#ifdef _SC_SPIN_LOCKS
+_Static_assert((_SC_SPIN_LOCKS) == 80, "macro value");
+#endif
+#ifdef _SC_SPORADIC_SERVER
+_Static_assert((_SC_SPORADIC_SERVER) == 81, "macro value");
+#endif
+#ifdef _SC_SS_REPL_MAX
+_Static_assert((_SC_SS_REPL_MAX) == 126, "macro value");
+#endif
+#ifdef _SC_STREAM_MAX
+_Static_assert((_SC_STREAM_MAX) == 26, "macro value");
+#endif
+#ifdef _SC_SYMLOOP_MAX
+_Static_assert((_SC_SYMLOOP_MAX) == 120, "macro value");
+#endif
+#ifdef _SC_SYNCHRONIZED_IO
+_Static_assert((_SC_SYNCHRONIZED_IO) == 40, "macro value");
+#endif
+#ifdef _SC_THREADS
+_Static_assert((_SC_THREADS) == 96, "macro value");
+#endif
+#ifdef _SC_THREAD_ATTR_STACKADDR
+_Static_assert((_SC_THREAD_ATTR_STACKADDR) == 82, "macro value");
+#endif
+#ifdef _SC_THREAD_ATTR_STACKSIZE
+_Static_assert((_SC_THREAD_ATTR_STACKSIZE) == 83, "macro value");
+#endif
+#ifdef _SC_THREAD_CPUTIME
+_Static_assert((_SC_THREAD_CPUTIME) == 84, "macro value");
+#endif
+#ifdef _SC_THREAD_DESTRUCTOR_ITERATIONS
+_Static_assert((_SC_THREAD_DESTRUCTOR_ITERATIONS) == 85, "macro value");
+#endif
+#ifdef _SC_THREAD_KEYS_MAX
+_Static_assert((_SC_THREAD_KEYS_MAX) == 86, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIORITY_SCHEDULING
+_Static_assert((_SC_THREAD_PRIORITY_SCHEDULING) == 89, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIO_INHERIT
+_Static_assert((_SC_THREAD_PRIO_INHERIT) == 87, "macro value");
+#endif
+#ifdef _SC_THREAD_PRIO_PROTECT
+_Static_assert((_SC_THREAD_PRIO_PROTECT) == 88, "macro value");
+#endif
+#ifdef _SC_THREAD_PROCESS_SHARED
+_Static_assert((_SC_THREAD_PROCESS_SHARED) == 90, "macro value");
+#endif
+#ifdef _SC_THREAD_SAFE_FUNCTIONS
+_Static_assert((_SC_THREAD_SAFE_FUNCTIONS) == 91, "macro value");
+#endif
+#ifdef _SC_THREAD_SPORADIC_SERVER
+_Static_assert((_SC_THREAD_SPORADIC_SERVER) == 92, "macro value");
+#endif
+#ifdef _SC_THREAD_STACK_MIN
+_Static_assert((_SC_THREAD_STACK_MIN) == 93, "macro value");
+#endif
+#ifdef _SC_THREAD_THREADS_MAX
+_Static_assert((_SC_THREAD_THREADS_MAX) == 94, "macro value");
+#endif
+#ifdef _SC_TIMEOUTS
+_Static_assert((_SC_TIMEOUTS) == 95, "macro value");
+#endif
+#ifdef _SC_TIMERS
+_Static_assert((_SC_TIMERS) == 41, "macro value");
+#endif
+#ifdef _SC_TIMER_MAX
+_Static_assert((_SC_TIMER_MAX) == 52, "macro value");
+#endif
+#ifdef _SC_TRACE
+_Static_assert((_SC_TRACE) == 97, "macro value");
+#endif
+#ifdef _SC_TRACE_EVENT_FILTER
+_Static_assert((_SC_TRACE_EVENT_FILTER) == 98, "macro value");
+#endif
+#ifdef _SC_TRACE_EVENT_NAME_MAX
+_Static_assert((_SC_TRACE_EVENT_NAME_MAX) == 127, "macro value");
+#endif
+#ifdef _SC_TRACE_INHERIT
+_Static_assert((_SC_TRACE_INHERIT) == 99, "macro value");
+#endif
+#ifdef _SC_TRACE_LOG
+_Static_assert((_SC_TRACE_LOG) == 100, "macro value");
+#endif
+#ifdef _SC_TRACE_NAME_MAX
+_Static_assert((_SC_TRACE_NAME_MAX) == 128, "macro value");
+#endif
+#ifdef _SC_TRACE_SYS_MAX
+_Static_assert((_SC_TRACE_SYS_MAX) == 129, "macro value");
+#endif
+#ifdef _SC_TRACE_USER_EVENT_MAX
+_Static_assert((_SC_TRACE_USER_EVENT_MAX) == 130, "macro value");
+#endif
+#ifdef _SC_TTY_NAME_MAX
+_Static_assert((_SC_TTY_NAME_MAX) == 101, "macro value");
+#endif
+#ifdef _SC_TYPED_MEMORY_OBJECTS
+_Static_assert((_SC_TYPED_MEMORY_OBJECTS) == 102, "macro value");
+#endif
+#ifdef _SC_TZNAME_MAX
+_Static_assert((_SC_TZNAME_MAX) == 27, "macro value");
+#endif
+#ifdef _SC_V6_ILP32_OFF32
+_Static_assert((_SC_V6_ILP32_OFF32) == 103, "macro value");
+#endif
+#ifdef _SC_V6_ILP32_OFFBIG
+_Static_assert((_SC_V6_ILP32_OFFBIG) == 104, "macro value");
+#endif
+#ifdef _SC_V6_LP64_OFF64
+_Static_assert((_SC_V6_LP64_OFF64) == 105, "macro value");
+#endif
+#ifdef _SC_V6_LPBIG_OFFBIG
+_Static_assert((_SC_V6_LPBIG_OFFBIG) == 106, "macro value");
+#endif
+#ifdef _SC_VERSION
+_Static_assert((_SC_VERSION) == 8, "macro value");
+#endif
+#ifdef _SC_XBS5_ILP32_OFF32
+_Static_assert((_SC_XBS5_ILP32_OFF32) == 122, "macro value");
+#endif
+#ifdef _SC_XBS5_ILP32_OFFBIG
+_Static_assert((_SC_XBS5_ILP32_OFFBIG) == 123, "macro value");
+#endif
+#ifdef _SC_XBS5_LP64_OFF64
+_Static_assert((_SC_XBS5_LP64_OFF64) == 124, "macro value");
+#endif
+#ifdef _SC_XBS5_LPBIG_OFFBIG
+_Static_assert((_SC_XBS5_LPBIG_OFFBIG) == 125, "macro value");
+#endif
+#ifdef _SC_XOPEN_CRYPT
+_Static_assert((_SC_XOPEN_CRYPT) == 108, "macro value");
+#endif
+#ifdef _SC_XOPEN_ENH_I18N
+_Static_assert((_SC_XOPEN_ENH_I18N) == 109, "macro value");
+#endif
+#ifdef _SC_XOPEN_LEGACY
+_Static_assert((_SC_XOPEN_LEGACY) == 110, "macro value");
+#endif
+#ifdef _SC_XOPEN_REALTIME
+_Static_assert((_SC_XOPEN_REALTIME) == 111, "macro value");
+#endif
+#ifdef _SC_XOPEN_REALTIME_THREADS
+_Static_assert((_SC_XOPEN_REALTIME_THREADS) == 112, "macro value");
+#endif
+#ifdef _SC_XOPEN_SHM
+_Static_assert((_SC_XOPEN_SHM) == 113, "macro value");
+#endif
+#ifdef _SC_XOPEN_STREAMS
+_Static_assert((_SC_XOPEN_STREAMS) == 114, "macro value");
+#endif
+#ifdef _SC_XOPEN_UNIX
+_Static_assert((_SC_XOPEN_UNIX) == 115, "macro value");
+#endif
+#ifdef _SC_XOPEN_VERSION
+_Static_assert((_SC_XOPEN_VERSION) == 116, "macro value");
+#endif
+#ifdef _SC_XOPEN_XCU_VERSION
+_Static_assert((_SC_XOPEN_XCU_VERSION) == 121, "macro value");
+#endif
+#ifdef _SS_ALIGNSIZE
+_Static_assert((_SS_ALIGNSIZE) == 8, "macro value");
+#endif
+#ifdef _SS_MAXSIZE
+_Static_assert((_SS_MAXSIZE) == 128, "macro value");
+#endif
+#ifdef _SS_PAD1SIZE
+_Static_assert((_SS_PAD1SIZE) == 6, "macro value");
+#endif
+#ifdef _SS_PAD2SIZE
+_Static_assert((_SS_PAD2SIZE) == 112, "macro value");
+#endif
+#ifdef _SYS_NAMELEN
+_Static_assert((_SYS_NAMELEN) == 256, "macro value");
+#endif
+#ifdef _SYS_TIMEX_H_
+_Static_assert((_SYS_TIMEX_H_) == 1, "macro value");
+#endif
+#ifdef _UTX_HOSTSIZE
+_Static_assert((_UTX_HOSTSIZE) == 256, "macro value");
+#endif
+#ifdef _UTX_IDSIZE
+_Static_assert((_UTX_IDSIZE) == 4, "macro value");
+#endif
+#ifdef _UTX_LINESIZE
+_Static_assert((_UTX_LINESIZE) == 32, "macro value");
+#endif
+#ifdef _UTX_USERSIZE
+_Static_assert((_UTX_USERSIZE) == 256, "macro value");
+#endif
+#ifdef _V6_ILP32_OFF32
+_Static_assert((_V6_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _V6_ILP32_OFFBIG
+_Static_assert((_V6_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _V6_LP64_OFF64
+_Static_assert((_V6_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _V6_LPBIG_OFFBIG
+_Static_assert((_V6_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _WATTR_OK
+_Static_assert((_WATTR_OK) == 65536, "macro value");
+#endif
+#ifdef _WEXT_OK
+_Static_assert((_WEXT_OK) == 262144, "macro value");
+#endif
+#ifdef _WPERM_OK
+_Static_assert((_WPERM_OK) == 1048576, "macro value");
+#endif
+#ifdef _WRITE_OK
+_Static_assert((_WRITE_OK) == 1024, "macro value");
+#endif
+#ifdef _WSTOPPED
+_Static_assert((_WSTOPPED) == 127, "macro value");
+#endif
+#ifdef _XBS5_ILP32_OFF32
+_Static_assert((_XBS5_ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef _XBS5_ILP32_OFFBIG
+_Static_assert((_XBS5_ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef _XBS5_LP64_OFF64
+_Static_assert((_XBS5_LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef _XBS5_LPBIG_OFFBIG
+_Static_assert((_XBS5_LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef _XOPEN_CRYPT
+_Static_assert((_XOPEN_CRYPT) == 1, "macro value");
+#endif
+#ifdef _XOPEN_ENH_I18N
+_Static_assert((_XOPEN_ENH_I18N) == 1, "macro value");
+#endif
+#ifdef _XOPEN_LEGACY
+_Static_assert((_XOPEN_LEGACY) == -1, "macro value");
+#endif
+#ifdef _XOPEN_PATH_MAX
+_Static_assert((_XOPEN_PATH_MAX) == 1024, "macro value");
+#endif
+#ifdef _XOPEN_REALTIME
+_Static_assert((_XOPEN_REALTIME) == -1, "macro value");
+#endif
+#ifdef _XOPEN_REALTIME_THREADS
+_Static_assert((_XOPEN_REALTIME_THREADS) == -1, "macro value");
+#endif
+#ifdef _XOPEN_SHM
+_Static_assert((_XOPEN_SHM) == 1, "macro value");
+#endif
+#ifdef _XOPEN_STREAMS
+_Static_assert((_XOPEN_STREAMS) == -1, "macro value");
+#endif
+#ifdef _XOPEN_UNIX
+_Static_assert((_XOPEN_UNIX) == 1, "macro value");
+#endif
+#ifdef _XOPEN_VERSION
+_Static_assert((_XOPEN_VERSION) == 600, "macro value");
+#endif
+#ifdef _XOPEN_XCU_VERSION
+_Static_assert((_XOPEN_XCU_VERSION) == 4, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFARRAY__
+_Static_assert((__COREFOUNDATION_CFARRAY__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFBASE__
+_Static_assert((__COREFOUNDATION_CFBASE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFCALENDAR__
+_Static_assert((__COREFOUNDATION_CFCALENDAR__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFCGTYPES__
+_Static_assert((__COREFOUNDATION_CFCGTYPES__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATA__
+_Static_assert((__COREFOUNDATION_CFDATA__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATEFORMATTER__
+_Static_assert((__COREFOUNDATION_CFDATEFORMATTER__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDATE__
+_Static_assert((__COREFOUNDATION_CFDATE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFDICTIONARY__
+_Static_assert((__COREFOUNDATION_CFDICTIONARY__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFERROR__
+_Static_assert((__COREFOUNDATION_CFERROR__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFLOCALE__
+_Static_assert((__COREFOUNDATION_CFLOCALE__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFNUMBER__
+_Static_assert((__COREFOUNDATION_CFNUMBER__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFPLUGINCOM__
+_Static_assert((__COREFOUNDATION_CFPLUGINCOM__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFPROPERTYLIST__
+_Static_assert((__COREFOUNDATION_CFPROPERTYLIST__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFRUNLOOP__
+_Static_assert((__COREFOUNDATION_CFRUNLOOP__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFSET__
+_Static_assert((__COREFOUNDATION_CFSET__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFSTRING__
+_Static_assert((__COREFOUNDATION_CFSTRING__) == 1, "macro value");
+#endif
+#ifdef __DARWIN_FD_SETSIZE
+_Static_assert((__DARWIN_FD_SETSIZE) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_IPPORT_RESERVED
+_Static_assert((__DARWIN_IPPORT_RESERVED) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_MAXNAMLEN
+_Static_assert((__DARWIN_MAXNAMLEN) == 255, "macro value");
+#endif
+#ifdef __DARWIN_MAXPATHLEN
+_Static_assert((__DARWIN_MAXPATHLEN) == 1024, "macro value");
+#endif
+#ifdef __DARWIN_NBBY
+_Static_assert((__DARWIN_NBBY) == 8, "macro value");
+#endif
+#ifdef __DARWIN_NFDBITS
+_Static_assert((__DARWIN_NFDBITS) == 32, "macro value");
+#endif
+#ifdef __DARWIN_NSIG
+_Static_assert((__DARWIN_NSIG) == 32, "macro value");
+#endif
+#ifdef __DARWIN_ONLY_64_BIT_INO_T
+_Static_assert((__DARWIN_ONLY_64_BIT_INO_T) == 0, "macro value");
+#endif
+#ifdef __DARWIN_UNIX03
+_Static_assert((__DARWIN_UNIX03) == 1, "macro value");
+#endif
+#ifdef __DARWIN_WCHAR_MAX
+_Static_assert((__DARWIN_WCHAR_MAX) == 2147483647, "macro value");
+#endif
+#ifdef __DARWIN_WCHAR_MIN
+_Static_assert((__DARWIN_WCHAR_MIN) == -2147483648ll, "macro value");
+#endif
+#ifdef __DARWIN_WEOF
+_Static_assert((__DARWIN_WEOF) == -1, "macro value");
+#endif
+#ifdef __DTF_ATEND
+_Static_assert((__DTF_ATEND) == 32, "macro value");
+#endif
+#ifdef __DTF_READALL
+_Static_assert((__DTF_READALL) == 8, "macro value");
+#endif
+#ifdef __DTF_SKIPREAD
+_Static_assert((__DTF_SKIPREAD) == 16, "macro value");
+#endif
+#ifdef __FOUNDATION_NSHASHTABLE__
+_Static_assert((__FOUNDATION_NSHASHTABLE__) == 1, "macro value");
+#endif
+#ifdef __FOUNDATION_NSMAPTABLE__
+_Static_assert((__FOUNDATION_NSMAPTABLE__) == 1, "macro value");
+#endif
+#ifdef __ILP32_OFF32
+_Static_assert((__ILP32_OFF32) == -1, "macro value");
+#endif
+#ifdef __ILP32_OFFBIG
+_Static_assert((__ILP32_OFFBIG) == -1, "macro value");
+#endif
+#ifdef __IPHONE_18_0
+_Static_assert((__IPHONE_18_0) == 180000, "macro value");
+#endif
+#ifdef __IPHONE_5_0
+_Static_assert((__IPHONE_5_0) == 50000, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_GLOBAL
+_Static_assert((__IPV6_ADDR_SCOPE_GLOBAL) == 14, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_INTFACELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_INTFACELOCAL) == 1, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_LINKLOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_LINKLOCAL) == 2, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_NODELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_NODELOCAL) == 1, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_ORGLOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_ORGLOCAL) == 8, "macro value");
+#endif
+#ifdef __IPV6_ADDR_SCOPE_SITELOCAL
+_Static_assert((__IPV6_ADDR_SCOPE_SITELOCAL) == 5, "macro value");
+#endif
+#ifdef __LP64_OFF64
+_Static_assert((__LP64_OFF64) == 1, "macro value");
+#endif
+#ifdef __LPBIG_OFFBIG
+_Static_assert((__LPBIG_OFFBIG) == 1, "macro value");
+#endif
+#ifdef __MAC_10_14
+_Static_assert((__MAC_10_14) == 101400, "macro value");
+#endif
+#ifdef __MAC_10_15
+_Static_assert((__MAC_10_15) == 101500, "macro value");
+#endif
+#ifdef __MAC_10_6
+_Static_assert((__MAC_10_6) == 1060, "macro value");
+#endif
+#ifdef __MAC_15_0
+_Static_assert((__MAC_15_0) == 150000, "macro value");
+#endif
+#ifdef __MAC_OS_X_VERSION_MIN_REQUIRED
+_Static_assert((__MAC_OS_X_VERSION_MIN_REQUIRED) == 140000, "macro value");
+#endif
+#ifdef __NSTEXT_ALIGNMENT_SHARED_SECTION__
+_Static_assert((__NSTEXT_ALIGNMENT_SHARED_SECTION__) == 1, "macro value");
+#endif
+#ifdef __NSWRITING_DIRECTION_SHARED_SECTION__
+_Static_assert((__NSWRITING_DIRECTION_SHARED_SECTION__) == 1, "macro value");
+#endif
+#ifdef __PTHREAD_ATTR_SIZE__
+_Static_assert((__PTHREAD_ATTR_SIZE__) == 56, "macro value");
+#endif
+#ifdef __PTHREAD_CONDATTR_SIZE__
+_Static_assert((__PTHREAD_CONDATTR_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_COND_SIZE__
+_Static_assert((__PTHREAD_COND_SIZE__) == 40, "macro value");
+#endif
+#ifdef __PTHREAD_MUTEXATTR_SIZE__
+_Static_assert((__PTHREAD_MUTEXATTR_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_MUTEX_SIZE__
+_Static_assert((__PTHREAD_MUTEX_SIZE__) == 56, "macro value");
+#endif
+#ifdef __PTHREAD_ONCE_SIZE__
+_Static_assert((__PTHREAD_ONCE_SIZE__) == 8, "macro value");
+#endif
+#ifdef __PTHREAD_RWLOCKATTR_SIZE__
+_Static_assert((__PTHREAD_RWLOCKATTR_SIZE__) == 16, "macro value");
+#endif
+#ifdef __PTHREAD_RWLOCK_SIZE__
+_Static_assert((__PTHREAD_RWLOCK_SIZE__) == 192, "macro value");
+#endif
+#ifdef __PTHREAD_SIZE__
+_Static_assert((__PTHREAD_SIZE__) == 8176, "macro value");
+#endif
+#ifdef __SALC
+_Static_assert((__SALC) == 16384, "macro value");
+#endif
+#ifdef __SAPP
+_Static_assert((__SAPP) == 256, "macro value");
+#endif
+#ifdef __SEOF
+_Static_assert((__SEOF) == 32, "macro value");
+#endif
+#ifdef __SERR
+_Static_assert((__SERR) == 64, "macro value");
+#endif
+#ifdef __SIGN
+_Static_assert((__SIGN) == 32768, "macro value");
+#endif
+#ifdef __SLBF
+_Static_assert((__SLBF) == 1, "macro value");
+#endif
+#ifdef __SMBF
+_Static_assert((__SMBF) == 128, "macro value");
+#endif
+#ifdef __SMOD
+_Static_assert((__SMOD) == 8192, "macro value");
+#endif
+#ifdef __SNBF
+_Static_assert((__SNBF) == 2, "macro value");
+#endif
+#ifdef __SNPT
+_Static_assert((__SNPT) == 2048, "macro value");
+#endif
+#ifdef __SOFF
+_Static_assert((__SOFF) == 4096, "macro value");
+#endif
+#ifdef __SOPT
+_Static_assert((__SOPT) == 1024, "macro value");
+#endif
+#ifdef __SRD
+_Static_assert((__SRD) == 4, "macro value");
+#endif
+#ifdef __SRW
+_Static_assert((__SRW) == 16, "macro value");
+#endif
+#ifdef __SSTR
+_Static_assert((__SSTR) == 512, "macro value");
+#endif
+#ifdef __SWR
+_Static_assert((__SWR) == 8, "macro value");
+#endif
+#ifdef __TVOS_18_0
+_Static_assert((__TVOS_18_0) == 180000, "macro value");
+#endif
+#ifdef __VISIONOS_2_0
+_Static_assert((__VISIONOS_2_0) == 20000, "macro value");
+#endif
+#ifdef __WATCHOS_11_0
+_Static_assert((__WATCHOS_11_0) == 110000, "macro value");
+#endif
+#ifdef __WIDE_CHAR_USE_STRUCT__
+_Static_assert((__WIDE_CHAR_USE_STRUCT__) == 1, "macro value");
+#endif
+#ifdef __WORDSIZE
+_Static_assert((__WORDSIZE) == 64, "macro value");
+#endif
+#ifdef __kCFStringInlineBufferLength
+_Static_assert((__kCFStringInlineBufferLength) == 64, "macro value");
+#endif
+#ifdef code_emask
+_Static_assert((code_emask) == 16383, "macro value");
+#endif
+#ifdef err_dipc
+_Static_assert((err_dipc) == 469762048, "macro value");
+#endif
+#ifdef err_ipc
+_Static_assert((err_ipc) == 201326592, "macro value");
+#endif
+#ifdef err_ipc_compat
+_Static_assert((err_ipc_compat) == -67108864, "macro value");
+#endif
+#ifdef err_kern
+_Static_assert((err_kern) == 0, "macro value");
+#endif
+#ifdef err_local
+_Static_assert((err_local) == -134217728, "macro value");
+#endif
+#ifdef err_mach_ipc
+_Static_assert((err_mach_ipc) == 268435456, "macro value");
+#endif
+#ifdef err_max_system
+_Static_assert((err_max_system) == 63, "macro value");
+#endif
+#ifdef err_none
+_Static_assert((err_none) == 0, "macro value");
+#endif
+#ifdef err_server
+_Static_assert((err_server) == 134217728, "macro value");
+#endif
+#ifdef err_us
+_Static_assert((err_us) == 67108864, "macro value");
+#endif
+#ifdef err_vm
+_Static_assert((err_vm) == 536870912, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_10_2
+_Static_assert((kCFCoreFoundationVersionNumber10_10_2) == 1152, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_10_Max
+_Static_assert((kCFCoreFoundationVersionNumber10_10_Max) == 1199, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_11
+_Static_assert((kCFCoreFoundationVersionNumber10_11) == 1253, "macro value");
+#endif
+#ifdef kCFCoreFoundationVersionNumber10_11_Max
+_Static_assert((kCFCoreFoundationVersionNumber10_11_Max) == 1299, "macro value");
+#endif
+#ifdef kCFStringEncodingInvalidId
+_Static_assert((kCFStringEncodingInvalidId) == 4294967295ll, "macro value");
+#endif
+#ifdef kCGEventFilterMaskPermitAllEvents
+_Static_assert((kCGEventFilterMaskPermitAllEvents) == 7, "macro value");
+#endif
+#ifdef kCGEventSupressionStateRemoteMouseDrag
+_Static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
+#endif
+#ifdef kCGEventSupressionStateSupressionInterval
+_Static_assert((kCGEventSupressionStateSupressionInterval) == 0, "macro value");
+#endif
+#ifdef kCGNumberOfEventSupressionStates
+_Static_assert((kCGNumberOfEventSupressionStates) == 2, "macro value");
+#endif
+#ifdef kCacheFunctionFlushDcache
+_Static_assert((kCacheFunctionFlushDcache) == 2, "macro value");
+#endif
+#ifdef kCacheFunctionPrepareForExecution
+_Static_assert((kCacheFunctionPrepareForExecution) == 1, "macro value");
+#endif
+#ifdef kIOHIDDeviceDefaultAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceDefaultAsyncRequestTimeout) == 1000, "macro value");
+#endif
+#ifdef kIOHIDDeviceMaxAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceMaxAsyncRequestTimeout) == 1200000, "macro value");
+#endif
+#ifdef kIOHIDDeviceMinAsyncRequestTimeout
+_Static_assert((kIOHIDDeviceMinAsyncRequestTimeout) == 50, "macro value");
+#endif
+#ifdef kIOHIDSystemButtonPressedDuringDarkBoot
+_Static_assert((kIOHIDSystemButtonPressedDuringDarkBoot) == 3758325767ll, "macro value");
+#endif
+#ifdef kIOReturnAborted
+_Static_assert((kIOReturnAborted) == -536870165, "macro value");
+#endif
+#ifdef kIOReturnBadArgument
+_Static_assert((kIOReturnBadArgument) == -536870206, "macro value");
+#endif
+#ifdef kIOReturnBadMedia
+_Static_assert((kIOReturnBadMedia) == -536870191, "macro value");
+#endif
+#ifdef kIOReturnBadMessageID
+_Static_assert((kIOReturnBadMessageID) == -536870202, "macro value");
+#endif
+#ifdef kIOReturnBusy
+_Static_assert((kIOReturnBusy) == -536870187, "macro value");
+#endif
+#ifdef kIOReturnCannotLock
+_Static_assert((kIOReturnCannotLock) == -536870196, "macro value");
+#endif
+#ifdef kIOReturnCannotWire
+_Static_assert((kIOReturnCannotWire) == -536870178, "macro value");
+#endif
+#ifdef kIOReturnDMAError
+_Static_assert((kIOReturnDMAError) == -536870188, "macro value");
+#endif
+#ifdef kIOReturnDeviceError
+_Static_assert((kIOReturnDeviceError) == -536870167, "macro value");
+#endif
+#ifdef kIOReturnError
+_Static_assert((kIOReturnError) == -536870212, "macro value");
+#endif
+#ifdef kIOReturnExclusiveAccess
+_Static_assert((kIOReturnExclusiveAccess) == -536870203, "macro value");
+#endif
+#ifdef kIOReturnIOError
+_Static_assert((kIOReturnIOError) == -536870198, "macro value");
+#endif
+#ifdef kIOReturnIPCError
+_Static_assert((kIOReturnIPCError) == -536870209, "macro value");
+#endif
+#ifdef kIOReturnInternalError
+_Static_assert((kIOReturnInternalError) == -536870199, "macro value");
+#endif
+#ifdef kIOReturnInvalid
+_Static_assert((kIOReturnInvalid) == -536870911, "macro value");
+#endif
+#ifdef kIOReturnIsoTooNew
+_Static_assert((kIOReturnIsoTooNew) == -536870161, "macro value");
+#endif
+#ifdef kIOReturnIsoTooOld
+_Static_assert((kIOReturnIsoTooOld) == -536870162, "macro value");
+#endif
+#ifdef kIOReturnLockedRead
+_Static_assert((kIOReturnLockedRead) == -536870205, "macro value");
+#endif
+#ifdef kIOReturnLockedWrite
+_Static_assert((kIOReturnLockedWrite) == -536870204, "macro value");
+#endif
+#ifdef kIOReturnMessageTooLarge
+_Static_assert((kIOReturnMessageTooLarge) == -536870175, "macro value");
+#endif
+#ifdef kIOReturnNoBandwidth
+_Static_assert((kIOReturnNoBandwidth) == -536870164, "macro value");
+#endif
+#ifdef kIOReturnNoChannels
+_Static_assert((kIOReturnNoChannels) == -536870182, "macro value");
+#endif
+#ifdef kIOReturnNoCompletion
+_Static_assert((kIOReturnNoCompletion) == -536870166, "macro value");
+#endif
+#ifdef kIOReturnNoDevice
+_Static_assert((kIOReturnNoDevice) == -536870208, "macro value");
+#endif
+#ifdef kIOReturnNoFrames
+_Static_assert((kIOReturnNoFrames) == -536870176, "macro value");
+#endif
+#ifdef kIOReturnNoInterrupt
+_Static_assert((kIOReturnNoInterrupt) == -536870177, "macro value");
+#endif
+#ifdef kIOReturnNoMedia
+_Static_assert((kIOReturnNoMedia) == -536870172, "macro value");
+#endif
+#ifdef kIOReturnNoMemory
+_Static_assert((kIOReturnNoMemory) == -536870211, "macro value");
+#endif
+#ifdef kIOReturnNoPower
+_Static_assert((kIOReturnNoPower) == -536870173, "macro value");
+#endif
+#ifdef kIOReturnNoResources
+_Static_assert((kIOReturnNoResources) == -536870210, "macro value");
+#endif
+#ifdef kIOReturnNoSpace
+_Static_assert((kIOReturnNoSpace) == -536870181, "macro value");
+#endif
+#ifdef kIOReturnNotAligned
+_Static_assert((kIOReturnNotAligned) == -536870192, "macro value");
+#endif
+#ifdef kIOReturnNotAttached
+_Static_assert((kIOReturnNotAttached) == -536870183, "macro value");
+#endif
+#ifdef kIOReturnNotFound
+_Static_assert((kIOReturnNotFound) == -536870160, "macro value");
+#endif
+#ifdef kIOReturnNotOpen
+_Static_assert((kIOReturnNotOpen) == -536870195, "macro value");
+#endif
+#ifdef kIOReturnNotPermitted
+_Static_assert((kIOReturnNotPermitted) == -536870174, "macro value");
+#endif
+#ifdef kIOReturnNotPrivileged
+_Static_assert((kIOReturnNotPrivileged) == -536870207, "macro value");
+#endif
+#ifdef kIOReturnNotReadable
+_Static_assert((kIOReturnNotReadable) == -536870194, "macro value");
+#endif
+#ifdef kIOReturnNotReady
+_Static_assert((kIOReturnNotReady) == -536870184, "macro value");
+#endif
+#ifdef kIOReturnNotResponding
+_Static_assert((kIOReturnNotResponding) == -536870163, "macro value");
+#endif
+#ifdef kIOReturnNotWritable
+_Static_assert((kIOReturnNotWritable) == -536870193, "macro value");
+#endif
+#ifdef kIOReturnOffline
+_Static_assert((kIOReturnOffline) == -536870185, "macro value");
+#endif
+#ifdef kIOReturnOverrun
+_Static_assert((kIOReturnOverrun) == -536870168, "macro value");
+#endif
+#ifdef kIOReturnPortExists
+_Static_assert((kIOReturnPortExists) == -536870179, "macro value");
+#endif
+#ifdef kIOReturnRLDError
+_Static_assert((kIOReturnRLDError) == -536870189, "macro value");
+#endif
+#ifdef kIOReturnStillOpen
+_Static_assert((kIOReturnStillOpen) == -536870190, "macro value");
+#endif
+#ifdef kIOReturnSuccess
+_Static_assert((kIOReturnSuccess) == 0, "macro value");
+#endif
+#ifdef kIOReturnTimeout
+_Static_assert((kIOReturnTimeout) == -536870186, "macro value");
+#endif
+#ifdef kIOReturnUnderrun
+_Static_assert((kIOReturnUnderrun) == -536870169, "macro value");
+#endif
+#ifdef kIOReturnUnformattedMedia
+_Static_assert((kIOReturnUnformattedMedia) == -536870171, "macro value");
+#endif
+#ifdef kIOReturnUnsupported
+_Static_assert((kIOReturnUnsupported) == -536870201, "macro value");
+#endif
+#ifdef kIOReturnUnsupportedMode
+_Static_assert((kIOReturnUnsupportedMode) == -536870170, "macro value");
+#endif
+#ifdef kIOReturnVMError
+_Static_assert((kIOReturnVMError) == -536870200, "macro value");
+#endif
+#ifdef kInvalidID
+_Static_assert((kInvalidID) == 0, "macro value");
+#endif
+#ifdef mach_port_MSG_COUNT
+_Static_assert((mach_port_MSG_COUNT) == 43, "macro value");
+#endif
+#ifdef pseudo_AF_HDRCMPLT
+_Static_assert((pseudo_AF_HDRCMPLT) == 35, "macro value");
+#endif
+#ifdef pseudo_AF_KEY
+_Static_assert((pseudo_AF_KEY) == 29, "macro value");
+#endif
+#ifdef pseudo_AF_PIP
+_Static_assert((pseudo_AF_PIP) == 25, "macro value");
+#endif
+#ifdef pseudo_AF_RTIP
+_Static_assert((pseudo_AF_RTIP) == 22, "macro value");
+#endif
+#ifdef pseudo_AF_XTP
+_Static_assert((pseudo_AF_XTP) == 19, "macro value");
+#endif
+#ifdef sub_emask
+_Static_assert((sub_emask) == 67092480, "macro value");
+#endif
+#ifdef sub_iokit_HDA
+_Static_assert((sub_iokit_HDA) == 4161536, "macro value");
+#endif
+#ifdef sub_iokit_acpi
+_Static_assert((sub_iokit_acpi) == 163840, "macro value");
+#endif
+#ifdef sub_iokit_acpiec
+_Static_assert((sub_iokit_acpiec) == 557056, "macro value");
+#endif
+#ifdef sub_iokit_ahci
+_Static_assert((sub_iokit_ahci) == 196608, "macro value");
+#endif
+#ifdef sub_iokit_apfs
+_Static_assert((sub_iokit_apfs) == 540672, "macro value");
+#endif
+#ifdef sub_iokit_appleembeddedsleepwakehandler
+_Static_assert((sub_iokit_appleembeddedsleepwakehandler) == 8536064, "macro value");
+#endif
+#ifdef sub_iokit_appleppm
+_Static_assert((sub_iokit_appleppm) == 8552448, "macro value");
+#endif
+#ifdef sub_iokit_arc
+_Static_assert((sub_iokit_arc) == 1163264, "macro value");
+#endif
+#ifdef sub_iokit_audio_video
+_Static_assert((sub_iokit_audio_video) == 1130496, "macro value");
+#endif
+#ifdef sub_iokit_baseband
+_Static_assert((sub_iokit_baseband) == 2097152, "macro value");
+#endif
+#ifdef sub_iokit_block_storage
+_Static_assert((sub_iokit_block_storage) == 65536, "macro value");
+#endif
+#ifdef sub_iokit_bluetooth
+_Static_assert((sub_iokit_bluetooth) == 131072, "macro value");
+#endif
+#ifdef sub_iokit_cec
+_Static_assert((sub_iokit_cec) == 1146880, "macro value");
+#endif
+#ifdef sub_iokit_common
+_Static_assert((sub_iokit_common) == 0, "macro value");
+#endif
+#ifdef sub_iokit_firewire
+_Static_assert((sub_iokit_firewire) == 32768, "macro value");
+#endif
+#ifdef sub_iokit_graphics
+_Static_assert((sub_iokit_graphics) == 81920, "macro value");
+#endif
+#ifdef sub_iokit_graphics_acceleration
+_Static_assert((sub_iokit_graphics_acceleration) == 491520, "macro value");
+#endif
+#ifdef sub_iokit_hidsystem
+_Static_assert((sub_iokit_hidsystem) == 229376, "macro value");
+#endif
+#ifdef sub_iokit_hsic
+_Static_assert((sub_iokit_hsic) == 5357568, "macro value");
+#endif
+#ifdef sub_iokit_keystore
+_Static_assert((sub_iokit_keystore) == 507904, "macro value");
+#endif
+#ifdef sub_iokit_networking
+_Static_assert((sub_iokit_networking) == 98304, "macro value");
+#endif
+#ifdef sub_iokit_platform
+_Static_assert((sub_iokit_platform) == 688128, "macro value");
+#endif
+#ifdef sub_iokit_pmu
+_Static_assert((sub_iokit_pmu) == 147456, "macro value");
+#endif
+#ifdef sub_iokit_powermanagement
+_Static_assert((sub_iokit_powermanagement) == 212992, "macro value");
+#endif
+#ifdef sub_iokit_reserved
+_Static_assert((sub_iokit_reserved) == 67092480, "macro value");
+#endif
+#ifdef sub_iokit_scsi
+_Static_assert((sub_iokit_scsi) == 262144, "macro value");
+#endif
+#ifdef sub_iokit_sdio
+_Static_assert((sub_iokit_sdio) == 6094848, "macro value");
+#endif
+#ifdef sub_iokit_smbus
+_Static_assert((sub_iokit_smbus) == 180224, "macro value");
+#endif
+#ifdef sub_iokit_thunderbolt
+_Static_assert((sub_iokit_thunderbolt) == 475136, "macro value");
+#endif
+#ifdef sub_iokit_timesync_avb
+_Static_assert((sub_iokit_timesync_avb) == 573440, "macro value");
+#endif
+#ifdef sub_iokit_usb
+_Static_assert((sub_iokit_usb) == 16384, "macro value");
+#endif
+#ifdef sub_iokit_usbaudio
+_Static_assert((sub_iokit_usbaudio) == 278528, "macro value");
+#endif
+#ifdef sub_iokit_vendor_specific
+_Static_assert((sub_iokit_vendor_specific) == 67076096, "macro value");
+#endif
+#ifdef sub_iokit_wirelesscharging
+_Static_assert((sub_iokit_wirelesscharging) == 294912, "macro value");
+#endif
+#ifdef sub_iokit_wlan
+_Static_assert((sub_iokit_wlan) == 8519680, "macro value");
+#endif
+#ifdef sys_iokit
+_Static_assert((sys_iokit) == -536870912, "macro value");
+#endif
+#ifdef system_emask
+_Static_assert((system_emask) == -67108864, "macro value");
+#endif
+#ifdef task_MSG_COUNT
+_Static_assert((task_MSG_COUNT) == 66, "macro value");
+#endif
+#ifdef thread_act_MSG_COUNT
+_Static_assert((thread_act_MSG_COUNT) == 32, "macro value");
+#endif
+#ifdef vm_map_MSG_COUNT
+_Static_assert((vm_map_MSG_COUNT) == 33, "macro value");
+#endif
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, copyDescription) == 24, "offset");
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, equal) == 32, "offset");
 _Static_assert(__builtin_offsetof(CFDictionaryKeyCallBacks, hash) == 40, "offset");
@@ -4995,3 +31605,19 @@ _Static_assert(sizeof(xpc_object_t) == 8, "size");
 _Static_assert(sizeof(z_stream) == 112, "size");
 _Static_assert(sizeof(z_streamp) == 8, "size");
 #endif
+static inline int stxmac_null_uses(const void *pointer) {
+    int found = 0;
+#ifdef NULL
+    found += pointer == (NULL);
+#endif
+#ifdef Nil
+    found += pointer == (Nil);
+#endif
+#ifdef __DARWIN_NULL
+    found += pointer == (__DARWIN_NULL);
+#endif
+#ifdef nil
+    found += pointer == (nil);
+#endif
+    return found;
+}
