@@ -1,10 +1,15 @@
 #pragma once
 
-// The reader's two byte kernels, each with a scalar reference and a 128-bit
-// vector form (SSE2 on x86-64, NEON on arm64, SIMD128 on wasm; elsewhere the
-// vector form is the reference). The reader is a template over the kernel
-// set, chosen once per read (tape_reader.cpp), so the kernel is never called
-// through a pointer and never decides its form inside its loop.
+// The reader's two byte kernels, each with a scalar reference and two
+// 128-bit vector forms: VectorScan in intrinsics (SSE2 on x86-64, NEON on
+// arm64, SIMD128 on wasm), and AutovectorizedScan, portable Clang vectors
+// with no intrinsic that the compiler lowers to the same instructions.
+// Where neither exists the vector forms are the reference. The reader is a
+// template over the kernel set, chosen once per read (tape_reader.cpp), so
+// the kernel is never called through a pointer and never decides its form
+// inside its loop. json_scan_offer() is the forms this build has, and
+// json_autovectorized_scan() says which vector form the SIMD path selects
+// (simd::select_variant).
 //
 // skip_space finds, from `at`, the first byte that is not JSON whitespace
 // (' ', '\t', '\n', '\r'), or end. Pretty-printed input is mostly runs of
@@ -18,15 +23,18 @@
 // (escapes only shorten text), so the copy cannot overtake unread input,
 // and every store stays inside [0, end) of the arena.
 //
-// The vector form stores whole 16-byte blocks: past the run's end it may
+// The vector forms store whole 16-byte blocks: past the run's end they may
 // write up to 15 bytes of input into the arena, inside [write, read + 16),
 // which is inside the arena. Those bytes are not part of any node's text:
 // the string's own decoded bytes before `write` are never touched, and
 // anything after its end is written again by whatever text owns it, if any.
-// Both forms give the same answer and the same node texts for every input;
-// the fuzz targets read every input with both and compare the tapes.
+// Every form gives the same answer and the same node texts for every input,
+// and the two vector forms write the same arena bytes; the fuzz targets read
+// every input with the form a read selects and with the reference, and
+// compare the tapes.
 
 #include "stxlib/casts.hpp"
+#include "stxlib/simd.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -263,5 +271,107 @@ struct VectorScan final {
 using VectorScan = ScalarScan;
 
 #endif
+
+#if defined(__clang__) && (defined(__SSE2__) || defined(_M_X64) || defined(__ARM_NEON) || defined(_M_ARM64) ||       \
+                           defined(__wasm_simd128__))
+
+// The autovectorized form: the SSE2 form's steps in Clang vectors of
+// sixteen bytes. A comparison gives each lane all ones or zero; its lanes
+// as bools, read as one 16-bit word, are the movemask (bit k is byte k):
+// pmovmskb on x86-64, i8x16.bitmask on wasm, a masked add across lanes on
+// arm64.
+struct AutovectorizedScan final {
+    using Bytes = unsigned char __attribute__((ext_vector_type(16)));
+    using SignedBytes = signed char __attribute__((ext_vector_type(16)));
+    // A comparison's result.
+    using Lanes = char __attribute__((ext_vector_type(16)));
+    using Flags = bool __attribute__((ext_vector_type(16)));
+
+    [[nodiscard]] static u32 lane_mask(const Lanes lanes) noexcept {
+        const Flags flags = __builtin_convertvector(lanes, Flags);
+        const u32 mask = __builtin_bit_cast(std::uint16_t, flags);
+        return mask;
+    }
+
+    [[nodiscard]] static CopiedRun copy_run(const char* const text, char* const arena, const std::size_t read,
+                                            const std::size_t write, const std::size_t end) noexcept {
+        const Bytes quote = Bytes(static_cast<unsigned char>('"'));
+        const Bytes backslash = Bytes(static_cast<unsigned char>('\\'));
+        // Signed: a byte at or above 0x80 is negative, so below 0x20 too.
+        const SignedBytes plain_floor = SignedBytes(static_cast<signed char>(0x20));
+        CopiedRun run{read, write};
+        while (end - run.read >= 16U) {
+            Bytes block;
+            std::memcpy(&block, text + run.read, sizeof(block));
+            std::memcpy(arena + run.write, &block, sizeof(block));
+            const Lanes stops =
+                (block == quote) | (block == backslash) | (__builtin_bit_cast(SignedBytes, block) < plain_floor);
+            const u32 mask = lane_mask(stops);
+            if (mask != 0U) {
+                const std::size_t plain = static_cast<std::size_t>(std::countr_zero(mask));
+                run.read += plain;
+                run.write += plain;
+                return run;
+            }
+            run.read += 16U;
+            run.write += 16U;
+        }
+        const CopiedRun tail = ScalarScan::copy_run(text, arena, run.read, run.write, end);
+        return tail;
+    }
+
+    // The usual case, a byte that is not whitespace, costs one test.
+    [[nodiscard]] static std::size_t skip_space(const char* const text, std::size_t at, const std::size_t end) noexcept {
+        if (at < end && !json_space(static_cast<unsigned char>(text[at]))) return at;
+        const Bytes space = Bytes(static_cast<unsigned char>(' '));
+        const Bytes tab = Bytes(static_cast<unsigned char>('\t'));
+        const Bytes line_feed = Bytes(static_cast<unsigned char>('\n'));
+        const Bytes carriage_return = Bytes(static_cast<unsigned char>('\r'));
+        while (end - at >= 16U) {
+            Bytes block;
+            std::memcpy(&block, text + at, sizeof(block));
+            const Lanes blank = (block == space) | (block == tab) | (block == line_feed) | (block == carriage_return);
+            const u32 other = ~lane_mask(blank) & 0xFFFFU;
+            if (other != 0U) {
+                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other));
+                return found;
+            }
+            at += 16U;
+        }
+        const std::size_t found = ScalarScan::skip_space(text, at, end);
+        return found;
+    }
+};
+
+// The forms this build has, for simd::select_variant.
+[[nodiscard]] constexpr simd::Offer json_scan_offer() noexcept {
+    simd::Offer offer{};
+    offer.intrinsics128 = true;
+    offer.autovectorized128 = true;
+    return offer;
+}
+
+#else
+
+// No autovectorized form: the intrinsics form, or the reference, serves.
+using AutovectorizedScan = VectorScan;
+
+[[nodiscard]] constexpr simd::Offer json_scan_offer() noexcept {
+    simd::Offer offer{};
+#if defined(__SSE2__) || defined(_M_X64) || defined(__ARM_NEON) || defined(_M_ARM64) || defined(__wasm_simd128__)
+    offer.intrinsics128 = true;
+#endif
+    return offer;
+}
+
+#endif
+
+// Whether a reader that takes a vector form takes AutovectorizedScan (the
+// default path) rather than VectorScan: simd::select_variant on this
+// build's forms, fixed for the process once the level and the path are.
+[[nodiscard]] inline bool json_autovectorized_scan() noexcept {
+    const bool autovectorized = simd::select_variant(json_scan_offer()) == simd::Variant::autovectorized128;
+    return autovectorized;
+}
 
 } // namespace stxlib::detail
