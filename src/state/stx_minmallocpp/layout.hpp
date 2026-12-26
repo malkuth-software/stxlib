@@ -17,16 +17,20 @@
 // 32-bit addresses (wasm32, the one 32-bit target types.hpp admits). The
 // whole address space is at most 4 GiB, and 2 GiB under Emscripten's
 // default MAXIMUM_MEMORY, so 1 GiB regions would leave room for one region
-// and no mapping. There a region is 64 MiB, aligned to 64 MiB: 1,024 slices,
-// the first 32 of them metadata (page.hpp), 992 data. Addresses at or above
-// 2 GiB are never ours, and blocks above 16 MiB have mappings of their own.
+// and no mapping. There a region is 16 MiB, aligned to 16 MiB: 256 slices,
+// the first 16 of them metadata (page.hpp), 240 data. A reserved byte is a
+// byte of linear memory, which never shrinks (os.hpp; the Emscripten layer
+// takes it from the break), so the region is kept small: a region few
+// blocks use costs 16 MiB, not 64 (measured 2026-12-26: a GUI.Forms page
+// held about 80 MiB in 445 MiB of 64 MiB regions). Addresses at or above
+// 2 GiB are never ours, and blocks above 14 MiB have mappings of their own.
 // Everything else (slices, units, pages, classes) is the same at both
 // widths.
 //
 // Pages. A page is a run of slices that holds blocks of one size: 1 slice
 // for blocks up to 8 KiB, 8 slices up to 64 KiB, 64 slices up to 512 KiB,
 // so a page holds between 8 and 4,096 blocks. A larger block has a page to
-// itself; above 32 MiB (16 MiB with 32-bit addresses) it has a mapping to
+// itself; above 32 MiB (14 MiB with 32-bit addresses) it has a mapping to
 // itself.
 //
 // Size classes. 56 of them: 16 * (i + 1) for i < 8 (16 to 128), then for
@@ -62,12 +66,12 @@ static_assert(sizeof(uptr) == 8 || sizeof(uptr) == 4, "stx_minmallocpp: addresse
 
 inline constexpr usize slice_shift = 16;
 inline constexpr usize slice_bytes = static_cast<usize>(1) << slice_shift;
-inline constexpr usize region_shift = wide_addresses ? 30 : 26;
+inline constexpr usize region_shift = wide_addresses ? 30 : 24;
 inline constexpr usize region_bytes = static_cast<usize>(1) << region_shift;
-inline constexpr usize region_slices = region_bytes / slice_bytes; // 16,384 (32-bit: 1,024)
+inline constexpr usize region_slices = region_bytes / slice_bytes; // 16,384 (32-bit: 256)
 inline constexpr usize unit_slices = 16;
 inline constexpr usize unit_bytes = unit_slices * slice_bytes; // 1 MiB
-inline constexpr usize region_units = region_slices / unit_slices; // 1,024 (32-bit: 64)
+inline constexpr usize region_units = region_slices / unit_slices; // 1,024 (32-bit: 16)
 
 // Addresses at or above 2^address_bits are never ours (a reservation there
 // is refused), so the directory has 2^18 cells (32-bit: 32). With 32-bit
@@ -108,18 +112,18 @@ inline constexpr usize class_alignment_limit = slice_bytes;
 inline constexpr usize alignment_limit = region_bytes;
 
 // A block larger than this, or aligned to more than this, has a mapping to
-// itself (region.hpp, huge mappings): 512 slices (32-bit: 256, so that the
-// run a page of one block needs at the largest alignment, 2 * 256 - 1
+// itself (region.hpp, huge mappings): 512 slices (32-bit: 64, so that the
+// run a page of one block needs at the largest alignment, 2 * 64 - 1
 // slices, fits a new 32-bit region's data; region.hpp checks it).
-inline constexpr usize huge_threshold = static_cast<usize>(wide_addresses ? 32 : 16) * 1024 * 1024;
+inline constexpr usize huge_threshold = static_cast<usize>(wide_addresses ? 32 : 4) * 1024 * 1024;
 
 // On wasm32, where every reserved byte is linear memory and a mapping of
-// its own takes a whole region boundary (64 MiB apart), a block up to this
+// its own starts on a region boundary (16 MiB apart), a block up to this
 // size whose alignment is at most a slice is also a page of one block in a
-// shared region: 896 slices, the largest run a new 32-bit region's data
-// (992 slices) is sure to hold (region.hpp checks it). Where addresses are
+// shared region: 224 slices, the largest run a new 32-bit region's data
+// (240 slices) is sure to hold (region.hpp checks it). Where addresses are
 // wide it is huge_threshold, and nothing changes.
-inline constexpr usize singleton_limit = wide_addresses ? huge_threshold : static_cast<usize>(56) * 1024 * 1024;
+inline constexpr usize singleton_limit = wide_addresses ? huge_threshold : static_cast<usize>(14) * 1024 * 1024;
 
 // Whether a request is a page of one block rather than a mapping of its own.
 [[nodiscard]] constexpr bool singleton_admits(const usize bytes, const usize alignment) noexcept {
