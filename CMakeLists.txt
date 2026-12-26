@@ -1648,9 +1648,10 @@ target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STX
 # src/hosted/<family>/. No system audio library is loaded on Linux: the
 # Pulse backend speaks the native protocol over the I/O layer's local
 # sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
-# kernel header, where the toolchain has it). On Haiku audio is deferred:
-# the BSoundPlayer backend (src/hosted/haiku/audio_haiku.cpp) is in no
-# list yet, so a Haiku build has the null backend only.
+# kernel header, where the toolchain has it). On Haiku the BSoundPlayer
+# backend (src/hosted/haiku/audio_haiku.cpp, playback only) over the Media
+# Kit's libmedia: src/audio/stream.cpp names it there, and it carries the
+# audio thread's priority hook as audio_priority_posix.cpp does elsewhere.
 # The resampler's kernels are compiled once per SIMD tier
 # (src/audio/resampler_kernels.inc; the vector128 and avx2 files are empty
 # where the tier does not exist, and the avx2 tier's code is compiled for
@@ -1701,6 +1702,8 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
     list(APPEND STXLIB_AUDIO_SOURCES src/hosted/windows/audio_wasapi_windows.cpp)
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_AUDIO_SOURCES src/hosted/emscripten/audio_web_emscripten.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/haiku/audio_haiku.cpp)
 endif()
 add_library(stxlib_audio STATIC ${STXLIB_AUDIO_SOURCES})
 add_library(stxlib::audio ALIAS stxlib_audio)
@@ -1727,6 +1730,9 @@ if(STXLIB_HOST_FAMILY STREQUAL "macos")
 elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
     # CoCreateInstance and CoTaskMemFree (ole32); MMCSS (avrt).
     target_link_libraries(stxlib_audio PUBLIC ole32 avrt)
+elseif(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    # BSoundPlayer is the Media Kit's (libmedia), over the application kit's libbe.
+    target_link_libraries(stxlib_audio PUBLIC media be)
 endif()
 
 option(STXLIB_BUILD_TOOLS "Build STXlib's table generators" OFF)

@@ -358,12 +358,27 @@ jobs:
     # tools/census.py --tree; B1.md section 5.3, census-3 rules): the
     # house-style distance of the code itself, recorded at every change
     # (roadmap M5). It compiles nothing: clang dumps each file's AST. The
-    # step fails when a file cannot be censused (no AST, or a clang error on
-    # one of its lines), and writes the per-file summary to the job summary.
-    # Excluded: src/hosted/windows (Windows headers); the math sources are
-    # censused as the native variant, as CMakeLists.txt builds them on arm64.
+    # step fails when a file cannot be censused (no AST, a clang error on one
+    # of its lines, or a fatal error or crash anywhere, which ends the unit
+    # early), and writes the per-file summary to the job summary. Each file
+    # is compiled as the build that compiles it: the builds this job can
+    # configure (Linux x64 with the tests, and the web) export their
+    # compile_commands.json, a source takes its own entry's flags (the SIMD
+    # kernels their -m flags, the web its em++), a header those of a source
+    # whose preprocessing reaches it. A file no configured build compiles is
+    # reported as not configurable here when CMake's text selects it only for
+    # builds that could not be configured (census_builds.py), and is a census
+    # error otherwise. The macOS API tree is censused with the
+    # flags cmake/macos-from-linux.cmake gives its consumers. Every failing
+    # file prints its first error (file:line: message) in the log; the
+    # per-file JSON is in the census-tree artifact.
+    # Excluded: src/hosted/windows (Windows headers) and the FreeBSD OSS
+    # backend (below).
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 80
+    env:
+      CC: clang-23
+      CXX: clang++-23
     steps:
       - uses: actions/checkout@v7
       # template_harness at the commit harness.lock pins, at ./template_harness:
@@ -398,8 +413,120 @@ jobs:
         run: |
           clang++-23 --version | head -1
           clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for the census: $(clang++-23 --version | head -1)"
-      - name: Census (tree)
+      - name: Census tests
+        run: python3 -B -I proofs/b1/tools/test_census.py
+      - name: Read the pinned emsdk release
+        id: emsdk
         run: |
+          version=$(sed -n 's/^set(STXLIB_EMSDK_VERSION "\([0-9.]*\)".*$/\1/p' cmake/emscripten.cmake)
+          test -n "$version" || { echo "::error::cmake/emscripten.cmake names no STXLIB_EMSDK_VERSION"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.emsdk.outputs.version }}
+      - name: Install Ninja and emsdk
+        env:
+          EMSDK_DIR: ${{ runner.temp }}/emsdk
+          VERSION: ${{ steps.emsdk.outputs.version }}
+        run: |
+          command -v ninja > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build; }
+          if ! grep -qs "\"$VERSION" "$EMSDK_DIR/upstream/emscripten/emscripten-version.txt"; then
+            test -d "$EMSDK_DIR/.git" || git clone --quiet https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
+            git -C "$EMSDK_DIR" fetch --quiet --tags origin
+            git -C "$EMSDK_DIR" checkout --quiet "$VERSION"
+            (cd "$EMSDK_DIR" && ./emsdk install "$VERSION" && ./emsdk activate "$VERSION")
+          fi
+      # The macOS build the census reads needs the macOS runtimes (libc++ and
+      # its kin for macOS 14, static): tools/macos_runtimes/build_runtimes.sh
+      # builds them here, on the Linux build host, from LLVM 23.1.7's source
+      # (sha256-pinned, the release tarball that script names) against
+      # src/hosted/macos/api, the recipe template_harness's declared macOS
+      # runtime follows. Kept in actions/cache by everything that goes into
+      # them; a build that fails is a warning, and the macOS build is then
+      # reported as not configured, with the reason.
+      - name: Key the macOS runtimes
+        id: macos-runtimes-key
+        run: |
+          echo "key=census-macos-runtimes-v1-arm64-${{ hashFiles('src/hosted/macos/api/**', 'tools/macos_runtimes/**', 'cmake/macos-from-linux.cmake', 'cmake/macos-from-linux-rules.cmake') }}-${{ steps.linux-llvm-key.outputs.key }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: macos-runtimes
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - name: Build the macOS runtimes
+        id: macos-runtimes-build
+        if: steps.macos-runtimes.outputs.cache-hit != 'true'
+        run: |
+          set -u
+          base="$RUNNER_TEMP/macos-runtimes"
+          mkdir -p "$base"
+          url=https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
+          sha=dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
+          if ! curl -fsSL --retry 3 -o "$base/llvm.tar.xz" "$url" || ! echo "$sha  $base/llvm.tar.xz" | sha256sum -c --quiet; then
+            echo "::warning::the census's macOS runtimes: LLVM's source did not download or verify"; exit 0
+          fi
+          tar -xJf "$base/llvm.tar.xz" -C "$base" --wildcards 'llvm-project-23.1.7.src/cmake/*' \
+            'llvm-project-23.1.7.src/runtimes/*' 'llvm-project-23.1.7.src/libcxx/*' 'llvm-project-23.1.7.src/libcxxabi/*' \
+            'llvm-project-23.1.7.src/libunwind/*' 'llvm-project-23.1.7.src/compiler-rt/*' 'llvm-project-23.1.7.src/libc/*' \
+            'llvm-project-23.1.7.src/llvm/cmake/*' 'llvm-project-23.1.7.src/llvm/utils/*' \
+            'llvm-project-23.1.7.src/third-party/*' && rm "$base/llvm.tar.xz"
+          if LLVM_SRC="$base/llvm-project-23.1.7.src" STXMAC_ARCH=arm64 BUILD_DIR="$base/tree" PREFIX="$base/prefix" \
+              JOBS="$(nproc)" sh tools/macos_runtimes/build_runtimes.sh > "$base/build.log" 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::the census's macOS runtimes did not build (tools/macos_runtimes/build_runtimes.sh)"
+            tail -30 "$base/build.log"
+            rm -rf "$base/prefix"
+          fi
+      - uses: actions/cache/save@v6
+        if: steps.macos-runtimes-build.outputs.built == 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - name: Name the macOS runtimes
+        run: |
+          prefix="$RUNNER_TEMP/macos-runtimes/prefix"
+          if [ -f "$prefix/include/c++/v1/__config_site" ]; then
+            echo "STXMAC_RUNTIMES_PREFIX=$prefix" >> "$GITHUB_ENV"
+          fi
+          # The Windows own runtime's build (the startup objects): this checkout is its source, and
+          # LLVM's libc folder, when this run fetched LLVM's source, its C library's core. Its
+          # libc++ for the MSVC target (GUI_FORMS_LIBCXX_PREFIX) is built by no STXlib job yet.
+          echo "GUI_FORMS_OWN_RUNTIME_SOURCE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          libc="$RUNNER_TEMP/macos-runtimes/llvm-project-23.1.7.src/libc"
+          if [ -f "$libc/shared/libc_common.h" ]; then
+            echo "STXLIB_LLVM_LIBC_SOURCE=$libc" >> "$GITHUB_ENV"
+          fi
+      # Configured, not built: only their compile_commands.json is read
+      # (proofs/b1/tools/census_builds.json). A build whose input this host
+      # lacks (the macOS runtimes, the Windows own runtime, the FreeBSD and
+      # Haiku toolchain files) or whose configure fails is recorded with the
+      # reason; its files are reported as not configurable here and do not
+      # fail the census (owner, 2026-12-25: "Report, don't fail").
+      # The linux-arm64 build the census reads (its aarch64-only files: the outline-atomics helpers):
+      # a cross configure against Ubuntu's aarch64-linux-gnu C library and libstdc++, as the NUC
+      # host has them. The gf2 toolchain packages carry aarch64's compiler-rt, not a C library.
+      - name: The aarch64 cross C library
+        run: |
+          if [ ! -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends g++-aarch64-linux-gnu; } \
+              || echo "::warning::the census's linux-arm64 build: g++-aarch64-linux-gnu did not install"
+          fi
+          if [ -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            echo "STXLIB_LINUX_ARM64_CROSS=/usr/aarch64-linux-gnu" >> "$GITHUB_ENV"
+          fi
+      - name: Configure the builds the census reads
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          python3 -B proofs/b1/tools/census_builds.py configure --spec proofs/b1/tools/census_builds.json \
+            --out "$RUNNER_TEMP/census-builds" --root "$GITHUB_WORKSPACE"
+      - name: Census (tree)
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null || true
           printf '{"stxlib": {"root": "%s"}}\n' "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/sources.json"
           status=0
           # The FreeBSD OSS backend is left out: it is written against OSS 4's
@@ -407,17 +534,38 @@ jobs:
           # oss_audioinfo), and this Linux host's header of that name is OSS 3,
           # so its calls do not compile here. No FreeBSD census host exists yet.
           python3 proofs/b1/tools/census.py --sources "$RUNNER_TEMP/sources.json" --out "$RUNNER_TEMP/census" \
-            --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp --define STXLIB_MATH_VARIANT=native \
+            --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp \
+            --builds "$RUNNER_TEMP/census-builds/builds.json" \
             --clang clang++-23 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
-          tail -3 "$RUNNER_TEMP/census.log"
+          grep '^not censused: \|^not configurable here\|^census: ' "$RUNNER_TEMP/census.log" || true
+          tail -1 "$RUNNER_TEMP/census.log"
+          # The summary holds counts and failures; the full table (one line
+          # per file, over the summary's 1024k once the macOS declarations
+          # joined the tree) is the census-tree artifact.
           {
             echo '### Census (tree)'
             echo '```'
-            cat "$RUNNER_TEMP/census/census/summary.txt"
-            tail -1 "$RUNNER_TEMP/census.log"
+            echo "files: $(wc -l < "$RUNNER_TEMP/census/census/summary.txt")"
+            echo "errors: $(grep -c '  error: ' "$RUNNER_TEMP/census/census/summary.txt" || true)"
+            grep '^not censused: ' "$RUNNER_TEMP/census.log" | head -100 | cut -c1-400 || true
+            grep '^not censused (' "$RUNNER_TEMP/census.log" | cut -c1-4000 || true
+            echo "not configurable here (reported, not failed): $(grep -c '^not configurable here: ' "$RUNNER_TEMP/census.log" || true)"
+            grep '^not configurable here: ' "$RUNNER_TEMP/census.log" | head -100 | cut -c1-400 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: census-tree
+          path: |
+            ${{ runner.temp }}/census/census/summary.txt
+            ${{ runner.temp }}/census/census/*.json
+            ${{ runner.temp }}/census.log
+            ${{ runner.temp }}/census-builds/builds.json
+            ${{ runner.temp }}/census-builds/*.configure.log
+          retention-days: 7
   web:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}

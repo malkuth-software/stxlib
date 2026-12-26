@@ -10,26 +10,38 @@ the probes link), `roots.txt` (scan.py: the headers our sources include and
 the identifiers they use), and the SDK on this Mac, which only the probes
 read (probes.py). Outputs, under `src/hosted/macos/api/`:
 
-- `include/stxmac/system.h`: the C library, POSIX, Mach, dyld, libdispatch,
-  Blocks and Objective-C runtime declarations our sources use;
-- `include/stxmac/frameworks.h`: CoreFoundation, CoreGraphics, CoreText,
-  CoreVideo, QuartzCore, IOKit, Foundation, AppKit and the other frameworks'
-  declarations our sources use (includes system.h);
+- `include/stxmac/sdk/<header>`: one fragment per SDK header that declares
+  something our sources use (fragments.py): that header's declarations, in
+  its order, and the fragments of the headers it includes, at the lines it
+  includes them. `include/` for usr/include, `frameworks/<Name>/` for a
+  framework's Headers;
 - `include/<header>`: one header per SDK header name our sources include
-  (`unistd.h`, `AppKit/AppKit.h`, ...), each including system.h or
-  frameworks.h, so the sources compile unchanged;
+  (`unistd.h`, `AppKit/AppKit.h`, ...), each including the fragment of the
+  SDK file it names, so a unit sees exactly the names the SDK's header
+  declares and the sources compile unchanged;
+- `include/stxmac/system.h`, `include/stxmac/frameworks.h`: umbrellas that
+  include every public header's fragment (the C library, POSIX, Mach, dyld,
+  libdispatch, Blocks and the Objective-C runtime; the frameworks), for the
+  checks and for code of ours that wants them all;
 - `install_names.json`: each symbol's library install name per architecture,
   and each library's versions (link by name: tools/macos_api/link_by_name.py);
 - `frameworks/<Name>.framework/INSTALL_NAME`: the framework's install name, a
   directory CMake's find_library accepts;
-- `check/layout_check.cpp`: static_asserts of every observed size, alignment
-  and offset, per architecture;
+- `check/layout_check.{c,m,cpp,mm}`: static assertions of every observed size,
+  alignment and offset, per architecture, as C, Objective-C, C++ and
+  Objective-C++; generate compiles each, and facts_check.mm, syntax-only
+  against the tree for every architecture, and every public header by
+  itself in each language that reads it alone, and fails on any error
+  (compile_tree);
 - `check/facts_check.mm`: a program that prints every fact; built on a Mac
   against the SDK and on Linux against these headers, its two outputs match;
 - `facts.json`: the observations themselves (values, spellings, install
   names, method encodings);
 - `GENERATION.json`: the generation record (SDK version, generator commit,
-  command, triples, minimum macOS, input and output hashes);
+  command, triples, minimum macOS, the feature macros per variant, input and
+  output hashes);
+- `README.md`: the configuration the tree holds for (the feature macros at
+  our pinned values) and that any other is outside it;
 - `generated_report.txt`: what was asked for and not emitted.
 
 `include/stxmac/supplement.h` is hand-written: compiler glue (nil, YES and NO
@@ -51,11 +63,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
+from typing import Iterable, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ast_stream  # noqa: E402
 import emit  # noqa: E402
+import fragments  # noqa: E402
+import marker  # noqa: E402
 import model as model_module  # noqa: E402
 import probes  # noqa: E402
 import scan  # noqa: E402
@@ -137,9 +154,9 @@ HELPERS = {
     'NSWidth': {'body': 'return {0}.size.width;'},
     'NSHeight': {'body': 'return {0}.size.height;'},
     'NSIsEmptyRect': {'body': 'return ({result})!({0}.size.width > 0 && {0}.size.height > 0);'},
-    'CFBridgingRetain': {'body': 'return (__bridge_retained CFTypeRef){0};', 'languages': ('objc',),
+    'CFBridgingRetain': {'body': 'return (__bridge_retained CFTypeRef){0};', 'languages': ('objc', 'objc-c'),
                          'condition': '__has_feature(objc_arc)'},
-    'CFBridgingRelease': {'body': 'return (__bridge_transfer id){0};', 'languages': ('objc',),
+    'CFBridgingRelease': {'body': 'return (__bridge_transfer id){0};', 'languages': ('objc', 'objc-c'),
                           'condition': '__has_feature(objc_arc)'},
     'dispatch_get_main_queue': {'address': 'helper:dispatch_get_main_queue'},
 }
@@ -210,6 +227,13 @@ FORMS = {
                              'record': 'struct __darwin_pthread_handler_rec'},
     # Written with pthread_cleanup_push, whose block holds both.
     'pthread_cleanup_pop': {'family': 'cleanup-close'},
+    # Beyond roots.txt (Q9): written wherever an emitted SDK header defines them. `minmax` by the
+    # order its result keeps and how often it evaluates the argument it yields; `null` by the null
+    # pointer its value is and, in C++, whether its type is nullptr's.
+    'MIN': {'family': 'minmax', 'operator': '<', 'beyond_roots': True},
+    'MAX': {'family': 'minmax', 'operator': '>', 'beyond_roots': True},
+    'nil': {'family': 'null', 'beyond_roots': True},
+    'Nil': {'family': 'null', 'beyond_roots': True},
 }
 # The format and argument every oslog probe logs with, and the format the section probe logs.
 LOG_SAMPLE = ('"stxmac %d"', '7')
@@ -466,6 +490,39 @@ class Run:
         self.selections: dict[tuple, model_module.Selection] = {}
         self.facts: dict[str, dict] = {}
         self.fact_lines: dict[str, list] = {}
+        self.graphs: dict[tuple, fragments.Graph] = {}
+        self.fragment_failures: list[str] = []
+        # {variant: {macro or compiler test: value}}: what the conditions were folded with (GENERATION.json).
+        self.condition_values: dict[tuple, dict] = {}
+        self.census_document: dict = {}
+        self.coverage_failures: list[str] = []
+        # Q9: the SDK macros of the emitted headers beyond roots.txt that we classify and write
+        # where they have a form of ours; and the macros our sources name that have none (failures).
+        self.extra_macros: set = set()
+        self.form_failures: list[str] = []
+        self.macro_info: dict = {}
+        self.predefined: set = set()
+        self.macro_declared: set = set()
+
+    @contextmanager
+    def stage(self, name: str):
+        """Times one stage of the run, printed to stderr as it ends (`generate: 12.3 s  census`)."""
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            elapsed = time.monotonic() - start
+            self.__dict__.setdefault('timings', []).append((name, elapsed))
+            print('generate: %7.1f s  %s' % (elapsed, name), file=sys.stderr, flush=True)
+
+    def written_macros(self) -> set:
+        """The macros whose definitions are blocks of ours: roots.txt's, and the FORMS beyond it
+        (nil, Nil, MIN, MAX), whose own blocks hold them at their sites."""
+        return set(self.tokens) | {name for name in FORMS if self.wants_form(name)}
+
+    def wants_form(self, name: str) -> bool:
+        """Whether a FORMS entry is written: our sources name it, or it goes beyond roots.txt (Q9)."""
+        return name in FORMS and (name in self.tokens or bool(FORMS[name].get('beyond_roots')))
 
     @property
     def link_flags(self) -> list:
@@ -487,18 +544,319 @@ class Run:
         for header in sorted(set(existing) - set(self.headers)):
             self.report.append('header %s: a part of another header, not included by itself' % header)
         self.umbrella = self.work / 'umbrella.h'
-        self.umbrella.write_text(probes.umbrella_text(
-            self.headers, probes.self_contained(self.toolchain, self.headers, self.work, 'plain')), encoding='utf-8')
+        self.plain_headers = probes.self_contained(self.toolchain, self.headers, self.work, 'plain')
+        self.umbrella.write_text(probes.umbrella_text(self.headers, self.plain_headers), encoding='utf-8')
+        # C and Objective-C (Q1): the headers each reads by itself, and their umbrella.
+        self.c_headers = probes.self_contained(self.toolchain, self.plain_headers, self.work, 'c')
+        self.objc_c_headers = probes.self_contained(self.toolchain, self.headers, self.work, 'objc-c')
+        self.c_umbrella = self.work / 'umbrella-c.h'
+        self.c_umbrella.write_text(probes.umbrella_text(self.objc_c_headers, set(self.c_headers) & set(self.objc_c_headers)),
+                                   encoding='utf-8')
+        self.umbrellas = {'objc': self.umbrella, 'plain': self.umbrella, 'c': self.c_umbrella, 'objc-c': self.c_umbrella}
+        for header in sorted(set(self.plain_headers) - set(self.c_headers)):
+            self.report.append('header %s: read in C++ only (not by itself in C)' % header)
+        for header in sorted(set(self.headers) - set(self.objc_c_headers)):
+            self.report.append('header %s: read in Objective-C++ only (not by itself in Objective-C)' % header)
         for arch, language in emit.VARIANTS:
-            dump = probes.ast_dump(self.toolchain, arch, 'objc' if language == 'objc' else 'plain',
-                                   self.umbrella, self.work / 'ast.json')
+            with self.stage('%s %s: dump and model' % (arch, language)):
+                dump = probes.ast_dump(self.toolchain, arch, language, self.umbrellas[language], self.work / 'ast.json')
+                text = dump.read_text(encoding='utf-8', errors='replace')
+                built = model_module.Model()
+                for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
+                    built.add(node, self.canonical(file), line)
+                del text
+                dump.unlink()
+                self.models[(arch, language)] = built
+            with self.stage('%s %s: include graph (listings)' % (arch, language)):
+                self.graphs[(arch, language)] = self.include_graph(arch, language)
+            self.order_dependent(arch, language, built)
+
+    def variant_headers(self, language: str) -> list:
+        """The public headers a unit of this language includes (the umbrella's)."""
+        return sorted({'objc': self.headers, 'plain': self.plain_headers, 'c': self.c_headers,
+                       'objc-c': self.objc_c_headers}[language])
+
+    def header_languages(self) -> dict:
+        """{public header: the languages that read it by itself}."""
+        found: dict[str, set] = {}
+        for language in emit.LANGUAGES:
+            for header in self.variant_headers(language):
+                found.setdefault(header, set()).add(language)
+        return found
+
+    def fragment_languages(self) -> dict:
+        """{fragment include name: (its SDK file, the languages that read it)} of every fragment
+        written: each is compiled by itself, as its SDK header stands alone, or, marked as read
+        through another (marker.py: the indirect-only ones, whose #error refuses a unit that
+        includes them by themselves, as the SDK's does), through that one."""
+        found: dict[str, tuple] = {}
+        for variant, items in getattr(self, 'placed', {}).items():
+            for file in items:
+                if file not in self.keep or not fragments.fragment_path(file):
+                    continue
+                found.setdefault(fragments.fragment_path(file), (file, set()))[1].add(variant[1])
+        return found
+
+    def include_graph(self, arch: str, language: str) -> fragments.Graph:
+        """The SDK's include graph and macro definitions for one variant, from each public header's
+        own listing."""
+        listings = probes.include_listings(self.toolchain, arch, language, self.variant_headers(language), self.work,
+                                           fragments.parse_listing)
+        graph = fragments.build_graph(listings, self.locate, self.canonical)
+        self.report.extend('%s on %s %s' % (note, arch, language) for note in graph.notes)
+        return graph
+
+    def canonical(self, path: str) -> str:
+        """The file a path names: SDK symlinks (usr/include/pthread.h is pthread/pthread.h, a
+        framework's Headers its Versions' Headers) resolved, so each file is one fragment."""
+        if not path or path.startswith('<'):
+            return path
+        cache = self.__dict__.setdefault('canonical_paths', {})
+        if path not in cache:
+            cache[path] = os.path.realpath(path)
+        return cache[path]
+
+    def listing(self, arch: str, language: str, header: str, prelude: str = ''):
+        """One canonical listing of `header` (a name, or an absolute path) after `prelude`."""
+        cache = self.__dict__.setdefault('listing_cache', {})
+        key = (arch, language, header, prelude)
+        if key not in cache:
+            raw = probes.include_listings(self.toolchain, arch, language, [header], self.work, fragments.parse_listing,
+                                          prelude)[header]
+            cache[key] = fragments.canonical_listing(raw, self.canonical)
+        return cache[key]
+
+    def order_dependent(self, arch: str, language: str, built: model_module.Model) -> None:
+        """The SDK's order-dependent content for one variant (fragments.order_conditions): the
+        umbrella's listing against each header's own; declarations only a header read alone holds
+        come from that header's own dump; each difference gets the guard condition that decides
+        it, or is a case for the owner."""
+        graph = self.graphs[(arch, language)]
+        timer = self.stage('%s %s: umbrella listing and declarations read alone' % (arch, language))
+        timer.__enter__()
+        umbrella = self.listing(arch, language, str(self.umbrellas[language]))
+        for header, files in sorted(fragments.standalone_lines(graph, umbrella).items()):
+            unit = self.work / ('alone-%s-%s.h' % (arch, language))
+            unit.write_text('#include <%s>\n' % header, encoding='utf-8')
+            dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-alone.json')
             text = dump.read_text(encoding='utf-8', errors='replace')
-            built = model_module.Model()
-            for node, file in ast_stream.iter_nodes(text, model_module.Model.wants):
-                built.add(node, file)
+            for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
+                file = self.canonical(file)
+                if line in files.get(file, ()):
+                    if not built.add_extra(node, file, line):
+                        graph.cases.append('%s %s at line %d of %s (read through <%s>): declared only when read '
+                                           'alone, and not a typedef, function or variable'
+                                           % (node.get('kind', ''), node.get('name', ''), line,
+                                              fragments.label(file), header))
             del text
             dump.unlink()
-            self.models[(arch, language)] = built
+        timer.__exit__(None, None, None)
+        with self.stage('%s %s: clang headers alone' % (arch, language)):
+            self.resource_declarations(arch, language, built)
+        site_lines = built.site_lines()
+
+        def relevant(file: str, item: tuple, in_umbrella: bool) -> bool:
+            kind, key = item
+            if kind == 'include':
+                return True
+            if kind == 'line':
+                return (file, key) in site_lines
+            # A macro's definition that its own #ifndef skips (defined before this header in the
+            # other order) is a repeat, which the macro guards judge; only our sources' macros matter.
+            other = umbrella if not in_umbrella else graph.listings[graph.supplier[file]]
+            here = graph.listings[graph.supplier[file]] if not in_umbrella else umbrella
+            name = key[1]
+            if name not in self.tokens:
+                return False
+            return not (other.define_seq.get(name, 1 << 60) < other.enter_seq.get(file, 0)
+                        or here.define_seq.get(name, 1 << 60) < here.enter_seq.get(file, 0))
+
+        def verify(holder: str, macro: str) -> bool:
+            try:
+                listing = self.listing(arch, language, holder, '#define %s\n' % macro)
+            except probes.ProbeError:
+                return False
+            return holder in listing.enter_seq and not listing.lines.get(holder) and not listing.defines.get(holder)
+
+        def probe(header: str, macros: list):
+            # A body that names nothing: `#if FOO > 1` still reads (as 0 > 1).
+            try:
+                return self.listing(arch, language, header,
+                                    ''.join('#define %s stxmac_defined_first\n' % macro for macro in macros))
+            except probes.ProbeError:
+                return fragments.Listing()
+
+        def source(file: str) -> list:
+            # The SDK header's own text, for its directives (the pinned SDK this run reads).
+            cache = self.__dict__.setdefault('source_cache', {})
+            if file not in cache:
+                cache[file] = pathlib.Path(file).read_text(encoding='utf-8', errors='replace').split('\n')
+            return cache[file]
+
+        with self.stage('%s %s: order conditions (probes)' % (arch, language)):
+            fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
+        # Every item under the SDK's directives, folded for this variant (conditions.py).
+        import census
+        import conditions
+        timer = self.stage('%s %s: compiler tests and __has_include' % (arch, language))
+        timer.__enter__()
+        texts = {}
+        for file in graph.includes:
+            if model_module.header_name(file) or fragments.resource_name(file):
+                try:
+                    texts[file] = census.HeaderText(file, source(file))
+                except OSError:
+                    continue
+        predefined = census.predefined(self, (arch, language))
+        values = dict(predefined)
+        for macro, digest in umbrella.final.items():
+            if macro not in values and census.CONFIG_PATTERN.match(macro):
+                values[macro] = ' '.join(umbrella.bodies.get(digest, ('', ''))).strip()
+        bodies: dict = {}
+        for entries in graph.defines.values():
+            for _, name, digest in entries:
+                found = graph.bodies.get(digest) or umbrella.bodies.get(digest)
+                if found and found[0].strip():
+                    bodies.setdefault(name, set()).add(found)
+        values.update(census.test_values(self, (arch, language), texts, self.work, bodies))
+        self.condition_values[(arch, language)] = values
+        timer.__exit__(None, None, None)
+        with self.stage('%s %s: conditions by construction' % (arch, language)):
+            for note in conditions.construct(graph, source, set(predefined), values, self.written_macros(), site_lines,
+                                               [umbrella]):
+                self.report.append('%s (%s %s)' % (note, arch, language))
+        with self.stage('%s %s: __need_ selections' % (arch, language)):
+            self.resource_selections(arch, language, built)
+
+    def resource_declarations(self, arch: str, language: str, built: model_module.Model) -> None:
+        """What each of clang's headers in the graph declares when read by itself (Model.resource).
+        The umbrella's dump sees a clang header's names only where it read them first: in the
+        Objective-C umbrella the SDK's size_t comes before clang's <__stddef_size_t.h>, which its
+        `#if !defined(_SIZE_T)` then skips, while <libkern/OSAtomic.h> alone reads clang's first."""
+        graph = self.graphs[(arch, language)]
+        for file in sorted(graph.includes):
+            name = fragments.resource_name(file)
+            if not name or built.resource.get(file):
+                continue
+            unit = self.work / ('resource-%s-%s.h' % (arch, language))
+            unit.write_text('#include <%s>\n' % name, encoding='utf-8')
+            try:
+                dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-resource.json')
+            except probes.ProbeError:
+                self.report.append('clang header %s on %s %s: not readable by itself' % (name, arch, language))
+                continue
+            text = dump.read_text(encoding='utf-8', errors='replace')
+            for node, located, line in ast_stream.iter_located(text, model_module.Model.wants):
+                located = self.canonical(located)
+                if model_module.domain_of(located) == 'resource':
+                    built.add_resource(node, located)
+            del text
+            dump.unlink()
+
+    def read_census(self, path: str) -> None:
+        """The census of the pinned SDK (census.py): from `path` (a census.json the census wrote for
+        this SDK), or run now. Every row must have a rule (census.coverage): a row without one is
+        a failure of this run; the census's report lines join ours."""
+        import census
+        if path:
+            document = json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
+            if document.get('sdk') != self.sdk:
+                raise SystemExit('generate: %s is a census of %s, not of %s' % (path, document.get('sdk'), self.sdk))
+        else:
+            (self.work / 'census').mkdir(parents=True, exist_ok=True)
+            document = census.census(self.root, self.work / 'census', self.sdk, log=lambda line: None).document()
+        self.census_document = document
+        self.coverage_failures, lines = census.coverage(document)
+        self.report.extend(lines)
+
+    def resource_selections(self, arch: str, language: str, built: model_module.Model) -> None:
+        """What each of clang's headers declares under each __need_ selection the SDK makes before
+        including it (Model.resource[(file, needs)]; F11d): `#define __need_size_t` then <stddef.h>
+        declares size_t alone."""
+        graph = self.graphs[(arch, language)]
+        targets = {}
+        for (file, line), needs in graph.selections.items():
+            for at, target in graph.includes.get(file, []):
+                if at == line and fragments.resource_name(target):
+                    targets.setdefault((target, needs), None)
+        for target, needs in sorted(targets, key=lambda item: (item[0], sorted(item[1]))):
+            if (target, needs) in built.resource:
+                continue
+            unit = self.work / ('resource-need-%s-%s.h' % (arch, language))
+            unit.write_text(''.join('#define %s\n' % name for name in sorted(needs)) +
+                            '#include <%s>\n' % fragments.resource_name(target), encoding='utf-8')
+            try:
+                dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-resource-need.json')
+            except probes.ProbeError:
+                self.report.append('clang header %s with %s on %s %s: not readable'
+                                   % (fragments.resource_name(target), ' '.join(sorted(needs)), arch, language))
+                continue
+            text = dump.read_text(encoding='utf-8', errors='replace')
+            selected = model_module.Model()
+            for node, located, line in ast_stream.iter_located(text, model_module.Model.wants):
+                located = self.canonical(located)
+                if model_module.domain_of(located) == 'resource':
+                    selected.add_resource(node, located)
+            del text
+            dump.unlink()
+            built.resource[(target, needs)] = set().union(*selected.resource.values()) if selected.resource else set()
+            # And what the selection leaves defined (clang's once-macros: `_SIZE_T` alone).
+            prelude = ''.join('#define %s\n' % name for name in sorted(needs))
+            try:
+                listing = self.listing(arch, language, fragments.resource_name(target), prelude)
+            except probes.ProbeError:
+                continue
+            names = set()
+            for file, found in listing.defines.items():
+                if fragments.resource_name(file):
+                    names |= {name for _, name, _ in found}
+            for file, found in listing.undefs.items():
+                if fragments.resource_name(file):
+                    names -= {name for _, name in found}
+            built.resource[(target, needs, 'defines')] = names
+
+    def search_path(self) -> list:
+        """The directories an angled include searches, in clang's order for the Darwin target:
+        clang's own headers (its resource directory), then the SDK's usr/include. Frameworks are
+        searched after them by `Framework/name` (locate)."""
+        cache = self.__dict__.setdefault('search_dirs', [])
+        if not cache:
+            output = probes.run([self.toolchain.clangxx, '-print-resource-dir']).stdout
+            resource = output.decode('utf-8', 'replace').strip()
+            cache += [self.canonical(str(pathlib.Path(resource) / 'include')),
+                      self.canonical(str(pathlib.Path(self.sdk) / 'usr/include'))]
+        return cache
+
+    def locate(self, spelled: str, angled: bool, includer: str, directive: str):
+        """The file a skipped directive names, by clang's search order: the includer's folder for a
+        quoted name, clang's resource directory, usr/include, then a framework's Headers. An
+        #include_next searches the directories after the one its includer was found in (clang's
+        <limits.h> to the SDK's)."""
+        root = pathlib.Path(self.sdk)
+        directories = self.search_path()
+        candidates = []
+        if directive == 'include_next':
+            folder = includer.rsplit('/', 1)[0]
+            after = [index for index, directory in enumerate(directories)
+                     if folder == directory or folder.startswith(directory + '/')]
+            if not after:
+                return None
+            # The directory the includer was found in: the longest that holds it.
+            found = max(after, key=lambda index: len(directories[index]))
+            candidates += [directory + '/' + spelled for directory in directories[found + 1:]]
+        else:
+            if not angled:
+                candidates.append(includer.rsplit('/', 1)[0] + '/' + spelled)
+            candidates += [directory + '/' + spelled for directory in directories]
+            if '/' in spelled:
+                framework, rest = spelled.split('/', 1)
+                candidates.append(str(root / 'System/Library/Frameworks' / (framework + '.framework') / 'Headers' / rest))
+                candidates += sorted(str(path) for path in (root / 'System/Library/Frameworks').glob(
+                    '*.framework/Frameworks/%s.framework/Headers/%s' % (framework, rest)))
+        for candidate in candidates:
+            if pathlib.Path(candidate).is_file():
+                return self.canonical(candidate)
+        return None
 
     # --- 2. the macros ------------------------------------------------------------------------------
     def classify_macros(self) -> None:
@@ -512,11 +870,17 @@ class Run:
             for name, info in probes.macro_names(self.toolchain, arch, self.umbrella, self.work).items():
                 self.macro_info.setdefault(name, info)
         predefined = probes.predefined_macros(self.toolchain, self.pin['architectures'])
-        for name in sorted(self.tokens & set(self.macro_info) - predefined - set(FORMS) - declared):
+        self.predefined = predefined
+        self.macro_declared = declared
+        # Q9: every SDK macro the headers we emit define, beyond roots.txt, is classified too; one
+        # with a form of ours is written at its sites (emit), one without is a report line.
+        self.extra_macros = self.emitted_header_macros() - self.tokens - predefined - declared - set(FORMS)
+        asked = self.tokens | self.extra_macros
+        for name in sorted(asked & set(self.macro_info) - predefined - set(FORMS) - declared):
             if self.macro_info[name]['function_like'] and model_module.domain_of(self.macro_info[name]['file']) != 'resource':
                 self.report.append('macro %s: function-like, and FORMS has none of ours' % name)
         candidates = sorted(name for name, info in self.macro_info.items()
-                            if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
+                            if name in asked and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
         typed, types, strings, aliases, lvalues = self.classify_candidates(candidates)
         work = self.work
@@ -593,6 +957,130 @@ class Run:
             self.classes[name] = {'domain': model_module.domain_of(self.macro_info[name]['file']),
                                   'kind': 'member', 'record': '%s %s' % (record.tag, record.name),
                                   'record_name': record.name, 'type': '', 'canonical': ''}
+        self.prove_constants()
+
+    def prove_constants(self) -> None:
+        """A value form only for a constant the compiler proves at compile time (ruled 2026-12-25):
+        each int, enum, float and string class is a C++ constexpr initializer on every architecture
+        (constant_proofs); a pointer-typed macro never has one, null or not (CFSTR,
+        CFUUIDGetConstantUUIDWithBytes: a run's addresses; DISPATCH_APPLY_AUTO, SIG_DFL: their
+        expansion is what the SDK writes). The others leave the classes for the expression form (expansion.py),
+        which fails the run where it has none."""
+        self.proven: set = set()
+        candidates = {name: entry for name, entry in self.classes.items() if entry['kind'] in VALUE_KINDS}
+        proven = None
+        for arch in self.pin['architectures']:
+            kept = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, self.work, 'constant',
+                                    constant_proofs(candidates))) if candidates else set()
+            proven = kept if proven is None else proven & kept
+        self.proven = proven or set()
+        for name, entry in sorted(self.classes.items()):
+            if entry['kind'] == 'pointer' or (entry['kind'] in VALUE_KINDS and name not in self.proven):
+                self.report.append('macro %s: %s, no constant the compiler proves; the expression form'
+                                   % (name, 'pointer-typed' if entry['kind'] == 'pointer' else 'its value'))
+                del self.classes[name]
+
+    def value_form_failures(self, variant_blocks: dict) -> list:
+        """Every value form written is a constant the compiler proved (prove_constants), and none
+        is pointer-typed: a value a probe read at run time is never written."""
+        failures = set()
+        for variant, blocks in variant_blocks.items():
+            for block in blocks.values():
+                if block.kind not in ('macro-value', 'macro-symbol'):
+                    continue
+                entry = self.classes.get(block.name, {})
+                if entry.get('kind') == 'pointer':
+                    failures.add('macro %s: a pointer-typed value form' % block.name)
+                elif entry.get('kind') in VALUE_KINDS and block.name not in self.__dict__.get('proven', set()):
+                    failures.add('macro %s: a value form no compile-time proof stands behind' % block.name)
+        return sorted(failures)
+
+    def expansion_targets(self) -> set:
+        """The SDK macros our sources name that no class, FORMS entry or include guard writes: each
+        is written in the expansion form (expansion.py, Q9 class g and its kin)."""
+        guards = {guard for graph in self.graphs.values() for guard in graph.guards.values()}
+        # An object candidate too: settle_objects decides after the probes whether it stays one; the
+        # form is written only where it does not (forms).
+        settled = {name for name, entry in self.classes.items() if entry['kind'] != 'object'}
+        return {name for name in self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - set(FORMS)
+                - settled - guards if model_module.domain_of(self.macro_info[name]['file']) != 'resource'}
+
+    def expansion_forms(self) -> None:
+        """Per variant, {macro: (text, names)} of the expansion form of every target, and of the
+        support macros a paste of a parameter can form (expansion.Expander.support). A target whose
+        definition this form cannot rebuild fails the run; a support macro that cannot is left out,
+        with a report line."""
+        import expansion
+        targets = self.expansion_targets()
+        ours = {name for name in self.classes if name not in self.extra_macros} | \
+            {name for name in FORMS if self.wants_form(name)} | targets
+        self.expansions: dict[tuple, dict] = {}
+        self.expansion_support: set = set()
+        for variant in emit.VARIANTS:
+            listing = self.umbrella_listing(variant)
+            final = listing.final
+
+            def definition(name: str, listing=listing, final=final):
+                digest = final.get(name)
+                return None if digest is None else listing.bodies.get(digest)
+
+            def families(prefix: str, suffix: str, final=final) -> list:
+                # The macros a paste can form whose other part is itself a macro (__AVAILABILITY_INTERNAL
+                # with __MAC_10_6): an argument the caller passes; a paste forming a new name
+                # (OS_##name) forms no macro.
+                if prefix:
+                    return sorted(name for name in final if name.startswith(prefix) and name[len(prefix):] in final)
+                return sorted(name for name in final if name.endswith(suffix) and name[:-len(suffix)] in final)
+
+            expander = expansion.Expander(definition, lambda name: name in ours, families,
+                                          expansion.language_words(variant[1]))
+            forms = {}
+            for name in sorted(targets):
+                if definition(name) is None:
+                    continue
+                try:
+                    forms[name] = expander.form(name)
+                except expansion.Failure as failure:
+                    line = 'macro %s on %s %s: its expansion form fails (%s)' % (name, variant[0], variant[1], failure)
+                    if name in self.classes:
+                        # An object candidate: a failure only if it turns out no exported object.
+                        self.__dict__.setdefault('object_form_failures', {}).setdefault(name, []).append(line)
+                    else:
+                        self.form_failures.append(line)
+            done = set(forms)
+            while expander.support - done:
+                name = sorted(expander.support - done)[0]
+                done.add(name)
+                try:
+                    forms[name] = expander.form(name)
+                    self.expansion_support.add(name)
+                except expansion.Failure as failure:
+                    self.report.append('macro %s on %s %s: a support macro\'s expansion form fails (%s)'
+                                       % (name, variant[0], variant[1], failure))
+            self.expansions[variant] = forms
+
+    def emitted_header_macros(self) -> set:
+        """The macros the SDK headers we emit define (Q9): the headers that hold a site of what the
+        roots select, read in any variant; less the macros their structure writes (include guards,
+        once-macros and __need_ selections, which conditions.py places)."""
+        names: set = set()
+        for variant, built in self.models.items():
+            selection = model_module.select(built, self.tokens)
+            chosen = {'typedef': selection.typedefs, 'record': selection.records, 'fwd-tag': selection.records,
+                      'enum': selection.enums, 'fwd-enum': selection.enums, 'function': selection.functions,
+                      'variable': selection.variables}
+            files = {entry[0] for (kind, key), entries in built.sites.items() if key in chosen.get(kind, ())
+                     for entry in entries}
+            files |= {entry[0] for (kind, key), entries in built.objc_nodes.items()
+                      if key in {'class': selection.classes, 'protocol': selection.protocols}.get(kind, ())
+                      for entry in entries}
+            graph = self.graphs[variant]
+            structural = set(graph.guards.values()) | {macro for _, macro in graph.once}
+            for file in files:
+                for _, name, _ in graph.defines.get(file, []):
+                    if name not in structural and not name.startswith('__need_'):
+                        names.add(name)
+        return names
 
     def classify_candidates(self, candidates: list) -> tuple:
         """(typed, types, strings, aliases, lvalues) of the candidate macros, each classified on the
@@ -708,6 +1196,84 @@ class Run:
             self.report.append('%s probe on %s: %s does not compile' % (name, arch, statements[int(key)]))
         return [statements[int(key)] for key in sorted(kept)]
 
+    def sdk_macro_body(self, name: str):
+        """(parameters, body) of the SDK's definition of a macro in force after the Objective-C++
+        umbrella, or None."""
+        listing = self.umbrella_listing(('arm64', 'objc'))
+        digest = listing.final.get(name)
+        return None if digest is None else listing.bodies.get(digest)
+
+    def umbrella_listing(self, variant: tuple):
+        return self.listing(variant[0], variant[1], str(self.umbrellas[variant[1]]))
+
+    def site_body_names(self, variant: tuple) -> set:
+        """The names the SDK's other definitions of our macros use (_stdlib.h's `#define MB_CUR_MAX
+        __mb_cur_max`, beside the one in force): written at their sites, they need what they name."""
+        graph = self.graphs[variant]
+        final = self.umbrella_listing(variant).final
+        names = set()
+        for name, sites in fragments.macro_sites(graph).items():
+            if name not in self.tokens:
+                continue
+            for _, _, digest in sites:
+                if digest != final.get(name) and digest in graph.bodies:
+                    parameters, body = graph.bodies[digest]
+                    names |= set(model_module.IDENTIFIER.findall(body)) - set(model_module.IDENTIFIER.findall(parameters))
+        return names
+
+    def macro_site_texts(self, variant: tuple, blocks: dict, guarded: dict) -> list:
+        """Each macro's text at each of its sites, as the SDK has it there: our text where the SDK's
+        definition is the one in force at the end of the umbrella (the one the probes observed),
+        the SDK's own definition elsewhere; `#undef` first where the SDK undefines it first, and
+        under its own `#ifndef` where the SDK has one and the definitions differ. Failures: a
+        definition that names what we do not declare."""
+        graph = self.graphs[variant]
+        model = self.models[variant]
+        final = self.umbrella_listing(variant).final
+        failures = []
+        for key, block in blocks.items():
+            if block.kind not in fragments.MACRO_KINDS:
+                continue
+            differ = len({site[2] for site in block.sites}) > 1
+            for file, line, digest in [site[:3] for site in block.sites]:
+                text, deps = block.text, None
+                if differ and digest != final.get(block.name) and not FORMS.get(block.name, {}).get('beyond_roots') \
+                        and block.name not in self.__dict__.get('expansions', {}).get(variant, {}):
+                    # (A form beyond roots.txt (Q9) is ours at every site: never the SDK's body.)
+                    parameters, body = graph.bodies.get(digest, ('', ''))
+                    text = ('#define %s%s %s' % (block.name, parameters, body)).rstrip()
+                    deps = set()
+                    for word in sorted(set(model_module.IDENTIFIER.findall(body)) -
+                                       set(model_module.IDENTIFIER.findall(parameters)) - C_WORDS):
+                        found = [(kind, word) for kind, table in (('function', model.functions),
+                                                                   ('variable', model.variables),
+                                                                   ('typedef', model.typedefs)) if word in table]
+                        if found:
+                            deps |= set(found)
+                        elif ('macro-value', word) not in blocks and ('macro-symbol', word) not in blocks \
+                                and ('form', word) not in blocks:
+                            failures.append('macro %s at line %d of %s: the SDK\'s definition there names %s, '
+                                            'which we do not declare' % (block.name, line, fragments.label(file), word))
+                if fragments.undef_site(graph, block.name, file, line):
+                    text = '#undef %s\n%s' % (block.name, text)
+                elif differ and guarded.get((block.name, file)):
+                    text = '#ifndef %s\n%s\n#endif' % (block.name, text)
+                    block.site_guarded.add((file, line))
+                if text != block.text:
+                    block.site_texts[(file, line)] = text
+                if deps is not None:
+                    block.site_deps[(file, line)] = deps
+        return failures
+
+    def feature_macros(self) -> dict:
+        """{variant: {macro: value or None}}: the configuration macros the SDK's headers test, as our
+        pinned configuration sets them (no -D of ours): what the generated text holds for."""
+        found = {}
+        for arch, language in emit.VARIANTS:
+            found['%s %s' % (arch, language)] = probes.feature_values(self.toolchain, arch, language, self.work,
+                                                                       FEATURE_MACROS)
+        return found
+
     def extra_roots(self) -> set:
         """Names the macro classes and helpers reach: the variables an alias or address names, the
         function an lvalue calls, the records a member name lives in."""
@@ -717,6 +1283,10 @@ class Run:
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
+                if name in self.extra_macros:
+                    # Q9's macros select nothing of their own: one whose form needs a declaration
+                    # nothing else selects is a report line (emit).
+                    continue
                 value = values.get('macro:' + name)
                 if entry['kind'] in ('alias', 'pointer', 'object') and value and value[0] == 'pointer' and value[2]:
                     entry.setdefault('symbols', {})[arch] = value[2]
@@ -738,11 +1308,15 @@ class Run:
     def settle_objects(self) -> None:
         """An object candidate stays one only when every architecture saw its value as the address
         of an exported object and a typedef names its type; any other (a null or constant object
-        pointer, DISPATCH_APPLY_AUTO) is a pointer as before, probed and written as one."""
+        pointer, DISPATCH_APPLY_AUTO) leaves the classes: a pointer takes its expression form,
+        computed for every candidate beforehand (expansion_targets), never a value form."""
         values = {arch: self.facts[arch]['values'] for arch in self.pin['architectures']}
-        for name, entry in self.classes.items():
-            if entry['kind'] == 'object':
-                entry['kind'] = settled_kind(entry, [values[arch].get('macro:' + name) for arch in values])
+        for name, entry in list(self.classes.items()):
+            if entry['kind'] == 'object' and \
+                    settled_kind(entry, [values[arch].get('macro:' + name) for arch in values]) != 'object':
+                self.report.append('macro %s: no exported object; the expression form' % name)
+                self.form_failures += self.__dict__.get('object_form_failures', {}).get(name, [])
+                del self.classes[name]
 
     def select(self) -> None:
         self.settle_objects()
@@ -754,16 +1328,23 @@ class Run:
                 roots.add(form['record'].split()[-1])
             if name in self.tokens and form.get('argument'):
                 roots.add(form['argument'])
+        # The names the expansion forms use (each must be declared: Run.resolve_expansions).
+        for forms in self.__dict__.get('expansions', {}).values():
+            for _, names in forms.values():
+                roots |= set(names)
         for variant, built in self.models.items():
-            self.selections[variant] = model_module.select(built, roots)
+            self.selections[variant] = model_module.select(built, roots | self.site_body_names(variant))
 
     # --- 5. the facts ----------------------------------------------------------------------------------------
-    def fact_statements(self, arch: str) -> list:
-        """Sizes, alignments, offsets, enumerator values and static constants of the Objective-C++
-        selection (a superset of the C++ one's types)."""
+    def layout_records(self, arch: str) -> list:
+        """(model key, fact key, probe expression) of every complete record the Objective-C++
+        selection emits. The fact key is the C spelling our headers use (struct eproc); the
+        expression is the name the probes' Objective-C++ gives it: a nested tag's enclosing
+        records' names through each level (kinfo_proc::eproc), which our headers declare too
+        (emit's member typedef)."""
         built = self.models[(arch, 'objc')]
         selection = self.selections[(arch, 'objc')]
-        statements = []
+        result = []
         for key in sorted(selection.records):
             record = built.records[key]
             if not record.complete:
@@ -771,23 +1352,49 @@ class Run:
             spelled = '%s %s' % (record.tag, record.name) if record.name else typedef_for(built, selection, record)
             if not spelled:
                 continue
-            statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (spelled, spelled))
-            statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (spelled, spelled))
+            expression = spelled if record.enclosing is None else cxx_record_name(record, built, selection)
+            if not expression:
+                self.report.append('record %s on %s: nested in a record that no name reaches' % (spelled, arch))
+                continue
+            result.append((key, spelled, expression))
+        return result
+
+    def records_without_layout(self) -> list:
+        """Every record the selection emits whose size an architecture did not observe."""
+        missing = []
+        for arch in self.pin['architectures']:
+            built = self.models[(arch, 'objc')]
+            selection = self.selections[(arch, 'objc')]
+            values = self.facts[arch]['values']
+            keys = []
+            for key in sorted(selection.records):
+                record = built.records[key]
+                if record.complete:
+                    keys.append('%s %s' % (record.tag, record.name) if record.name else typedef_for(built, selection, record))
+            missing.extend('%s on %s' % (key, arch) for key in layout_missing([key for key in keys if key], values))
+        return sorted(missing)
+
+    def fact_statements(self, arch: str) -> list:
+        """Sizes, alignments, offsets, enumerator values and static constants of the Objective-C++
+        selection (a superset of the C++ one's types)."""
+        built = self.models[(arch, 'objc')]
+        selection = self.selections[(arch, 'objc')]
+        statements = []
+        for key, spelled, expression in self.layout_records(arch):
+            record = built.records[key]
+            statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (spelled, expression))
+            statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (spelled, expression))
             for path in deep_paths(record, '', built):
                 statements.append('stxmac_u("offset:%s:%s", __builtin_offsetof(%s, %s), 0);'
-                                  % (spelled, path, spelled, path))
+                                  % (spelled, path, expression, path))
                 statements.append('stxmac_u("fieldsize:%s:%s", sizeof(((%s *)0)->%s), 0);'
-                                  % (spelled, path, spelled, path))
+                                  % (spelled, path, expression, path))
         for name in sorted(selection.typedefs):
             statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (name, name))
             statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (name, name))
-        for key in sorted(selection.enums):
-            enum = built.enums[key]
-            if enum['scoped']:
-                continue
-            for enumerator in enum['enumerators']:
-                statements.append('stxmac_u("enum:%s", (__UINT64_TYPE__)(%s), (__INT64_TYPE__)(%s) < 0);'
-                                  % (enumerator, enumerator, enumerator))
+        for enumerator in self.fact_enumerators(arch):
+            statements.append('stxmac_u("enum:%s", (__UINT64_TYPE__)(%s), (__INT64_TYPE__)(%s) < 0);'
+                              % (enumerator, enumerator, enumerator))
         for name in sorted(selection.variables):
             variable = built.variables[name]
             if variable['storage'] == 'static':
@@ -797,12 +1404,42 @@ class Run:
                     statements.append('stxmac_u("static:%s", (__UINT64_TYPE__)(%s), (%s) < 0);' % (name, name, name))
         return statements
 
+    def fact_enumerators(self, arch: str) -> list:
+        """The enumerators whose values the facts program reads: those of every enum any variant of
+        the architecture selects. Objective-C's NS_OPTIONS names its enumerators in the named enum,
+        Objective-C++'s in an anonymous one beside a typedef; a variant whose selection holds only
+        the first still writes them, so their values are observed (in Objective-C++, where every
+        one of them is declared)."""
+        built = self.models[(arch, 'objc')]
+        found = set()
+        for language in emit.LANGUAGES:
+            variant = (arch, language)
+            if variant not in self.selections:
+                continue
+            model_ = self.models[variant]
+            for key in self.selections[variant].enums:
+                enum = model_.enums.get(key)
+                if enum is None or enum['scoped']:
+                    continue
+                found.update(name for name in enum['enumerators'] if name in built.enumerators)
+        return sorted(found)
+
     def form_statements(self) -> list:
         statements = []
         for name, form in sorted(FORMS.items()):
-            if name not in self.tokens:
+            if not self.wants_form(name):
                 continue
-            if form['family'] in ('bits', 'predicate'):
+            if form['family'] == 'minmax':
+                # The result both orders keep (3 for MIN, 5 for MAX); the yielded n++ counts its evaluations.
+                kept, other = ('3', '9') if form['operator'] == '<' else ('5', '-9')
+                statements.append('{ int n = 0; int ok = %s(3, 5) == %s && %s(5, 3) == %s; (void)%s(n++, %s); '
+                                  'stxmac_u("form:%s", (__UINT64_TYPE__)(ok | (n << 1)), 0); }'
+                                  % (name, kept, name, kept, name, other, name))
+            elif form['family'] == 'null':
+                statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)(((const void *)(%s) == 0) | (sizeof(%s) << 1) | '
+                                  '((__UINT64_TYPE__)__is_same(__typeof__(%s), decltype(nullptr)) << 8)), 0);'
+                                  % (name, name, name, name))
+            elif form['family'] in ('bits', 'predicate'):
                 statements.append(
                     '{ static unsigned short t[65536]; for (unsigned int x = 0; x < 65536; ++x) { %s v = (%s)x; '
                     't[x] = (unsigned short)(%s(v)); } stxmac_b("form:%s", t, sizeof t); }'
@@ -1011,10 +1648,23 @@ class Run:
     def forms(self, arch: str, language: str) -> dict:
         values = self.facts[arch]['values']
         out = {}
+        for name, (text, _) in sorted(self.__dict__.get('expansions', {}).get((arch, language), {}).items()):
+            if self.classes.get(name, {}).get('kind') == 'object':
+                continue  # an exported object, written as its address (emit)
+            out[name] = {'text': text, 'domain': model_module.domain_of(self.macro_info[name]['file'])
+                         if name in self.macro_info else 'system'}
         for name, form in sorted(FORMS.items()):
-            if name not in self.tokens:
+            if not self.wants_form(name):
                 continue
-            if form['family'] in ('bits', 'predicate'):
+            if form['family'] in ('minmax', 'null'):
+                observed = values.get('form:' + name)
+                text = (minmax_text if form['family'] == 'minmax' else null_text)(name, form, observed, language)
+                if text is None:
+                    self.report.append('form %s on %s: %s' % (name, arch, 'not observed' if observed is None else
+                                                              'the observed behaviour is not the family\'s'))
+                    continue
+                out[name] = {'text': text, 'domain': 'system'}
+            elif form['family'] in ('bits', 'predicate'):
                 table = values.get('form:' + name)
                 if table is None:
                     self.report.append('form %s on %s: not observed' % (name, arch))
@@ -1175,6 +1825,13 @@ class Run:
             record = built.records.get(entry['record'])
             if offset is None or size is None or record is None:
                 continue
+            # A field alias (`#define cr_gid cr_groups[0]`, `#define ifr_addr ifr_ifru.ifru_addr`):
+            # its path is the SDK's own designator, when it designates a member of the record.
+            parameters_body = self.sdk_macro_body(name)
+            alias = field_alias(parameters_body, record, built)
+            if alias:
+                entry.setdefault('paths', {})[arch] = alias
+                continue
             matches = []
             for path in deep_paths(record, '', built):
                 if '.' not in path:
@@ -1214,24 +1871,55 @@ class Run:
                         continue
                     item['path'] = path
                 facts['macros'][name] = item
+            graph = self.graphs[(arch, language)]
+            sites = fragments.macro_sites(graph)
+            for name in sorted(set(facts['macros']) & self.extra_macros):
+                if differing_sites(name, sites):
+                    gaps.add('macro %s on %s %s: the SDK defines it differently at its sites; not written beyond '
+                             'roots.txt' % (name, arch, language))
+                    del facts['macros'][name]
             emitter = emit.Emitter(self.models[(arch, language)], self.selections[(arch, language)], facts, arch,
-                                   language, self.helper_table(arch, language), self.forms(arch, language))
+                                   language, self.helper_table(arch, language), self.forms(arch, language), sites)
             emitter.build()
+            gaps.update('%s (%s %s)' % (line, arch, language)
+                        for line in drop_unready_macros(emitter.blocks, self.extra_macros))
+            self.resolve_expansions((arch, language), emitter.blocks, sites)
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
-        merged = emit.merge(variant_blocks)
-        files = {}
-        files['include/stxmac/system.h'] = header_text('STXMAC_SYSTEM_H', 'system', merged['system'], [])
-        files['include/stxmac/frameworks.h'] = header_text('STXMAC_FRAMEWORKS_H', 'frameworks', merged['frameworks'],
-                                                           ['stxmac/system.h'])
+        self.form_failures += self.unformed_macros(variant_blocks)
+        self.form_failures += self.value_form_failures(variant_blocks)
+        self.guarded = {}
+        site_failures = set()
+        for variant, blocks in variant_blocks.items():
+            self.guarded[variant] = self.macro_guards(variant, blocks)
+            site_failures |= {'%s (%s %s)' % (line, variant[0], variant[1])
+                              for line in self.macro_site_texts(variant, blocks, self.guarded[variant])}
+        self.variant_blocks = variant_blocks
+        files, placed, keep = fragments.render(self.graphs, variant_blocks)
+        self.placed, self.keep = placed, keep
+        self.report.extend('written once per condition: %s' % line for line in fragments.condition_splits(placed))
+        self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
+        self.fragment_failures += fragments.guard_failures(files, self.graphs)
+        languages = self.header_languages()
+        files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
+                                                           languages, [])
+        files['include/stxmac/frameworks.h'] = umbrella_header('STXMAC_FRAMEWORKS_H', 'frameworks',
+                                                               self.domain_headers('frameworks'), languages,
+                                                               ['stxmac/system.h'])
         for header in self.headers:
-            domain = 'frameworks' if self.header_domain(header) == 'frameworks' else 'system'
-            files['include/' + header] = assert_text() if header == 'assert.h' else wrapper_text(header, domain)
+            wrapper = fragments.wrapper_text(header, self.graphs, keep)
+            files['include/' + header] = assert_text(wrapper) if header == 'assert.h' else wrapper
+        self.features = self.feature_macros()
+        files['README.md'] = readme_text(self.features, self.pin, self.census_document)
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
         files['check/layout_check.mm'] = self.layout_check()
+        # The same layout, read as C and as Objective-C (Q1): the types each language declares.
+        files['check/layout_check.c'] = self.layout_check('c')
+        files['check/layout_check.m'] = self.layout_check('objc-c')
+        files['check/layout_check.cpp'] = self.layout_check('plain')
         files['check/facts_check.mm'] = self.facts_check()
         files['facts.json'] = json.dumps(self.facts_document(), indent=1, sort_keys=True) + '\n'
         files['generated_report.txt'] = '\n'.join(['# tools/macos_api/generate.py: what was asked for and not emitted.']
@@ -1240,6 +1928,117 @@ class Run:
             if path.startswith('include/') or path.startswith('check/'):
                 emit.check_text(text)
         return files
+
+    def resolve_expansions(self, variant: tuple, blocks: dict, sites: Optional[dict] = None) -> None:
+        """Each expansion form's names, reached: the block of each becomes a dependency. An SDK
+        macro a form leaves that no block writes is written as a support macro in the same form
+        (expansion.resolve_with_support). A target that names a non-macro we do not declare fails
+        the run; such a support macro is left out."""
+        import expansion
+        keys = expansion.block_keys(blocks)
+        words = expansion.declared_words(blocks)
+        listing = self.umbrella_listing(variant)
+
+        def definition(name: str):
+            digest = listing.final.get(name)
+            return None if digest is None else listing.bodies.get(digest)
+        expander = expansion.Expander(definition, lambda name: name in keys, lambda prefix, suffix: [],
+                                      expansion.language_words(variant[1]))
+        added: dict = {}
+        for name, (_, names) in sorted(self.__dict__.get('expansions', {}).get(variant, {}).items()):
+            block = blocks.get(('form', name))
+            if block is None:
+                continue
+            deps, missing = expansion.resolve_with_support([item for item in names if item != name], keys, words,
+                                                           expander, added)
+            if missing and name in self.expansion_support:
+                self.report.append('macro %s on %s %s: a support macro naming %s, which we do not declare; left out'
+                                   % (name, variant[0], variant[1], ', '.join(missing)))
+                del blocks[('form', name)]
+                continue
+            if missing:
+                self.form_failures.append('macro %s on %s %s: its expansion form names %s, which we do not declare'
+                                          % (name, variant[0], variant[1], ', '.join(missing)))
+            block.deps |= deps
+        for name, (text, deps) in sorted(added.items()):
+            domain = model_module.domain_of(self.macro_info[name]['file']) if name in self.macro_info else 'system'
+            block = emit.Block('form', name, text, deps, domain, sites=(sites or {}).get(name, []), definition=True)
+            block.deps.discard(block.key)
+            blocks[block.key] = block
+
+    def unformed_macros(self, variant_blocks: dict) -> list:
+        """The SDK macros our sources name (roots.txt) that no variant writes in a form of ours (Q9):
+        each fails the run. The compiler's own macros, clang's headers' and the names the SDK also
+        declares are not ours to write."""
+        written = {block.name for blocks in variant_blocks.values() for block in blocks.values()
+                   if block.kind in fragments.MACRO_KINDS}
+        # assert is written by <assert.h> itself; a pair's closing macro by its opening one's block.
+        written |= {name for name in FORMS if self.wants_form(name) and FORMS[name]['family'] in ('assert', 'cleanup-close')}
+        written |= {FORMS[name]['close'] for name in written if name in FORMS and FORMS[name].get('close')}
+        # An include guard our sources test: the fragment's guard defines it under the SDK's name.
+        written |= {guard for graph in self.graphs.values() for guard in graph.guards.values()}
+        failures = []
+        for name in sorted(self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - written):
+            if model_module.domain_of(self.macro_info[name]['file']) == 'resource':
+                continue
+            failures.append('macro %s: roots.txt names it and no form of ours writes it (%s)'
+                            % (name, 'function-like' if self.macro_info[name]['function_like'] else 'object-like'))
+        return failures
+
+    def domain_headers(self, domain: str) -> list:
+        return sorted(header for header in self.headers if self.header_domain(header) == domain)
+
+    def fragment_guards(self, variant_blocks: dict, placed: dict) -> list:
+        """The fragments' guards over every variant (fragments.py): repeats the SDK does not make or
+        that differ, dependencies a public header does not reach first, blocks no header declares."""
+        failures = set()
+        for variant in emit.VARIANTS:
+            blocks = variant_blocks[variant]
+            graph = self.graphs[variant]
+            arch, language = variant
+            guarded = self.guarded[variant]
+            for line in graph.cases:
+                failures.add('order-dependent: %s (%s %s)' % (line, arch, language))
+            notes: list = []
+            for line in fragments.repeat_failures(blocks, guarded, graph, notes):
+                failures.add('%s (%s %s)' % (line, arch, language))
+            self.report.extend('%s (%s %s)' % (line, arch, language) for line in notes)
+            for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language),
+                                                 self.models[variant].resource):
+                failures.add('%s (%s %s)' % (line, arch, language))
+            for line in fragments.unsited(graph, blocks):
+                failures.add('%s: no SDK header %s reaches declares it (%s %s)'
+                             % (line, 'a public header' if language == 'objc' else
+                                'a %s unit' % {'plain': 'C++', 'c': 'C', 'objc-c': 'Objective-C'}[language], arch, language))
+        return sorted(failures)
+
+    def macro_guards(self, variant: tuple, blocks: dict) -> dict:
+        """{(macro, file): whether the file's definition stands under an #ifndef of the macro}, for the
+        macros we write that more than one header defines: each header's own listing again, after
+        our definition of the macro. A guarded definition is then skipped; an unguarded one is
+        read (and redefines it)."""
+        arch, language = variant
+        graph = self.graphs[variant]
+        asked: dict[str, set] = {}
+        repeated = {block.name: block for block in blocks.values()
+                    if block.kind in fragments.MACRO_KINDS and len(fragments.first_sites(block)) > 1}
+        for block in repeated.values():
+            for file in fragments.first_sites(block):
+                supplier = graph.supplier.get(file)
+                if supplier:
+                    asked.setdefault(supplier, set()).add(block.name)
+        guarded = {}
+        for header, names in sorted(asked.items()):
+            prelude = ''.join('#define %s stxmac_defined_first\n' % name for name in sorted(names))
+            listing = probes.include_listings(self.toolchain, arch, language, [header], self.work,
+                                              fragments.parse_listing, prelude)[header]
+            for name in names:
+                for file in fragments.first_sites(repeated[name]):
+                    if graph.supplier.get(file) != header:
+                        continue
+                    defined = any(item[1] == name for item in listing.defines.get(file, []))
+                    guarded[(name, file)] = file in listing.entered and not defined
+        return guarded
 
     def header_domain(self, header: str) -> str:
         if (pathlib.Path(self.sdk) / 'usr/include' / header).is_file():
@@ -1253,7 +2052,7 @@ class Run:
                 value = self.facts[arch]['values'].get(helper['address'])
                 if not value or value[0] != 'pointer' or not value[2]:
                     continue
-                cast = '(__bridge {result})(void *)' if language == 'objc' else '({result})'
+                cast = '(__bridge {result})(void *)' if language in emit.OBJC_LANGUAGES else '({result})'
                 table[name] = {'body': 'return %s&%s;' % (cast, value[2]), 'deps': {('variable', value[2])}}
             else:
                 table[name] = helper
@@ -1271,35 +2070,72 @@ class Run:
                     table['frameworks'][framework] = path
         return table
 
-    def layout_check(self) -> str:
+    def layout_check(self, language: str = 'objc') -> str:
+        """Every observed size, alignment and offset as static assertions, in one language: in C and
+        Objective-C only the types that language's model declares (C names no C++ record); in C++
+        those its model declares, by names C needs no scope for (kinfo_proc::eproc is the .mm's)."""
+        cxx = language in emit.CXX_LANGUAGES
+        name = {'objc': 'Objective-C++', 'plain': 'C++', 'c': 'C', 'objc-c': 'Objective-C'}[language]
         lines = ['// Generated by tools/macos_api/generate.py: every observed size, alignment and offset.',
-                 '// Compiled syntax-only as Objective-C++ for both targets against include/ (facts_check.sh layout).',
-                 '#include <AppKit/AppKit.h>' if any(h.startswith('AppKit/') for h in self.headers) else '',
+                 '// Compiled syntax-only as %s for both targets against include/ (generate.py compile_tree).' % name,
+                 '#include <AppKit/AppKit.h>' if language in emit.OBJC_LANGUAGES and
+                 any(h.startswith('AppKit/') for h in self.variant_headers(language)) else '',
                  '#include <stxmac/frameworks.h>']
+        assertion, alignment = ('static_assert', 'alignof') if cxx else ('_Static_assert', '_Alignof')
         for arch in self.pin['architectures']:
+            known = self.layout_names(arch, language) if language != 'objc' else None
             lines.append('#if %s' % emit.ARCH_CONDITION[arch])
             for key, value in sorted(self.facts[arch]['values'].items()):
                 if value[0] != 'int':
                     continue
+                spelled = key.split(':', 1)[1].rsplit(':', 1)[0] if key.startswith('offset:') else key.split(':', 1)[1]
+                if known is not None and not layout_spelled_in(spelled, known):
+                    continue
+                if not cxx and c_layout_differs(spelled, self.models[(arch, 'objc')]):
+                    # Measured in Objective-C++: an empty record is 1 byte there and 0 in C (GNU C).
+                    continue
                 if key.startswith('size:'):
-                    lines.append('static_assert(sizeof(%s) == %d, "size");' % (key[5:], value[1]))
+                    lines.append('%s(sizeof(%s) == %d, "size");' % (assertion, key[5:], value[1]))
                 elif key.startswith('align:'):
-                    lines.append('static_assert(alignof(%s) == %d, "alignment");' % (key[6:], value[1]))
+                    lines.append('%s(%s(%s) == %d, "alignment");' % (assertion, alignment, key[6:], value[1]))
                 elif key.startswith('offset:'):
                     spelled, path = key[7:].rsplit(':', 1)
-                    lines.append('static_assert(__builtin_offsetof(%s, %s) == %d, "offset");' % (spelled, path, value[1]))
+                    lines.append('%s(__builtin_offsetof(%s, %s) == %d, "offset");' % (assertion, spelled, path, value[1]))
             lines.append('#endif')
         return '\n'.join(line for line in lines if line is not None) + '\n'
+
+    def layout_names(self, arch: str, language: str) -> set:
+        """The type names a language's model of one architecture declares: typedefs, and tags as
+        `struct X` (layout_spelled_in)."""
+        blocks = self.__dict__.get('variant_blocks', {}).get((arch, language))
+        if blocks is None:
+            built = self.models[(arch, language)]
+            names = set(built.typedefs)
+            names |= {'%s %s' % (record.tag, record.name) for record in built.records.values() if record.name and record.complete}
+            names |= {'enum %s' % enum['name'] for enum in built.enums.values() if enum.get('name')}
+            return names
+        # What the variant's tree declares: its blocks (CGColorRef is in C's model, and no C fragment
+        # writes it).
+        names = set()
+        for kind, key in blocks:
+            if kind == 'typedef':
+                names.add(key)
+            elif kind == 'record':
+                names.add(key)
+            elif kind in ('enum', 'fwd-enum') and not key.startswith('enum@'):
+                names.add('enum ' + key)
+        return names
 
     def facts_check(self) -> str:
         """The facts program: the probe's statements (pointers by symbol only), our helpers on sample
         inputs and each method's compile-time encoding. Built against the SDK on a Mac and against
         include/ on Linux, its two outputs are compared (tools/macos_api/compare_facts.sh)."""
-        statements = sorted(set(self.fact_lines[self.pin['architectures'][0]]) &
-                            set(self.fact_lines[self.pin['architectures'][-1]]))
+        lines = {arch: written_statements(self.fact_lines[arch], self.written_macro_names(arch))
+                 for arch in self.pin['architectures']}
+        statements = sorted(set(lines[self.pin['architectures'][0]]) & set(lines[self.pin['architectures'][-1]]))
         architecture_only = {}
         for arch in self.pin['architectures']:
-            architecture_only[arch] = sorted(set(self.fact_lines[arch]) - set(statements))
+            architecture_only[arch] = sorted(set(lines[arch]) - set(statements))
         body = ['    %s' % item.replace('stxmac_p(', 'stxmac_ps(') for item in statements]
         for arch, items in architecture_only.items():
             if items:
@@ -1327,6 +2163,14 @@ class Run:
                  '}',
                  'int main(void) {'] + body + ['    %s' % item for item in encodings] + ['    return 0;', '}']
         return '\n'.join(line for line in lines if line) + '\n'
+
+    def written_macro_names(self, arch: str):
+        """The macros the Objective-C++ tree of an architecture writes (its macro blocks), or None
+        before the blocks exist."""
+        blocks = self.__dict__.get('variant_blocks', {}).get((arch, 'objc'))
+        if blocks is None:
+            return None
+        return {block.name for block in blocks.values() if block.kind in fragments.MACRO_KINDS | {'helper'}}
 
     def method_encodings(self) -> list:
         built = self.models[('arm64', 'objc')]
@@ -1446,6 +2290,31 @@ def is_objc_object(canonical: str, built: model_module.Model) -> bool:
     return base in built.classes or base.startswith('id') or base.startswith('struct objc_object')
 
 
+def layout_missing(keys: list, values: dict) -> list:
+    """The record fact keys with no observed size."""
+    return sorted(key for key in keys if 'size:' + key not in values)
+
+
+def cxx_record_name(record: model_module.Record, built: model_module.Model, selection: model_module.Selection) -> str:
+    """The name C++ gives a record a member list defines: the named records it sits in, outermost
+    first, `::`-joined (an anonymous member's level adds no name; an anonymous outermost record is
+    named by its typedef). '' when no name reaches it."""
+    if not record.name:
+        return ''
+    parts = []
+    current = record
+    while current is not None:
+        if current.name:
+            parts.append(current.name)
+        elif current.enclosing is None:
+            name = typedef_for(built, selection, current)
+            if not name:
+                return ''
+            parts.append(name)
+        current = current.enclosing
+    return '::'.join(reversed(parts))
+
+
 def typedef_for(built: model_module.Model, selection: model_module.Selection, record: model_module.Record) -> str:
     for name in sorted(selection.typedefs):
         if built.typedefs[name]['tag_id'] == record.id:
@@ -1469,6 +2338,23 @@ def field_paths(record: model_module.Record, prefix: str) -> list:
         if field['bits'] is None and field['name']:
             paths.append(prefix + field['name'])
     return paths
+
+
+DESIGNATOR = re.compile(r'[A-Za-z_][A-Za-z0-9_]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*|\s*\[\s*[0-9]+\s*\])*')
+
+
+def field_alias(definition, record: model_module.Record, built: model_module.Model) -> str:
+    """The member designator an SDK field alias stands for (`cr_groups[0]`, `ifr_ifru.ifru_addr`,
+    `d_ino`), spaces removed: an object-like definition that is a designator (members by `.`,
+    constant subscripts) whose first member is one of the record's. '' for any other."""
+    if not definition or definition[0]:
+        return ''
+    body = definition[1].strip()
+    if not DESIGNATOR.fullmatch(body):
+        return ''
+    first = re.match(r'[A-Za-z_][A-Za-z0-9_]*', body).group(0)
+    members = {path.split('.', 1)[0] for path in deep_paths(record, '', built)}
+    return re.sub(r'\s+', '', body) if first in members else ''
 
 
 def deep_paths(record: model_module.Record, prefix: str, built: model_module.Model, depth: int = 0) -> list:
@@ -1589,39 +2475,343 @@ def classify_text(name: str, form: dict, observed: bytes) -> str:
     return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
 
 
-def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
+def c_layout_differs(spelled: str, built: model_module.Model, seen: Optional[set] = None) -> bool:
+    """Whether a type's layout in C can differ from the one measured in Objective-C++: it is, or
+    holds by value, a record with no members (`struct user {}`: C++ gives it one byte, GNU C none)."""
+    seen = set() if seen is None else seen
+    spelled = re.sub(r'\b(const|volatile)\b', '', spelled).strip()
+    if '*' in spelled or '(' in spelled or spelled in seen:
+        return False
+    seen.add(spelled)
+    array = re.fullmatch(r'(.*?)\s*\[[^\]]*\]', spelled)
+    if array:
+        return c_layout_differs(array.group(1), built, seen)
+    if spelled in built.typedefs:
+        return c_layout_differs(built.typedefs[spelled]['type'], built, seen)
+    record = built.records.get(spelled)
+    if record is None or not record.complete:
+        return False
+    return record_empty_in_c(record, built, seen)
+
+
+def record_empty_in_c(record: model_module.Record, built: model_module.Model, seen: set) -> bool:
+    members = [field for field in record.fields if 'nested_named' not in field]
+    if not members:
+        return True
+    for field in members:
+        if 'record' in field:
+            if record_empty_in_c(field['record'], built, seen):
+                return True
+        elif field.get('name') and field['bits'] is None and c_layout_differs(field['type'], built, seen):
+            return True
+    return False
+
+
+LAYOUT_WORDS = {'struct', 'union', 'enum', 'unsigned', 'signed', 'char', 'short', 'int', 'long', 'float', 'double',
+                'void', 'const', 'volatile', '_Bool', 'bool'}
+
+
+FACT_MACRO_KEY = re.compile(r'"(?:macro|member|membersize|form):([A-Za-z_][A-Za-z0-9_]*)[":]')
+
+
+def written_statements(statements: list, written) -> list:
+    """The facts program's statements that name only macros the tree writes: one reading a macro
+    our headers leave out (a Q9 macro whose form needs a declaration nothing selects) does not
+    compile against them. `written` None keeps all."""
+    if written is None:
+        return list(statements)
+    kept = []
+    for statement in statements:
+        match = FACT_MACRO_KEY.search(statement)
+        if match and match.group(1) not in written:
+            continue
+        kept.append(statement)
+    return kept
+
+
+def layout_spelled_in(spelled: str, known: set) -> bool:
+    """Whether a type spelling names only what `known` declares (a tag as `struct X`, a typedef by
+    name) and the language's own words: `struct stat`, `NSRect`, `unsigned long`."""
+    words = re.findall(r'[A-Za-z_][A-Za-z0-9_]*', spelled)
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word in ('struct', 'union', 'enum') and index + 1 < len(words):
+            if '%s %s' % (word, words[index + 1]) not in known:
+                return False
+            index += 2
+            continue
+        if word not in LAYOUT_WORDS and word not in known:
+            return False
+        index += 1
+    return '::' not in spelled and '<' not in spelled
+
+
+def differing_sites(name: str, sites: dict) -> bool:
+    """Whether the SDK defines a macro differently at its sites: beyond roots.txt (Q9) it is then
+    not written, since our one form would stand for another body at another site."""
+    return len({site[2] for site in sites.get(name, [])}) > 1
+
+
+def drop_unready_macros(blocks: dict, extras: set) -> list:
+    """Removes from one variant's blocks each macro beyond roots.txt (Q9) whose form needs a
+    declaration the variant does not write (they select nothing of their own); the report lines."""
+    lines = []
+    for key, block in sorted(blocks.items()):
+        if block.kind in ('macro-value', 'macro-symbol') and block.name in extras:
+            missing = sorted('%s %s' % dep for dep in block.deps if dep not in blocks)
+            if missing:
+                lines.append('macro %s: its form needs %s, which nothing else selects' % (block.name, ', '.join(missing)))
+                del blocks[key]
+    return lines
+
+
+def minmax_text(name: str, form: dict, observed, language: str) -> Optional[str]:
+    """MIN or MAX: the conditional that evaluates the argument it yields twice, as sys/param.h's
+    does, or once (Foundation's), by what the probe observed: bit 0 the order kept, the count above."""
+    if observed is None or observed[0] != 'int' or not observed[1] & 1:
+        return None
+    count, op = observed[1] >> 1, form['operator']
+    if count == 2:
+        return '#define %s(a, b) (((a) %s (b)) ? (a) : (b))' % (name, op)
+    if count == 1:
+        a, b = 'stxmac_%s_a' % name.lower(), 'stxmac_%s_b' % name.lower()
+        return ('#define %s(a, b) ({ __typeof__(a) %s = (a); __typeof__(b) %s = (b); %s %s %s ? %s : %s; })'
+                % (name, a, b, a, op, b, a, b))
+    return None
+
+
+def null_text(name: str, form: dict, observed, language: str) -> Optional[str]:
+    """nil or Nil: a null pointer the size of one; in C++ nullptr where the probe saw its type, in C
+    and Objective-C the null pointer constant."""
+    if observed is None or observed[0] != 'int' or not observed[1] & 1 or (observed[1] >> 1) & 0x7f != 8:
+        return None
+    if language in emit.CXX_LANGUAGES:
+        return '#define %s %s' % (name, 'nullptr' if observed[1] >> 8 & 1 else '__null')
+    return '#define %s ((void *)0)' % name
+
+
+def umbrella_header(guard: str, domain: str, headers: list, languages: dict, includes: list) -> str:
+    """system.h or frameworks.h: every public header of the domain, each under the test of the
+    languages that read it by itself ({header: {language}}; Objective-C's in Objective-C only)."""
     what = {'system': 'the C library, POSIX, Mach, dyld, libdispatch, Blocks and the Objective-C runtime',
             'frameworks': 'the macOS frameworks'}[domain]
-    lines = ['/* STXlib\'s declarations of %s, as GUI.Forms and STXlib use them on macOS.' % what,
-             '   Generated by tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json);',
-             '   regenerate, do not edit. */',
-             '#ifndef %s' % guard, '#define %s' % guard, '',
-             '#include <stddef.h>', '#include <stdint.h>', '#include <stdarg.h>', '#include <stdbool.h>',
-             '#include <stxmac/supplement.h>']
-    lines.extend('#include <%s>' % item for item in includes)
-    if any('__m128' in chunk for chunk in chunks):
-        lines += ['#if defined(__x86_64__)', '#include <emmintrin.h>', '#endif']
-    lines += ['', '#ifdef __cplusplus', 'extern "C" {', '#endif', '']
-    for chunk in chunks:
-        lines.append(chunk)
-        lines.append('')
-    lines += ['#ifdef __cplusplus', '}', '#endif', '', '#endif']
+    lines = ['/* STXlib\'s declarations of %s,' % what,
+             '   as GUI.Forms and STXlib use them on macOS: every public header of ours. Generated by',
+             '   tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json); regenerate, do not edit. */',
+             '#ifndef %s' % guard, '#define %s' % guard, '']
+    lines += ['#include <%s>' % item for item in includes]
+    groups: dict = {}
+    for header in headers:
+        if header != 'assert.h' and languages.get(header):
+            groups.setdefault(emit.language_condition(languages[header]), []).append(header)
+    lines += ['#include <%s>' % header for header in groups.pop(None, [])]
+    for condition in sorted(groups):
+        lines += ['#if %s' % condition] + ['#include <%s>' % header for header in groups[condition]] + ['#endif']
+    lines += ['', '#endif']
     return '\n'.join(lines) + '\n'
 
 
-def wrapper_text(header: str, domain: str) -> str:
-    return ('/* <%s>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
-            '#pragma once\n#include <stxmac/%s.h>\n' % (header, domain))
-
-
-def assert_text() -> str:
-    """<assert.h>, which C defines to follow NDEBUG at each inclusion; before C23 it is where C finds static_assert."""
+def assert_text(wrapper: str) -> str:
+    """<assert.h>, which C defines to follow NDEBUG at each inclusion; before C23 it is where C finds
+    static_assert. Its declarations are its fragment's (the wrapper's include)."""
+    includes = '\n'.join(line for line in wrapper.split('\n') if line.startswith('#') and line != '#pragma once')
     return ('/* <assert.h>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
-            '#include <stxmac/system.h>\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
+            '%s\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
             '#define assert(condition) \\\n'
             '    ((condition) ? (void)0 : __assert_rtn(__func__, __FILE__, __LINE__, #condition))\n#endif\n'
             '#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L)\n'
-            '#define static_assert _Static_assert\n#endif\n')
+            '#define static_assert _Static_assert\n#endif\n' % includes)
+
+
+# The units generate compiles against the tree it writes, syntax-only, for every architecture: the
+# layout checks in each of our languages and the facts program. (path, -x language, standard,
+# flags.) An error in any fails the run (compile_tree).
+COMPILE_UNITS = (('check/layout_check.c', 'c', 'gnu17', ()),
+                 ('check/layout_check.m', 'objective-c', 'gnu17', ('-fobjc-arc',)),
+                 ('check/layout_check.cpp', 'c++', 'gnu++20', ('-nostdinc++',)),
+                 ('check/layout_check.mm', 'objective-c++', 'gnu++20', ('-nostdinc++', '-fobjc-arc')),
+                 ('check/facts_check.mm', 'objective-c++', 'gnu++20', ('-nostdinc++', '-fobjc-arc')))
+ERROR_LINE = re.compile(r'^\S.*?:\d+:\d+: (?:fatal )?error: ')
+# Each public wrapper is also compiled by itself, in every language that reads it alone (the
+# SDK's header stands alone, so ours must): a unit of one `#include <header>` (compile_tree). An
+# umbrella unit hides a fragment that leaves out an include, since an earlier header supplies the
+# names. (-x language, extension, standard, flags) by emit's language.
+ALONE_UNITS = {'c': ('c', 'c', 'gnu17', ()),
+               'objc-c': ('objective-c', 'm', 'gnu17', ('-fobjc-arc',)),
+               'plain': ('c++', 'cpp', 'gnu++20', ('-nostdinc++',)),
+               'objc': ('objective-c++', 'mm', 'gnu++20', ('-nostdinc++', '-fobjc-arc'))}
+
+
+def alone_units(wrappers: dict, folder: str = 'alone') -> dict:
+    """{unit path: (COMPILE_UNITS entry, unit text)} of every header compiled by itself: `wrappers`
+    is {header: the languages that read it alone} (Run.header_languages; for the fragments,
+    Run.fragment_languages' languages)."""
+    units = {}
+    for index, (header, languages) in enumerate(sorted(wrappers.items())):
+        for language in sorted(languages):
+            kind, extension, standard, flags = ALONE_UNITS[language]
+            path = '%s/%s/%05d.%s' % (folder, language, index, extension)
+            units[path] = ((path, kind, standard, flags), '/* <%s> by itself */\n#include <%s>\n' % (header, header))
+    return units
+
+
+def sdk_alone_command(toolchain: probes.Toolchain, arch: str, unit: tuple, path: pathlib.Path,
+                      sdk: str) -> list:
+    """The SDK's own header by itself (`path`, a unit of one include of its file), as a fragment
+    unit compiles ours: whether the SDK header stands alone, which ours then must."""
+    _, language, standard, flags = unit
+    cxx = ['-isystem', str(pathlib.Path(toolchain.llvm_bin).parent / 'include/c++/v1')] if language.endswith('++') else []
+    return [toolchain.clangxx if language.endswith('++') else toolchain.clang, '--no-default-config',
+            '-target', toolchain.target(arch), '-isysroot', sdk, *cxx, '-x', language, '-std=' + standard, *flags,
+            '-Wno-everything', '-ferror-limit=0', '-fsyntax-only', str(path)]
+
+
+def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: pathlib.Path,
+                    sysroot: pathlib.Path, resource: str) -> list:
+    """One unit of COMPILE_UNITS for one architecture, against the tree alone: no SDK (a sysroot
+    holding only SDKSettings.json), clang's own headers and the tree's include/."""
+    path, language, standard, flags = unit
+    # C++ reads the C library through libc++ (its math.h declares isfinite and the like, which our
+    # headers leave to it): the pinned LLVM's own headers, before ours, as a consumer's build has them.
+    cxx = ['-isystem', str(pathlib.Path(toolchain.llvm_bin).parent / 'include/c++/v1')] if language.endswith('++') else []
+    return [toolchain.clangxx if language.endswith('++') else toolchain.clang, '--no-default-config',
+            '-target', toolchain.target(arch), '-isysroot', str(sysroot), '-nostdinc', *cxx,
+            '-isystem', resource + '/include', '-isystem', str(tree / 'include'),
+            '-x', language, '-std=' + standard, *flags, '-Wno-everything', '-ferror-limit=0', '-fsyntax-only',
+            str(tree / path)]
+
+
+def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_version: str, files: dict,
+                 tree: pathlib.Path, supplement: Optional[bytes], runner=None, wrappers: Optional[dict] = None,
+                 fragments_alone: Optional[dict] = None, sdk: Optional[str] = None) -> list:
+    """Writes the tree (files, and the committed supplement.h, which is ours by hand) under `tree`
+    and compiles every unit of COMPILE_UNITS for every architecture syntax-only against it, and
+    each public wrapper of `wrappers` ({header: languages}) by itself (alone_units), and each
+    fragment of `fragments_alone` by itself or, marked, through its includer (marker.unit_text,
+    the unit the tree census compiles). A fragment whose SDK header does not compile by itself
+    (`sdk`'s, sdk_alone_command) and whose own fails alone too is marked `not alone` in `files`,
+    read through an includer, and compiled there. Returns one line per error (`arm64
+    check/layout_check.c: <clang's error line>`, `arm64 <stdio.h> alone (c): ...`); empty when
+    all compile. `runner(command)` gives (returncode, output); clang by default."""
+    import concurrent.futures
+    if tree.exists():
+        shutil.rmtree(tree)
+    write_tree(tree, files)
+    if supplement is not None:
+        (tree / 'include/stxmac/supplement.h').write_bytes(supplement)
+    sysroot = tree.parent / (tree.name + '-sysroot')
+    sysroot.mkdir(parents=True, exist_ok=True)
+    (sysroot / 'SDKSettings.json').write_text(json.dumps({'CanonicalName': 'macosx', 'Version': sdk_version}) + '\n',
+                                              encoding='utf-8')
+    if runner is None:
+        resource = probes.run([toolchain.clangxx, '-print-resource-dir']).stdout.decode('utf-8', 'replace').strip()
+
+        def runner(command: list) -> tuple:
+            result = subprocess.run(command, capture_output=True)
+            return result.returncode, (result.stdout + result.stderr).decode('utf-8', 'replace')
+    else:
+        resource = '/resource'
+    jobs = [(arch, unit) for arch in architectures for unit in COMPILE_UNITS if unit[0] in files]
+    alone = alone_units(wrappers or {})
+    names = {}
+    for path, (unit, text) in alone.items():
+        target = tree / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        names[path] = '%s alone (%s)' % (text.split('\n')[1][len('#include '):], path.split('/')[1])
+    jobs += [(arch, unit) for arch in architectures for unit, _ in alone.values()]
+    # Every fragment by itself too (a fragment that leaves out an include its SDK header has fails
+    # here, whatever reaches it in the umbrella), or through its includer where it is marked.
+    sdk_files = {}
+    failures = []
+    fragments_alone = fragments_alone or {}
+
+    def fragment_jobs(chosen: dict, folder: str) -> list:
+        """The jobs of the fragments of `chosen` ({include name: (SDK file, languages)}), each unit
+        written under `folder`: the fragment by itself, or the unit it is read through."""
+        units = alone_units({name: languages for name, (_, languages) in chosen.items()}, folder)
+        made = []
+        for path, (unit, text) in units.items():
+            name = text.split('\n')[1][len('#include <'):-1]
+            key = 'include/' + name
+            through = marker.MARKER.search(files.get(key, ''))
+            if through is not None:
+                text, fault = marker.unit_text(files.get, key, files[key], lambda item: str(tree / item))
+                if fault is not None:
+                    failures.append('%s: %s' % (name, fault))
+                    continue
+            target = tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding='utf-8', newline='\n')
+            names[path] = '<%s> %s (%s)' % (name, 'through <%s>' % through.group(2) if through else 'alone',
+                                             path.split('/')[1])
+            sdk_files[path] = (name, chosen[name][0], through is not None)
+            made += [(arch, unit) for arch in architectures]
+        return made
+
+    jobs += fragment_jobs(fragments_alone, 'alone-fragments')
+
+    def sdk_stands_alone(arch: str, unit: tuple) -> bool:
+        """Whether the fragment's SDK header compiles by itself: one that does not (it is read only
+        after another header) is no fragment's fault, so its fragment is not held to it alone."""
+        if sdk is None:
+            return True
+        probe = tree.parent / (tree.name + '-sdk-alone') / unit[0]
+        probe.parent.mkdir(parents=True, exist_ok=True)
+        probe.write_text('#include "%s"\n' % sdk_files[unit[0]][1], encoding='utf-8', newline='\n')
+        return runner(sdk_alone_command(toolchain, arch, unit, probe, sdk))[0] == 0
+
+    def compile_jobs(batch: list) -> list:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(batch), os.cpu_count() or 1))) as pool:
+            return list(pool.map(lambda job: runner(compile_command(toolchain, job[0], job[1], tree, sysroot,
+                                                                    resource)), batch))
+
+    not_alone = {}
+    for (arch, unit), (returncode, output) in zip(jobs, compile_jobs(jobs) if jobs else []):
+        errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
+        if returncode != 0 and not errors:
+            errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
+        if errors and unit[0] in sdk_files and not sdk_files[unit[0]][2] and not sdk_stands_alone(arch, unit):
+            not_alone[sdk_files[unit[0]][0]] = fragments_alone[sdk_files[unit[0]][0]]
+            continue
+        failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
+    # Each fragment that stands alone no more than its SDK header does is marked, read through a
+    # fragment that includes it (one that is itself marked last), and compiled there: the unit
+    # the tree census compiles it as.
+    for name in sorted(not_alone):
+        holders = [holder for holder in marker.includers(files, name) if holder != name and holder not in not_alone]
+        if not holders:
+            failures.append('<%s>: its SDK header does not compile by itself and no fragment includes it' % name)
+            del not_alone[name]
+            continue
+        key = 'include/' + name
+        files[key] = marker.with_marker(files[key], marker.marker_line('not alone', holders[0], name))
+        (tree / key).write_text(files[key], encoding='utf-8', newline='\n')
+    marked = fragment_jobs(not_alone, 'through-fragments')
+    for (arch, unit), (returncode, output) in zip(marked, compile_jobs(marked) if marked else []):
+        errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
+        if returncode != 0 and not errors:
+            errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
+        failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
+    return failures
+
+
+def sugar_spellings(files: dict, sugar: Iterable[str] = ()) -> list:
+    """Every line of a header or check we write that names clang's predefined sugar (`__size_t`,
+    language_words.json's sugar): clang prints it for a type, and no SDK header declares it. Every
+    spelling we write is the SDK's as written."""
+    import expansion
+    names = sorted(set(sugar) or set(expansion.WORDS['sugar']))
+    pattern = re.compile(r'\b(%s)\b' % '|'.join(re.escape(name) for name in names))
+    found = []
+    for path, text in sorted(files.items()):
+        if not (path.startswith('include/') or path.startswith('check/')):
+            continue
+        for number, line in enumerate(text.split('\n'), 1):
+            if pattern.search(line):
+                found.append('%s:%d: %s' % (path, number, line.strip()))
+    return found
 
 
 def write_tree(out: pathlib.Path, files: dict) -> None:
@@ -1636,8 +2826,8 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     commit = capture(['git', '-C', str(root), 'rev-parse', 'HEAD'])
     dirty = bool(capture(['git', '-C', str(root), 'status', '--porcelain', '--', 'tools/macos_api']))
     inputs = {}
-    for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'generate.py',
-                        'model.py', 'probes.py', 'scan.py']):
+    for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'fragments.py',
+                        'generate.py', 'marker.py', 'model.py', 'probes.py', 'scan.py', 'census.py', 'conditions.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
     # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.
@@ -1653,39 +2843,147 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
         'triples': [run_.toolchain.target(arch) for arch in run_.pin['architectures']],
         'minimum_macos': run_.pin['minimum_macos'],
         'inputs': inputs, 'outputs': outputs,
+        'feature_macros': run_.features,
+        # What the SDK's conditions were folded with (conditions.py): the compiler tests and
+        # __has_include answers per variant (Q2), and the macros taken as undefined (Q6).
+        'condition_tests': run_.census_document.get('tests', {}),
+        'undefined_macros': run_.census_document.get('undefined', []),
         'x86_64_runtime_observations': 'Rosetta on %s' % platform.machine() if platform.machine() == 'arm64' else 'native',
     }
 
 
-def generate(root: pathlib.Path, work: pathlib.Path, sdk: str) -> tuple['Run', dict]:
+def check_diffs(out: pathlib.Path, files: dict, differences: list, count: int = 5, lines: int = 80) -> str:
+    """Unified diffs of the first `count` differing files, committed against generated, each cut
+    at `lines` lines."""
+    import difflib
+    text = []
+    for path in differences[:count]:
+        target = out / path
+        committed = target.read_text(encoding='utf-8').splitlines(keepends=True) if target.is_file() else []
+        diff = list(difflib.unified_diff(committed, files[path].splitlines(keepends=True),
+                                         'committed/' + path, 'generated/' + path, n=2))
+        text += diff[:lines] + (['... (%d more lines)\n' % (len(diff) - lines)] if len(diff) > lines else [])
+    return ''.join(text)
+
+
+def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str = '') -> tuple['Run', dict]:
     run_ = Run(root, work, sdk)
-    run_.build_models()
-    run_.classify_macros()
-    run_.observe_macros()
-    run_.select()
-    run_.observe()
-    return run_, run_.emit(root / run_.pin['output'])
+    with run_.stage('census (%s)' % ('read from ' + census_path if census_path else 'run')):
+        run_.read_census(census_path)
+    with run_.stage('models, graphs and conditions, all variants'):
+        run_.build_models()
+    with run_.stage('macro classes'):
+        run_.classify_macros()
+    with run_.stage('macro expansions'):
+        run_.expansion_forms()
+    with run_.stage('macro values'):
+        run_.observe_macros()
+    with run_.stage('selection'):
+        run_.select()
+    with run_.stage('facts'):
+        run_.observe()
+    with run_.stage('emit and render'):
+        files = run_.emit(root / run_.pin['output'])
+    return run_, files
+
+
+# The classes written as a value the probe reads: each must be proved constant (Run.prove_constants).
+VALUE_KINDS = ('int', 'enum', 'float', 'string')
+
+
+def constant_proofs(candidates: dict) -> dict:
+    """{name: a file-scope C++ constexpr initializer that compiles only when the macro is a
+    compile-time constant of its class}."""
+    proofs = {}
+    for name, entry in sorted(candidates.items()):
+        if entry['kind'] in ('int', 'enum'):
+            proofs[name] = 'constexpr __UINT64_TYPE__ stxmac_k_%s = (__UINT64_TYPE__)(%s);' % (name, name)
+        elif entry['kind'] == 'float':
+            proofs[name] = 'constexpr double stxmac_k_%s = (double)(%s);' % (name, name)
+        elif entry['kind'] == 'string':
+            proofs[name] = 'constexpr char stxmac_k_%s = (%s)[0];' % (name, name)
+    return proofs
+
+
+# The configuration macros the SDK's headers test (feature_macros): recorded per variant.
+FEATURE_MACROS = ('_ANSI_SOURCE', '_POSIX_C_SOURCE', '_XOPEN_SOURCE', '_DARWIN_C_SOURCE', '_NONSTD_SOURCE',
+                  '_USE_EXTENDED_LOCALES_', '_FORTIFY_SOURCE', '__DARWIN_C_LEVEL', '__DARWIN_UNIX03',
+                  '__DARWIN_64_BIT_INO_T', '__DARWIN_NON_CANCELABLE', '__DARWIN_ONLY_UNIX_CONFORMANCE',
+                  '__MAC_OS_X_VERSION_MIN_REQUIRED', '__MAC_OS_X_VERSION_MAX_ALLOWED', '__STDC_VERSION__',
+                  '__cplusplus', '__OBJC__', '__has_feature(modules)', '__has_feature(objc_arc)',
+                  '__has_feature(bounds_safety)', '__has_ptrcheck')
+# Identifiers a macro's body may name that are the language's, not the SDK's.
+C_WORDS = {'sizeof', 'void', 'char', 'short', 'int', 'long', 'float', 'double', 'signed', 'unsigned', 'const',
+           'volatile', 'struct', 'union', 'enum', 'do', 'while', 'if', 'else', 'return', '__typeof__',
+           '__extension__', '__builtin_expect', '_Bool', 'bool'}
+
+
+def readme_text(features: dict, pin: dict, document: Optional[dict] = None) -> str:
+    """The generated tree's README: what it is, and the configuration it holds for: the feature
+    macros, the macros its conditions take as undefined (Q6) and the compiler tests and
+    __has_include answers they were folded with (Q2)."""
+    lines = ['# STXlib\'s macOS declarations (generated)', '',
+             'Generated by tools/macos_api/generate.py from facts observed on a Mac against the pinned SDK '
+             '(GENERATION.json); regenerate, do not edit.', '',
+             '## The configuration it holds for', '',
+             'The SDK\'s headers decide some of what they declare by configuration macros. The text here holds '
+             'for our pinned configuration only: SDK %s, %s, minimum macOS %s, C, Objective-C, C++ and Objective-C++ as '
+             'tools/macos_api compiles them, with no -D of the build\'s own. A macro whose value differs between '
+             'those variants is a condition in the text; every other one is fixed at its value below.'
+             % (pin['sdk'], ' and '.join(pin['architectures']),
+                pin['minimum_macos']), '',
+             'A build that sets these macros otherwise (`-D_POSIX_C_SOURCE`, `-D_ANSI_SOURCE`, `-fmodules`, '
+             'another deployment target) is outside what this tree describes.', '',
+             '| Macro | ' + ' | '.join(sorted(features)) + ' |',
+             '|---|' + '---|' * len(features)]
+    names = sorted({name for values in features.values() for name in values})
+    for name in names:
+        cells = []
+        for variant in sorted(features):
+            value = features[variant].get(name)
+            cells.append('undefined' if value is None else ('`%s`' % value if value else 'defined'))
+        lines.append('| `%s` | %s |' % (name, ' | '.join(cells)))
+    if document:
+        lines += ['', '## Macros taken as undefined', '',
+                  'The SDK\'s conditions test these macros, which no SDK header defines. The text holds for them '
+                  'undefined; a build that defines one is outside what this tree describes.', '']
+        lines += ['`%s`' % name for name in document.get('undefined', [])]
+        tests = document.get('tests', {})
+        keys = sorted({key for found in tests.values() for key in found})
+        lines += ['', '## Compiler tests and `__has_include`', '',
+                  'The SDK\'s conditions were read with these answers of the pinned compiler and SDK. A build whose '
+                  'compiler or include path answers otherwise is outside what this tree describes.', '',
+                  '| Test | ' + ' | '.join(sorted(tests)) + ' |', '|---|' + '---|' * len(tests)]
+        for key in keys:
+            lines.append('| `%s` | %s |' % (key, ' | '.join(tests[variant].get(key, '-') for variant in sorted(tests))))
+    return '\n'.join(lines) + '\n'
 
 
 MACRO_DEFINITION = re.compile(r'^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULTILINE)
-# The two headers whose macros a run must keep (lost_macros).
+# The umbrellas: every fragment, read through them in the order a unit reads them.
 KEPT_HEADERS = ('include/stxmac/system.h', 'include/stxmac/frameworks.h')
+
+
+def kept_paths(files: dict) -> list:
+    """The generated headers of ours whose macros a run must keep (lost_macros): the umbrellas and
+    every fragment."""
+    return sorted(path for path in files if path.startswith('include/stxmac/') and not path.endswith('/supplement.h'))
 EMPTY_TYPE = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): type , not a value we spell$')
 # A line that only names a class (the emitter's gap for a class it could not write): no reason.
 BARE_CLASS = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): [a-z][a-z-]*$')
 
 
 def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
-    """Macros the previous tree's system.h and frameworks.h define that the new ones do not, with no
+    """Macros the previous tree's headers of ours (stxmac/, fragments included) define that the new ones do not, with no
     reason: no report line names them (an empty type, a failed probe, and a bare class such as
     `macro M: object`, are no reason), and our sources
     still use them. A run that loses one fails, naming them."""
     before = set()
-    for path in KEPT_HEADERS:
-        before |= set(MACRO_DEFINITION.findall(previous.get(path, '')))
+    for path in kept_paths(previous):
+        before |= set(MACRO_DEFINITION.findall(previous[path]))
     after = set()
-    for path in KEPT_HEADERS:
-        after |= set(MACRO_DEFINITION.findall(files.get(path, '')))
+    for path in kept_paths(files):
+        after |= set(MACRO_DEFINITION.findall(files[path]))
     reasoned = set()
     word = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
     for line in report:
@@ -1702,12 +3000,14 @@ BY_VALUE_FIELD = re.compile(r'^\s+(?:const |volatile )*(struct|union) ([A-Za-z_]
 
 
 def incomplete_fields(files: dict) -> list:
-    """Fields of the emitted system.h and frameworks.h (read in that order, as frameworks.h
-    includes system.h) whose type is a tagged record by value that no earlier text defines:
-    `struct eproc kp_eproc;` with no `struct eproc {` before it. A run that writes one fails."""
+    """Fields of the emitted headers, read through system.h and frameworks.h as a unit reads them
+    (each fragment once, where it is first included), whose type is a tagged record by value that
+    no earlier text defines: `struct eproc kp_eproc;` with no `struct eproc {` before it. A run that
+    writes one fails."""
     defined, missing = set(), []
+    seen: set = set()
     for path in KEPT_HEADERS:
-        for line in files.get(path, '').splitlines():
+        for line in fragments.flatten(files, path, seen).splitlines():
             head = RECORD_HEAD.match(line)
             if head:
                 defined.add('%s %s' % (head.group(1), head.group(2)))
@@ -1725,6 +3025,7 @@ def main() -> int:
     parser.add_argument('--work', default='')
     parser.add_argument('--sdk', default='')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--census', default='', help='a census.json of the pinned SDK (census.py); run when not given')
     parser.add_argument('--sdk-path', action='store_true', help='print the SDK PIN.json chooses and stop')
     arguments = parser.parse_args()
     if platform.system() != 'Darwin':
@@ -1737,18 +3038,66 @@ def main() -> int:
     work = pathlib.Path(arguments.work) if arguments.work else pathlib.Path(tempfile.mkdtemp(prefix='stxmac-'))
     work.mkdir(parents=True, exist_ok=True)
     pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
-    run_, files = generate(root, work, arguments.sdk or pin['sdk'])
+    run_, files = generate(root, work, arguments.sdk or pin['sdk'], arguments.census)
     out = root / pin['output']
-    previous = {path: (out / path).read_text(encoding='utf-8') for path in KEPT_HEADERS if (out / path).is_file()}
+    previous = {}
+    if (out / 'include/stxmac').is_dir():
+        for path in sorted((out / 'include/stxmac').rglob('*.h')):
+            previous[str(path.relative_to(out))] = path.read_text(encoding='utf-8')
     lost = lost_macros(previous, files, run_.report, run_.tokens)
     if lost:
         print('generate: %d macros the previous tree emitted are gone with no reason in the report: %s'
               % (len(lost), ' '.join(lost)), file=sys.stderr)
         return 1
+    unmeasured = run_.records_without_layout()
+    if unmeasured:
+        print('generate: %d emitted records have no layout facts (their probes did not compile):\n  %s'
+              % (len(unmeasured), '\n  '.join(unmeasured)), file=sys.stderr)
+        return 1
+    if run_.coverage_failures:
+        print('generate: %d census rows have no rule (macos-census-rules.md):\n  %s'
+              % (len(run_.coverage_failures), '\n  '.join(run_.coverage_failures)), file=sys.stderr)
+        return 1
+    if run_.form_failures:
+        print('generate: %d macros our sources name have no form of ours (Q9):\n  %s'
+              % (len(run_.form_failures), '\n  '.join(run_.form_failures)), file=sys.stderr)
+        return 1
+    if run_.fragment_failures:
+        print('generate: %d fragment guards failed (a name where the SDK does not declare it, or out of order):\n  %s'
+              % (len(run_.fragment_failures), '\n  '.join(run_.fragment_failures)), file=sys.stderr)
+        return 1
     incomplete = incomplete_fields(files)
     if incomplete:
         print('generate: %d fields have a record type by value that is defined nowhere before them:\n  %s'
               % (len(incomplete), '\n  '.join(incomplete)), file=sys.stderr)
+        return 1
+    sugar = sugar_spellings(files)
+    if sugar:
+        print('generate: %d lines spell a type with clang sugar, which no SDK header declares:\n  %s'
+              % (len(sugar), '\n  '.join(sugar[:200])), file=sys.stderr)
+        return 1
+    supplement_path = out / 'include/stxmac/supplement.h'
+    system = plistlib.loads((pathlib.Path(run_.sdk) / 'System/Library/CoreServices/SystemVersion.plist').read_bytes())
+    wrappers = run_.header_languages()
+    fragments_alone = run_.fragment_languages()
+    with run_.stage('the tree compiled (%s, %d public headers and %d fragments each by itself)'
+                    % (', '.join(unit[0] for unit in COMPILE_UNITS), len(wrappers), len(fragments_alone))):
+        compile_failures = compile_tree(run_.toolchain, run_.pin['architectures'], system['ProductVersion'], files,
+                                        work / 'compile-tree',
+                                        supplement_path.read_bytes() if supplement_path.is_file() else None,
+                                        wrappers=wrappers, fragments_alone=fragments_alone, sdk=str(run_.sdk))
+    if compile_failures:
+        # The count per architecture and unit first: the lines below stop at 300.
+        counts: dict = {}
+        for line in compile_failures:
+            unit = line.split(': ', 1)[0]
+            # The headers compiled by themselves count by architecture and language.
+            unit = re.sub(r' <[^>]*> alone ', ' alone ', unit)
+            counts[unit] = counts.get(unit, 0) + 1
+        print('generate: %d errors compiling the generated tree (kept under %s): %s\n  %s'
+              % (len(compile_failures), work / 'compile-tree',
+                 ', '.join('%s %d' % item for item in sorted(counts.items())),
+                 '\n  '.join(compile_failures[:300])), file=sys.stderr)
         return 1
     command = ['python3', '-I', 'tools/macos_api/generate.py'] + (['--check'] if arguments.check else [])
     if arguments.check:
@@ -1764,6 +3113,15 @@ def main() -> int:
             print('differs: %s' % path)
         for path in extra:
             print('not generated: %s' % path)
+        if differences or extra:
+            # The generated tree stays under --work, and the first differences print as diffs, so
+            # a failed check needs no second run to be read.
+            kept = work / 'check-output'
+            if kept.exists():
+                shutil.rmtree(kept)
+            write_tree(kept, files)
+            print('generate: the generated tree is kept under %s' % kept)
+            sys.stdout.write(check_diffs(out, files, differences))
         return 1 if differences or extra else 0
     generated_dirs = [out / 'include', out / 'check', out / 'frameworks']
     supplement = (out / 'include/stxmac/supplement.h').read_bytes() if (out / 'include/stxmac/supplement.h').is_file() else None

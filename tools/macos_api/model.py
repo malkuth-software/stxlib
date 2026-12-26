@@ -15,6 +15,8 @@ that relation.
 import re
 from typing import Iterable, Optional
 
+import ast_stream
+
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 NULLABILITY = re.compile(r'\s*\b(_Nonnull|_Nullable_result|_Nullable|_Null_unspecified)\b')
 # An SDK attribute macro clang leaves in a spelling (API_AVAILABLE(macos(10.10)), NS_RETURNS_INNER_POINTER):
@@ -46,7 +48,8 @@ PARAMETER_ATTRIBUTES = {'NSConsumedAttr': 'ns_consumed', 'CFConsumedAttr': 'cf_c
 FUNCTION_ATTRIBUTES = {'CFReturnsRetainedAttr': 'cf_returns_retained',
                        'CFReturnsNotRetainedAttr': 'cf_returns_not_retained',
                        'NSReturnsRetainedAttr': 'ns_returns_retained'}
-RECORD_ATTRIBUTES = {'PackedAttr', 'MaxFieldAlignmentAttr', 'AlignedAttr', 'ObjCBoxableAttr'}
+# AlignMac68kAttr: `#pragma options align=mac68k` (CarbonCore's MachineExceptions.h, F12).
+RECORD_ATTRIBUTES = {'PackedAttr', 'MaxFieldAlignmentAttr', 'AlignedAttr', 'ObjCBoxableAttr', 'AlignMac68kAttr'}
 PROPERTY_FLAGS = ('class', 'readonly', 'readwrite', 'assign', 'retain', 'copy', 'strong', 'weak',
                   'unsafe_unretained', 'nonatomic', 'atomic')
 OBJC_KINDS = {'ObjCInterfaceDecl', 'ObjCCategoryDecl', 'ObjCProtocolDecl'}
@@ -58,6 +61,19 @@ def fuller(entry: dict, methods: list, properties: list, type_parameters: list) 
     of a defined class on every `@class` of it too, so only the members tell the definition."""
     kept = entry['methods'] + entry['properties'] + entry.get('type_parameters', [])
     return len(methods) + len(properties) + len(type_parameters) > len(kept)
+
+
+def end_line(node: dict, file: str, line: int) -> int:
+    """The line a container's range ends at in its own file (its start line when the end is
+    elsewhere)."""
+    end_file, end = ast_stream.range_end(node, (file, line))
+    return end if end_file == file and end >= line else line
+
+
+def holds_members(node: dict) -> bool:
+    """Whether an Objective-C container node is the definition: it holds members (a forward
+    declaration holds at most its type parameters)."""
+    return any(child.get('kind') != 'ObjCTypeParamDecl' for child in node.get('inner', []))
 
 
 def clean_type(spelling: str) -> str:
@@ -142,6 +158,20 @@ def domain_of(path: str) -> str:
     return 'system'
 
 
+def header_name(path: str) -> str:
+    """A header's name relative to the SDK, as our fragments are named: `include/<path>` for
+    usr/include, `frameworks/<innermost framework>/<path>` under that framework's Headers; '' for
+    any other file (clang's own headers, the probes' units)."""
+    if domain_of(path) == 'resource':
+        return ''
+    if '/usr/include/' in path:
+        return 'include/' + path.split('/usr/include/', 1)[1]
+    found = list(re.finditer(r'/([A-Za-z0-9_+-]+)\.framework/(?:Versions/[^/]+/)?(?:Headers|PrivateHeaders)/', path))
+    if found:
+        return 'frameworks/%s/%s' % (found[-1].group(1), path[found[-1].end():])
+    return ''
+
+
 def framework_of(path: str) -> str:
     """The outermost framework a header belongs to ('' outside frameworks)."""
     match = re.search(r'/([A-Za-z0-9_]+)\.framework/', path)
@@ -156,6 +186,9 @@ class Record:
             self.tag = 'struct'
         self.name = node.get('name', '')
         self.file = file
+        # The record whose member list defines this one (None at file scope): C++ names a
+        # nested tag through it (kinfo_proc::eproc), C at file scope (struct eproc).
+        self.enclosing: Optional['Record'] = None
         self.complete = bool(node.get('completeDefinition'))
         self.attributes = attribute_kinds(node) & RECORD_ATTRIBUTES
         # A C++ unit's libdispatch types derive from dispatch_object_s, which is what converts them.
@@ -166,7 +199,13 @@ class Record:
         for child in node.get('inner', []):
             kind = child.get('kind', '')
             if kind in ('RecordDecl', 'CXXRecordDecl') and not child.get('isImplicit'):
+                if not child.get('completeDefinition'):
+                    # A first mention (`struct stat *fts_statp;`): lexically here, but a reference.
+                    # C gives the tag file scope and so does C++ (the enclosing namespace), so it is
+                    # no nested tag; only a definition in the member list is one.
+                    continue
                 nested = Record(child, file)
+                nested.enclosing = self
                 if nested.name:
                     # A named record declared inside another is a file-scope tag in C.
                     self.fields.append({'nested_named': nested})
@@ -225,15 +264,26 @@ def bitfield_width(field: dict) -> Optional[int]:
     raise ValueError('bit-field %s without a width' % field.get('name'))
 
 
+# Type nodes that name the same type as their one inner node: sugar, qualifiers, parentheses,
+# attributes and typedef chains. A pointer, array, function or any other type is a new type.
+SAME_TYPE_NODES = {'ElaboratedType', 'QualType', 'TypedefType', 'ParenType', 'AttributedType',
+                   'MacroQualifiedType', 'BTFTagAttributedType', 'UsingType', 'TypeOfType', 'TypeOfExprType'}
+
+
 def record_id_of(node: dict) -> str:
-    """The id of the record or enum a typedef's type node names (for typedefs of unnamed tags)."""
-    stack = list(node.get('inner', []))
-    while stack:
-        child = stack.pop(0)
+    """The id of the record or enum a typedef's type is, once sugar, qualifiers and typedef
+    chains are stripped (for typedefs of unnamed tags); '' when the type is another: a pointer to
+    the record, an array of it, or a function whose parameters name it (vm_range_recorder_t)."""
+    children = [child for child in node.get('inner', []) if isinstance(child, dict) and child.get('kind', '').endswith('Type')]
+    while children:
+        child = children[0]
         declaration = child.get('decl')
-        if isinstance(declaration, dict) and declaration.get('kind') in ('RecordDecl', 'CXXRecordDecl', 'EnumDecl'):
+        if child.get('kind') in ('RecordType', 'EnumType') and isinstance(declaration, dict) and \
+                declaration.get('kind') in ('RecordDecl', 'CXXRecordDecl', 'EnumDecl'):
             return declaration.get('id', '')
-        stack.extend(child.get('inner', []))
+        if child.get('kind') not in SAME_TYPE_NODES:
+            return ''
+        children = [item for item in child.get('inner', []) if isinstance(item, dict)]
     return ''
 
 
@@ -305,19 +355,112 @@ class Model:
         self.classes: dict[str, dict] = {}
         self.categories: list[dict] = []
         self.protocols: dict[str, dict] = {}
+        # Every place the SDK declares a name: {(kind, key): [(file, line, signature, order)]}.
+        # Kinds: typedef, record (a definition), fwd-tag (`struct X;`, or a tag a declaration names
+        # first), enum, fwd-enum (`enum X : T;`, complete with its type fixed), function, variable.
+        # The signature is what each repeat must agree on (the
+        # type spelling; '' for a forward declaration); the order is the node's in the dump, which
+        # orders one line's declarations (a macro's expansion). fragments.py writes a name in each
+        # header that declares it. Objective-C containers: objc_nodes and sites_of.
+        self.sites: dict[tuple, list] = {}
+        # {('class' | 'protocol', name): [(file, line, order)]}: every node of the container.
+        self.objc_nodes: dict[tuple, list] = {}
+        self.order = 0
+        # {file of clang's: {block key}}: what clang's own headers declare (add_resource).
+        self.resource: dict[str, set] = {}
+
+    def site(self, kind: str, key: str, file: str, line: int, signature: str = '') -> None:
+        entries = self.sites.setdefault((kind, key), [])
+        if not any(entry[:3] == (file, line, signature) for entry in entries):
+            entries.append((file, line, signature, self.order))
+
+    def sites_of(self, kind: str, key: str) -> list:
+        """The sites of a block kind. A class's (a protocol's) definition is the node the model keeps,
+        the one with the members; every other node of it is a forward declaration, whatever clang
+        writes on it (it writes the definition's superclass and protocols on each `@class`)."""
+        container = {'class': 'class', 'fwd-class': 'class', 'protocol': 'protocol', 'fwd-protocol': 'protocol'}.get(kind)
+        if container is None:
+            return list(self.sites.get((kind, key), []))
+        entry = (self.classes if container == 'class' else self.protocols).get(key)
+        definition = None
+        if entry is not None and (entry['defined'] or entry.get('body')):
+            definition = (entry['file'], entry.get('line', 0), entry.get('order', 0))
+        if kind == container:
+            # At its @end: its members may use what its body declares (a typedef between the
+            # @interface and the @end is a file-scope declaration).
+            return [(definition[0], entry.get('end_line', definition[1]), '', definition[2])] if definition else []
+        sites = [(file, line, '', order) for file, line, order in self.objc_nodes.get((container, key), [])
+                 if (file, line, order) != definition]
+        if definition and entry.get('end_line', definition[1]) != definition[1]:
+            # The @interface line declares the name; what its body declares may name it.
+            sites.append((definition[0], definition[1], '', definition[2]))
+        return sites
+
+    def add_resource(self, node: dict, file: str) -> None:
+        """What one of clang's headers declares: never written by us (our compiler supplies the
+        header), but declared wherever the SDK includes it (`size_t` through <stddef.h>)."""
+        kind, name = node.get('kind', ''), node.get('name', '')
+        keys = self.resource.setdefault(file, set())
+        if kind == 'TypedefDecl' and name:
+            keys.add(('typedef', name))
+        elif kind in ('RecordDecl', 'CXXRecordDecl') and name:
+            keys.add(('record' if node.get('completeDefinition') else 'fwd-tag', '%s %s' % (node.get('tagUsed', 'struct'), name)))
+        elif kind == 'EnumDecl' and name:
+            keys.add(('enum', name))
+        elif kind == 'FunctionDecl' and name:
+            keys.add(('function', name))
+        elif kind == 'VarDecl' and name:
+            keys.add(('variable', name))
+
+    def site_lines(self) -> set:
+        """Every (file, line) a declaration of the model stands at."""
+        found = {(site[0], site[1]) for entries in self.sites.values() for site in entries}
+        found |= {(file, line) for entries in self.objc_nodes.values() for file, line, _ in entries}
+        found |= {(item['file'], item.get('line', 0)) for item in self.categories}
+        return found
+
+    def add_extra(self, node: dict, file: str, line: int) -> bool:
+        """A declaration from another dump (a header read alone): a typedef, function or variable
+        joins as a site of its name, or as a new name when it defines no tag (ids of another dump
+        name nothing here). False for any other kind, which the caller reports."""
+        kind = node.get('kind', '')
+        name = node.get('name', '')
+        if kind not in ('TypedefDecl', 'FunctionDecl', 'VarDecl') or node.get('isImplicit'):
+            return False
+        table = {'TypedefDecl': self.typedefs, 'FunctionDecl': self.functions, 'VarDecl': self.variables}[kind]
+        if kind == 'TypedefDecl' and name not in table and record_id_of(node):
+            return False
+        known = name in table
+        before = dict(table)
+        self.add(node, file, line)
+        if known:
+            table.clear()
+            table.update(before)
+        return True
 
     # --- building -------------------------------------------------------------------------
-    def add(self, node: dict, file: str) -> None:
-        if domain_of(file) == 'resource' or node.get('isImplicit'):
+    def add(self, node: dict, file: str, line: int = 0) -> None:
+        if node.get('isImplicit'):
             return
+        if domain_of(file) == 'resource':
+            self.add_resource(node, file)
+            return
+        self.order += 1
         kind = node.get('kind', '')
         name = node.get('name', '')
         if kind == 'TypedefDecl':
             entry = {'name': name, 'type': clean_type(node.get('type', {}).get('qualType', '')), 'file': file,
                      'tag_id': record_id_of(node)}
             self.typedefs.setdefault(name, entry)
+            self.site('typedef', name, file, line, entry['type'])
         elif kind in ('RecordDecl', 'CXXRecordDecl'):
             record = Record(node, file)
+            if record.name:
+                # A nested definition sits at its enclosing record's line: it is written before it.
+                for each in [record] + record.nested_definitions():
+                    if each.name:
+                        key = '%s %s' % (each.tag, each.name)
+                        self.site('record' if each.complete else 'fwd-tag', key, file, line)
             for each in [record] + record.nested_definitions():
                 self.records_by_id[each.id] = each
                 key = '%s %s' % (each.tag, each.name) if each.name else each.id
@@ -333,6 +476,11 @@ class Model:
             if not name and not enumerators:
                 return
             key = name or 'enum@' + enumerators[0]
+            if enumerators:
+                self.site('enum', key, file, line)
+            elif node.get('fixedUnderlyingType'):
+                # `enum X : T;`, NS_ENUM's opaque declaration: with its type fixed, the enum is complete.
+                self.site('fwd-enum', key, file, line)
             known = self.enums.get(key)
             if known is None or (enumerators and not known['enumerators']):
                 self.enums[key] = entry
@@ -346,6 +494,7 @@ class Model:
                      'attributes': sorted(FUNCTION_ATTRIBUTES[kind] for kind in attribute_kinds(node)
                                           if kind in FUNCTION_ATTRIBUTES)}
             self.functions.setdefault(name, entry)
+            self.site('function', name, file, line, entry['type'] + (' {}' if has_body else ''))
         elif kind == 'VarDecl':
             # `extern "C" T name;` carries no storage class of its own; a header's constant with a value
             # and none is C++'s internal linkage.
@@ -354,11 +503,15 @@ class Model:
                      'storage': node.get('storageClass', '') or ('static' if initialized else 'extern'),
                      'initialized': initialized}
             self.variables.setdefault(name, entry)
+            self.site('variable', name, file, line, '%s %s' % (entry['storage'], entry['type']))
         elif kind == 'ObjCInterfaceDecl':
             methods, properties, type_parameters = members_of(node)
             entry = self.classes.get(name)
             defining = bool(node.get('inner')) or 'super' in node
-            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, type_parameters):
+            body = holds_members(node)
+            self.objc_nodes.setdefault(('class', name), []).append((file, line, self.order))
+            if entry is None or (defining and not entry['defined']) or (body and not entry.get('body')) or \
+                    fuller(entry, methods, properties, type_parameters):
                 self.classes[name] = {
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
@@ -368,7 +521,8 @@ class Model:
                     'ivars': [(child.get('name', ''), clean_type(child.get('type', {}).get('qualType', '')))
                               for child in node.get('inner', []) if child.get('kind') == 'ObjCIvarDecl'
                               and not (node.get('super') or {}).get('name')],
-                    'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node)}
+                    'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node),
+                    'line': line, 'order': self.order, 'body': body, 'end_line': end_line(node, file, line)}
         elif kind == 'ObjCCategoryDecl':
             methods, properties, own = members_of(node)
             class_name = (node.get('interface') or {}).get('name', '')
@@ -376,15 +530,19 @@ class Model:
             rename_type_parameters(methods, properties, {mine['name']: item['name'] for mine, item in zip(own, of_class)})
             self.categories.append({'class': class_name, 'name': name,
                                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
-                                    'properties': properties, 'file': file})
+                                    'properties': properties, 'file': file, 'line': line, 'order': self.order})
         elif kind == 'ObjCProtocolDecl':
             methods, properties, _ = members_of(node)
             defining = bool(node.get('inner')) or bool(node.get('protocols'))
+            body = holds_members(node)
+            self.objc_nodes.setdefault(('protocol', name), []).append((file, line, self.order))
             entry = self.protocols.get(name)
-            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, []):
+            if entry is None or (defining and not entry['defined']) or (body and not entry.get('body')) or \
+                    fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),
                                         'methods': methods, 'properties': properties, 'file': file,
-                                        'defined': defining}
+                                        'defined': defining, 'line': line, 'order': self.order, 'body': body,
+                                        'end_line': end_line(node, file, line)}
 
     @staticmethod
     def wants(kind: str, name: str) -> bool:
@@ -460,6 +618,18 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
         fixed = model.enums[key]['fixed']
         if fixed:
             take_type(fixed)
+
+    # NS_OPTIONS in C++ (and CF_OPTIONS): one expansion, `typedef T X; enum : X { ... };`. The
+    # anonymous enum is the typedef's companion: selected with it, so its constants are written in
+    # every language that names the type, as Objective-C's named enum writes them.
+    companions: dict[str, list] = {}
+    for key, enum in model.enums.items():
+        if enum['name'] or not enum['enumerators'] or not enum['fixed'] or enum['fixed'] not in model.typedefs:
+            continue
+        enum_sites = {entry[:2] for entry in model.sites.get(('enum', key), [])}
+        typedef_sites = {entry[:2] for entry in model.sites.get(('typedef', enum['fixed']), [])}
+        if enum_sites & typedef_sites:
+            companions.setdefault(enum['fixed'], []).append(key)
 
     # Plain names first: typedefs, enumerators, functions, variables, tags.
     for name in sorted(roots | set(extra_variables)):
@@ -540,6 +710,8 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
                 if name in selection.typedefs:
                     continue
                 selection.typedefs.add(name)
+                for key in companions.get(name, ()):
+                    add_enum(key)
                 typedef = model.typedefs[name]
                 if defines_tag(model, name) and typedef['tag_id'] in model.records_by_id:
                     record = model.records_by_id[typedef['tag_id']]
