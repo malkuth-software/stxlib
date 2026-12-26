@@ -14,9 +14,33 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if (defined(__OBJC__) || defined(__cplusplus))
+typedef ResType DescType;
 typedef FourCharCode AEKeyword;
-#endif
+struct OpaqueAEDataStorageType;
+typedef struct OpaqueAEDataStorageType *AEDataStorageType;
+typedef AEDataStorageType *AEDataStorage;
+#pragma pack(push, 2)
+struct AEDesc {
+    DescType descriptorType;
+    AEDataStorage dataHandle;
+};
+#pragma pack(pop)
+typedef struct AEDesc AEDesc;
+typedef AEDesc AEDescList;
+typedef AEDescList AERecord;
+typedef AERecord AppleEvent;
+#define AEPutKeyPtr(theAERecord, theAEKeyword, typeCode, dataPtr, dataSize) AEPutParamPtr ( ( theAERecord ) , ( theAEKeyword ) , ( typeCode ) , ( dataPtr ) , ( dataSize ) )
+#define AEPutKeyDesc(theAERecord, theAEKeyword, theAEDesc) AEPutParamDesc ( ( theAERecord ) , ( theAEKeyword ) , ( theAEDesc ) )
+#define AEGetKeyPtr(theAERecord, theAEKeyword, desiredType, typeCode, dataPtr, maxSize, actualSize) AEGetParamPtr ( ( theAERecord ) , ( theAEKeyword ) , ( desiredType ) , ( typeCode ) , ( dataPtr ) , ( maxSize ) , ( actualSize ) )
+#define AEGetKeyDesc(theAERecord, theAEKeyword, desiredType, result) AEGetParamDesc ( ( theAERecord ) , ( theAEKeyword ) , ( desiredType ) , ( result ) )
+#define AESizeOfKeyDesc(theAERecord, theAEKeyword, typeCode, dataSize) AESizeOfParam ( ( theAERecord ) , ( theAEKeyword ) , ( typeCode ) , ( dataSize ) )
+#define AEDeleteKeyDesc(theAERecord, theAEKeyword) AEDeleteParam ( ( theAERecord ) , ( theAEKeyword ) )
+extern OSErr AEPutParamPtr(AppleEvent *, AEKeyword, DescType, const void *, Size);
+extern OSErr AEPutParamDesc(AppleEvent *, AEKeyword, const AEDesc *);
+extern OSErr AEGetParamPtr(const AppleEvent *, AEKeyword, DescType, DescType *, void *, Size, Size *);
+extern OSErr AEGetParamDesc(const AppleEvent *, AEKeyword, DescType, AEDesc *);
+extern OSErr AESizeOfParam(const AppleEvent *, AEKeyword, DescType *, Size *);
+extern OSErr AEDeleteParam(AppleEvent *, AEKeyword);
 #ifdef __cplusplus
 }
 #endif

@@ -68,6 +68,7 @@ struct winsize {
 #define TIOCSWINSZ 0x80087467ul
 #define TIOCUCNTL 0x80047466ul
 #define TIOCSTAT 0x20007465u
+#define UIOCCMD(n) ( ( __uint32_t ) 0x20000000 | ( ( 0 & 0x1fff ) << 16 ) | ( ( ( 'u' ) ) << 8 ) | ( ( n ) ) )
 #define TIOCSCONS 0x20007463u
 #define TIOCCONS 0x80047462ul
 #define TIOCSCTTY 0x20007461u

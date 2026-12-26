@@ -21,7 +21,49 @@ extern "C" {
 extern CGError CGWarpMouseCursorPosition(CGPoint);
 #define kCGMouseDownEventMaskingDeadSwitchTimeout (0x1.e000000000000p+5)
 extern CGError CGAssociateMouseAndMouseCursorPosition(boolean_t);
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGEventFilterMask : uint32_t;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef uint32_t CGEventFilterMask;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum CGEventFilterMask CGEventFilterMask;
+#endif
+#if defined(__cplusplus)
+enum : CGEventFilterMask {
+    kCGEventFilterMaskPermitLocalMouseEvents = 1,
+    kCGEventFilterMaskPermitLocalKeyboardEvents = 2,
+    kCGEventFilterMaskPermitSystemDefinedEvents = 4,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGEventFilterMask : uint32_t {
+    kCGEventFilterMaskPermitLocalMouseEvents = 1,
+    kCGEventFilterMaskPermitLocalKeyboardEvents = 2,
+    kCGEventFilterMaskPermitSystemDefinedEvents = 4,
+};
+#endif
 #define kCGEventFilterMaskPermitAllEvents 7u
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventSuppressionState : uint32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGEventSuppressionState CGEventSuppressionState;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef uint32_t CGEventSuppressionState;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventSuppressionState : uint32_t {
+    kCGEventSuppressionStateSuppressionInterval = 0,
+    kCGEventSuppressionStateRemoteMouseDrag = 1,
+    kCGNumberOfEventSuppressionStates = 2,
+};
+#endif
+extern CGError CGSetLocalEventsFilterDuringSuppressionState(CGEventFilterMask, CGEventSuppressionState);
+#define kCGEventSupressionStateSupressionInterval ((CGEventSuppressionState)0)
+#define kCGEventSupressionStateRemoteMouseDrag ((CGEventSuppressionState)1)
+#define kCGNumberOfEventSupressionStates ((CGEventSuppressionState)2)
+#define CGSetLocalEventsFilterDuringSupressionState(filter, state) CGSetLocalEventsFilterDuringSuppressionState ( filter , state )
 #ifdef __cplusplus
 }
 #endif

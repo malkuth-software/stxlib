@@ -33,7 +33,52 @@ extern "C" {
 #define NS_BLOCKS_AVAILABLE 1
 #endif
 #if defined(__OBJC__)
+#define NS_FORMAT_FUNCTION(F, A) __attribute__ ( ( format ( __NSString__ , F , A ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_FORMAT_ARGUMENT(A) __attribute__ ( ( format_arg ( A ) ) )
+#endif
+#if defined(__OBJC__)
 #define NS_VALID_UNTIL_END_OF_SCOPE __attribute__ ( ( objc_precise_lifetime ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_ASYNC(COMPLETION_BLOCK_INDEX) __attribute__ ( ( swift_async ( not_swift_private , COMPLETION_BLOCK_INDEX ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_REFINED_FOR_SWIFT_ASYNC(COMPLETION_BLOCK_INDEX) __attribute__ ( ( swift_async ( swift_private , COMPLETION_BLOCK_INDEX ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_ASYNC_NAME(NAME) __attribute__ ( ( swift_async_name ( # NAME ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_ASYNC_THROWS_ON_TRUE(TRUE_PARAMETER_INDEX) __attribute__ ( ( swift_async_error ( nonzero_argument , TRUE_PARAMETER_INDEX ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_ASYNC_THROWS_ON_FALSE(FALSE_PARAMETER_INDEX) __attribute__ ( ( swift_async_error ( zero_argument , FALSE_PARAMETER_INDEX ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_UNAVAILABLE_FROM_ASYNC(msg) __attribute__ ( ( __swift_attr__ ( "@_unavailableFromAsync(message: \"" msg "\")" ) ) )
+#endif
+#if defined(__OBJC__)
+#define __NS_HEADER_AUDIT_BEGIN1(_1) __NS_HEADER_AUDIT_BEGIN_ ## _1
+#endif
+#if defined(__OBJC__)
+#define __NS_HEADER_AUDIT_BEGIN2(_1, _2) __NS_HEADER_AUDIT_BEGIN_ ## _1 __NS_HEADER_AUDIT_BEGIN_ ## _2
+#endif
+#if defined(__OBJC__)
+#define __NS_HEADER_AUDIT_END1(_1) __NS_HEADER_AUDIT_END_ ## _1
+#endif
+#if defined(__OBJC__)
+#define __NS_HEADER_AUDIT_END2(_1, _2) __NS_HEADER_AUDIT_END_ ## _1 __NS_HEADER_AUDIT_END_ ## _2
+#endif
+#if defined(__OBJC__)
+#define __NS_HEADER_AUDIT_GET_MACRO(_2, _1, NAME, ...) NAME
+#endif
+#if defined(__OBJC__)
+#define NS_HEADER_AUDIT_BEGIN(...) __NS_HEADER_AUDIT_GET_MACRO ( __VA_ARGS__ , __NS_HEADER_AUDIT_BEGIN2 , __NS_HEADER_AUDIT_BEGIN1 , 0 ) ( __VA_ARGS__ )
+#endif
+#if defined(__OBJC__)
+#define NS_HEADER_AUDIT_END(...) __NS_HEADER_AUDIT_GET_MACRO ( __VA_ARGS__ , __NS_HEADER_AUDIT_END2 , __NS_HEADER_AUDIT_END1 , 0 ) ( __VA_ARGS__ )
 #endif
 #ifdef __cplusplus
 }
@@ -45,10 +90,93 @@ extern "C" {
 extern "C" {
 #endif
 #if defined(__OBJC__)
+#define NS_AVAILABLE(_mac, _ios) __attribute__ ( ( availability ( macosx , introduced = _mac ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_AVAILABLE_MAC(_mac) __attribute__ ( ( availability ( macosx , introduced = _mac ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_AVAILABLE_IOS(_ios) __attribute__ ( ( availability ( macosx , unavailable ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_DEPRECATED(_macIntro, _macDep, _iosIntro, _iosDep, ...) __attribute__ ( ( availability ( macosx , introduced = _macIntro , deprecated = _macDep , message = "" __VA_ARGS__ ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_DEPRECATED_MAC(_macIntro, _macDep, ...) __attribute__ ( ( availability ( macosx , introduced = _macIntro , deprecated = _macDep , message = "" __VA_ARGS__ ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_DEPRECATED_IOS(_iosIntro, _iosDep, ...) __attribute__ ( ( availability ( macosx , unavailable ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_AVAILABLE(_mac, _ios) __attribute__ ( ( availability ( macosx , introduced = _mac ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_AVAILABLE_MAC(_mac) __attribute__ ( ( availability ( macosx , introduced = _mac ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_AVAILABLE_IOS(_ios) __attribute__ ( ( availability ( macosx , unavailable ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_DEPRECATED(_macIntro, _macDep, _iosIntro, _iosDep, ...) __attribute__ ( ( availability ( macosx , introduced = _macIntro , deprecated = _macDep , message = "" __VA_ARGS__ ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_DEPRECATED_MAC(_macIntro, _macDep, ...) __attribute__ ( ( availability ( macosx , introduced = _macIntro , deprecated = _macDep , message = "" __VA_ARGS__ ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM_DEPRECATED_IOS(_iosIntro, _iosDep, ...) __attribute__ ( ( availability ( macosx , unavailable ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_AVAILABLE_IPHONE(_ios) __attribute__ ( ( availability ( macosx , unavailable ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_ENUM(...) __CF_ANON_ENUM ( __VA_ARGS__ )
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+#define NS_OPTIONS(_type, _name) __attribute__ ( ( availability ( swift , unavailable ) ) ) _type _name ; enum __attribute__ ( ( flag_enum , enum_extensibility ( open ) ) ) : _name
+#elif defined(__OBJC__) && !defined(__cplusplus)
+#define NS_OPTIONS(_type, _name) enum __attribute__ ( ( flag_enum , enum_extensibility ( open ) ) ) _name : _type _name ; enum _name : _type
+#endif
+#if defined(__OBJC__)
+#define NS_CLOSED_ENUM(_type, _name) enum __attribute__ ( ( enum_extensibility ( closed ) ) ) _name : _type _name ; enum _name : _type
+#endif
+#if defined(__OBJC__)
+#define __NS_ERROR_ENUM_GET_MACRO(_1, _2, NAME, ...) NAME
+#endif
+#if defined(__OBJC__)
+#define __NS_NAMED_ERROR_ENUM(_domain, _name) enum _name : NSInteger _name ; enum __attribute__ ( ( ns_error_domain ( _domain ) ) ) _name : NSInteger
+#endif
+#if defined(__OBJC__)
+#define __NS_ANON_ERROR_ENUM(_domain) enum __attribute__ ( ( ns_error_domain ( _domain ) ) ) : NSInteger
+#endif
+#if defined(__OBJC__)
+#define NS_ERROR_ENUM(...) __NS_ERROR_ENUM_GET_MACRO ( __VA_ARGS__ , __NS_NAMED_ERROR_ENUM , __NS_ANON_ERROR_ENUM ) ( __VA_ARGS__ )
+#endif
+#if defined(__OBJC__)
+#define NS_CLASS_AVAILABLE(_mac, _ios) __attribute__ ( ( visibility ( "default" ) ) ) NS_AVAILABLE ( _mac , _ios )
+#endif
+#if defined(__OBJC__)
+#define NS_CLASS_DEPRECATED(_mac, _macDep, _ios, _iosDep, ...) __attribute__ ( ( visibility ( "default" ) ) ) NS_DEPRECATED ( _mac , _macDep , _ios , _iosDep , __VA_ARGS__ )
+#endif
+#if defined(__OBJC__)
+#define NS_EXTENSION_UNAVAILABLE(_msg) __attribute__ ( ( availability ( macosx_app_extension , unavailable , message = _msg ) ) ) __attribute__ ( ( availability ( ios_app_extension , unavailable , message = _msg ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_EXTENSION_UNAVAILABLE_MAC(_msg) __attribute__ ( ( availability ( macosx_app_extension , unavailable , message = _msg ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_EXTENSION_UNAVAILABLE_IOS(_msg) __attribute__ ( ( availability ( ios_app_extension , unavailable , message = _msg ) ) )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_UNAVAILABLE(_msg) __attribute__ ( ( availability ( swift , unavailable , message = _msg ) ) )
+#endif
+#if defined(__OBJC__)
 #define NS_ASSUME_NONNULL_BEGIN _Pragma ( "clang assume_nonnull begin" )
 #endif
 #if defined(__OBJC__)
 #define NS_ASSUME_NONNULL_END _Pragma ( "clang assume_nonnull end" )
+#endif
+#if defined(__OBJC__)
+#define NS_SWIFT_NAME(_name) __attribute__ ( ( swift_name ( "_name" ) ) )
 #endif
 #if defined(__OBJC__)
 #define NSFoundationVersionNumber10_0 (0x1.8d66666666666p+8)
@@ -328,10 +456,53 @@ enum NSComparisonResult : NSInteger {
 static const NSInteger NSNotFound = 0x7fffffffffffffffll;
 #endif
 #if defined(__OBJC__)
+#define __NSX_PASTE__(A, B) A ## B
+#endif
+#ifdef __cplusplus
+}
+#endif
+#ifndef MIN
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+#define __NSMIN_IMPL__(A, B, L) ( { __typeof__ ( A ) __a ## L = ( A ) ; __typeof__ ( B ) __b ## L = ( B ) ; ( __a ## L < __b ## L ) ? __a ## L : __b ## L ; } )
+#endif
+#ifdef __cplusplus
+}
+#endif
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
 #define MIN(a, b) ({ __typeof__(a) stxmac_min_a = (a); __typeof__(b) stxmac_min_b = (b); stxmac_min_a < stxmac_min_b ? stxmac_min_a : stxmac_min_b; })
+#endif
+#ifdef __cplusplus
+}
+#endif
+#ifndef MAX
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+#define __NSMAX_IMPL__(A, B, L) ( { __typeof__ ( A ) __a ## L = ( A ) ; __typeof__ ( B ) __b ## L = ( B ) ; ( __a ## L < __b ## L ) ? __b ## L : __a ## L ; } )
+#endif
+#ifdef __cplusplus
+}
+#endif
+#endif
+#ifdef __cplusplus
+extern "C" {
 #endif
 #if defined(__OBJC__)
 #define MAX(a, b) ({ __typeof__(a) stxmac_max_a = (a); __typeof__(b) stxmac_max_b = (b); stxmac_max_a > stxmac_max_b ? stxmac_max_a : stxmac_max_b; })
+#endif
+#if defined(__OBJC__)
+#define __NSABS_IMPL__(A, L) ( { __typeof__ ( A ) __a ## L = ( A ) ; ( __a ## L < 0 ) ? - __a ## L : __a ## L ; } )
+#endif
+#if defined(__OBJC__)
+#define ABS(A) __NSABS_IMPL__ ( A , __COUNTER__ )
 #endif
 #ifdef __cplusplus
 }

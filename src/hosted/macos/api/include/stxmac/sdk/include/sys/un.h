@@ -25,6 +25,7 @@ struct sockaddr_un {
 #define LOCAL_PEERUUID 4
 #define LOCAL_PEEREUUID 5
 #define LOCAL_PEERTOKEN 6
+#define SUN_LEN(su) ( sizeof ( * ( su ) ) - sizeof ( ( su ) -> sun_path ) + strlen ( ( su ) -> sun_path ) )
 #ifdef __cplusplus
 }
 #endif

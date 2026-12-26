@@ -227,6 +227,11 @@ struct cmsghdr {
     int cmsg_level;
     int cmsg_type;
 };
+#define CMSG_DATA(cmsg) ( ( unsigned char * ) ( cmsg ) + ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( sizeof ( struct cmsghdr ) ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) )
+#define CMSG_FIRSTHDR(mhdr) ( ( mhdr ) -> msg_controllen >= sizeof ( struct cmsghdr ) ? ( struct cmsghdr * ) ( mhdr ) -> msg_control : ( struct cmsghdr * ) 0L )
+#define CMSG_NXTHDR(mhdr, cmsg) ( ( char * ) ( cmsg ) == ( char * ) 0L ? CMSG_FIRSTHDR ( mhdr ) : ( ( ( ( unsigned char * ) ( cmsg ) + ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( ( __uint32_t ) ( cmsg ) -> cmsg_len ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) + ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( sizeof ( struct cmsghdr ) ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) ) > ( ( unsigned char * ) ( mhdr ) -> msg_control + ( mhdr ) -> msg_controllen ) ) ? ( struct cmsghdr * ) 0L : ( struct cmsghdr * ) ( void * ) ( ( unsigned char * ) ( cmsg ) + ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( ( __uint32_t ) ( cmsg ) -> cmsg_len ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) ) ) )
+#define CMSG_SPACE(l) ( ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( sizeof ( struct cmsghdr ) ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) + ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( l ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) )
+#define CMSG_LEN(l) ( ( ( __darwin_size_t ) ( ( __darwin_size_t ) ( sizeof ( struct cmsghdr ) ) + ( sizeof ( __uint32_t ) - 1 ) ) & ~ ( sizeof ( __uint32_t ) - 1 ) ) + ( l ) )
 #define SCM_RIGHTS 1
 #define SCM_TIMESTAMP 2
 #define SCM_CREDS 3

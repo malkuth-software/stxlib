@@ -51,10 +51,16 @@ typedef uint64_t uint_fast64_t;
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define INT8_C(v) ( v )
+#define INT16_C(v) ( v )
+#define INT32_C(v) ( v )
 #define INT64_C(v) ( v ## LL )
+#define UINT8_C(v) ( v )
 #define UINT16_C(v) ( v )
 #define UINT32_C(v) ( v ## U )
 #define UINT64_C(v) ( v ## ULL )
+#define INTMAX_C(v) ( v ## L )
+#define UINTMAX_C(v) ( v ## UL )
 #define INT8_MAX 127
 #define INT16_MAX 32767
 #define INT32_MAX 0x7fffffff

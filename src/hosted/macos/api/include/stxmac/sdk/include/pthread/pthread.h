@@ -53,6 +53,7 @@ extern "C" {
 #define PTHREAD_MUTEX_POLICY_FIRSTFIT_NP 3
 #define PTHREAD_RWLOCK_INITIALIZER { 0x2da8b3b4l, { 0 } }
 #define PTHREAD_MUTEX_INITIALIZER { 0x32aaaba7l, { 0 } }
+#define __PTHREAD_SWIFT_UNAVAILABLE_FROM_ASYNC(msg) __attribute__ ( ( __swift_attr__ ( "@_unavailableFromAsync(message: \"" msg "\")" ) ) )
 #define PTHREAD_COND_INITIALIZER { 0x3cb0b1bbl, { 0 } }
 #define PTHREAD_ONCE_INIT { 0x30b1bcbal, { 0 } }
 #if defined(__cplusplus)
@@ -211,6 +212,7 @@ extern void *pthread_get_stackaddr_np(pthread_t);
 extern int pthread_cond_timedwait_relative_np(pthread_cond_t *, pthread_mutex_t *, const struct timespec *);
 extern int pthread_kill(pthread_t, int);
 extern int pthread_sigmask(int, const sigset_t *, sigset_t *);
+typedef int (*pthread_jit_write_callback_t)(void *);
 #ifdef __cplusplus
 }
 #endif

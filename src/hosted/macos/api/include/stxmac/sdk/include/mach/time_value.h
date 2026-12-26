@@ -16,6 +16,8 @@ struct time_value {
 };
 typedef struct time_value time_value_t;
 #define TIME_MICROS_MAX 0xf4240
+#define time_value_add_usec(val, micros) { if ( ( ( val ) -> microseconds += ( micros ) ) >= ( 1000000 ) ) { ( val ) -> microseconds -= ( 1000000 ) ; ( val ) -> seconds ++ ; } }
+#define time_value_add(result, addend) { ( result ) -> microseconds += ( addend ) -> microseconds ; ( result ) -> seconds += ( addend ) -> seconds ; if ( ( result ) -> microseconds >= ( 1000000 ) ) { ( result ) -> microseconds -= ( 1000000 ) ; ( result ) -> seconds ++ ; } }
 #ifdef __cplusplus
 }
 #endif

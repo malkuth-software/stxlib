@@ -17,6 +17,7 @@
 extern "C" {
 #endif
 #define QD_HEADERS_ARE_PRIVATE 1
+#define GETPIXMAPPIXELFORMAT(pm) ( ( ( pm ) -> pixelFormat != 0 ) ? ( UInt32 ) ( pm ) -> pixelFormat : ( UInt32 ) ( pm ) -> pixelSize )
 #pragma pack(push, 1)
 struct Pattern {
     UInt8 pat[8];

@@ -63,6 +63,12 @@ enum NSLayoutAttribute : NSInteger {
     NSLayoutAttributeNotAnAttribute = 0,
 };
 #endif
+#if defined(__OBJC__)
+#define NSDictionaryOfVariableBindings(...) _NSDictionaryOfVariableBindings ( @ "" # __VA_ARGS__ , __VA_ARGS__ , nil )
+#endif
+#if defined(__OBJC__)
+extern NSDictionary<NSString *,id> *_NSDictionaryOfVariableBindings(NSString * __strong, id __strong, ...);
+#endif
 #ifdef __cplusplus
 }
 #endif

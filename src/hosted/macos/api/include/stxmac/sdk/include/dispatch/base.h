@@ -13,8 +13,25 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define DISPATCH_UNAVAILABLE_MSG(msg) __attribute__ ( ( __unavailable__ ( msg ) ) )
+#define DISPATCH_LINUX_UNAVAILABLE()
+#define DISPATCH_FREEBSD_UNAVAILABLE()
+#define DISPATCH_ALIAS_V2(sym) __asm__ ( "_" # sym "$V2" )
+#define DISPATCH_EXPECT(x, v) __builtin_expect ( ( x ) , ( v ) )
+#define dispatch_compiler_barrier() __asm__ __volatile__ ( "" :: : "memory" )
+#define DISPATCH_COMPILER_CAN_ASSUME(expr) __builtin_assume ( expr )
 #define DISPATCH_NOESCAPE __attribute__ ( ( __noescape__ ) )
+#define DISPATCH_COUNTED_BY(X)
+#define DISPATCH_SIZED_BY(X)
+#define DISPATCH_ENUM(name, type, ...) typedef enum : type { __VA_ARGS__ } __attribute__ ( ( __enum_extensibility__ ( open ) ) ) name ## _t
+#define DISPATCH_OPTIONS(name, type, ...) typedef enum : type { __VA_ARGS__ } __attribute__ ( ( __flag_enum__ ) ) __attribute__ ( ( __enum_extensibility__ ( open ) ) ) name ## _t
+#define DISPATCH_ENUM_API_AVAILABLE(...) __API_AVAILABLE0 ( __VA_ARGS__ )
+#define DISPATCH_ENUM_API_DEPRECATED(...) 0 ( __VA_ARGS__ )
+#define DISPATCH_ENUM_API_DEPRECATED_WITH_REPLACEMENT(...) 0 ( __VA_ARGS__ )
 #define DISPATCH_SWIFT3_OVERLAY 0
+#define DISPATCH_SWIFT_UNAVAILABLE(_msg) __attribute__ ( ( __availability__ ( swift , unavailable , message = _msg ) ) )
+#define DISPATCH_SWIFT3_UNAVAILABLE(_msg)
+#define DISPATCH_SWIFT_NAME(_name) __attribute__ ( ( __swift_name__ ( # _name ) ) )
 typedef void (*dispatch_function_t)(void *);
 #ifdef __cplusplus
 }

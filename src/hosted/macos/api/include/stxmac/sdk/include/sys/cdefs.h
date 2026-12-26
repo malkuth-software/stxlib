@@ -20,6 +20,7 @@ extern "C" {
 #if !defined(__cplusplus)
 #define __restrict restrict
 #endif
+#define __alloc_align(n) __attribute__ ( ( alloc_align ( n ) ) )
 #define __alloc_size(...) __attribute__ ( ( alloc_size ( __VA_ARGS__ ) ) )
 #if defined(__x86_64__)
 #define __DARWIN_ONLY_64_BIT_INO_T 0

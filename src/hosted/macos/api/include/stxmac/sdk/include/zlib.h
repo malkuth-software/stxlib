@@ -83,10 +83,12 @@ extern int deflateInit_(z_streamp, int, const char *, int);
 extern int inflateInit_(z_streamp, const char *, int);
 extern int deflateInit2_(z_streamp, int, int, int, int, int, const char *, int);
 extern int inflateInit2_(z_streamp, int, const char *, int);
+extern int inflateBackInit_(z_streamp, int, unsigned char *, const char *, int);
 #define deflateInit(strm, level) deflateInit_ ( ( strm ) , ( level ) , "1.2.12" , ( int ) sizeof ( z_stream ) )
 #define inflateInit(strm) inflateInit_ ( ( strm ) , "1.2.12" , ( int ) sizeof ( z_stream ) )
 #define deflateInit2(strm, level, method, windowBits, memLevel, strategy) deflateInit2_ ( ( strm ) , ( level ) , ( method ) , ( windowBits ) , ( memLevel ) , ( strategy ) , "1.2.12" , ( int ) sizeof ( z_stream ) )
 #define inflateInit2(strm, windowBits) inflateInit2_ ( ( strm ) , ( windowBits ) , "1.2.12" , ( int ) sizeof ( z_stream ) )
+#define inflateBackInit(strm, windowBits, window) inflateBackInit_ ( ( strm ) , ( windowBits ) , ( window ) , "1.2.12" , ( int ) sizeof ( z_stream ) )
 #ifdef __cplusplus
 }
 #endif

@@ -19,6 +19,7 @@
 extern "C" {
 #endif
 #define __MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS__
+#define __MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS_CSTRING_COUNTEDBY_ATTR(C)
 #ifdef __cplusplus
 }
 #endif

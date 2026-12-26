@@ -14,6 +14,9 @@ extern "C" {
 #define complex _Complex
 #undef I
 #define I ( __extension__ 1.0iF )
+#define CMPLX(__real, __imag) _Pragma ( "clang diagnostic push" ) _Pragma ( "clang diagnostic ignored \"-Wcomplex-component-init\"" ) ( double _Complex ) { ( __real ) , ( __imag ) } _Pragma ( "clang diagnostic pop" )
+#define CMPLXF(__real, __imag) _Pragma ( "clang diagnostic push" ) _Pragma ( "clang diagnostic ignored \"-Wcomplex-component-init\"" ) ( float _Complex ) { ( __real ) , ( __imag ) } _Pragma ( "clang diagnostic pop" )
+#define CMPLXL(__real, __imag) _Pragma ( "clang diagnostic push" ) _Pragma ( "clang diagnostic ignored \"-Wcomplex-component-init\"" ) ( long double _Complex ) { ( __real ) , ( __imag ) } _Pragma ( "clang diagnostic pop" )
 extern _Complex double clog(_Complex double);
 extern _Complex double conj(_Complex double);
 #ifdef __cplusplus
