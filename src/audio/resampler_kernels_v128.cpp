@@ -1,5 +1,6 @@
-// The resampler's vector128 tier: SSE2 on x86-64, NEON on arm64, SIMD128 on
-// wasm, each the build's baseline (resampler_kernels.hpp). Empty elsewhere.
+// The resampler's vector128 tier in intrinsics: SSE2 on x86-64, NEON on
+// arm64, SIMD128 on wasm, each the build's baseline (resampler_kernels.hpp).
+// Empty elsewhere. Its autovectorized form is resampler_kernels_scalar.cpp's.
 
 #include "audio/resampler_kernels.hpp"
 
