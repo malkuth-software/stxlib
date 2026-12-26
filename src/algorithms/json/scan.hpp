@@ -1,10 +1,10 @@
 #pragma once
 
 // The reader's two byte kernels, each with a scalar reference and a 128-bit
-// vector form (SSE2 on x86-64, NEON on arm64; elsewhere the vector form is the
-// reference). The reader is a template over the kernel set, chosen once per
-// read (tape_reader.cpp), so the kernel is never called through a pointer
-// and never decides its form inside its loop.
+// vector form (SSE2 on x86-64, NEON on arm64, SIMD128 on wasm; elsewhere the
+// vector form is the reference). The reader is a template over the kernel
+// set, chosen once per read (tape_reader.cpp), so the kernel is never called
+// through a pointer and never decides its form inside its loop.
 //
 // skip_space finds, from `at`, the first byte that is not JSON whitespace
 // (' ', '\t', '\n', '\r'), or end. Pretty-printed input is mostly runs of
@@ -37,6 +37,8 @@
 #include <emmintrin.h>
 #elif defined(__ARM_NEON) || defined(_M_ARM64)
 #include <arm_neon.h>
+#elif defined(__wasm_simd128__)
+#include <wasm_simd128.h>
 #endif
 
 namespace stxlib::detail {
@@ -190,6 +192,62 @@ struct VectorScan final {
             const std::uint64_t other = vget_lane_u64(vreinterpret_u64_u8(nibbles), 0);
             if (other != 0U) {
                 const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other)) / 4U;
+                return found;
+            }
+            at += 16U;
+        }
+        const std::size_t found = ScalarScan::skip_space(text, at, end);
+        return found;
+    }
+};
+
+#elif defined(__wasm_simd128__)
+
+// wasm SIMD128: sixteen bytes per step, as the SSE2 form.
+struct VectorScan final {
+    [[nodiscard]] static CopiedRun copy_run(const char* const text, char* const arena, const std::size_t read,
+                                            const std::size_t write, const std::size_t end) noexcept {
+        const v128_t quote = wasm_i8x16_splat('"');
+        const v128_t backslash = wasm_i8x16_splat('\\');
+        // Signed: a byte at or above 0x80 is negative, so below 0x20 too.
+        const v128_t plain_floor = wasm_i8x16_splat(0x20);
+        CopiedRun run{read, write};
+        while (end - run.read >= 16U) {
+            // Unaligned 16-byte load and store (v128.load, v128.store).
+            const v128_t block = wasm_v128_load(text + run.read);
+            wasm_v128_store(arena + run.write, block);
+            const v128_t stops = wasm_v128_or(
+                wasm_v128_or(wasm_i8x16_eq(block, quote), wasm_i8x16_eq(block, backslash)),
+                wasm_i8x16_lt(block, plain_floor));
+            const u32 mask = static_cast<u32>(wasm_i8x16_bitmask(stops));
+            if (mask != 0U) {
+                const std::size_t plain = static_cast<std::size_t>(std::countr_zero(mask));
+                run.read += plain;
+                run.write += plain;
+                return run;
+            }
+            run.read += 16U;
+            run.write += 16U;
+        }
+        const CopiedRun tail = ScalarScan::copy_run(text, arena, run.read, run.write, end);
+        return tail;
+    }
+
+    // The usual case, a byte that is not whitespace, costs one test.
+    [[nodiscard]] static std::size_t skip_space(const char* const text, std::size_t at, const std::size_t end) noexcept {
+        if (at < end && !json_space(static_cast<unsigned char>(text[at]))) return at;
+        const v128_t space = wasm_i8x16_splat(' ');
+        const v128_t tab = wasm_i8x16_splat('\t');
+        const v128_t line_feed = wasm_i8x16_splat('\n');
+        const v128_t carriage_return = wasm_i8x16_splat('\r');
+        while (end - at >= 16U) {
+            const v128_t block = wasm_v128_load(text + at);
+            const v128_t blank = wasm_v128_or(wasm_v128_or(wasm_i8x16_eq(block, space), wasm_i8x16_eq(block, tab)),
+                                              wasm_v128_or(wasm_i8x16_eq(block, line_feed),
+                                                           wasm_i8x16_eq(block, carriage_return)));
+            const u32 other = ~static_cast<u32>(wasm_i8x16_bitmask(blank)) & 0xFFFFU;
+            if (other != 0U) {
+                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other));
                 return found;
             }
             at += 16U;
