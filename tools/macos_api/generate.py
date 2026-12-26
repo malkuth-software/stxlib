@@ -239,6 +239,11 @@ FORMS = {
     # ((void *)0) in C, as the SDK's sys/_types.h has.
     '__DARWIN_NULL': {'family': 'null', 'beyond_roots': True},
 }
+# The SDK macros reached from a root that are deliberately not written, each with its reason
+# (unwritten_macros): every other one the SDK defines in a variant is written there, or the run
+# fails.
+UNWRITTEN = {
+}
 # The format and argument every oslog probe logs with, and the format the section probe logs.
 LOG_SAMPLE = ('"stxmac %d"', '7')
 LOG_SECTION_SAMPLE = 'stxmac section probe'
@@ -876,13 +881,16 @@ class Run:
         predefined = probes.predefined_macros(self.toolchain, self.pin['architectures'])
         self.predefined = predefined
         self.macro_declared = declared
+        # A root that is a paste's prefix (`arm_thread_state64_get_` in compiler-rt's
+        # `arm_thread_state64_get_##r(...)`): every SDK macro it begins is reached from the root.
+        self.pasted = pasted_macros(self.tokens, self.macro_info, declared | predefined)
+        self.tokens |= self.pasted
         # Q9: every SDK macro the headers we emit define, beyond roots.txt, is classified too; one
         # with a form of ours is written at its sites (emit), one without is a report line.
         self.extra_macros = self.emitted_header_macros() - self.tokens - predefined - declared - set(FORMS)
         asked = self.tokens | self.extra_macros
-        for name in sorted(asked & set(self.macro_info) - predefined - set(FORMS) - declared):
-            if self.macro_info[name]['function_like'] and model_module.domain_of(self.macro_info[name]['file']) != 'resource':
-                self.report.append('macro %s: function-like, and FORMS has none of ours' % name)
+        # A function-like macro FORMS has no form of: written as its SDK definition, its parameters
+        # and its body's tokens (the expansion form, expansion_targets), in the variants that define it.
         candidates = sorted(name for name, info in self.macro_info.items()
                             if name in asked and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
@@ -1006,8 +1014,10 @@ class Run:
         # An object candidate too: settle_objects decides after the probes whether it stays one; the
         # form is written only where it does not (forms).
         settled = {name for name, entry in self.classes.items() if entry['kind'] != 'object'}
-        return {name for name in self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - set(FORMS)
-                - settled - guards if model_module.domain_of(self.macro_info[name]['file']) != 'resource'}
+        # And every function-like SDK macro the emitted headers define (Q9) that FORMS has no form of.
+        extra = {name for name in self.__dict__.get('extra_macros', set()) & set(self.macro_info) if self.macro_info[name]['function_like']}
+        return {name for name in (self.tokens | extra) & set(self.macro_info) - self.predefined - self.macro_declared
+                - set(FORMS) - settled - guards if model_module.domain_of(self.macro_info[name]['file']) != 'resource'}
 
     def expansion_forms(self) -> None:
         """Per variant, {macro: (text, names)} of the expansion form of every target, and of the
@@ -1046,7 +1056,11 @@ class Run:
                     forms[name] = expander.form(name)
                 except expansion.Failure as failure:
                     line = 'macro %s on %s %s: its expansion form fails (%s)' % (name, variant[0], variant[1], failure)
-                    if name in self.classes:
+                    if name not in self.tokens:
+                        # Beyond the roots (Q9): a report line; one reached from a root fails below
+                        # (unwritten_macros).
+                        self.report.append(line)
+                    elif name in self.classes:
                         # An object candidate: a failure only if it turns out no exported object.
                         self.__dict__.setdefault('object_form_failures', {}).setdefault(name, []).append(line)
                     else:
@@ -1892,6 +1906,7 @@ class Run:
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
         self.form_failures += self.unformed_macros(variant_blocks)
+        self.form_failures += self.unwritten_macros(variant_blocks)
         self.form_failures += self.value_form_failures(variant_blocks)
         self.guarded = {}
         site_failures = set()
@@ -1956,7 +1971,7 @@ class Run:
                 continue
             deps, missing = expansion.resolve_with_support([item for item in names if item != name], keys, words,
                                                            expander, added)
-            if missing and name in self.expansion_support:
+            if missing and (name in self.expansion_support or name not in self.tokens):
                 self.report.append('macro %s on %s %s: a support macro naming %s, which we do not declare; left out'
                                    % (name, variant[0], variant[1], ', '.join(missing)))
                 del blocks[('form', name)]
@@ -1988,6 +2003,26 @@ class Run:
                 continue
             failures.append('macro %s: roots.txt names it and no form of ours writes it (%s)'
                             % (name, 'function-like' if self.macro_info[name]['function_like'] else 'object-like'))
+        return failures
+
+    def unwritten_macros(self, variant_blocks: dict) -> list:
+        """Every SDK macro reached from a root (roots.txt, or a paste a root begins) that the SDK
+        defines in a variant and no block of ours writes there: each fails the run, but those
+        UNWRITTEN names with its reason. A macro the SDK defines for one architecture only
+        (arm_thread_state64_get_fp) is asked of that architecture's variants only."""
+        always = {name for name in FORMS if self.wants_form(name) and FORMS[name]['family'] in ('assert', 'cleanup-close')}
+        always |= {FORMS[name]['close'] for name in FORMS if self.wants_form(name) and FORMS[name].get('close')}
+        always |= {guard for graph in self.graphs.values() for guard in graph.guards.values()}
+        reached = {name for name in self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - always
+                   - set(UNWRITTEN) if model_module.domain_of(self.macro_info[name]['file']) != 'resource'}
+        failures = []
+        for variant in emit.VARIANTS:
+            blocks = variant_blocks.get(variant, {})
+            written = {block.name for block in blocks.values() if block.kind in fragments.MACRO_KINDS}
+            defined = set(self.umbrella_listing(variant).final)
+            for name in sorted(reached & defined - written):
+                failures.append('macro %s on %s %s: reached from a root, defined by the SDK there, and not written'
+                                % (name, variant[0], variant[1]))
         return failures
 
     def domain_headers(self, domain: str) -> list:
@@ -2573,6 +2608,13 @@ def differing_sites(name: str, sites: dict) -> bool:
     """Whether the SDK defines a macro differently at its sites: beyond roots.txt (Q9) it is then
     not written, since our one form would stand for another body at another site."""
     return len({site[2] for site in sites.get(name, [])}) > 1
+
+
+def pasted_macros(tokens: set, macro_info: dict, known: set) -> set:
+    """The SDK macros a root that is a paste's prefix begins: a root ending in `_` that is no name
+    itself (compiler-rt's `arm_thread_state64_get_##r` leaves `arm_thread_state64_get_`)."""
+    prefixes = sorted(token for token in tokens if token.endswith('_') and token not in macro_info and token not in known)
+    return {name for name in macro_info for prefix in prefixes if name.startswith(prefix) and name != prefix}
 
 
 def drop_unready_macros(blocks: dict, extras: set) -> list:
