@@ -391,6 +391,11 @@ def log_text(name: str, form: dict, gate: tuple, impl: tuple, roles: dict, level
                emit.int_literal(level), section, form['function'], ', '.join(arguments)))
 
 
+def exported_roots(tokens: Iterable[str], exported: set) -> list:
+    """The C symbol of each root name a library exports under that name: `_<name>`."""
+    return sorted('_' + name for name in tokens if '_' + name in exported)
+
+
 def cleanup_names(built: model_module.Model, form: dict) -> dict:
     """The handler record's routine, argument and link fields (by type), and the field of the
     thread's record that holds the stack (the one field of another record pointing to a handler).
@@ -1511,8 +1516,15 @@ class Run:
             classes = sorted(probes.trial(self.toolchain, arch, 'objc', self.umbrella, self.work, 'classes-' + arch,
                                           {name: 'const void *stxmac_cl_%s(void) { return (__bridge const void *)[%s class]; }'
                                            % (name, name) for name in selection.classes}))
+            # Our sources' names that libSystem exports as C symbols, whether or not an SDK header
+            # declares them: the private interfaces compiler-rt declares itself (__munmap,
+            # malloc_zones, dyld_shared_cache_iterate_text) and the plain spelling beside a header's
+            # decorated one (realpath beside realpath$DARWIN_EXTSN), so a link of those sources
+            # finds each in the table.
+            exported = probes.tbd_exports(probes.sdk_stub_reader(self.toolchain.sdk), arch)
             raw = sorted(set(RUNTIME_SYMBOLS + (RUNTIME_SYMBOLS_X86_64 if arch == 'x86_64' else []) + inline +
-                             ['_OBJC_METACLASS_$_' + name for name in classes]))
+                             ['_OBJC_METACLASS_$_' + name for name in classes] +
+                             exported_roots(self.tokens, exported)))
             observed = probes.symbols(self.toolchain, arch, self.umbrella, self.work, names, raw, classes,
                                       self.link_flags)
             facts['spellings'] = observed['spellings']

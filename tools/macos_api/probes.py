@@ -30,6 +30,10 @@ writes leaves the Mac; the generator keeps only the facts parsed here:
   each library's versions.
 - `objc_methods`: a program that asks the Objective-C runtime for every
   used method's type encoding.
+- `tbd_exports`: the symbol names libSystem's text stub and the stubs of
+  the libraries it re-exports list for one architecture; only the names
+  are read, to choose which of our sources' names the symbols probe asks
+  for (a name our sources declare themselves, which no SDK header holds).
 """
 
 import concurrent.futures
@@ -465,10 +469,13 @@ def parse_dylibs_used(text: str) -> dict:
 
 
 def parse_binds(text: str) -> dict:
-    """{symbol: short library name} from `llvm-objdump --macho --bind --lazy-bind --weak-bind`."""
+    """{symbol: short library name} from `llvm-objdump --macho --bind --lazy-bind --weak-bind`. A
+    bind of a weak import (a symbol newer than the minimum) ends in `(weak_import)` after the name."""
     binds = {}
     for line in text.splitlines():
         parts = line.split()
+        if parts and parts[-1] == '(weak_import)':
+            parts = parts[:-1]
         if not parts or not parts[0].startswith('__') or not parts[-1].startswith('_'):
             continue
         if len(parts) >= 7:
@@ -516,6 +523,110 @@ def symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathl
             install[symbol] = by_short[short]
     return {'spellings': spellings, 'raw': raw_spellings, 'weak': weak, 'install': install,
             'libraries': libraries}
+
+
+TBD_LINE = re.compile(r'^(\s*)(-\s+)?([A-Za-z][A-Za-z0-9-]*):\s*(.*)$')
+TBD_SYMBOL_KEYS = ('symbols', 'weak-symbols', 'thread-local-symbols')
+TBD_SECTIONS = ('exports', 'reexports', 'reexported-libraries')
+# The stub targets each architecture links against: arm64 programs link arm64e stubs.
+TBD_TARGETS = {'arm64': {'arm64-macos', 'arm64e-macos'}, 'x86_64': {'x86_64-macos'}}
+SYSTEM_INSTALL_NAME = '/usr/lib/libSystem.B.dylib'
+
+
+def tbd_flow_items(value: str) -> list:
+    """The items of a YAML flow list (`[ a, 'b$c' ]`), quotes removed."""
+    inner = value.strip()
+    if not (inner.startswith('[') and inner.endswith(']')):
+        raise ProbeError('not a flow list: %s' % value[:60])
+    items = []
+    for item in inner[1:-1].split(','):
+        item = item.strip()
+        if len(item) >= 2 and item[0] == item[-1] and item[0] in '\'"':
+            item = item[1:-1]
+        if item:
+            items.append(item)
+    return items
+
+
+def parse_tbd(text: str) -> list:
+    """The documents of a text stub (tapi-tbd v4): each {'install': name, 'exports': [(targets,
+    symbols)], 'reexported': [(targets, install names)]}. Only these keys are read."""
+    documents, document, section, entry = [], None, None, None
+    logical, pending = [], ''
+    for line in text.splitlines():
+        if pending:
+            pending += ' ' + line.strip()
+            if ']' in line:
+                logical.append(pending)
+                pending = ''
+            continue
+        match = TBD_LINE.match(line)
+        if match and match.group(4).startswith('[') and ']' not in match.group(4):
+            pending = line
+            continue
+        logical.append(line)
+    for line in logical:
+        if line.startswith('---'):
+            document = {'install': '', 'exports': [], 'reexported': []}
+            documents.append(document)
+            section = None
+            continue
+        match = TBD_LINE.match(line)
+        if document is None or not match:
+            continue
+        indent, dash, key, value = match.groups()
+        if not indent and not dash:
+            section = key if key in TBD_SECTIONS else None
+            if key == 'install-name':
+                document['install'] = value.strip().strip('\'"')
+            continue
+        if section is None:
+            continue
+        if dash:
+            entry = {'targets': set(), 'items': []}
+            document['reexported' if section == 'reexported-libraries' else 'exports'].append(entry)
+        if entry is None:
+            continue
+        if key == 'targets':
+            entry['targets'] = set(tbd_flow_items(value))
+        elif (key in TBD_SYMBOL_KEYS and section != 'reexported-libraries') or \
+                (key == 'libraries' and section == 'reexported-libraries'):
+            entry['items'].extend(tbd_flow_items(value))
+    return [{'install': d['install'],
+             'exports': [(e['targets'], e['items']) for e in d['exports']],
+             'reexported': [(e['targets'], e['items']) for e in d['reexported']]} for d in documents]
+
+
+def tbd_exports(read_stub, arch: str, install: str = SYSTEM_INSTALL_NAME) -> set:
+    """Every symbol `install` and the libraries it re-exports, transitively, list for `arch`.
+    read_stub(install name) gives the text of that library's stub."""
+    targets = TBD_TARGETS[arch]
+    exported, seen, queue = set(), set(), [install]
+    while queue:
+        name = queue.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        for document in parse_tbd(read_stub(name)):
+            if document['install'] != name:
+                continue
+            for entry_targets, symbols in document['exports']:
+                if entry_targets & targets:
+                    exported.update(symbols)
+            for entry_targets, libraries in document['reexported']:
+                if entry_targets & targets:
+                    queue.extend(libraries)
+    return exported
+
+
+def sdk_stub_reader(sdk: str):
+    """read_stub for tbd_exports: a library's stub in the SDK, beside where the install name points."""
+    def read_stub(install: str) -> str:
+        path = pathlib.Path(sdk + re.sub(r'\.dylib$', '.tbd', install))
+        if not path.is_file():
+            raise ProbeError('no text stub for %s at %s' % (install, path))
+        return path.read_text(encoding='utf-8')
+    return read_stub
 
 
 def declared_symbols_source(umbrella: pathlib.Path, declarations: list) -> str:

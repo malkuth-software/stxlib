@@ -16,7 +16,10 @@ writes LC_LOAD_DYLIB for each install name and binds each import to it, as
 Go's linker does for its programs; no Apple file takes part.
 
 A symbol the table lacks is left to the linker, which names it; add the API
-it belongs to to the generator's roots (tools/macos_api/README.md).
+it belongs to to the generator's roots (tools/macos_api/README.md). With
+--strict the launcher refuses the link first and names every such symbol an
+object leaves undefined, except what another input defines or a -U allows
+(tools/macos_runtimes/build_sanitizers.py links strictly).
 
   link_by_name.py --table <api>/install_names.json --arch arm64 --library libSystem.B.dylib --stub <file>
 
@@ -41,6 +44,12 @@ EHTYPE_PREFIX = '_OBJC_EHTYPE_$_'
 IVAR_PREFIX = '_OBJC_IVAR_$_'
 SELECTOR_STUB_PREFIX = '_objc_msgSend$'
 SYSTEM_LIBRARY = 'libSystem.B.dylib'
+# What ld64.lld defines itself (lld/MachO SyntheticSections.cpp addHeaderSymbol, SymbolTable.cpp
+# recoverFromUndefinedSymbol): the image header symbols, the boundary symbols of a section or
+# segment, and dtrace probes. A strict link does not ask a library for them.
+LINKER_SYMBOLS = {'___dso_handle', '__mh_execute_header', '__mh_bundle_header', '__mh_dylib_header',
+                  '__mh_dylinker_header', '__mh_object_header'}
+LINKER_PREFIXES = ('section$start$', 'section$end$', 'segment$start$', 'segment$end$', '___dtrace_')
 
 
 def strip_system_libraries(command: list) -> list:
@@ -129,6 +138,12 @@ def link_inputs(command: list) -> list:
 
 def undefined_symbols(nm: str, files: list, arch: str) -> set:
     """Undefined minus defined external symbols over the inputs (`llvm-nm -g -P`)."""
+    undefined, defined = symbol_sets(nm, files, arch)
+    return undefined - defined
+
+
+def symbol_sets(nm: str, files: list, arch: str) -> tuple[set, set]:
+    """(undefined, defined) external symbols over the inputs (`llvm-nm -g -P`)."""
     undefined, defined = set(), set()
     for start in range(0, len(files), 200):
         output = subprocess.run([nm, '-g', '-P', '--arch=' + arch] + files[start:start + 200], check=True,
@@ -142,7 +157,20 @@ def undefined_symbols(nm: str, files: list, arch: str) -> set:
                 undefined.add(symbol)
             else:
                 defined.add(symbol)
-    return undefined - defined
+    return undefined, defined
+
+
+def allowed_undefined(command: list) -> set:
+    """The names the command lets stay undefined (`-U <name>`, as -Wl,-U,<name> or -Xlinker)."""
+    view = linker_view(command)
+    return {view[index + 1] for index, item in enumerate(view[:-1]) if item == '-U'}
+
+
+def uncovered(table: dict, arch: str, undefined: set, defined: set, allowed: set) -> list:
+    """The objects' undefined symbols that no input defines, the linker does not define itself, the
+    command does not allow, and the table maps to no library: what a strict link refuses (--strict)."""
+    _, unmapped = requests(table, arch, undefined - defined - allowed)
+    return [symbol for symbol in unmapped if symbol not in LINKER_SYMBOLS and not symbol.startswith(LINKER_PREFIXES)]
 
 
 def requests(table: dict, arch: str, undefined: set) -> tuple[dict, list]:
@@ -236,6 +264,9 @@ def main() -> int:
     parser.add_argument('--work')
     parser.add_argument('--library', default=SYSTEM_LIBRARY)
     parser.add_argument('--stub')
+    parser.add_argument('--strict', action='store_true',
+                        help='refuse the link, naming each, when an object leaves a symbol undefined that '
+                             'no input defines, no -U allows and no generated library exports')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
     table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
@@ -253,7 +284,18 @@ def main() -> int:
         parser.error('no link command')
     output = command[command.index('-o') + 1] if '-o' in command else 'a.out'
     work = pathlib.Path(arguments.work) / (pathlib.PurePosixPath(output).name + '.request')
-    undefined = undefined_symbols(arguments.nm, link_inputs(command), arguments.arch)
+    inputs = link_inputs(command)
+    undefined = undefined_symbols(arguments.nm, inputs, arguments.arch)
+    if arguments.strict:
+        objects = [item for item in inputs if not item.endswith('.a')]
+        object_undefined, _ = symbol_sets(arguments.nm, objects, arguments.arch)
+        _, defined = symbol_sets(arguments.nm, inputs, arguments.arch)
+        refused = uncovered(table, arguments.arch, object_undefined, defined, allowed_undefined(command))
+        for symbol in refused:
+            print('link_by_name: %s is undefined, allowed by no -U and in no generated library '
+                  '(tools/macos_api roots)' % symbol, file=sys.stderr)
+        if refused:
+            return 1
     stubs, unmapped = write_requests(table, arguments.arch, arguments.minimum, work, undefined)
     for symbol in unmapped:
         print('link_by_name: %s is in no generated library (tools/macos_api roots)' % symbol, file=sys.stderr)
