@@ -3570,6 +3570,24 @@ class ConsumerRequestTests(unittest.TestCase):
         self.assertEqual(link_by_name.uncovered(table, 'arm64', undefined, defined, set()), ['___asan_hook'])
 
 
+class BindTableTests(unittest.TestCase):
+    def test_every_bind_names_its_library_weak_imports_included(self):
+        text = '\n'.join([
+            'Bind table:',
+            'segment      section          address     type       addend dylib            symbol',
+            '__DATA_CONST __const          0x100005DE0 pointer         0 libSystem        _os_sync_wait_on_address (weak_import)',
+            '__DATA_CONST __const          0x100008CC0 pointer         0 libSystem        _os_unfair_lock_lock',
+            'Lazy bind table:',
+            'segment  section            address     dylib            symbol',
+            '__DATA   __la_symbol_ptr    0x100010000 AppKit           _NSApplicationMain',
+        ])
+        self.assertEqual(probes.parse_binds(text), {'_os_sync_wait_on_address': 'libSystem',
+                                                    '_os_unfair_lock_lock': 'libSystem',
+                                                    '_NSApplicationMain': 'AppKit'})
+        # Negative control: the header lines bind nothing.
+        self.assertEqual(probes.parse_binds('segment section address type addend dylib symbol'), {})
+
+
 class SystemExportTests(unittest.TestCase):
     """The names libSystem's stub and its re-exported libraries' stubs list, and the roots they select."""
     STUBS = {

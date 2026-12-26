@@ -27,9 +27,7 @@ writes leaves the Mac; the generator keeps only the facts parsed here:
   each architecture (the `$INODE64` and `$UNIX2003` families); `llvm-nm -m`
   marks the weak imports (newer than the minimum). Linked against the SDK,
   its bind table gives each symbol's install name, and its load commands
-  each library's versions; linked again at the SDK's version, it names the
-  install name of each symbol newer than the minimum, which the first link
-  cannot bind.
+  each library's versions.
 - `objc_methods`: a program that asks the Objective-C runtime for every
   used method's type encoding.
 - `tbd_exports`: the symbol names libSystem's text stub and the stubs of
@@ -88,11 +86,6 @@ class Toolchain:
 
     def target(self, arch: str) -> str:
         return '%s-apple-macos%s' % (arch, self.minimum)
-
-    def sdk_target(self, arch: str) -> str:
-        """The target at the SDK's own version, where no export is hidden as newer than the minimum."""
-        settings = json.loads((pathlib.Path(self.sdk) / 'SDKSettings.json').read_text(encoding='utf-8'))
-        return '%s-apple-macos%s' % (arch, settings['Version'])
 
     def compile_flags(self, arch: str, language: str) -> list:
         flags = ['-target', self.target(arch), '-isysroot', self.sdk, '-fno-modules', '-nostdinc++',
@@ -476,10 +469,13 @@ def parse_dylibs_used(text: str) -> dict:
 
 
 def parse_binds(text: str) -> dict:
-    """{symbol: short library name} from `llvm-objdump --macho --bind --lazy-bind --weak-bind`."""
+    """{symbol: short library name} from `llvm-objdump --macho --bind --lazy-bind --weak-bind`. A
+    bind of a weak import (a symbol newer than the minimum) ends in `(weak_import)` after the name."""
     binds = {}
     for line in text.splitlines():
         parts = line.split()
+        if parts and parts[-1] == '(weak_import)':
+            parts = parts[:-1]
         if not parts or not parts[0].startswith('__') or not parts[-1].startswith('_'):
             continue
         if len(parts) >= 7:
@@ -525,22 +521,6 @@ def symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathl
     for symbol, short in binds.items():
         if short in by_short:
             install[symbol] = by_short[short]
-    # A symbol introduced after the minimum is hidden from a link at the minimum ($ld$hide in the
-    # SDK's stubs), so it binds nowhere there. The same object linked at the SDK's version binds it;
-    # only symbols the first link left unbound take their install name from the second.
-    newer = work / ('symbols-%s-sdk' % arch)
-    run([toolchain.clangxx, '-target', toolchain.sdk_target(arch), '-isysroot', toolchain.sdk, str(obj), '-o',
-         str(newer), '-Wl,-undefined,dynamic_lookup', '-Wl,-no_fixup_chains'] + list(link_flags))
-    newer_binds = parse_binds(run([toolchain.tool('llvm-objdump'), '--macho', '--bind', '--lazy-bind',
-                                   '--weak-bind', str(newer)]).stdout.decode('utf-8'))
-    newer_libraries = parse_dylibs_used(run([toolchain.tool('llvm-objdump'), '--macho', '--dylibs-used',
-                                             str(newer)]).stdout.decode('utf-8'))
-    newer_short = {library_short_name(path): path for path in newer_libraries}
-    for symbol, short in newer_binds.items():
-        if symbol not in install and short in newer_short:
-            path = newer_short[short]
-            install[symbol] = path
-            libraries.setdefault(path, newer_libraries[path])
     return {'spellings': spellings, 'raw': raw_spellings, 'weak': weak, 'install': install,
             'libraries': libraries}
 
