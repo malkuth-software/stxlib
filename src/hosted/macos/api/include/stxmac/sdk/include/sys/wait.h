@@ -28,12 +28,22 @@ extern "C" {
 #endif
 #define WNOHANG 1
 #define WUNTRACED 2
+#define _W_INT(w) ( * ( int * ) & ( w ) )
 #define WCOREFLAG 128
+#define _WSTATUS(x) ( _W_INT ( x ) & 0177 )
 #define _WSTOPPED 127
+#if !defined(__OBJC__)
+#define _WSTOPPED 0177
+#endif
 #define WEXITSTATUS(stxmac_x) (((((int)(stxmac_x)) >> 8) & 0xff))
+#define WIFCONTINUED(x) ( _WSTATUS ( x ) == 0177 && ( _W_INT ( x ) >> 8 ) == 0x13 )
+#define WIFSTOPPED(x) ( _WSTATUS ( x ) == 0177 && ( _W_INT ( x ) >> 8 ) != 0x13 )
 #define WIFEXITED(stxmac_x) ((((int)(stxmac_x)) & 0x7f) == 0x0)
 #define WIFSIGNALED(stxmac_x) ((((int)(stxmac_x)) & 0x7f) != 0x0 && (((int)(stxmac_x)) & 0x7f) != 0x7f)
 #define WTERMSIG(stxmac_x) ((((int)(stxmac_x)) & 0x7f))
+#define WCOREDUMP(x) ( _W_INT ( x ) & 0200 )
+#define W_EXITCODE(ret, sig) ( ( ret ) << 8 | ( sig ) )
+#define W_STOPCODE(sig) ( ( sig ) << 8 | 0177 )
 #define WEXITED 4
 #define WSTOPPED 8
 #define WCONTINUED 16

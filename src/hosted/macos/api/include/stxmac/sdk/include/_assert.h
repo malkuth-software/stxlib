@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if !defined(__OBJC__)
+#define __ASSERT_H_
+#endif
+#ifdef __cplusplus
+}
+#endif
 #include <sys/cdefs.h>
 #include <stxmac/sdk/include/_bounds.h>
 #ifdef __cplusplus

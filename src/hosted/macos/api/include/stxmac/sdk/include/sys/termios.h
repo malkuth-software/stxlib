@@ -29,6 +29,7 @@ extern "C" {
 #define VTIME 17
 #define VSTATUS 18
 #define NCCS 20
+#define CCEQ(val, c) ( ( c ) == ( val ) ? ( val ) != ( ( unsigned char ) '\377' ) : 0 )
 #define IGNBRK 1
 #define BRKINT 2
 #define IGNPAR 4

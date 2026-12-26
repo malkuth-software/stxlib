@@ -59,6 +59,8 @@ typedef unsigned long long vm_object_id_t;
 #define MAP_MEM_RT 7
 #define MAP_MEM_POSTED_REORDERED 8
 #define MAP_MEM_POSTED_COMBINED_REORDERED 9
+#define GET_MAP_MEM(flags) ( ( ( ( unsigned int ) ( flags ) ) >> 24 ) & 0xFF )
+#define SET_MAP_MEM(caching, flags) ( ( flags ) = ( ( ( ( unsigned int ) ( caching ) ) << 24 ) & 0xFF000000 ) | ( ( flags ) & 0xFFFFFF ) ) ;
 #define MAP_MEM_PROT_MASK 255
 #define MAP_MEM_LEDGER_TAGGED 8192
 #define MAP_MEM_PURGABLE_KERNEL_ONLY 16384

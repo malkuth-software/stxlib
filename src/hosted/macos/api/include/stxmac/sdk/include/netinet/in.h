@@ -136,20 +136,27 @@ struct in_addr {
 };
 #define INADDR_ANY 0u
 #define INADDR_BROADCAST 0xffffffffu
+#define IN_CLASSA(i) ( ( ( u_int32_t ) ( i ) & 0x80000000 ) == 0 )
 #define IN_CLASSA_NET 0xff000000u
 #define IN_CLASSA_NSHIFT 24
 #define IN_CLASSA_HOST 0xffffff
 #define IN_CLASSA_MAX 128
+#define IN_CLASSB(i) ( ( ( u_int32_t ) ( i ) & 0xc0000000 ) == 0x80000000 )
 #define IN_CLASSB_NET 0xffff0000u
 #define IN_CLASSB_NSHIFT 16
 #define IN_CLASSB_HOST 65535
 #define IN_CLASSB_MAX 0x10000
+#define IN_CLASSC(i) ( ( ( u_int32_t ) ( i ) & 0xe0000000 ) == 0xc0000000 )
 #define IN_CLASSC_NET 0xffffff00u
 #define IN_CLASSC_NSHIFT 8
 #define IN_CLASSC_HOST 255
+#define IN_CLASSD(i) ( ( ( u_int32_t ) ( i ) & 0xf0000000 ) == 0xe0000000 )
 #define IN_CLASSD_NET 0xf0000000u
 #define IN_CLASSD_NSHIFT 28
 #define IN_CLASSD_HOST 0xfffffff
+#define IN_MULTICAST(i) IN_CLASSD ( i )
+#define IN_EXPERIMENTAL(i) ( ( ( u_int32_t ) ( i ) & 0xf0000000 ) == 0xf0000000 )
+#define IN_BADCLASS(i) ( ( ( u_int32_t ) ( i ) & 0xf0000000 ) == 0xf0000000 )
 #define INADDR_LOOPBACK 0x7f000001u
 #define INADDR_NONE 0xffffffffu
 #define INADDR_UNSPEC_GROUP 0xe0000000u
@@ -161,7 +168,14 @@ struct in_addr {
 #define INADDR_ALLMDNS_GROUP 0xe00000fbu
 #define INADDR_MAX_LOCAL_GROUP 0xe00000ffu
 #define IN_LINKLOCALNETNUM 0xa9fe0000u
+#define IN_LINKLOCAL(i) ( ( ( u_int32_t ) ( i ) & 0xffff0000 ) == ( u_int32_t ) 0xA9FE0000 )
+#define IN_LOOPBACK(i) ( ( ( u_int32_t ) ( i ) & 0xff000000 ) == 0x7f000000 )
+#define IN_ZERONET(i) ( ( ( u_int32_t ) ( i ) & 0xff000000 ) == 0 )
+#define IN_PRIVATE(i) ( ( ( ( u_int32_t ) ( i ) & 0xff000000 ) == 0x0a000000 ) || ( ( ( u_int32_t ) ( i ) & 0xfff00000 ) == 0xac100000 ) || ( ( ( u_int32_t ) ( i ) & 0xffff0000 ) == 0xc0a80000 ) )
+#define IN_LOCAL_GROUP(i) ( ( ( u_int32_t ) ( i ) & 0xffffff00 ) == 0xe0000000 )
+#define IN_ANY_LOCAL(i) ( IN_LINKLOCAL ( i ) || IN_LOCAL_GROUP ( i ) )
 #define IN_LOOPBACKNET 127
+#define IN_ARE_ADDR_EQUAL(a, b) ( bcmp ( & ( a ) -> s_addr , & ( b ) -> s_addr , sizeof ( struct in_addr ) ) == 0 )
 #define INET_ADDRSTRLEN 16
 #define IP_OPTIONS 1
 #define IP_HDRINCL 2

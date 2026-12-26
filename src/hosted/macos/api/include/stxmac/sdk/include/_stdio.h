@@ -11,6 +11,9 @@
 extern "C" {
 #endif
 #define _STDIO_H_
+#if !defined(__OBJC__)
+#define __STDIO_H_
+#endif
 #ifdef __cplusplus
 }
 #endif
@@ -213,6 +216,12 @@ extern FILE *fdopen(int, const char *);
 extern int fileno(FILE *);
 extern int pclose(FILE *);
 extern FILE *popen(const char *, const char *);
+extern int __srget(FILE *);
+#define __sgetc(p) ( -- ( p ) -> _r < 0 ? __srget ( p ) : ( int ) ( * ( p ) -> _p ++ ) )
+#define __sfeof(p) ( ( ( p ) -> _flags & 0x0020 ) != 0 )
+#define __sferror(p) ( ( ( p ) -> _flags & 0x0040 ) != 0 )
+#define __sclearerr(p) ( ( void ) ( ( p ) -> _flags &= ~ ( 0x0040 | 0x0020 ) ) )
+#define __sfileno(p) ( ( p ) -> _file )
 extern char *tempnam(const char *, const char *);
 #ifdef __cplusplus
 }
@@ -286,7 +295,12 @@ extern int vasprintf(char **, const char *, va_list);
 extern int vasprintf(char **restrict, const char *restrict, va_list);
 #endif
 extern FILE *funopen(const void *, int (*)(void *, char *, int), int (*)(void *, const char *, int), fpos_t (*)(void *, fpos_t, int), int (*)(void *));
-#define fileno_unlocked(p) ( ( p ) -> _file )
+#define fropen(cookie, fn) funopen ( cookie , fn , 0 , 0 , 0 )
+#define fwopen(cookie, fn) funopen ( cookie , 0 , fn , 0 , 0 )
+#define feof_unlocked(p) __sfeof ( p )
+#define ferror_unlocked(p) __sferror ( p )
+#define clearerr_unlocked(p) __sclearerr ( p )
+#define fileno_unlocked(p) __sfileno ( p )
 #ifdef __cplusplus
 }
 #endif

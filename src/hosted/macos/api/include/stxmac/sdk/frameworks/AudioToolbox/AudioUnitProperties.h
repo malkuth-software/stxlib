@@ -173,6 +173,91 @@ struct AURenderCallbackStruct {
     void *inputProcRefCon;
 };
 typedef struct AURenderCallbackStruct AURenderCallbackStruct;
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum AudioUnitParameterOptions : UInt32;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef UInt32 AudioUnitParameterOptions;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum AudioUnitParameterOptions AudioUnitParameterOptions;
+#endif
+#if defined(__cplusplus)
+enum : AudioUnitParameterOptions {
+    kAudioUnitParameterFlag_CFNameRelease = 16,
+    kAudioUnitParameterFlag_OmitFromPresets = 8192,
+    kAudioUnitParameterFlag_PlotHistory = 16384,
+    kAudioUnitParameterFlag_MeterReadOnly = 32768,
+    kAudioUnitParameterFlag_DisplayMask = 0x470000,
+    kAudioUnitParameterFlag_DisplaySquareRoot = 0x10000,
+    kAudioUnitParameterFlag_DisplaySquared = 0x20000,
+    kAudioUnitParameterFlag_DisplayCubed = 0x30000,
+    kAudioUnitParameterFlag_DisplayCubeRoot = 0x40000,
+    kAudioUnitParameterFlag_DisplayExponential = 0x50000,
+    kAudioUnitParameterFlag_HasClump = 0x100000,
+    kAudioUnitParameterFlag_ValuesHaveStrings = 0x200000,
+    kAudioUnitParameterFlag_DisplayLogarithmic = 0x400000,
+    kAudioUnitParameterFlag_IsHighResolution = 0x800000,
+    kAudioUnitParameterFlag_NonRealTime = 0x1000000,
+    kAudioUnitParameterFlag_CanRamp = 0x2000000,
+    kAudioUnitParameterFlag_ExpertMode = 0x4000000,
+    kAudioUnitParameterFlag_HasCFNameString = 0x8000000,
+    kAudioUnitParameterFlag_IsGlobalMeta = 0x10000000,
+    kAudioUnitParameterFlag_IsElementMeta = 0x20000000,
+    kAudioUnitParameterFlag_IsReadable = 0x40000000,
+    kAudioUnitParameterFlag_IsWritable = 0x80000000u,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kAudioUnitParameterFlag_CFNameRelease = 16,
+    kAudioUnitParameterFlag_OmitFromPresets = 8192,
+    kAudioUnitParameterFlag_PlotHistory = 16384,
+    kAudioUnitParameterFlag_MeterReadOnly = 32768,
+    kAudioUnitParameterFlag_DisplayMask = 0x470000,
+    kAudioUnitParameterFlag_DisplaySquareRoot = 0x10000,
+    kAudioUnitParameterFlag_DisplaySquared = 0x20000,
+    kAudioUnitParameterFlag_DisplayCubed = 0x30000,
+    kAudioUnitParameterFlag_DisplayCubeRoot = 0x40000,
+    kAudioUnitParameterFlag_DisplayExponential = 0x50000,
+    kAudioUnitParameterFlag_HasClump = 0x100000,
+    kAudioUnitParameterFlag_ValuesHaveStrings = 0x200000,
+    kAudioUnitParameterFlag_DisplayLogarithmic = 0x400000,
+    kAudioUnitParameterFlag_IsHighResolution = 0x800000,
+    kAudioUnitParameterFlag_NonRealTime = 0x1000000,
+    kAudioUnitParameterFlag_CanRamp = 0x2000000,
+    kAudioUnitParameterFlag_ExpertMode = 0x4000000,
+    kAudioUnitParameterFlag_HasCFNameString = 0x8000000,
+    kAudioUnitParameterFlag_IsGlobalMeta = 0x10000000,
+    kAudioUnitParameterFlag_IsElementMeta = 0x20000000,
+    kAudioUnitParameterFlag_IsReadable = 0x40000000,
+    kAudioUnitParameterFlag_IsWritable = 0x80000000u,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum AudioUnitParameterOptions : UInt32 {
+    kAudioUnitParameterFlag_CFNameRelease = 16,
+    kAudioUnitParameterFlag_OmitFromPresets = 8192,
+    kAudioUnitParameterFlag_PlotHistory = 16384,
+    kAudioUnitParameterFlag_MeterReadOnly = 32768,
+    kAudioUnitParameterFlag_DisplayMask = 0x470000,
+    kAudioUnitParameterFlag_DisplaySquareRoot = 0x10000,
+    kAudioUnitParameterFlag_DisplaySquared = 0x20000,
+    kAudioUnitParameterFlag_DisplayCubed = 0x30000,
+    kAudioUnitParameterFlag_DisplayCubeRoot = 0x40000,
+    kAudioUnitParameterFlag_DisplayExponential = 0x50000,
+    kAudioUnitParameterFlag_HasClump = 0x100000,
+    kAudioUnitParameterFlag_ValuesHaveStrings = 0x200000,
+    kAudioUnitParameterFlag_DisplayLogarithmic = 0x400000,
+    kAudioUnitParameterFlag_IsHighResolution = 0x800000,
+    kAudioUnitParameterFlag_NonRealTime = 0x1000000,
+    kAudioUnitParameterFlag_CanRamp = 0x2000000,
+    kAudioUnitParameterFlag_ExpertMode = 0x4000000,
+    kAudioUnitParameterFlag_HasCFNameString = 0x8000000,
+    kAudioUnitParameterFlag_IsGlobalMeta = 0x10000000,
+    kAudioUnitParameterFlag_IsElementMeta = 0x20000000,
+    kAudioUnitParameterFlag_IsReadable = 0x40000000,
+    kAudioUnitParameterFlag_IsWritable = 0x80000000u,
+};
+#endif
 #define kAudioUnitConfigurationInfo_HasCustomView "HasCustomView"
 #define kAudioUnitConfigurationInfo_ChannelConfigurations "ChannelConfigurations"
 #define kAudioUnitConfigurationInfo_InitialInputs "InitialInputs"

@@ -121,6 +121,7 @@ extern "C" {
 #define F_GETSIGSINFO 105
 #define F_SETLEASE 106
 #define F_GETLEASE 107
+#define F_SETLEASE_ARG(t, oc) ( ( t ) | ( ( oc ) << 2 ) )
 #define F_TRANSFEREXTENTS 110
 #define F_ATTRIBUTION_TAG 111
 #define F_ADDSIGS_MAIN_BINARY 113

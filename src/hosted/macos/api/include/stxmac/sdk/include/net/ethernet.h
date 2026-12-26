@@ -18,6 +18,7 @@ extern "C" {
 #define ETHER_MIN_LEN 64
 #define ETHER_MAX_LEN 1518
 #define ETHER_ALIGN 2
+#define ETHER_IS_VALID_LEN(foo) ( ( foo ) >= 64 && ( foo ) <= 1518 )
 struct ether_addr {
     u_char octet[6];
 };

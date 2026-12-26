@@ -115,6 +115,15 @@ struct ip {
 #define IPTOS_PREC_ROUTINE 0
 #endif
 #if defined(__OBJC__)
+#define IPOPT_COPIED(o) ( ( o ) & 0x80 )
+#endif
+#if defined(__OBJC__)
+#define IPOPT_CLASS(o) ( ( o ) & 0x60 )
+#endif
+#if defined(__OBJC__)
+#define IPOPT_NUMBER(o) ( ( o ) & 0x1f )
+#endif
+#if defined(__OBJC__)
 #define IPOPT_CONTROL 0
 #endif
 #if defined(__OBJC__)

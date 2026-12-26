@@ -20,6 +20,8 @@ extern "C" {
 typedef double CFTimeInterval;
 typedef CFTimeInterval CFAbsoluteTime;
 extern CFAbsoluteTime CFAbsoluteTimeGetCurrent(void);
+#define CF_CALENDAR_ENUM_DEPRECATED(A, B, C, D, ...) __attribute__ ( ( availability ( macosx , introduced = A , deprecated = B , message = "" __VA_ARGS__ ) ) )
+#define CF_CALENDAR_DEPRECATED(A, B, C, D, ...) __attribute__ ( ( availability ( macosx , introduced = A , deprecated = B , message = "" __VA_ARGS__ ) ) )
 #ifdef __cplusplus
 }
 #endif

@@ -11,6 +11,17 @@
 extern "C" {
 #endif
 #define __MAC_OS_X_VERSION_MIN_REQUIRED 0x222e0
+#define __API_AVAILABLE0(arg0) __attribute__ ( ( availability ( __API_AVAILABLE_PLATFORM_ ## arg0 ) ) )
+#if defined(__OBJC__)
+#define __API_DEPRECATED_MSG0(msg, arg0) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg0 , message = msg ) ) )
+#endif
+#if defined(__OBJC__)
+#define __API_DEPRECATED_REP0(msg, arg0) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg0 , replacement = msg ) ) )
+#endif
+#define __API_DEPRECATED_REP3(msg, arg0, arg1, arg2, arg3) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg0 , replacement = msg ) ) ) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg1 , replacement = msg ) ) ) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg2 , replacement = msg ) ) ) __attribute__ ( ( availability ( __API_DEPRECATED_PLATFORM_ ## arg3 , replacement = msg ) ) )
+#if defined(__OBJC__)
+#define __API_UNAVAILABLE2(arg0, arg1, arg2) __attribute__ ( ( availability ( __API_UNAVAILABLE_PLATFORM_ ## arg0 ) ) ) __attribute__ ( ( availability ( __API_UNAVAILABLE_PLATFORM_ ## arg1 ) ) ) __attribute__ ( ( availability ( __API_UNAVAILABLE_PLATFORM_ ## arg2 ) ) )
+#endif
 #ifdef __cplusplus
 }
 #endif

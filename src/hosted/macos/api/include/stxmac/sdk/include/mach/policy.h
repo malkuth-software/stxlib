@@ -18,6 +18,7 @@ typedef int policy_t;
 #define POLICY_RR 2
 #define POLICY_FIFO 4
 #define POLICYCLASS_FIXEDPRI 6
+#define invalid_policy(policy) ( ( policy ) != 1 && ( policy ) != 2 && ( policy ) != 4 )
 #define POLICY_TIMESHARE_BASE_COUNT 1u
 #define POLICY_TIMESHARE_LIMIT_COUNT 1u
 #define POLICY_TIMESHARE_INFO_COUNT 5u

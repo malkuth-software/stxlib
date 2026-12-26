@@ -42,6 +42,12 @@ struct QHdr {
 typedef struct QHdr QHdr;
 typedef QHdr *QHdrPtr;
 extern void Enqueue(QElemPtr, QHdrPtr);
+enum {
+    false32b = 0,
+    true32b = 1,
+};
+#define GetMMUMode() ( ( SInt8 ) true32b )
+#define SwapMMUMode(x) ( * ( SInt8 * ) ( x ) = true32b )
 #ifdef __cplusplus
 }
 #endif

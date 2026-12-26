@@ -11,6 +11,9 @@
 extern "C" {
 #endif
 #define _CTYPE_H_
+#if !defined(__OBJC__)
+#define __CTYPE_H_
+#endif
 #ifdef __cplusplus
 }
 #endif
@@ -43,6 +46,8 @@ extern "C" {
 extern int isascii(int);
 extern __darwin_ct_rune_t __toupper(__darwin_ct_rune_t);
 extern __darwin_ct_rune_t __tolower(__darwin_ct_rune_t);
+#define _tolower(c) __tolower ( c )
+#define _toupper(c) __toupper ( c )
 extern int isalnum(int);
 extern int isalpha(int);
 extern int isblank(int);

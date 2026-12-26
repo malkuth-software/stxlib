@@ -12,6 +12,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define __strfmonlike(fmtarg, firstvararg) __attribute__ ( ( __format__ ( __strfmon__ , fmtarg , firstvararg ) ) )
+#define __strftimelike(fmtarg) __attribute__ ( ( __format__ ( __strftime__ , fmtarg , 0 ) ) )
 typedef int __darwin_nl_item;
 typedef int __darwin_wctrans_t;
 typedef __uint32_t __darwin_wctype_t;

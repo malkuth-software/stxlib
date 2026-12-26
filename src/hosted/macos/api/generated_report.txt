@@ -2028,16 +2028,16 @@ header winnt.h: not in the SDK (another platform's)
 header zircon/features.h: not in the SDK (another platform's)
 header zircon/sanitizer.h: not in the SDK (another platform's)
 header zircon/syscalls.h: not in the SDK (another platform's)
+inline function GetAudioUnitParameterDisplayType: not exported and no helper
+inline function _OSSwapInt16: not exported and no helper
+inline function _OSSwapInt32: not exported and no helper
+inline function __darwin_fd_clr: not exported and no helper
+inline function __darwin_fd_isset: not exported and no helper
+inline function __darwin_fd_set: not exported and no helper
 inline function major: not exported and no helper
 inline function minor: not exported and no helper
-macro ABS: function-like, and FORMS has none of ours
-macro AEDeleteKeyDesc: function-like, and FORMS has none of ours
-macro AEGetKeyDesc: function-like, and FORMS has none of ours
-macro AEGetKeyPtr: function-like, and FORMS has none of ours
-macro AEPutKeyDesc: function-like, and FORMS has none of ours
-macro AEPutKeyPtr: function-like, and FORMS has none of ours
-macro AESizeOfKeyDesc: function-like, and FORMS has none of ours
-macro ALIGN: function-like, and FORMS has none of ours
+inline function xdr_getint32: not exported and no helper
+inline function xdr_putint32: not exported and no helper
 macro ARM_CPMU_STATE64: its value, no constant the compiler proves; the expression form
 macro ARM_DEBUG_STATE32: its value, no constant the compiler proves; the expression form
 macro ARM_DEBUG_STATE32_COUNT: its value, no constant the compiler proves; the expression form
@@ -2078,7 +2078,6 @@ macro ARM_SME_ZA_STATE7: its value, no constant the compiler proves; the express
 macro ARM_SME_ZA_STATE8: its value, no constant the compiler proves; the expression form
 macro ARM_SME_ZA_STATE9: its value, no constant the compiler proves; the expression form
 macro ARM_SME_ZA_STATE_COUNT: its value, no constant the compiler proves; the expression form
-macro ARM_STATE_FLAVOR_IS_OTHER_VALID: function-like, and FORMS has none of ours
 macro ARM_SVE_P_STATE: its value, no constant the compiler proves; the expression form
 macro ARM_SVE_P_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro ARM_SVE_Z_STATE1: its value, no constant the compiler proves; the expression form
@@ -2094,29 +2093,69 @@ macro ARM_UNIFIED_THREAD_STATE: its value, no constant the compiler proves; the 
 macro ARM_UNIFIED_THREAD_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro ARM_VFP_STATE: its value, no constant the compiler proves; the expression form
 macro ARM_VFP_STATE_COUNT: its value, no constant the compiler proves; the expression form
-macro ASL_FILTER_MASK: function-like, and FORMS has none of ours
-macro ASL_FILTER_MASK_UPTO: function-like, and FORMS has none of ours
-macro ASL_PREFILTER_LOG: function-like, and FORMS has none of ours
+macro ASL_PREFILTER_LOG on arm64 c: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on arm64 objc-c: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on arm64 objc: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on arm64 plain: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on x86_64 c: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on x86_64 objc-c: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on x86_64 objc: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ASL_PREFILTER_LOG on x86_64 plain: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
 macro AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER: no expression by itself (a member name, a keyword or an attribute)
 macro AudioToolbox_AudioUnitProperties_h: no expression by itself (a member name, a keyword or an attribute)
-macro AudioUnitDisplayTypeIsCubeRoot: function-like, and FORMS has none of ours
-macro AudioUnitDisplayTypeIsCubed: function-like, and FORMS has none of ours
-macro AudioUnitDisplayTypeIsExponential: function-like, and FORMS has none of ours
-macro AudioUnitDisplayTypeIsLogarithmic: function-like, and FORMS has none of ours
-macro AudioUnitDisplayTypeIsSquareRoot: function-like, and FORMS has none of ours
-macro AudioUnitDisplayTypeIsSquared: function-like, and FORMS has none of ours
+macro AudioUnitDisplayTypeIsCubeRoot on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubeRoot on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsCubed on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsExponential on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsLogarithmic on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquareRoot on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on arm64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on arm64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on arm64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on x86_64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on x86_64 objc-c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on x86_64 objc: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
+macro AudioUnitDisplayTypeIsSquared on x86_64 plain: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
 macro AudioUnit_AUComponent_h: no expression by itself (a member name, a keyword or an attribute)
 macro AudioUnit_AudioComponent_h: no expression by itself (a member name, a keyword or an attribute)
 macro AudioUnit_AudioOutputUnit_h: no expression by itself (a member name, a keyword or an attribute)
 macro BADSIG: pointer-typed, no constant the compiler proves; the expression form
 macro BLOCK_EXPORT: no expression by itself (a member name, a keyword or an attribute)
-macro B_ADAPTOR: function-like, and FORMS has none of ours
-macro B_CONTROLLER: function-like, and FORMS has none of ours
-macro B_PARTITION: function-like, and FORMS has none of ours
-macro B_TYPE: function-like, and FORMS has none of ours
-macro B_UNIT: function-like, and FORMS has none of ours
-macro Block_copy: function-like, and FORMS has none of ours
-macro Block_release: function-like, and FORMS has none of ours
 macro CABASE_H: no expression by itself (a member name, a keyword or an attribute)
 macro CATRANSFORM_H: no expression by itself (a member name, a keyword or an attribute)
 macro CA_BOXABLE: no expression by itself (a member name, a keyword or an attribute)
@@ -2126,23 +2165,16 @@ macro CA_DEPRECATED: no expression by itself (a member name, a keyword or an att
 macro CA_EXTERN: no expression by itself (a member name, a keyword or an attribute)
 macro CA_EXTERN_C_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro CA_EXTERN_C_END: no expression by itself (a member name, a keyword or an attribute)
-macro CA_GNUC: function-like, and FORMS has none of ours
 macro CA_INLINE: no expression by itself (a member name, a keyword or an attribute)
 macro CA_MALLOC: no expression by itself (a member name, a keyword or an attribute)
 macro CA_NOINLINE: no expression by itself (a member name, a keyword or an attribute)
 macro CA_NORETURN: no expression by itself (a member name, a keyword or an attribute)
 macro CA_PURE: no expression by itself (a member name, a keyword or an attribute)
 macro CA_WARN_UNUSED: no expression by itself (a member name, a keyword or an attribute)
-macro CCEQ: function-like, and FORMS has none of ours
-macro CFSTR: function-like, and FORMS has none of ours
 macro CF_ASSUME_NONNULL_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro CF_ASSUME_NONNULL_END: no expression by itself (a member name, a keyword or an attribute)
 macro CF_AUTOMATED_REFCOUNT_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro CF_BOXABLE: no expression by itself (a member name, a keyword or an attribute)
-macro CF_BRIDGED_MUTABLE_TYPE: function-like, and FORMS has none of ours
-macro CF_BRIDGED_TYPE: function-like, and FORMS has none of ours
-macro CF_CALENDAR_DEPRECATED: function-like, and FORMS has none of ours
-macro CF_CALENDAR_ENUM_DEPRECATED: function-like, and FORMS has none of ours
 macro CF_CONSUMED: no expression by itself (a member name, a keyword or an attribute)
 macro CF_DEFINES_CGAFFINETRANSFORMCOMPONENTS: no expression by itself (a member name, a keyword or an attribute)
 macro CF_DEFINES_CG_TYPES: no expression by itself (a member name, a keyword or an attribute)
@@ -2150,20 +2182,15 @@ macro CF_EXPORT: no expression by itself (a member name, a keyword or an attribu
 macro CF_EXTERN_C_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro CF_EXTERN_C_END: no expression by itself (a member name, a keyword or an attribute)
 macro CF_FALLTHROUGH: no expression by itself (a member name, a keyword or an attribute)
-macro CF_FORMAT_ARGUMENT: function-like, and FORMS has none of ours
-macro CF_FORMAT_FUNCTION: function-like, and FORMS has none of ours
 macro CF_IMPLICIT_BRIDGING_DISABLED: no expression by itself (a member name, a keyword or an attribute)
 macro CF_IMPLICIT_BRIDGING_ENABLED: no expression by itself (a member name, a keyword or an attribute)
 macro CF_INLINE: no expression by itself (a member name, a keyword or an attribute)
 macro CF_NOESCAPE: no expression by itself (a member name, a keyword or an attribute)
 macro CF_NO_TAIL_CALL: no expression by itself (a member name, a keyword or an attribute)
 macro CF_REFINED_FOR_SWIFT: no expression by itself (a member name, a keyword or an attribute)
-macro CF_RELATED_TYPE: function-like, and FORMS has none of ours
 macro CF_RELEASES_ARGUMENT: no expression by itself (a member name, a keyword or an attribute)
 macro CF_RETURNS_NOT_RETAINED: no expression by itself (a member name, a keyword or an attribute)
 macro CF_RETURNS_RETAINED: no expression by itself (a member name, a keyword or an attribute)
-macro CF_SWIFT_NAME: function-like, and FORMS has none of ours
-macro CF_SWIFT_UNAVAILABLE_FROM_ASYNC: function-like, and FORMS has none of ours
 macro CF_WARN_UNUSED_RESULT: no expression by itself (a member name, a keyword or an attribute)
 macro CGBITMAPCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGCOLORSPACE_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -2178,19 +2205,6 @@ macro CGIMAGESOURCE_H_: no expression by itself (a member name, a keyword or an 
 macro CGIMAGE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGREMOTEOPERATION_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGSESSION_H_: no expression by itself (a member name, a keyword or an attribute)
-macro CGSetLocalEventsFilterDuringSupressionState: function-like, and FORMS has none of ours
-macro CMPLX: function-like, and FORMS has none of ours
-macro CMPLXF: function-like, and FORMS has none of ours
-macro CMPLXL: function-like, and FORMS has none of ours
-macro CMSG_DATA: function-like, and FORMS has none of ours
-macro CMSG_FIRSTHDR: function-like, and FORMS has none of ours
-macro CMSG_LEN: function-like, and FORMS has none of ours
-macro CMSG_NXTHDR: function-like, and FORMS has none of ours
-macro CMSG_SPACE: function-like, and FORMS has none of ours
-macro CPU_SUBTYPE_ARM64_PTR_AUTH_VERSION: function-like, and FORMS has none of ours
-macro CPU_SUBTYPE_INTEL: function-like, and FORMS has none of ours
-macro CPU_SUBTYPE_INTEL_FAMILY: function-like, and FORMS has none of ours
-macro CPU_SUBTYPE_INTEL_MODEL: function-like, and FORMS has none of ours
 macro CSSMACI: no expression by itself (a member name, a keyword or an attribute)
 macro CSSMAPI: no expression by itself (a member name, a keyword or an attribute)
 macro CSSMCLI: no expression by itself (a member name, a keyword or an attribute)
@@ -2205,11 +2219,9 @@ macro CTL_NAMES: no expression by itself (a member name, a keyword or an attribu
 macro CTL_USER_NAMES: no expression by itself (a member name, a keyword or an attribute)
 macro CTL_VFS_NAMES: no expression by itself (a member name, a keyword or an attribute)
 macro CTL_VM_NAMES: no expression by itself (a member name, a keyword or an attribute)
-macro ComponentCallNow: function-like, and FORMS has none of ours
 macro CoreAudioTypes_CoreAudioBaseTypes_h: no expression by itself (a member name, a keyword or an attribute)
 macro CoreAudio_AudioHardwareBase_h: no expression by itself (a member name, a keyword or an attribute)
 macro CoreAudio_AudioHardware_h: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_ALIAS_V2: function-like, and FORMS has none of ours
 macro DISPATCH_ALWAYS_INLINE: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_APPLY_AUTO: no exported object; the expression form
 macro DISPATCH_APPLY_QUEUE_ARG_NULLABILITY: no expression by itself (a member name, a keyword or an attribute)
@@ -2218,29 +2230,18 @@ macro DISPATCH_ASSUME_ABI_SINGLE_END: no expression by itself (a member name, a 
 macro DISPATCH_ASSUME_NONNULL_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_ASSUME_NONNULL_END: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_COLD: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_COMPILER_CAN_ASSUME: function-like, and FORMS has none of ours
 macro DISPATCH_CONST: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_COUNTED_BY: function-like, and FORMS has none of ours
-macro DISPATCH_DATA_DECL: function-like, and FORMS has none of ours
-macro DISPATCH_DATA_DECL_SWIFT: function-like, and FORMS has none of ours
-macro DISPATCH_DATA_DESTRUCTOR_TYPE_DECL: function-like, and FORMS has none of ours
-macro DISPATCH_DECL: function-like, and FORMS has none of ours
-macro DISPATCH_DECL_FACTORY_CLASS_SWIFT: function-like, and FORMS has none of ours
-macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT: function-like, and FORMS has none of ours
-macro DISPATCH_DECL_SUBCLASS: function-like, and FORMS has none of ours
-macro DISPATCH_DECL_SUBCLASS_SWIFT: function-like, and FORMS has none of ours
-macro DISPATCH_DECL_SWIFT: function-like, and FORMS has none of ours
-macro DISPATCH_ENUM: function-like, and FORMS has none of ours
-macro DISPATCH_ENUM_API_AVAILABLE: function-like, and FORMS has none of ours
-macro DISPATCH_ENUM_API_DEPRECATED: function-like, and FORMS has none of ours
-macro DISPATCH_ENUM_API_DEPRECATED_WITH_REPLACEMENT: function-like, and FORMS has none of ours
-macro DISPATCH_EXPECT: function-like, and FORMS has none of ours
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on arm64 c: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on arm64 objc-c: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on arm64 objc: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on arm64 plain: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on x86_64 c: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on x86_64 objc-c: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on x86_64 objc: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
+macro DISPATCH_DECL_SERIAL_EXECUTOR_SWIFT on x86_64 plain: beyond the roots, its SDK definition naming dispatch_queue, which we do not declare; left out
 macro DISPATCH_EXPORT: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_FALLTHROUGH: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_FREEBSD_UNAVAILABLE: function-like, and FORMS has none of ours
-macro DISPATCH_GLOBAL_OBJECT: function-like, and FORMS has none of ours
 macro DISPATCH_INLINE: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_LINUX_UNAVAILABLE: function-like, and FORMS has none of ours
 macro DISPATCH_MALLOC: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_NOESCAPE: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_NONNULL1: no expression by itself (a member name, a keyword or an attribute)
@@ -2254,8 +2255,14 @@ macro DISPATCH_NONNULL_ALL: no expression by itself (a member name, a keyword or
 macro DISPATCH_NORETURN: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_NOTHROW: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_NOT_TAIL_CALLED: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_OPTIONS: function-like, and FORMS has none of ours
-macro DISPATCH_OSX_SUPPORTS_AT_LEAST: function-like, and FORMS has none of ours
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on arm64 c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on arm64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on arm64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on arm64 plain: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on x86_64 c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on x86_64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on x86_64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro DISPATCH_OSX_SUPPORTS_AT_LEAST on x86_64 plain: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, __BRIDGE_OS_VERSION_MIN_REQUIRED, __VISION_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro DISPATCH_PURE: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_QUEUE_CONCURRENT: its form needs variable _dispatch_queue_attr_concurrent, which nothing else selects (arm64 c)
 macro DISPATCH_QUEUE_CONCURRENT: its form needs variable _dispatch_queue_attr_concurrent, which nothing else selects (arm64 objc)
@@ -2273,14 +2280,9 @@ macro DISPATCH_REFINED_FOR_SWIFT: no expression by itself (a member name, a keyw
 macro DISPATCH_RETURNS_RETAINED: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_RETURNS_RETAINED_BLOCK: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_SENTINEL: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_SIZED_BY: function-like, and FORMS has none of ours
-macro DISPATCH_SOURCE_DECL: function-like, and FORMS has none of ours
-macro DISPATCH_SOURCE_DECL_SWIFT: function-like, and FORMS has none of ours
 macro DISPATCH_SOURCE_TYPE_DATA_ADD: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_DATA_OR: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_DATA_REPLACE: pointer-typed, no constant the compiler proves; the expression form
-macro DISPATCH_SOURCE_TYPE_DECL: function-like, and FORMS has none of ours
-macro DISPATCH_SOURCE_TYPE_DECL_SWIFT: function-like, and FORMS has none of ours
 macro DISPATCH_SOURCE_TYPE_MACH_RECV: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_MACH_SEND: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_MEMORYPRESSURE: pointer-typed, no constant the compiler proves; the expression form
@@ -2290,22 +2292,22 @@ macro DISPATCH_SOURCE_TYPE_SIGNAL: pointer-typed, no constant the compiler prove
 macro DISPATCH_SOURCE_TYPE_TIMER: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_VNODE: pointer-typed, no constant the compiler proves; the expression form
 macro DISPATCH_SOURCE_TYPE_WRITE: pointer-typed, no constant the compiler proves; the expression form
-macro DISPATCH_SWIFT3_UNAVAILABLE: function-like, and FORMS has none of ours
-macro DISPATCH_SWIFT_NAME: function-like, and FORMS has none of ours
-macro DISPATCH_SWIFT_UNAVAILABLE: function-like, and FORMS has none of ours
 macro DISPATCH_TRANSPARENT_UNION: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
-macro DISPATCH_UNAVAILABLE_MSG: function-like, and FORMS has none of ours
 macro DISPATCH_UNSAFE_INDEXABLE: no expression by itself (a member name, a keyword or an attribute)
 macro DISPATCH_WARN_RESULT: no expression by itself (a member name, a keyword or an attribute)
-macro DTTOIF: function-like, and FORMS has none of ours
 macro DYLD_DRIVERKIT_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro DYLD_EXCLAVEKIT_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro ENUM_DYLD_BOOL: no expression by itself (a member name, a keyword or an attribute)
 macro ERR_ROUTINE_NIL: pointer-typed, no constant the compiler proves; the expression form
-macro ETHER_IS_VALID_LEN: function-like, and FORMS has none of ours
-macro EV_SET64: function-like, and FORMS has none of ours
-macro FAILED: function-like, and FORMS has none of ours
+macro EV_SET64 on arm64 c: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on arm64 objc-c: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on arm64 objc: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on arm64 plain: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on x86_64 c: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on x86_64 objc-c: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on x86_64 objc: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
+macro EV_SET64 on x86_64 plain: beyond the roots, its SDK definition naming __kevp__, which we do not declare; left out
 macro FAR: no expression by itself (a member name, a keyword or an attribute)
 macro FE_DENORMALOPERAND: its value, no constant the compiler proves; the expression form
 macro FE_DFL_DISABLE_DENORMS_ENV: pointer-typed, no constant the compiler proves; the expression form
@@ -2320,13 +2322,15 @@ macro FILESEC_GUID: its form needs typedef filesec_property_t, which nothing els
 macro FILESEC_GUID: its form needs typedef filesec_property_t, which nothing else selects (x86_64 objc)
 macro FILESEC_GUID: its form needs typedef filesec_property_t, which nothing else selects (x86_64 objc-c)
 macro FILESEC_GUID: its form needs typedef filesec_property_t, which nothing else selects (x86_64 plain)
-macro FLAVOR_MODIFIES_CORE_CPU_REGISTERS: function-like, and FORMS has none of ours
 macro FOUNDATION_EXPORT: no expression by itself (a member name, a keyword or an attribute)
 macro FOUNDATION_EXTERN: no expression by itself (a member name, a keyword or an attribute)
 macro FOUNDATION_EXTERN_INLINE: no expression by itself (a member name, a keyword or an attribute)
 macro FOUNDATION_IMPORT: no expression by itself (a member name, a keyword or an attribute)
 macro FOUNDATION_STATIC_INLINE: no expression by itself (a member name, a keyword or an attribute)
-macro FOUNDATION_SWIFT_SDK_EPOCH_AT_LEAST: function-like, and FORMS has none of ours
+macro FOUNDATION_SWIFT_SDK_EPOCH_AT_LEAST on arm64 objc-c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, which we do not declare; left out
+macro FOUNDATION_SWIFT_SDK_EPOCH_AT_LEAST on arm64 objc: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, which we do not declare; left out
+macro FOUNDATION_SWIFT_SDK_EPOCH_AT_LEAST on x86_64 objc-c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, which we do not declare; left out
+macro FOUNDATION_SWIFT_SDK_EPOCH_AT_LEAST on x86_64 objc: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, which we do not declare; left out
 macro FP_CHOP: its value, no constant the compiler proves; the expression form
 macro FP_FAST_FMA: its value, no constant the compiler proves; the expression form
 macro FP_FAST_FMAF: its value, no constant the compiler proves; the expression form
@@ -2339,20 +2343,9 @@ macro FP_RND_NEAR: its value, no constant the compiler proves; the expression fo
 macro FP_RND_UP: its value, no constant the compiler proves; the expression form
 macro FP_STATE_BYTES: its value, no constant the compiler proves; the expression form
 macro FSCRED: pointer-typed, no constant the compiler proves; the expression form
-macro F_SETLEASE_ARG: function-like, and FORMS has none of ours
-macro GETPIXMAPPIXELFORMAT: function-like, and FORMS has none of ours
-macro GET_MAP_MEM: function-like, and FORMS has none of ours
-macro GET_MZI_COLLECTABLE_BYTES: function-like, and FORMS has none of ours
-macro GET_MZI_COLLECTABLE_FLAG: function-like, and FORMS has none of ours
-macro GET_RCV_ELEMENTS: function-like, and FORMS has none of ours
-macro GetMMUMode: function-like, and FORMS has none of ours
-macro HRESULT_CODE: function-like, and FORMS has none of ours
-macro HRESULT_FACILITY: function-like, and FORMS has none of ours
-macro HRESULT_SEVERITY: function-like, and FORMS has none of ours
 macro HUGE_VALL: type long double, not a value we spell
 macro I386_EXCEPTION_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro I: type _Complex float, not a value we spell
-macro IFTODT: function-like, and FORMS has none of ours
 macro IN6ADDR_ANY_INIT: no expression by itself (a member name, a keyword or an attribute)
 macro IN6ADDR_INTFACELOCAL_ALLNODES_INIT: no expression by itself (a member name, a keyword or an attribute)
 macro IN6ADDR_LINKLOCAL_ALLNODES_INIT: no expression by itself (a member name, a keyword or an attribute)
@@ -2362,22 +2355,38 @@ macro IN6ADDR_LOOPBACK_INIT: no expression by itself (a member name, a keyword o
 macro IN6ADDR_MULTICAST_PREFIX: no expression by itself (a member name, a keyword or an attribute)
 macro IN6ADDR_NODELOCAL_ALLNODES_INIT: no expression by itself (a member name, a keyword or an attribute)
 macro IN6ADDR_V4MAPPED_INIT: no expression by itself (a member name, a keyword or an attribute)
-macro IN6_ARE_ADDR_EQUAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_6TO4: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_LINKLOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_LOOPBACK: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MC_GLOBAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MC_LINKLOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MC_NODELOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MC_ORGLOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MC_SITELOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_MULTICAST: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_SITELOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_UNICAST_BASED_MULTICAST: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_UNIQUE_LOCAL: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_UNSPECIFIED: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_V4COMPAT: function-like, and FORMS has none of ours
-macro IN6_IS_ADDR_V4MAPPED: function-like, and FORMS has none of ours
+macro IN6_IS_ADDR_6TO4 on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_6TO4 on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt16, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_LOOPBACK on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4COMPAT on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IN6_IS_ADDR_V4MAPPED on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
 macro INFINITY at __float_infinity_nan.h:17: read against clang's definition (arm64 c)
 macro INFINITY at __float_infinity_nan.h:17: read against clang's definition (arm64 objc)
 macro INFINITY at __float_infinity_nan.h:17: read against clang's definition (arm64 objc-c)
@@ -2396,98 +2405,65 @@ macro INFINITY at include/math.h:74: read against clang's definition (x86_64 c)
 macro INFINITY at include/math.h:74: read against clang's definition (x86_64 objc)
 macro INFINITY at include/math.h:74: read against clang's definition (x86_64 objc-c)
 macro INFINITY at include/math.h:74: read against clang's definition (x86_64 plain)
-macro INT16_C: function-like, and FORMS has none of ours
-macro INT32_C: function-like, and FORMS has none of ours
-macro INT64_C: function-like, and FORMS has none of ours
-macro INT8_C: function-like, and FORMS has none of ours
 macro INTERAPP_AUDIO_DEPRECATED: no expression by itself (a member name, a keyword or an attribute)
-macro INTMAX_C: function-like, and FORMS has none of ours
 macro INVALID_AUDIT_TOKEN_VALUE: no expression by itself (a member name, a keyword or an attribute)
-macro IN_ANY_LOCAL: function-like, and FORMS has none of ours
-macro IN_ARE_ADDR_EQUAL: function-like, and FORMS has none of ours
-macro IN_BADCLASS: function-like, and FORMS has none of ours
-macro IN_CLASSA: function-like, and FORMS has none of ours
-macro IN_CLASSB: function-like, and FORMS has none of ours
-macro IN_CLASSC: function-like, and FORMS has none of ours
-macro IN_CLASSD: function-like, and FORMS has none of ours
-macro IN_EXPERIMENTAL: function-like, and FORMS has none of ours
-macro IN_LINKLOCAL: function-like, and FORMS has none of ours
-macro IN_LOCAL_GROUP: function-like, and FORMS has none of ours
-macro IN_LOOPBACK: function-like, and FORMS has none of ours
-macro IN_MULTICAST: function-like, and FORMS has none of ours
-macro IN_PRIVATE: function-like, and FORMS has none of ours
-macro IN_ZERONET: function-like, and FORMS has none of ours
 macro IOHIDDeviceTypes_h: no expression by itself (a member name, a keyword or an attribute)
-macro IOPhysical32: function-like, and FORMS has none of ours
 macro IO_NULL_VM_TASK: no expression by itself (a member name, a keyword or an attribute)
-macro IPOPT_CLASS: function-like, and FORMS has none of ours
-macro IPOPT_COPIED: function-like, and FORMS has none of ours
-macro IPOPT_NUMBER: function-like, and FORMS has none of ours
-macro IPV6_ADDR_MC_FLAGS: function-like, and FORMS has none of ours
-macro IS_ERROR: function-like, and FORMS has none of ours
-macro IS_VALID_CRED: function-like, and FORMS has none of ours
 macro IUNKNOWN_C_GUTS: no expression by itself (a member name, a keyword or an attribute)
 macro IUnknownUUID: pointer-typed, no constant the compiler proves; the expression form
-macro IXDR_GET_BOOL: function-like, and FORMS has none of ours
-macro IXDR_GET_ENUM: function-like, and FORMS has none of ours
-macro IXDR_GET_INT32: function-like, and FORMS has none of ours
-macro IXDR_GET_LONG: function-like, and FORMS has none of ours
-macro IXDR_GET_SHORT: function-like, and FORMS has none of ours
-macro IXDR_GET_U_INT32: function-like, and FORMS has none of ours
-macro IXDR_GET_U_LONG: function-like, and FORMS has none of ours
-macro IXDR_GET_U_SHORT: function-like, and FORMS has none of ours
-macro IXDR_PUT_BOOL: function-like, and FORMS has none of ours
-macro IXDR_PUT_ENUM: function-like, and FORMS has none of ours
-macro IXDR_PUT_INT32: function-like, and FORMS has none of ours
-macro IXDR_PUT_LONG: function-like, and FORMS has none of ours
-macro IXDR_PUT_SHORT: function-like, and FORMS has none of ours
-macro IXDR_PUT_U_INT32: function-like, and FORMS has none of ours
-macro IXDR_PUT_U_LONG: function-like, and FORMS has none of ours
-macro IXDR_PUT_U_SHORT: function-like, and FORMS has none of ours
+macro IXDR_GET_INT32 on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_INT32 on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_GET_LONG on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_INT32 on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on arm64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on arm64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on arm64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on arm64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on x86_64 c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on x86_64 objc-c: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on x86_64 objc: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
+macro IXDR_PUT_LONG on x86_64 plain: beyond the roots, its SDK definition naming _OSSwapInt32, which we do not declare; left out
 macro KERNEL_AUDIT_TOKEN_VALUE: no expression by itself (a member name, a keyword or an attribute)
 macro KERNEL_SECURITY_TOKEN_VALUE: no expression by itself (a member name, a keyword or an attribute)
 macro KERN_CODE_SELECTOR: its value, no constant the compiler proves; the expression form
 macro KERN_DATA_SELECTOR: its value, no constant the compiler proves; the expression form
 macro LC_C_LOCALE: pointer-typed, no constant the compiler proves; the expression form
 macro LC_GLOBAL_LOCALE: pointer-typed, no constant the compiler proves; the expression form
-macro LLADDR: function-like, and FORMS has none of ours
-macro LOG_FAC: function-like, and FORMS has none of ours
-macro LOG_MAKEPRI: function-like, and FORMS has none of ours
-macro LOG_MASK: function-like, and FORMS has none of ours
-macro LOG_PRI: function-like, and FORMS has none of ours
-macro LOG_UPTO: function-like, and FORMS has none of ours
+macro LLADDR on arm64 c: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on arm64 objc-c: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on arm64 objc: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on arm64 plain: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on x86_64 c: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on x86_64 objc-c: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on x86_64 objc: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
+macro LLADDR on x86_64 plain: beyond the roots, its SDK definition naming sdl_data, which we do not declare; left out
 macro MACH_IPC_FLAVOR: no expression by itself (a member name, a keyword or an attribute)
-macro MACH_MSGH_BITS: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_HAS_LOCAL: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_HAS_REMOTE: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_HAS_VOUCHER: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_HOLDS_IMPORTANCE_ASSERTION: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_IS_COMPLEX: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_LOCAL: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_OTHER: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_PORTS: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_RAISED_IMPORTANCE: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_REMOTE: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_SET: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_SET_PORTS: function-like, and FORMS has none of ours
-macro MACH_MSGH_BITS_VOUCHER: function-like, and FORMS has none of ours
 macro MACH_MSG_BODY_NULL: pointer-typed, no constant the compiler proves; the expression form
 macro MACH_MSG_DESCRIPTOR_NULL: pointer-typed, no constant the compiler proves; the expression form
 macro MACH_MSG_HEADER_EMPTY: an lvalue reached through more than one call
 macro MACH_MSG_NULL: pointer-typed, no constant the compiler proves; the expression form
 macro MACH_MSG_SIZE_NULL: pointer-typed, no constant the compiler proves; the expression form
 macro MACH_MSG_TYPE_INTEGER_T: no expression by itself (a member name, a keyword or an attribute)
-macro MACH_MSG_TYPE_PORT_ANY: function-like, and FORMS has none of ours
-macro MACH_MSG_TYPE_PORT_ANY_RIGHT: function-like, and FORMS has none of ours
-macro MACH_MSG_TYPE_PORT_ANY_SEND: function-like, and FORMS has none of ours
-macro MACH_MSG_TYPE_PORT_ANY_SEND_ONCE: function-like, and FORMS has none of ours
-macro MACH_PORT_GEN: function-like, and FORMS has none of ours
-macro MACH_PORT_INDEX: function-like, and FORMS has none of ours
-macro MACH_PORT_MAKE: function-like, and FORMS has none of ours
-macro MACH_PORT_TYPE: function-like, and FORMS has none of ours
-macro MACH_PORT_VALID: function-like, and FORMS has none of ours
-macro MACH_RCV_TRAILER_ELEMENTS: function-like, and FORMS has none of ours
-macro MACH_RCV_TRAILER_TYPE: function-like, and FORMS has none of ours
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (arm64 c)
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (arm64 objc)
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (arm64 objc-c)
@@ -2496,11 +2472,6 @@ macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (x86_64 objc)
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (x86_64 objc-c)
 macro MACH_VM_RANGE_FLAVOR_DEFAULT: its form needs typedef mach_vm_range_flavor_t, which nothing else selects (x86_64 plain)
-macro MAKEBOOTDEV: function-like, and FORMS has none of ours
-macro MAKE_HRESULT: function-like, and FORMS has none of ours
-macro MALLOC_INTROSPECT_FN_PTR: function-like, and FORMS has none of ours
-macro MALLOC_INTROSPECT_TBL_PTR: function-like, and FORMS has none of ours
-macro MALLOC_ZONE_FN_PTR: function-like, and FORMS has none of ours
 macro MAP_FAILED: pointer-typed, no constant the compiler proves; the expression form
 macro MAX: differ-single-open, unprotected in frameworks/Foundation/NSObjCRuntime.h among frameworks/Foundation/NSObjCRuntime.h, include/sys/param.h; every site as the SDK writes it (arm64 objc)
 macro MAX: differ-single-open, unprotected in frameworks/Foundation/NSObjCRuntime.h among frameworks/Foundation/NSObjCRuntime.h, include/sys/param.h; every site as the SDK writes it (arm64 objc-c)
@@ -2533,31 +2504,93 @@ macro NAN at include/math.h:66: read against clang's definition (x86_64 objc)
 macro NAN at include/math.h:66: read against clang's definition (x86_64 objc-c)
 macro NAN at include/math.h:66: read against clang's definition (x86_64 plain)
 macro NOCRED: pointer-typed, no constant the compiler proves; the expression form
-macro NSAssert1: function-like, and FORMS has none of ours
-macro NSAssert2: function-like, and FORMS has none of ours
-macro NSAssert3: function-like, and FORMS has none of ours
-macro NSAssert4: function-like, and FORMS has none of ours
-macro NSAssert5: function-like, and FORMS has none of ours
-macro NSAssert: function-like, and FORMS has none of ours
-macro NSCAssert1: function-like, and FORMS has none of ours
-macro NSCAssert2: function-like, and FORMS has none of ours
-macro NSCAssert3: function-like, and FORMS has none of ours
-macro NSCAssert4: function-like, and FORMS has none of ours
-macro NSCAssert5: function-like, and FORMS has none of ours
-macro NSCAssert: function-like, and FORMS has none of ours
-macro NSCParameterAssert: function-like, and FORMS has none of ours
-macro NSDictionaryOfVariableBindings: function-like, and FORMS has none of ours
+macro NSAssert on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert1 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert1 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert1 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert1 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert2 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert2 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert2 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert2 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert3 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert3 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert3 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert3 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert4 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert4 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert4 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert4 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert5 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert5 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert5 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSAssert5 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert1 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert1 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert1 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert1 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert2 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert2 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert2 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert2 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert3 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert3 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert3 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert3 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert4 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert4 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert4 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert4 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert5 on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert5 on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert5 on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCAssert5 on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCParameterAssert on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCParameterAssert on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCParameterAssert on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro NSCParameterAssert on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
 macro NSImageRepRegistryChangedNotification on arm64: an lvalue no exported symbol names
 macro NSImageRepRegistryChangedNotification on x86_64: an lvalue no exported symbol names
 macro NSLAYOUTCONSTRAINT_EXTERN: no expression by itself (a member name, a keyword or an attribute)
-macro NSLocalizedAttributedString: function-like, and FORMS has none of ours
-macro NSLocalizedAttributedStringFromTable: function-like, and FORMS has none of ours
-macro NSLocalizedAttributedStringFromTableInBundle: function-like, and FORMS has none of ours
-macro NSLocalizedAttributedStringWithDefaultValue: function-like, and FORMS has none of ours
-macro NSLocalizedString: function-like, and FORMS has none of ours
-macro NSLocalizedStringFromTable: function-like, and FORMS has none of ours
-macro NSLocalizedStringFromTableInBundle: function-like, and FORMS has none of ours
-macro NSLocalizedStringWithDefaultValue: function-like, and FORMS has none of ours
+macro NSLocalizedAttributedString on arm64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedString on arm64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedString on x86_64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedString on x86_64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTable on arm64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTable on arm64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTable on x86_64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTable on x86_64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTableInBundle on arm64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTableInBundle on arm64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTableInBundle on x86_64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringFromTableInBundle on x86_64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringWithDefaultValue on arm64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringWithDefaultValue on arm64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringWithDefaultValue on x86_64 objc-c: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedAttributedStringWithDefaultValue on x86_64 objc: beyond the roots, its SDK definition naming localizedAttributedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedString on arm64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedString on arm64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedString on x86_64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedString on x86_64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTable on arm64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTable on arm64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTable on x86_64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTable on x86_64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTableInBundle on arm64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTableInBundle on arm64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTableInBundle on x86_64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringFromTableInBundle on x86_64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringWithDefaultValue on arm64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringWithDefaultValue on arm64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringWithDefaultValue on x86_64 objc-c: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
+macro NSLocalizedStringWithDefaultValue on x86_64 objc: beyond the roots, its SDK definition naming localizedStringForKey, value, table, which we do not declare; left out
 macro NSNotAPointerMapKey: pointer-typed, no constant the compiler proves; the expression form
 macro NSNotAnIntMapKey: pointer-typed, no constant the compiler proves; the expression form
 macro NSNotAnIntegerMapKey: pointer-typed, no constant the compiler proves; the expression form
@@ -2578,64 +2611,64 @@ macro NSOperationQualityOfServiceUtility: its form needs typedef NSQualityOfServ
 macro NSOperationQualityOfServiceUtility: its form needs typedef NSQualityOfService, which nothing else selects (arm64 objc-c)
 macro NSOperationQualityOfServiceUtility: its form needs typedef NSQualityOfService, which nothing else selects (x86_64 objc)
 macro NSOperationQualityOfServiceUtility: its form needs typedef NSQualityOfService, which nothing else selects (x86_64 objc-c)
-macro NSParameterAssert: function-like, and FORMS has none of ours
+macro NSParameterAssert on arm64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSParameterAssert on arm64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSParameterAssert on x86_64 objc-c: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro NSParameterAssert on x86_64 objc: beyond the roots, its SDK definition naming currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
 macro NSURLSESSION_AVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_ASSUME_NONNULL_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro NS_ASSUME_NONNULL_END: no expression by itself (a member name, a keyword or an attribute)
 macro NS_AUTOMATED_REFCOUNT_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_AUTOMATED_REFCOUNT_WEAK_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
-macro NS_AVAILABLE: function-like, and FORMS has none of ours
-macro NS_AVAILABLE_IOS: function-like, and FORMS has none of ours
-macro NS_AVAILABLE_IPHONE: function-like, and FORMS has none of ours
-macro NS_AVAILABLE_MAC: function-like, and FORMS has none of ours
-macro NS_CALENDAR_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_CALENDAR_DEPRECATED_MAC: function-like, and FORMS has none of ours
-macro NS_CALENDAR_ENUM_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_CLASS_AVAILABLE: function-like, and FORMS has none of ours
-macro NS_CLASS_AVAILABLE_IOS: function-like, and FORMS has none of ours
-macro NS_CLASS_AVAILABLE_MAC: function-like, and FORMS has none of ours
-macro NS_CLASS_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_CLASS_DEPRECATED_IOS: function-like, and FORMS has none of ours
-macro NS_CLASS_DEPRECATED_MAC: function-like, and FORMS has none of ours
-macro NS_CLOSED_ENUM: function-like, and FORMS has none of ours
-macro NS_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_DEPRECATED_IOS: function-like, and FORMS has none of ours
-macro NS_DEPRECATED_IPHONE: function-like, and FORMS has none of ours
-macro NS_DEPRECATED_MAC: function-like, and FORMS has none of ours
-macro NS_DEPRECATED_WITH_REPLACEMENT_MAC: function-like, and FORMS has none of ours
+macro NS_CLASS_AVAILABLE_IOS on arm64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_IOS on arm64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_IOS on x86_64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_IOS on x86_64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_MAC on arm64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_MAC on arm64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_MAC on x86_64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_AVAILABLE_MAC on x86_64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_IOS on arm64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_IOS on arm64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_IOS on x86_64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_IOS on x86_64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_MAC on arm64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_MAC on arm64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_MAC on x86_64 objc-c: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_CLASS_DEPRECATED_MAC on x86_64 objc: beyond the roots, its SDK definition naming NA, which we do not declare; left out
+macro NS_DEPRECATED_IPHONE on arm64 objc-c: its expansion form fails (2 arguments where 3 parameters)
+macro NS_DEPRECATED_IPHONE on arm64 objc: its expansion form fails (2 arguments where 3 parameters)
+macro NS_DEPRECATED_IPHONE on x86_64 objc-c: its expansion form fails (2 arguments where 3 parameters)
+macro NS_DEPRECATED_IPHONE on x86_64 objc: its expansion form fails (2 arguments where 3 parameters)
+macro NS_DEPRECATED_WITH_REPLACEMENT_MAC on arm64 objc-c: beyond the roots, its SDK definition naming macosx, ios, watchos, tvos, which we do not declare; left out
+macro NS_DEPRECATED_WITH_REPLACEMENT_MAC on arm64 objc: beyond the roots, its SDK definition naming macosx, ios, watchos, tvos, which we do not declare; left out
+macro NS_DEPRECATED_WITH_REPLACEMENT_MAC on x86_64 objc-c: beyond the roots, its SDK definition naming macosx, ios, watchos, tvos, which we do not declare; left out
+macro NS_DEPRECATED_WITH_REPLACEMENT_MAC on x86_64 objc: beyond the roots, its SDK definition naming macosx, ios, watchos, tvos, which we do not declare; left out
 macro NS_DESIGNATED_INITIALIZER: no expression by itself (a member name, a keyword or an attribute)
 macro NS_DURING: no expression by itself (a member name, a keyword or an attribute)
 macro NS_ENDHANDLER: no expression by itself (a member name, a keyword or an attribute)
-macro NS_ENUM: function-like, and FORMS has none of ours
-macro NS_ENUM_AVAILABLE: function-like, and FORMS has none of ours
-macro NS_ENUM_AVAILABLE_IOS: function-like, and FORMS has none of ours
-macro NS_ENUM_AVAILABLE_MAC: function-like, and FORMS has none of ours
-macro NS_ENUM_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_ENUM_DEPRECATED_IOS: function-like, and FORMS has none of ours
-macro NS_ENUM_DEPRECATED_MAC: function-like, and FORMS has none of ours
-macro NS_ERROR_ENUM: function-like, and FORMS has none of ours
 macro NS_EXTENSIBLE_STRING_ENUM: no expression by itself (a member name, a keyword or an attribute)
-macro NS_EXTENSION_UNAVAILABLE: function-like, and FORMS has none of ours
-macro NS_EXTENSION_UNAVAILABLE_IOS: function-like, and FORMS has none of ours
-macro NS_EXTENSION_UNAVAILABLE_MAC: function-like, and FORMS has none of ours
 macro NS_FALLTHROUGH: no expression by itself (a member name, a keyword or an attribute)
-macro NS_FORMAT_ARGUMENT: function-like, and FORMS has none of ours
-macro NS_FORMAT_FUNCTION: function-like, and FORMS has none of ours
 macro NS_HANDLER: no expression by itself (a member name, a keyword or an attribute)
-macro NS_HEADER_AUDIT_BEGIN: function-like, and FORMS has none of ours
-macro NS_HEADER_AUDIT_END: function-like, and FORMS has none of ours
 macro NS_INLINE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_NOESCAPE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_NONATOMIC_IOSONLY: no expression by itself (a member name, a keyword or an attribute)
 macro NS_NONATOMIC_IPHONEONLY: no expression by itself (a member name, a keyword or an attribute)
 macro NS_NO_TAIL_CALL: no expression by itself (a member name, a keyword or an attribute)
-macro NS_OPENGL_CLASS_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_OPENGL_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_OPENGL_ENUM_DEPRECATED: function-like, and FORMS has none of ours
-macro NS_OPTIONS: function-like, and FORMS has none of ours
+macro NS_OPENGL_CLASS_DEPRECATED on arm64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_CLASS_DEPRECATED on arm64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_CLASS_DEPRECATED on x86_64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_CLASS_DEPRECATED on x86_64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_DEPRECATED on arm64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_DEPRECATED on arm64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_DEPRECATED on x86_64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_DEPRECATED on x86_64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_ENUM_DEPRECATED on arm64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_ENUM_DEPRECATED on arm64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_ENUM_DEPRECATED on x86_64 objc-c: beyond the roots, its SDK definition naming macos, which we do not declare; left out
+macro NS_OPENGL_ENUM_DEPRECATED on x86_64 objc: beyond the roots, its SDK definition naming macos, which we do not declare; left out
 macro NS_PROTOCOL_REQUIRES_EXPLICIT_IMPLEMENTATION: no expression by itself (a member name, a keyword or an attribute)
 macro NS_REFINED_FOR_SWIFT: no expression by itself (a member name, a keyword or an attribute)
-macro NS_REFINED_FOR_SWIFT_ASYNC: function-like, and FORMS has none of ours
 macro NS_RELEASES_ARGUMENT: no expression by itself (a member name, a keyword or an attribute)
 macro NS_REPLACES_RECEIVER: no expression by itself (a member name, a keyword or an attribute)
 macro NS_REQUIRES_NIL_TERMINATION: no expression by itself (a member name, a keyword or an attribute)
@@ -2646,27 +2679,19 @@ macro NS_RETURNS_NOT_RETAINED: no expression by itself (a member name, a keyword
 macro NS_RETURNS_RETAINED: no expression by itself (a member name, a keyword or an attribute)
 macro NS_ROOT_CLASS: no expression by itself (a member name, a keyword or an attribute)
 macro NS_STRING_ENUM: no expression by itself (a member name, a keyword or an attribute)
-macro NS_SWIFT_ASYNC: function-like, and FORMS has none of ours
-macro NS_SWIFT_ASYNC_NAME: function-like, and FORMS has none of ours
 macro NS_SWIFT_ASYNC_NOTHROW: no expression by itself (a member name, a keyword or an attribute)
-macro NS_SWIFT_ASYNC_THROWS_ON_FALSE: function-like, and FORMS has none of ours
-macro NS_SWIFT_ASYNC_THROWS_ON_TRUE: function-like, and FORMS has none of ours
 macro NS_SWIFT_BRIDGED_TYPEDEF: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_DISABLE_ASYNC: no expression by itself (a member name, a keyword or an attribute)
-macro NS_SWIFT_NAME: function-like, and FORMS has none of ours
 macro NS_SWIFT_NONISOLATED: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_NONSENDABLE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_NOTHROW: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_SENDABLE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_SENDING: no expression by itself (a member name, a keyword or an attribute)
 macro NS_SWIFT_UI_ACTOR: no expression by itself (a member name, a keyword or an attribute)
-macro NS_SWIFT_UNAVAILABLE: function-like, and FORMS has none of ours
-macro NS_SWIFT_UNAVAILABLE_FROM_ASYNC: function-like, and FORMS has none of ours
 macro NS_TYPED_ENUM: no expression by itself (a member name, a keyword or an attribute)
 macro NS_TYPED_EXTENSIBLE_ENUM: no expression by itself (a member name, a keyword or an attribute)
 macro NS_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro NS_VALID_UNTIL_END_OF_SCOPE: no expression by itself (a member name, a keyword or an attribute)
-macro NS_VALUERETURN: function-like, and FORMS has none of ours
 macro NS_VOIDRETURN: no expression by itself (a member name, a keyword or an attribute)
 macro NS_WARN_UNUSED_RESULT: no expression by itself (a member name, a keyword or an attribute)
 macro NULL_xdrproc_t: pointer-typed, no constant the compiler proves; the expression form
@@ -2674,44 +2699,55 @@ macro OBJC_BOOL_DEFINED: no expression by itself (a member name, a keyword or an
 macro OBJC_BOOL_IS_CHAR: its value, no constant the compiler proves; the expression form
 macro OBJC_DYNAMIC_CLASSES: pointer-typed, no constant the compiler proves; the expression form
 macro OBJC_SUPER: no expression by itself (a member name, a keyword or an attribute)
-macro OF: function-like, and FORMS has none of ours
-macro OSATOMIC_BARRIER_DEPRECATED_MSG: function-like, and FORMS has none of ours
-macro OSATOMIC_BARRIER_DEPRECATED_REPLACE_WITH: function-like, and FORMS has none of ours
-macro OSATOMIC_DEPRECATED_MSG: function-like, and FORMS has none of ours
-macro OSATOMIC_DEPRECATED_REPLACE_WITH: function-like, and FORMS has none of ours
-macro OSSPINLOCK_DEPRECATED_MSG: function-like, and FORMS has none of ours
-macro OSSPINLOCK_DEPRECATED_REPLACE_WITH: function-like, and FORMS has none of ours
 macro OS_ATOMIC_FIFO_QUEUE_INIT: no expression by itself (a member name, a keyword or an attribute)
 macro OS_ATOMIC_QUEUE_INIT: no expression by itself (a member name, a keyword or an attribute)
-macro OS_COUNT_ARGS1: function-like, and FORMS has none of ours
-macro OS_COUNT_ARGS: function-like, and FORMS has none of ours
-macro OS_LOG_CALL_WITH_FORMAT: function-like, and FORMS has none of ours
-macro OS_LOG_CALL_WITH_FORMAT_NAME: function-like, and FORMS has none of ours
-macro OS_LOG_FORMATLIKE: function-like, and FORMS has none of ours
+macro OS_COUNT_ARGS on arm64 c: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on arm64 objc-c: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on arm64 objc: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on arm64 plain: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on x86_64 c: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on x86_64 objc-c: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on x86_64 objc: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_COUNT_ARGS on x86_64 plain: beyond the roots, its SDK definition naming _8, _7, _6, _5, _4, _3, _2, _1, _0, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on arm64 c: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on arm64 objc-c: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on arm64 objc: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on arm64 plain: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on x86_64 c: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on x86_64 objc-c: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on x86_64 objc: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT on x86_64 plain: beyond the roots, its SDK definition naming _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on arm64 c: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on arm64 objc-c: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on arm64 objc: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on arm64 plain: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 c: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 objc-c: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 objc: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 plain: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
 macro OS_LOG_FORMAT_ERRORS: no expression by itself (a member name, a keyword or an attribute)
 macro OS_LOG_PRAGMA_POP: no expression by itself (a member name, a keyword or an attribute)
 macro OS_LOG_PRAGMA_PUSH: no expression by itself (a member name, a keyword or an attribute)
-macro OS_LOG_REMOVE_PARENS: function-like, and FORMS has none of ours
-macro OS_LOG_STRING: function-like, and FORMS has none of ours
 macro OS_LOG_UNINITIALIZED: no expression by itself (a member name, a keyword or an attribute)
 macro OS_UNFAIR_LOCK_AVAILABILITY: no expression by itself (a member name, a keyword or an attribute)
 macro OS_UNFAIR_LOCK_INIT: an lvalue reached through more than one call
 macro OS_WAIT_ON_ADDR_AVAILABILITY: no expression by itself (a member name, a keyword or an attribute)
 macro PTHREAD_CANCELED: pointer-typed, no constant the compiler proves; the expression form
 macro PTHREAD_ERRORCHECK_MUTEX_INITIALIZER: no expression by itself (a member name, a keyword or an attribute)
-macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP: function-like, and FORMS has none of ours
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on arm64 c: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on arm64 objc-c: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on arm64 objc: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on arm64 plain: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on x86_64 c: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on x86_64 objc-c: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on x86_64 objc: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
+macro PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP on x86_64 plain: beyond the roots, its SDK definition naming __pthread_jit_write_callback_allowlist, which we do not declare; left out
 macro PT_ATTACH: type (unnamed enum at /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/usr/include/sys/ptrace.h:71:1), not a value we spell
-macro REQUESTED_TRAILER_SIZE: function-like, and FORMS has none of ours
-macro REQUESTED_TRAILER_SIZE_NATIVE: function-like, and FORMS has none of ours
-macro RNDUP: function-like, and FORMS has none of ours
 macro RTLD_DEFAULT: pointer-typed, no constant the compiler proves; the expression form
 macro RTLD_MAIN_ONLY: pointer-typed, no constant the compiler proves; the expression form
 macro RTLD_NEXT: pointer-typed, no constant the compiler proves; the expression form
 macro RTLD_SELF: pointer-typed, no constant the compiler proves; the expression form
 macro SEM_FAILED: pointer-typed, no constant the compiler proves; the expression form
-macro SET_MAP_MEM: function-like, and FORMS has none of ours
-macro SET_MZI_COLLECTABLE_BYTES: function-like, and FORMS has none of ours
-macro SET_MZI_COLLECTABLE_FLAG: function-like, and FORMS has none of ours
 macro SIG_DFL: pointer-typed, no constant the compiler proves; the expression form
 macro SIG_ERR: pointer-typed, no constant the compiler proves; the expression form
 macro SIG_HOLD: pointer-typed, no constant the compiler proves; the expression form
@@ -2719,35 +2755,23 @@ macro SIG_IGN: pointer-typed, no constant the compiler proves; the expression fo
 macro SIN6_LEN: no expression by itself (a member name, a keyword or an attribute)
 macro STDC: no expression by itself (a member name, a keyword or an attribute)
 macro STDMETHODCALLTYPE: no expression by itself (a member name, a keyword or an attribute)
-macro SUCCEEDED: function-like, and FORMS has none of ours
-macro SUN_LEN: function-like, and FORMS has none of ours
 macro SYSCTL_DEF_ENABLED: no expression by itself (a member name, a keyword or an attribute)
-macro S_ISWHT: function-like, and FORMS has none of ours
-macro S_TYPEISMQ: function-like, and FORMS has none of ours
-macro S_TYPEISSEM: function-like, and FORMS has none of ours
-macro S_TYPEISSHM: function-like, and FORMS has none of ours
-macro S_TYPEISTMO: function-like, and FORMS has none of ours
-macro SwapMMUMode: function-like, and FORMS has none of ours
 macro TASK_BASIC_INFO_64_2: its value, no constant the compiler proves; the expression form
 macro TASK_BASIC_INFO_64_2_COUNT: its value, no constant the compiler proves; the expression form
-macro TIMESPEC_TO_TIMEVAL: function-like, and FORMS has none of ours
-macro TIMEVAL_TO_TIMESPEC: function-like, and FORMS has none of ours
-macro TestAudioFormatNativeEndian: function-like, and FORMS has none of ours
-macro UINT16_C: function-like, and FORMS has none of ours
-macro UINT32_C: function-like, and FORMS has none of ours
-macro UINT64_C: function-like, and FORMS has none of ours
-macro UINT8_C: function-like, and FORMS has none of ours
-macro UINTMAX_C: function-like, and FORMS has none of ours
-macro UIOCCMD: function-like, and FORMS has none of ours
-macro UPDATE_IO_STATS: function-like, and FORMS has none of ours
-macro UPDATE_IO_STATS_ATOMIC: function-like, and FORMS has none of ours
+macro UPDATE_IO_STATS_ATOMIC on arm64 c: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on arm64 objc-c: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on arm64 objc: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on arm64 plain: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on x86_64 c: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on x86_64 objc-c: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on x86_64 objc: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
+macro UPDATE_IO_STATS_ATOMIC on x86_64 plain: beyond the roots, its SDK definition naming OSIncrementAtomic64, OSAddAtomic64, which we do not declare; left out
 macro USER_CODE_SELECTOR: its value, no constant the compiler proves; the expression form
 macro USER_DATA_SELECTOR: its value, no constant the compiler proves; the expression form
 macro USE_CLANG_STDARG: no expression by itself (a member name, a keyword or an attribute)
 macro USE_CLANG_STDDEF: no expression by itself (a member name, a keyword or an attribute)
 macro USE_CLANG_TYPES: no expression by itself (a member name, a keyword or an attribute)
 macro USING_MIG_STRNCPY_ZEROFILL: no expression by itself (a member name, a keyword or an attribute)
-macro VALID_THREAD_STATE_FLAVOR: function-like, and FORMS has none of ours
 macro VM_64_BIT_DATA_OBJECTS: no expression by itself (a member name, a keyword or an attribute)
 macro VM_PAGE_INFO_MAX: no expression by itself (a member name, a keyword or an attribute)
 macro VM_PROT_UEXEC: its value, no constant the compiler proves; the expression form
@@ -2768,28 +2792,28 @@ macro WCHAR_MIN on x86_64 c: the SDK defines it differently at its sites; not wr
 macro WCHAR_MIN on x86_64 objc-c: the SDK defines it differently at its sites; not written beyond roots.txt
 macro WCHAR_MIN on x86_64 objc: the SDK defines it differently at its sites; not written beyond roots.txt
 macro WCHAR_MIN on x86_64 plain: the SDK defines it differently at its sites; not written beyond roots.txt
-macro WCOREDUMP: function-like, and FORMS has none of ours
-macro WIFCONTINUED: function-like, and FORMS has none of ours
-macro WIFSTOPPED: function-like, and FORMS has none of ours
-macro W_EXITCODE: function-like, and FORMS has none of ours
-macro W_STOPCODE: function-like, and FORMS has none of ours
 macro X86_DEBUG_STATE32_COUNT: its value, no constant the compiler proves; the expression form
 macro X86_DEBUG_STATE64_COUNT: its value, no constant the compiler proves; the expression form
 macro X86_EXCEPTION_STATE64_COUNT: its value, no constant the compiler proves; the expression form
 macro X86_INSTRUCTION_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro X86_LAST_BRANCH_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro X86_PAGEIN_STATE_COUNT: its value, no constant the compiler proves; the expression form
-macro XDR_CONTROL: function-like, and FORMS has none of ours
-macro XDR_DESTROY: function-like, and FORMS has none of ours
-macro XDR_GETBYTES: function-like, and FORMS has none of ours
-macro XDR_GETINT32: function-like, and FORMS has none of ours
-macro XDR_GETLONG: function-like, and FORMS has none of ours
-macro XDR_GETPOS: function-like, and FORMS has none of ours
-macro XDR_INLINE: function-like, and FORMS has none of ours
-macro XDR_PUTBYTES: function-like, and FORMS has none of ours
-macro XDR_PUTINT32: function-like, and FORMS has none of ours
-macro XDR_PUTLONG: function-like, and FORMS has none of ours
-macro XDR_SETPOS: function-like, and FORMS has none of ours
+macro XDR_GETINT32 on arm64 c: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on arm64 objc-c: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on arm64 objc: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on arm64 plain: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on x86_64 c: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on x86_64 objc: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_GETINT32 on x86_64 plain: beyond the roots, its SDK definition naming xdr_getint32, which we do not declare; left out
+macro XDR_PUTINT32 on arm64 c: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on arm64 objc-c: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on arm64 objc: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on arm64 plain: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on x86_64 c: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on x86_64 objc: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
+macro XDR_PUTINT32 on x86_64 plain: beyond the roots, its SDK definition naming xdr_putint32, which we do not declare; left out
 macro XPC_BOOL_FALSE: its form needs variable _xpc_bool_false, which nothing else selects (arm64 c)
 macro XPC_BOOL_FALSE: its form needs variable _xpc_bool_false, which nothing else selects (arm64 objc)
 macro XPC_BOOL_FALSE: its form needs variable _xpc_bool_false, which nothing else selects (arm64 objc-c)
@@ -2806,7 +2830,6 @@ macro XPC_BOOL_TRUE: its form needs variable _xpc_bool_true, which nothing else 
 macro XPC_BOOL_TRUE: its form needs variable _xpc_bool_true, which nothing else selects (x86_64 objc)
 macro XPC_BOOL_TRUE: its form needs variable _xpc_bool_true, which nothing else selects (x86_64 objc-c)
 macro XPC_BOOL_TRUE: its form needs variable _xpc_bool_true, which nothing else selects (x86_64 plain)
-macro XPC_DECL: function-like, and FORMS has none of ours
 macro XPC_ERROR_CONNECTION_INTERRUPTED: its form needs variable _xpc_error_connection_interrupted, which nothing else selects (arm64 c)
 macro XPC_ERROR_CONNECTION_INTERRUPTED: its form needs variable _xpc_error_connection_interrupted, which nothing else selects (arm64 objc)
 macro XPC_ERROR_CONNECTION_INTERRUPTED: its form needs variable _xpc_error_connection_interrupted, which nothing else selects (arm64 objc-c)
@@ -2843,10 +2866,8 @@ macro XPC_ERROR_TERMINATION_IMMINENT: its form needs variable _xpc_error_termina
 macro XPC_ERROR_TERMINATION_IMMINENT: its form needs variable _xpc_error_termination_imminent, which nothing else selects (x86_64 plain)
 macro XPC_EVENT_KEY_NAME on arm64: an lvalue no exported symbol names
 macro XPC_EVENT_KEY_NAME on x86_64: an lvalue no exported symbol names
-macro XPC_GLOBAL_OBJECT: function-like, and FORMS has none of ours
 macro XPC_RETURNS_RETAINED: no expression by itself (a member name, a keyword or an attribute)
 macro XPC_TRANSACTION_DEPRECATED: no expression by itself (a member name, a keyword or an attribute)
-macro XPC_TYPE: function-like, and FORMS has none of ours
 macro XPC_TYPE_ARRAY: pointer-typed, no constant the compiler proves; the expression form
 macro XPC_TYPE_BOOL: pointer-typed, no constant the compiler proves; the expression form
 macro XPC_TYPE_CONNECTION: pointer-typed, no constant the compiler proves; the expression form
@@ -2869,7 +2890,6 @@ macro ZEXPORT: no expression by itself (a member name, a keyword or an attribute
 macro ZEXPORTVA: no expression by itself (a member name, a keyword or an attribute)
 macro ZEXTERN: no expression by itself (a member name, a keyword or an attribute)
 macro ZLIB_H: no expression by itself (a member name, a keyword or an attribute)
-macro Z_ARG: function-like, and FORMS has none of ours
 macro Z_HAVE_STDARG_H: no expression by itself (a member name, a keyword or an attribute)
 macro Z_HAVE_UNISTD_H: no expression by itself (a member name, a keyword or an attribute)
 macro _ALLOCA_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -2883,7 +2903,6 @@ macro _BSD_I386__TYPES_H_: no expression by itself (a member name, a keyword or 
 macro _BSD_SETJMP_H: no expression by itself (a member name, a keyword or an attribute)
 macro _Block_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _CADDR_T: no expression by itself (a member name, a keyword or an attribute)
-macro _CF_TYPED_ALLOC: function-like, and FORMS has none of ours
 macro _CLOCK_T: no expression by itself (a member name, a keyword or an attribute)
 macro _COPYFILE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _CTERMID_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -2920,8 +2939,6 @@ macro _IOKIT_HID_IOHIDBASE_H_: no expression by itself (a member name, a keyword
 macro _IOKIT_HID_IOHIDDEVICE_USER_H: no expression by itself (a member name, a keyword or an attribute)
 macro _IOKIT_HID_IOHIDKEYS_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _IOKIT_HID_IOHIDMANAGER_H_: no expression by itself (a member name, a keyword or an attribute)
-macro _IOR: function-like, and FORMS has none of ours
-macro _IOW: function-like, and FORMS has none of ours
 macro _KEY_T: no expression by itself (a member name, a keyword or an attribute)
 macro _LIBC_COUNT__MB_LEN_MAX: no expression by itself (a member name, a keyword or an attribute)
 macro _LIBC_COUNT__PATH_MAX: no expression by itself (a member name, a keyword or an attribute)
@@ -2960,7 +2977,6 @@ macro _MACH_VM_PROT_H_: no expression by itself (a member name, a keyword or an 
 macro _MACH_VM_REGION_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_VM_TYPES_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MALLOC_MALLOC_H_: no expression by itself (a member name, a keyword or an attribute)
-macro _MALLOC_TYPED: function-like, and FORMS has none of ours
 macro _MALLOC_TYPE_AVAILABILITY: no expression by itself (a member name, a keyword or an attribute)
 macro _MALLOC_UNDERSCORE_MALLOC_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MALLOC_UNDERSCORE_MALLOC_TYPE_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -2980,9 +2996,14 @@ macro _NET_IF_H_: no expression by itself (a member name, a keyword or an attrib
 macro _NLINK_T: no expression by itself (a member name, a keyword or an attribute)
 macro _NL_ITEM: no expression by itself (a member name, a keyword or an attribute)
 macro _NL_TYPES_H_: no expression by itself (a member name, a keyword or an attribute)
-macro _NSAssertBody: function-like, and FORMS has none of ours
-macro _NSCAssertBody: function-like, and FORMS has none of ours
-macro _NS_SCANNER_DEPRECATED_FOR_SWIFT_ONLY_WITH_REPLACEMENT: function-like, and FORMS has none of ours
+macro _NSAssertBody on arm64 objc-c: beyond the roots, its SDK definition naming __assert_file__, stringWithUTF8String, currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro _NSAssertBody on arm64 objc: beyond the roots, its SDK definition naming __assert_file__, stringWithUTF8String, currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro _NSAssertBody on x86_64 objc-c: beyond the roots, its SDK definition naming __assert_file__, stringWithUTF8String, currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro _NSAssertBody on x86_64 objc: beyond the roots, its SDK definition naming __assert_file__, stringWithUTF8String, currentHandler, handleFailureInMethod, object, file, lineNumber, description, which we do not declare; left out
+macro _NSCAssertBody on arm64 objc-c: beyond the roots, its SDK definition naming __assert_fn__, stringWithUTF8String, __assert_file__, currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro _NSCAssertBody on arm64 objc: beyond the roots, its SDK definition naming __assert_fn__, stringWithUTF8String, __assert_file__, currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro _NSCAssertBody on x86_64 objc-c: beyond the roots, its SDK definition naming __assert_fn__, stringWithUTF8String, __assert_file__, currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
+macro _NSCAssertBody on x86_64 objc: beyond the roots, its SDK definition naming __assert_fn__, stringWithUTF8String, __assert_file__, currentHandler, handleFailureInFunction, file, lineNumber, description, which we do not declare; left out
 macro _NS_TYPED_ENUM: no expression by itself (a member name, a keyword or an attribute)
 macro _NS_TYPED_EXTENSIBLE_ENUM: no expression by itself (a member name, a keyword or an attribute)
 macro _OBJC_MESSAGE_H: no expression by itself (a member name, a keyword or an attribute)
@@ -3009,7 +3030,14 @@ macro _PTHREAD_ONCE_T: no expression by itself (a member name, a keyword or an a
 macro _PTHREAD_QOS_H: no expression by itself (a member name, a keyword or an attribute)
 macro _PTHREAD_RWLOCKATTR_T: no expression by itself (a member name, a keyword or an attribute)
 macro _PTHREAD_RWLOCK_T: no expression by itself (a member name, a keyword or an attribute)
-macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT: function-like, and FORMS has none of ours
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on arm64 c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on arm64 objc-c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on arm64 objc: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on arm64 plain: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on x86_64 c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on x86_64 objc-c: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on x86_64 objc: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
+macro _PTHREAD_SWIFT_IMPORTER_NULLABILITY_COMPAT on x86_64 plain: beyond the roots, its SDK definition naming SWIFT_CLASS_EXTRA, SWIFT_SDK_OVERLAY_PTHREAD_EPOCH, which we do not declare; left out
 macro _PTHREAD_T: no expression by itself (a member name, a keyword or an attribute)
 macro _PWD_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _RPC_XDR_H: no expression by itself (a member name, a keyword or an attribute)
@@ -3021,7 +3049,6 @@ macro _SINT16: no expression by itself (a member name, a keyword or an attribute
 macro _SINT32: no expression by itself (a member name, a keyword or an attribute)
 macro _SINT64: no expression by itself (a member name, a keyword or an attribute)
 macro _SINT8: no expression by itself (a member name, a keyword or an attribute)
-macro _SIZEOF_ADDR_IFREQ: function-like, and FORMS has none of ours
 macro _SOCKLEN_T: no expression by itself (a member name, a keyword or an attribute)
 macro _SPAWN_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _SSIZE_T: no expression by itself (a member name, a keyword or an attribute)
@@ -3163,8 +3190,6 @@ macro _WCTRANS_T: no expression by itself (a member name, a keyword or an attrib
 macro _WCTYPE_T: no expression by itself (a member name, a keyword or an attribute)
 macro _WINT_T: no expression by itself (a member name, a keyword or an attribute)
 macro _WORDEXP_H: no expression by itself (a member name, a keyword or an attribute)
-macro _WSTATUS: function-like, and FORMS has none of ours
-macro _W_INT: function-like, and FORMS has none of ours
 macro _X86_INSTRUCTION_STATE_CACHELINE_SIZE: its value, no constant the compiler proves; the expression form
 macro _X86_INSTRUCTION_STATE_MAX_INSN_BYTES: its value, no constant the compiler proves; the expression form
 macro _XLOCALE_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -3184,7 +3209,14 @@ macro __ARM_MCONTEXT_H_: no expression by itself (a member name, a keyword or an
 macro __ASL_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __ASSERT_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __CCTOOLS_DEPRECATED: no expression by itself (a member name, a keyword or an attribute)
-macro __CCTOOLS_DEPRECATED_MSG: function-like, and FORMS has none of ours
+macro __CCTOOLS_DEPRECATED_MSG on arm64 c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on arm64 objc-c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on arm64 objc: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on arm64 plain: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on x86_64 c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on x86_64 objc-c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on x86_64 objc: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
+macro __CCTOOLS_DEPRECATED_MSG on x86_64 plain: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
 macro __CLOCK_AVAILABILITY: no expression by itself (a member name, a keyword or an attribute)
 macro __COMPLEX_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __COMPONENTS__: no expression by itself (a member name, a keyword or an attribute)
@@ -3194,11 +3226,30 @@ macro __CTFONT__: no expression by itself (a member name, a keyword or an attrib
 macro __CTYPE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_CTYPE_TOP_inline: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_CTYPE_inline: no expression by itself (a member name, a keyword or an attribute)
-macro __DARWIN_FD_CLR: function-like, and FORMS has none of ours
-macro __DARWIN_FD_COPY: function-like, and FORMS has none of ours
-macro __DARWIN_FD_ISSET: function-like, and FORMS has none of ours
-macro __DARWIN_FD_SET: function-like, and FORMS has none of ours
-macro __DARWIN_FD_ZERO: function-like, and FORMS has none of ours
+macro __DARWIN_FD_CLR on arm64 c: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on arm64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on arm64 objc: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on arm64 plain: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on x86_64 c: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on x86_64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on x86_64 objc: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_CLR on x86_64 plain: beyond the roots, its SDK definition naming __darwin_fd_clr, which we do not declare; left out
+macro __DARWIN_FD_ISSET on arm64 c: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on arm64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on arm64 objc: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on arm64 plain: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on x86_64 c: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on x86_64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on x86_64 objc: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_ISSET on x86_64 plain: beyond the roots, its SDK definition naming __darwin_fd_isset, which we do not declare; left out
+macro __DARWIN_FD_SET on arm64 c: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on arm64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on arm64 objc: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on arm64 plain: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on x86_64 c: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on x86_64 objc-c: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on x86_64 objc: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
+macro __DARWIN_FD_SET on x86_64 plain: beyond the roots, its SDK definition naming __darwin_fd_set, which we do not declare; left out
 macro __DARWIN_OPAQUE_ARM_THREAD_STATE64: its value, no constant the compiler proves; the expression form
 macro __DARWIN_STRUCT_DIRENTRY: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_STRUCT_STAT64: no expression by itself (a member name, a keyword or an attribute)
@@ -3206,7 +3257,6 @@ macro __DARWIN_STRUCT_STAT64_TIMES: no expression by itself (a member name, a ke
 macro __DARWIN_STRUCT_STATFS64: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_UINT: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_WCTYPE_TOP_inline: no expression by itself (a member name, a keyword or an attribute)
-macro __DARWIN_howmany: function-like, and FORMS has none of ours
 macro __DISPATCH_BASE__: no expression by itself (a member name, a keyword or an attribute)
 macro __DISPATCH_DATA__: no expression by itself (a member name, a keyword or an attribute)
 macro __DISPATCH_ENUM_ATTR: no expression by itself (a member name, a keyword or an attribute)
@@ -3228,7 +3278,6 @@ macro __I386_MCONTEXT_H_: no expression by itself (a member name, a keyword or a
 macro __IOKIT_IORETURN_H: no expression by itself (a member name, a keyword or an attribute)
 macro __IOKIT_IOTYPES_H: no expression by itself (a member name, a keyword or an attribute)
 macro __IOKIT_PORTS_DEFINED__: no expression by itself (a member name, a keyword or an attribute)
-macro __IPV6_ADDR_MC_SCOPE: function-like, and FORMS has none of ours
 macro __KAME_NETINET_IN_H_INCLUDED_: no expression by itself (a member name, a keyword or an attribute)
 macro __KAME__: no expression by itself (a member name, a keyword or an attribute)
 macro __LASTBRANCH_MAX: its value, no constant the compiler proves; the expression form
@@ -3236,31 +3285,24 @@ macro __LOCALE_H_: no expression by itself (a member name, a keyword or an attri
 macro __MACH30__: no expression by itself (a member name, a keyword or an attribute)
 macro __MATH_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __MATH__: no expression by itself (a member name, a keyword or an attribute)
-macro __MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS_CSTRING_COUNTEDBY_ATTR: function-like, and FORMS has none of ours
 macro __MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS__: no expression by itself (a member name, a keyword or an attribute)
 macro __MSFILTERREQ_DEFINED: no expression by itself (a member name, a keyword or an attribute)
 macro __NEW_SCHEDULING_FRAMEWORK__: no expression by itself (a member name, a keyword or an attribute)
-macro __NSABS_IMPL__: function-like, and FORMS has none of ours
-macro __NSMAX_IMPL__: function-like, and FORMS has none of ours
-macro __NSMIN_IMPL__: function-like, and FORMS has none of ours
-macro __NSX_PASTE__: function-like, and FORMS has none of ours
-macro __NS_ANON_ERROR_ENUM: function-like, and FORMS has none of ours
-macro __NS_ERROR_ENUM_GET_MACRO: function-like, and FORMS has none of ours
-macro __NS_HEADER_AUDIT_BEGIN1: function-like, and FORMS has none of ours
-macro __NS_HEADER_AUDIT_BEGIN2: function-like, and FORMS has none of ours
 macro __NS_HEADER_AUDIT_BEGIN_nullability: no expression by itself (a member name, a keyword or an attribute)
 macro __NS_HEADER_AUDIT_BEGIN_sendability: no expression by itself (a member name, a keyword or an attribute)
-macro __NS_HEADER_AUDIT_END1: function-like, and FORMS has none of ours
-macro __NS_HEADER_AUDIT_END2: function-like, and FORMS has none of ours
 macro __NS_HEADER_AUDIT_END_nullability: no expression by itself (a member name, a keyword or an attribute)
 macro __NS_HEADER_AUDIT_END_sendability: no expression by itself (a member name, a keyword or an attribute)
-macro __NS_HEADER_AUDIT_GET_MACRO: function-like, and FORMS has none of ours
-macro __NS_NAMED_ERROR_ENUM: function-like, and FORMS has none of ours
 macro __OBJC_SNYC_H_: no expression by itself (a member name, a keyword or an attribute)
-macro __OSX_AVAILABLE_STARTING: function-like, and FORMS has none of ours
 macro __OS_CLOCK__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_LOCK__: no expression by itself (a member name, a keyword or an attribute)
-macro __OS_LOG_OS_FEATURES_AT_LEAST: function-like, and FORMS has none of ours
+macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 plain: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 plain: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro __OS_SYNC_WAIT_ON_ADDRESS__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_TRACE_BASE_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __PDEPLUGININTERFACE__: no expression by itself (a member name, a keyword or an attribute)
@@ -3271,9 +3313,7 @@ macro __PRAGMA_PUSH_NO_NULLABILITY_COMPLETENESS_WARNINGS: no expression by itsel
 macro __PRINTF_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __PROCESSES__: no expression by itself (a member name, a keyword or an attribute)
 macro __PTHREAD_INTROSPECTION__: no expression by itself (a member name, a keyword or an attribute)
-macro __PTHREAD_SWIFT_UNAVAILABLE_FROM_ASYNC: function-like, and FORMS has none of ours
 macro __QOS_CLASS_AVAILABLE: no expression by itself (a member name, a keyword or an attribute)
-macro __QOS_ENUM: function-like, and FORMS has none of ours
 macro __REGEX_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __RPC_FAR: no expression by itself (a member name, a keyword or an attribute)
 macro __ReplyUnion__mach_port_subsystem__defined: no expression by itself (a member name, a keyword or an attribute)
@@ -3305,68 +3345,23 @@ macro __XPC_CONNECTION_H__: no expression by itself (a member name, a keyword or
 macro __XPC_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __XPC_INDIRECT__: no expression by itself (a member name, a keyword or an attribute)
 macro ___WCTYPE_H_: no expression by itself (a member name, a keyword or an attribute)
-macro __alloc_size: function-like, and FORMS has none of ours
-macro __alloca: function-like, and FORMS has none of ours
-macro __assert: function-like, and FORMS has none of ours
 macro __bsearch_noescape: no expression by itself (a member name, a keyword or an attribute)
-macro __darwin_arm_thread_state64_get_lr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_get_lr_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_get_pc_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_ptrauth_strip: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_fp: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_lr_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_lr_presigned_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_pc_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_pc_presigned_fptr: function-like, and FORMS has none of ours
-macro __darwin_arm_thread_state64_set_sp: function-like, and FORMS has none of ours
 macro __fts_noescape: no expression by itself (a member name, a keyword or an attribute)
 macro __glob_noescape: no expression by itself (a member name, a keyword or an attribute)
 macro __inline: no expression by itself (a member name, a keyword or an attribute)
-macro __ipc_desc_sign: function-like, and FORMS has none of ours
 macro __ipc_perm_new: no expression by itself (a member name, a keyword or an attribute)
-macro __offsetof: function-like, and FORMS has none of ours
 macro __ptrauth_cf_objc_isa_pointer: no expression by itself (a member name, a keyword or an attribute)
 macro __restrict: no expression by itself (a member name, a keyword or an attribute)
 macro __scandir_noescape: no expression by itself (a member name, a keyword or an attribute)
-macro __sclearerr: function-like, and FORMS has none of ours
-macro __sfeof: function-like, and FORMS has none of ours
-macro __sferror: function-like, and FORMS has none of ours
-macro __sfileno: function-like, and FORMS has none of ours
-macro __sgetc: function-like, and FORMS has none of ours
 macro __sort_noescape: no expression by itself (a member name, a keyword or an attribute)
-macro __strfmonlike: function-like, and FORMS has none of ours
-macro __strftimelike: function-like, and FORMS has none of ours
 macro __volatile: no expression by itself (a member name, a keyword or an attribute)
 macro _mach_port_user_: no expression by itself (a member name, a keyword or an attribute)
 macro _task_user_: no expression by itself (a member name, a keyword or an attribute)
 macro _thread_act_user_: no expression by itself (a member name, a keyword or an attribute)
-macro _tolower: function-like, and FORMS has none of ours
-macro _toupper: function-like, and FORMS has none of ours
 macro _vm_map_user_: no expression by itself (a member name, a keyword or an attribute)
-macro arm_thread_state64_get_fp: function-like, and FORMS has none of ours
-macro arm_thread_state64_get_lr: function-like, and FORMS has none of ours
-macro arm_thread_state64_get_lr_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_get_pc: function-like, and FORMS has none of ours
-macro arm_thread_state64_get_pc_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_get_sp: function-like, and FORMS has none of ours
-macro arm_thread_state64_ptrauth_strip: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_fp: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_lr_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_lr_presigned_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_pc_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_pc_presigned_fptr: function-like, and FORMS has none of ours
-macro arm_thread_state64_set_sp: function-like, and FORMS has none of ours
-macro clearerr_unlocked: function-like, and FORMS has none of ours
 macro complex: no expression by itself (a member name, a keyword or an attribute)
 macro cr_gid: no expression by itself (a member name, a keyword or an attribute)
-macro current_task: function-like, and FORMS has none of ours
 macro d_fileno: no expression by itself (a member name, a keyword or an attribute)
-macro deflateInit2: function-like, and FORMS has none of ours
-macro deflateInit: function-like, and FORMS has none of ours
-macro dispatch_assert_queue_barrier_debug: function-like, and FORMS has none of ours
-macro dispatch_assert_queue_debug: function-like, and FORMS has none of ours
-macro dispatch_assert_queue_not_debug: function-like, and FORMS has none of ours
-macro dispatch_compiler_barrier: function-like, and FORMS has none of ours
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (arm64 c)
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (arm64 objc)
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (arm64 objc-c)
@@ -3375,20 +3370,8 @@ macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which n
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (x86_64 objc)
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (x86_64 objc-c)
 macro dispatch_data_empty: its form needs variable _dispatch_data_empty, which nothing else selects (x86_64 plain)
-macro err_get_code: function-like, and FORMS has none of ours
-macro err_get_sub: function-like, and FORMS has none of ours
-macro err_get_system: function-like, and FORMS has none of ours
-macro err_sub: function-like, and FORMS has none of ours
-macro err_system: function-like, and FORMS has none of ours
 macro ether_addr_octet: no expression by itself (a member name, a keyword or an attribute)
-macro feof_unlocked: function-like, and FORMS has none of ours
-macro ferror_unlocked: function-like, and FORMS has none of ours
-macro fileno_unlocked: function-like, and FORMS has none of ours
-macro fpclassify: function-like, and FORMS has none of ours
-macro fropen: function-like, and FORMS has none of ours
-macro fwopen: function-like, and FORMS has none of ours
 macro h_addr: no expression by itself (a member name, a keyword or an attribute)
-macro howmany: function-like, and FORMS has none of ours
 macro i386_EXCEPTION_STATE: its value, no constant the compiler proves; the expression form
 macro i386_EXCEPTION_STATE_COUNT: its value, no constant the compiler proves; the expression form
 macro i386_FLOAT_STATE: its value, no constant the compiler proves; the expression form
@@ -3414,44 +3397,14 @@ macro ifr_phys: no expression by itself (a member name, a keyword or an attribut
 macro ifr_reqcap: no expression by itself (a member name, a keyword or an attribute)
 macro ifr_route_refcnt: no expression by itself (a member name, a keyword or an attribute)
 macro ifr_wake_flags: no expression by itself (a member name, a keyword or an attribute)
-macro inflateBackInit: function-like, and FORMS has none of ours
-macro inflateInit2: function-like, and FORMS has none of ours
-macro inflateInit: function-like, and FORMS has none of ours
-macro invalid_memory_object_flavor: function-like, and FORMS has none of ours
-macro invalid_policy: function-like, and FORMS has none of ours
-macro iokit_common_err: function-like, and FORMS has none of ours
-macro iokit_family_err: function-like, and FORMS has none of ours
-macro iokit_vendor_specific_err: function-like, and FORMS has none of ours
-macro isgreater: function-like, and FORMS has none of ours
-macro isgreaterequal: function-like, and FORMS has none of ours
-macro isless: function-like, and FORMS has none of ours
-macro islessequal: function-like, and FORMS has none of ours
-macro islessgreater: function-like, and FORMS has none of ours
-macro isunordered: function-like, and FORMS has none of ours
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 c)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc-c)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 plain)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 c)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc-c)
-macro kCGEventSupressionStateRemoteMouseDrag: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 plain)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 c)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc-c)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 plain)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 c)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc-c)
-macro kCGEventSupressionStateSupressionInterval: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 plain)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 c)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 objc-c)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (arm64 plain)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 c)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 objc-c)
-macro kCGNumberOfEventSupressionStates: its form needs typedef CGEventSuppressionState, which nothing else selects (x86_64 plain)
+macro invalid_memory_object_flavor on arm64 c: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on arm64 objc-c: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on arm64 objc: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on arm64 plain: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on x86_64 c: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on x86_64 objc-c: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on x86_64 objc: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro invalid_memory_object_flavor on x86_64 plain: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
 macro kCGSessionConsoleSetKey: pointer-typed, no constant the compiler proves; the expression form
 macro kCGSessionLoginDoneKey: pointer-typed, no constant the compiler proves; the expression form
 macro kCGSessionOnConsoleKey: pointer-typed, no constant the compiler proves; the expression form
@@ -3459,22 +3412,18 @@ macro kCGSessionUserIDKey: pointer-typed, no constant the compiler proves; the e
 macro kCGSessionUserNameKey: pointer-typed, no constant the compiler proves; the expression form
 macro mach_msg_kind_t: no expression by itself (a member name, a keyword or an attribute)
 macro math_errhandling: its value, no constant the compiler proves; the expression form
-macro mem_alloc: function-like, and FORMS has none of ours
 macro msgh_kind: no expression by itself (a member name, a keyword or an attribute)
 macro msgh_reserved: no expression by itself (a member name, a keyword or an attribute)
 macro msqid_ds: no expression by itself (a member name, a keyword or an attribute)
 macro p_back: no expression by itself (a member name, a keyword or an attribute)
 macro p_forw: no expression by itself (a member name, a keyword or an attribute)
 macro p_starttime: no expression by itself (a member name, a keyword or an attribute)
-macro round_msg: function-like, and FORMS has none of ours
-macro roundup: function-like, and FORMS has none of ours
 macro ru_first: no expression by itself (a member name, a keyword or an attribute)
 macro ru_last: no expression by itself (a member name, a keyword or an attribute)
 macro s6_addr: no expression by itself (a member name, a keyword or an attribute)
 macro sa_handler: no expression by itself (a member name, a keyword or an attribute)
 macro sa_sigaction: no expression by itself (a member name, a keyword or an attribute)
 macro shmid_ds: no expression by itself (a member name, a keyword or an attribute)
-macro sigmask: function-like, and FORMS has none of ours
 macro st_atime: no expression by itself (a member name, a keyword or an attribute)
 macro st_birthtime: no expression by itself (a member name, a keyword or an attribute)
 macro st_ctime: no expression by itself (a member name, a keyword or an attribute)
@@ -3492,17 +3441,8 @@ macro sv_onstack: its form needs record struct sigvec, which nothing else select
 macro sv_onstack: its form needs record struct sigvec, which nothing else selects (x86_64 objc-c)
 macro sv_onstack: its form needs record struct sigvec, which nothing else selects (x86_64 plain)
 macro sv_onstack: no expression by itself (a member name, a keyword or an attribute)
-macro time_value_add: function-like, and FORMS has none of ours
-macro time_value_add_usec: function-like, and FORMS has none of ours
-macro timeradd: function-like, and FORMS has none of ours
-macro timerclear: function-like, and FORMS has none of ours
-macro timercmp: function-like, and FORMS has none of ours
-macro timerisset: function-like, and FORMS has none of ours
-macro timersub: function-like, and FORMS has none of ours
-macro timevalcmp: function-like, and FORMS has none of ours
 macro ts_32: no expression by itself (a member name, a keyword or an attribute)
 macro ts_64: no expression by itself (a member name, a keyword or an attribute)
-macro unix_err: function-like, and FORMS has none of ours
 macro w_coredump: no expression by itself (a member name, a keyword or an attribute)
 macro w_retcode: no expression by itself (a member name, a keyword or an attribute)
 macro w_stopsig: no expression by itself (a member name, a keyword or an attribute)
@@ -3552,20 +3492,46 @@ macro x86_THREAD_STATE64: its value, no constant the compiler proves; the expres
 macro x86_THREAD_STATE64_COUNT: its value, no constant the compiler proves; the expression form
 macro x86_THREAD_STATE: its value, no constant the compiler proves; the expression form
 macro x86_THREAD_STATE_COUNT: its value, no constant the compiler proves; the expression form
-macro xdr_control: function-like, and FORMS has none of ours
-macro xdr_destroy: function-like, and FORMS has none of ours
-macro xdr_getbytes: function-like, and FORMS has none of ours
-macro xdr_getlong: function-like, and FORMS has none of ours
-macro xdr_getpos: function-like, and FORMS has none of ours
-macro xdr_inline: function-like, and FORMS has none of ours
-macro xdr_putbytes: function-like, and FORMS has none of ours
-macro xdr_putlong: function-like, and FORMS has none of ours
-macro xdr_rpcport: function-like, and FORMS has none of ours
-macro xdr_rpcproc: function-like, and FORMS has none of ours
-macro xdr_rpcprog: function-like, and FORMS has none of ours
-macro xdr_rpcprot: function-like, and FORMS has none of ours
-macro xdr_rpcvers: function-like, and FORMS has none of ours
-macro xdr_setpos: function-like, and FORMS has none of ours
+macro xdr_rpcport on arm64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on arm64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on arm64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on arm64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on x86_64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on x86_64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcport on x86_64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on arm64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on arm64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on arm64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on arm64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on x86_64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on x86_64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcproc on x86_64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on arm64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on arm64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on arm64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on arm64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on x86_64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on x86_64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprog on x86_64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on arm64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on arm64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on arm64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on arm64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on x86_64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on x86_64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcprot on x86_64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on arm64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on arm64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on arm64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on arm64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on x86_64 c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on x86_64 objc-c: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on x86_64 objc: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
+macro xdr_rpcvers on x86_64 plain: beyond the roots, its SDK definition naming xdr_u_int32, which we do not declare; left out
 macro z_const: no expression by itself (a member name, a keyword or an attribute)
 macro z_longlong: no expression by itself (a member name, a keyword or an attribute)
 macro z_off64_t: no expression by itself (a member name, a keyword or an attribute)

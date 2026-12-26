@@ -8,6 +8,7 @@
    "AudioObjectPropertyScope": "typeof(AudioObjectPropertyScope)",
    "AudioObjectPropertySelector": "typeof(AudioObjectPropertySelector)",
    "AudioTimeStampFlags": "typeof(AudioTimeStampFlags)",
+   "AudioUnitParameterOptions": "typeof(AudioUnitParameterOptions)",
    "AudioUnitPropertyID": "typeof(AudioUnitPropertyID)",
    "AudioUnitRenderActionFlags": "typeof(AudioUnitRenderActionFlags)",
    "AudioUnitScope": "typeof(AudioUnitScope)",
@@ -15,6 +16,7 @@
    "CFIndex": "typeof(CFIndex)",
    "CFStringEncoding": "typeof(CFStringEncoding)",
    "CGBitmapInfo": "typeof(CGBitmapInfo)",
+   "CGEventFilterMask": "typeof(CGEventFilterMask)",
    "CTFontTableOptions": "typeof(CTFontTableOptions)",
    "NSApplicationOcclusionState": "typeof(NSApplicationOcclusionState)",
    "NSApplicationPresentationOptions": "typeof(NSApplicationPresentationOptions)",
@@ -285,6 +287,9 @@
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:": "v40@0:8@16@24@32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:context:": "v48@0:8@16@24@32^v40",
    "NSArray class - writeToFile:atomically:": "B28@0:8@16B24",
+   "NSAssertionHandler class + currentHandler": "@16@0:8",
+   "NSAssertionHandler class - handleFailureInFunction:file:lineNumber:description:": "v48@0:8@16@24q32@40",
+   "NSAssertionHandler class - handleFailureInMethod:object:file:lineNumber:description:": "v56@0:8:16@24@32q40@48",
    "NSAttributedString class - attribute:atIndex:effectiveRange:": "@40@0:8@16Q24^{_NSRange=QQ}32",
    "NSAttributedString class - attribute:atIndex:longestEffectiveRange:inRange:": "@56@0:8@16Q24^{_NSRange=QQ}32{_NSRange=QQ}40",
    "NSAttributedString class - drawInRect:": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
@@ -314,6 +319,9 @@
    "NSBundle class - bundlePath": "@16@0:8",
    "NSBundle class - isLoaded": "B16@0:8",
    "NSBundle class - load": "B16@0:8",
+   "NSBundle class - localizedAttributedStringForKey:value:table:": "@40@0:8@16@24@32",
+   "NSBundle class - localizedStringForKey:value:table:": "@40@0:8@16@24@32",
+   "NSBundle class - localizedStringForKey:value:table:localizations:": "@48@0:8@16@24@32@40",
    "NSBundle class - objectForInfoDictionaryKey:": "@24@0:8@16",
    "NSButton class - highlight:": "v20@0:8B16",
    "NSButton class - image": "@16@0:8",
@@ -1312,6 +1320,12 @@
    }
   },
   "spellings": {
+   "AEDeleteParam": "_AEDeleteParam",
+   "AEGetParamDesc": "_AEGetParamDesc",
+   "AEGetParamPtr": "_AEGetParamPtr",
+   "AEPutParamDesc": "_AEPutParamDesc",
+   "AEPutParamPtr": "_AEPutParamPtr",
+   "AESizeOfParam": "_AESizeOfParam",
    "AudioComponentFindNext": "_AudioComponentFindNext",
    "AudioComponentInstanceDispose": "_AudioComponentInstanceDispose",
    "AudioComponentInstanceNew": "_AudioComponentInstanceNew",
@@ -1400,6 +1414,7 @@
    "CGRectIsInfinite": "_CGRectIsInfinite",
    "CGRectIsNull": "_CGRectIsNull",
    "CGSessionCopyCurrentDictionary": "_CGSessionCopyCurrentDictionary",
+   "CGSetLocalEventsFilterDuringSuppressionState": "_CGSetLocalEventsFilterDuringSuppressionState",
    "CGWarpMouseCursorPosition": "_CGWarpMouseCursorPosition",
    "CTFontCopyAvailableTables": "_CTFontCopyAvailableTables",
    "CTFontCopyTable": "_CTFontCopyTable",
@@ -1523,6 +1538,7 @@
    "_DefaultRuneLocale": "__DefaultRuneLocale",
    "_Exit": "__Exit",
    "_NSConcreteGlobalBlock": "__NSConcreteGlobalBlock",
+   "_NSDictionaryOfVariableBindings": "__NSDictionaryOfVariableBindings",
    "_NSGetArgc": "__NSGetArgc",
    "_NSGetArgv": "__NSGetArgv",
    "_NSGetEnviron": "__NSGetEnviron",
@@ -1537,11 +1553,14 @@
    "__fpclassifyl": "___fpclassifyl",
    "__math_errhandling": "___math_errhandling",
    "__mb_cur_max": "___mb_cur_max",
+   "__srget": "___srget",
    "__stderrp": "___stderrp",
    "__stdinp": "___stdinp",
    "__stdoutp": "___stdoutp",
    "__tolower": "___tolower",
    "__toupper": "___toupper",
+   "_asl_evaluate_send": "__asl_evaluate_send",
+   "_asl_lib_log": "__asl_lib_log",
    "_dispatch_data_destructor_free": "__dispatch_data_destructor_free",
    "_dispatch_data_destructor_munmap": "__dispatch_data_destructor_munmap",
    "_dispatch_main_q": "__dispatch_main_q",
@@ -1604,6 +1623,7 @@
    "backtrace": "_backtrace",
    "backtrace_symbols": "_backtrace_symbols",
    "bcmp": "_bcmp",
+   "bcopy": "_bcopy",
    "bind": "_bind",
    "brk": "_brk",
    "bsd_signal": "_bsd_signal",
@@ -1671,6 +1691,9 @@
    "dispatch_after_f": "_dispatch_after_f",
    "dispatch_apply": "_dispatch_apply",
    "dispatch_apply_f": "_dispatch_apply_f",
+   "dispatch_assert_queue": "_dispatch_assert_queue$V2",
+   "dispatch_assert_queue_barrier": "_dispatch_assert_queue_barrier",
+   "dispatch_assert_queue_not": "_dispatch_assert_queue_not$V2",
    "dispatch_async": "_dispatch_async",
    "dispatch_async_and_wait": "_dispatch_async_and_wait",
    "dispatch_async_and_wait_f": "_dispatch_async_and_wait_f",
@@ -1945,6 +1968,7 @@
    "inet_ntop": "_inet_ntop",
    "inet_pton": "_inet_pton",
    "inflate": "_inflate",
+   "inflateBackInit_": "_inflateBackInit_",
    "inflateEnd": "_inflateEnd",
    "inflateInit2_": "_inflateInit2_",
    "inflateInit_": "_inflateInit_",
@@ -2602,9 +2626,29 @@
    "zlibVersion": "_zlibVersion"
   },
   "values": {
+   "align:AEDataStorage": [
+    "int",
+    8
+   ],
+   "align:AEDataStorageType": [
+    "int",
+    8
+   ],
+   "align:AEDesc": [
+    "int",
+    2
+   ],
+   "align:AEDescList": [
+    "int",
+    2
+   ],
    "align:AEKeyword": [
     "int",
     4
+   ],
+   "align:AERecord": [
+    "int",
+    2
    ],
    "align:AURenderCallback": [
     "int",
@@ -2613,6 +2657,10 @@
    "align:AURenderCallbackStruct": [
     "int",
     8
+   ],
+   "align:AppleEvent": [
+    "int",
+    2
    ],
    "align:AreaID": [
     "int",
@@ -2687,6 +2735,10 @@
     8
    ],
    "align:AudioUnitElement": [
+    "int",
+    4
+   ],
+   "align:AudioUnitParameterOptions": [
     "int",
     4
    ],
@@ -2970,6 +3022,14 @@
     "int",
     4
    ],
+   "align:CGEventFilterMask": [
+    "int",
+    4
+   ],
+   "align:CGEventSuppressionState": [
+    "int",
+    4
+   ],
    "align:CGFloat": [
     "int",
     8
@@ -3034,6 +3094,10 @@
     "int",
     8
    ],
+   "align:DescType": [
+    "int",
+    4
+   ],
    "align:Dl_info": [
     "int",
     8
@@ -3075,6 +3139,10 @@
     8
    ],
    "align:FourCharCode": [
+    "int",
+    4
+   ],
+   "align:HRESULT": [
     "int",
     4
    ],
@@ -3598,6 +3666,10 @@
     "int",
     8
    ],
+   "align:ResType": [
+    "int",
+    4
+   ],
    "align:SEL": [
     "int",
     8
@@ -3613,6 +3685,14 @@
    "align:SInt32": [
     "int",
     4
+   ],
+   "align:SInt64": [
+    "int",
+    8
+   ],
+   "align:SInt8": [
+    "int",
+    1
    ],
    "align:SMPTETime": [
     "int",
@@ -3926,6 +4006,10 @@
     "int",
     8
    ],
+   "align:audit_token_t": [
+    "int",
+    4
+   ],
    "align:blkcnt_t": [
     "int",
     8
@@ -4198,6 +4282,10 @@
     "int",
     4
    ],
+   "align:kauth_cred_t": [
+    "int",
+    8
+   ],
    "align:kern_return_t": [
     "int",
     4
@@ -4222,15 +4310,75 @@
     "int",
     4
    ],
+   "align:mach_msg_audit_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_context_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_filter_id": [
+    "int",
+    4
+   ],
+   "align:mach_msg_mac_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_max_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_security_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_seqno_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_size_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_size_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_type_t": [
+    "int",
+    4
+   ],
    "align:mach_msg_type_number_t": [
     "int",
     4
+   ],
+   "align:mach_port_context_t": [
+    "int",
+    8
    ],
    "align:mach_port_name_t": [
     "int",
     4
    ],
+   "align:mach_port_right_t": [
+    "int",
+    4
+   ],
+   "align:mach_port_seqno_t": [
+    "int",
+    4
+   ],
    "align:mach_port_t": [
+    "int",
+    4
+   ],
+   "align:mach_port_type_t": [
     "int",
     4
    ],
@@ -4281,6 +4429,10 @@
    "align:mode_t": [
     "int",
     2
+   ],
+   "align:msg_labels_t": [
+    "int",
+    4
    ],
    "align:msglen_t": [
     "int",
@@ -4374,6 +4526,10 @@
     "int",
     8
    ],
+   "align:pthread_jit_write_callback_t": [
+    "int",
+    8
+   ],
    "align:pthread_key_t": [
     "int",
     8
@@ -4434,6 +4590,10 @@
     "int",
     1
    ],
+   "align:security_token_t": [
+    "int",
+    4
+   ],
    "align:segsz_t": [
     "int",
     4
@@ -4481,6 +4641,10 @@
    "align:stack_t": [
     "int",
     8
+   ],
+   "align:struct AEDesc": [
+    "int",
+    2
    ],
    "align:struct AURenderCallbackStruct": [
     "int",
@@ -4817,6 +4981,10 @@
    "align:struct kevent": [
     "int",
     4
+   ],
+   "align:struct kevent64_s": [
+    "int",
+    8
    ],
    "align:struct kinfo_proc": [
     "int",
@@ -7338,6 +7506,10 @@
     "int",
     64
    ],
+   "enum:false32b": [
+    "int",
+    0
+   ],
    "enum:fiLigature": [
     "int",
     222
@@ -7813,6 +7985,22 @@
    "enum:kAudioFormatFlagsAreAllClear": [
     "int",
     2147483648
+   ],
+   "enum:kAudioFormatFlagsAudioUnitCanonical": [
+    "int",
+    41
+   ],
+   "enum:kAudioFormatFlagsCanonical": [
+    "int",
+    9
+   ],
+   "enum:kAudioFormatFlagsNativeEndian": [
+    "int",
+    0
+   ],
+   "enum:kAudioFormatFlagsNativeFloatPacked": [
+    "int",
+    9
    ],
    "enum:kAudioFormatLinearPCM": [
     "int",
@@ -8361,6 +8549,94 @@
    "enum:kAudioUnitManufacturer_Apple": [
     "int",
     1634758764
+   ],
+   "enum:kAudioUnitParameterFlag_CFNameRelease": [
+    "int",
+    16
+   ],
+   "enum:kAudioUnitParameterFlag_CanRamp": [
+    "int",
+    33554432
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayCubeRoot": [
+    "int",
+    262144
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayCubed": [
+    "int",
+    196608
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayExponential": [
+    "int",
+    327680
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayLogarithmic": [
+    "int",
+    4194304
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayMask": [
+    "int",
+    4653056
+   ],
+   "enum:kAudioUnitParameterFlag_DisplaySquareRoot": [
+    "int",
+    65536
+   ],
+   "enum:kAudioUnitParameterFlag_DisplaySquared": [
+    "int",
+    131072
+   ],
+   "enum:kAudioUnitParameterFlag_ExpertMode": [
+    "int",
+    67108864
+   ],
+   "enum:kAudioUnitParameterFlag_HasCFNameString": [
+    "int",
+    134217728
+   ],
+   "enum:kAudioUnitParameterFlag_HasClump": [
+    "int",
+    1048576
+   ],
+   "enum:kAudioUnitParameterFlag_IsElementMeta": [
+    "int",
+    536870912
+   ],
+   "enum:kAudioUnitParameterFlag_IsGlobalMeta": [
+    "int",
+    268435456
+   ],
+   "enum:kAudioUnitParameterFlag_IsHighResolution": [
+    "int",
+    8388608
+   ],
+   "enum:kAudioUnitParameterFlag_IsReadable": [
+    "int",
+    1073741824
+   ],
+   "enum:kAudioUnitParameterFlag_IsWritable": [
+    "int",
+    2147483648
+   ],
+   "enum:kAudioUnitParameterFlag_MeterReadOnly": [
+    "int",
+    32768
+   ],
+   "enum:kAudioUnitParameterFlag_NonRealTime": [
+    "int",
+    16777216
+   ],
+   "enum:kAudioUnitParameterFlag_OmitFromPresets": [
+    "int",
+    8192
+   ],
+   "enum:kAudioUnitParameterFlag_PlotHistory": [
+    "int",
+    16384
+   ],
+   "enum:kAudioUnitParameterFlag_ValuesHaveStrings": [
+    "int",
+    2097152
    ],
    "enum:kAudioUnitProperty_AUHostIdentifier": [
     "int",
@@ -9090,6 +9366,26 @@
     "int",
     1008
    ],
+   "enum:kCGEventFilterMaskPermitLocalKeyboardEvents": [
+    "int",
+    2
+   ],
+   "enum:kCGEventFilterMaskPermitLocalMouseEvents": [
+    "int",
+    1
+   ],
+   "enum:kCGEventFilterMaskPermitSystemDefinedEvents": [
+    "int",
+    4
+   ],
+   "enum:kCGEventSuppressionStateRemoteMouseDrag": [
+    "int",
+    1
+   ],
+   "enum:kCGEventSuppressionStateSuppressionInterval": [
+    "int",
+    0
+   ],
    "enum:kCGImageAlphaFirst": [
     "int",
     4
@@ -9121,6 +9417,10 @@
    "enum:kCGImageAlphaPremultipliedLast": [
     "int",
     1
+   ],
+   "enum:kCGNumberOfEventSuppressionStates": [
+    "int",
+    2
    ],
    "enum:kCGRenderingIntentAbsoluteColorimetric": [
     "int",
@@ -9395,6 +9695,10 @@
     0
    ],
    "enum:tokenOverflow": [
+    "int",
+    1
+   ],
+   "enum:true32b": [
     "int",
     1
    ],
@@ -9742,6 +10046,10 @@
     "int",
     8
    ],
+   "fieldsize:audit_token_t:val": [
+    "int",
+    32
+   ],
    "fieldsize:div_t:quot": [
     "int",
     4
@@ -9830,6 +10138,122 @@
     "int",
     8
    ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_context": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_ad": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_context": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_labels": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:msg_labels_t:sender": [
+    "int",
+    4
+   ],
    "fieldsize:regex_t:re_endp": [
     "int",
     8
@@ -9853,6 +10277,18 @@
    "fieldsize:regmatch_t:rm_so": [
     "int",
     8
+   ],
+   "fieldsize:security_token_t:val": [
+    "int",
+    8
+   ],
+   "fieldsize:struct AEDesc:dataHandle": [
+    "int",
+    8
+   ],
+   "fieldsize:struct AEDesc:descriptorType": [
+    "int",
+    4
    ],
    "fieldsize:struct AURenderCallbackStruct:inputProc": [
     "int",
@@ -12013,6 +12449,34 @@
    "fieldsize:struct itimerval:it_value.tv_usec": [
     "int",
     4
+   ],
+   "fieldsize:struct kevent64_s:data": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kevent64_s:ext": [
+    "int",
+    16
+   ],
+   "fieldsize:struct kevent64_s:fflags": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kevent64_s:filter": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kevent64_s:flags": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kevent64_s:ident": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kevent64_s:udata": [
+    "int",
+    8
    ],
    "fieldsize:struct kevent:data": [
     "int",
@@ -35214,6 +35678,10 @@
     "int",
     0
    ],
+   "offset:audit_token_t:val": [
+    "int",
+    0
+   ],
    "offset:div_t:quot": [
     "int",
     0
@@ -35302,6 +35770,122 @@
     "int",
     8
    ],
+   "offset:mach_msg_audit_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_context": [
+    "int",
+    52
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_ad": [
+    "int",
+    60
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_context": [
+    "int",
+    52
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_labels": [
+    "int",
+    64
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:msg_labels_t:sender": [
+    "int",
+    0
+   ],
    "offset:regex_t:re_endp": [
     "int",
     16
@@ -35323,6 +35907,18 @@
     8
    ],
    "offset:regmatch_t:rm_so": [
+    "int",
+    0
+   ],
+   "offset:security_token_t:val": [
+    "int",
+    0
+   ],
+   "offset:struct AEDesc:dataHandle": [
+    "int",
+    4
+   ],
+   "offset:struct AEDesc:descriptorType": [
     "int",
     0
    ],
@@ -37483,6 +38079,34 @@
     16
    ],
    "offset:struct itimerval:it_value.tv_usec": [
+    "int",
+    24
+   ],
+   "offset:struct kevent64_s:data": [
+    "int",
+    16
+   ],
+   "offset:struct kevent64_s:ext": [
+    "int",
+    32
+   ],
+   "offset:struct kevent64_s:fflags": [
+    "int",
+    12
+   ],
+   "offset:struct kevent64_s:filter": [
+    "int",
+    8
+   ],
+   "offset:struct kevent64_s:flags": [
+    "int",
+    10
+   ],
+   "offset:struct kevent64_s:ident": [
+    "int",
+    0
+   ],
+   "offset:struct kevent64_s:udata": [
     "int",
     24
    ],
@@ -39650,9 +40274,29 @@
     "int",
     8
    ],
+   "size:AEDataStorage": [
+    "int",
+    8
+   ],
+   "size:AEDataStorageType": [
+    "int",
+    8
+   ],
+   "size:AEDesc": [
+    "int",
+    12
+   ],
+   "size:AEDescList": [
+    "int",
+    12
+   ],
    "size:AEKeyword": [
     "int",
     4
+   ],
+   "size:AERecord": [
+    "int",
+    12
    ],
    "size:AURenderCallback": [
     "int",
@@ -39661,6 +40305,10 @@
    "size:AURenderCallbackStruct": [
     "int",
     16
+   ],
+   "size:AppleEvent": [
+    "int",
+    12
    ],
    "size:AreaID": [
     "int",
@@ -39735,6 +40383,10 @@
     8
    ],
    "size:AudioUnitElement": [
+    "int",
+    4
+   ],
+   "size:AudioUnitParameterOptions": [
     "int",
     4
    ],
@@ -40018,6 +40670,14 @@
     "int",
     4
    ],
+   "size:CGEventFilterMask": [
+    "int",
+    4
+   ],
+   "size:CGEventSuppressionState": [
+    "int",
+    4
+   ],
    "size:CGFloat": [
     "int",
     8
@@ -40082,6 +40742,10 @@
     "int",
     136
    ],
+   "size:DescType": [
+    "int",
+    4
+   ],
    "size:Dl_info": [
     "int",
     32
@@ -40123,6 +40787,10 @@
     8
    ],
    "size:FourCharCode": [
+    "int",
+    4
+   ],
+   "size:HRESULT": [
     "int",
     4
    ],
@@ -40646,6 +41314,10 @@
     "int",
     8
    ],
+   "size:ResType": [
+    "int",
+    4
+   ],
    "size:SEL": [
     "int",
     8
@@ -40661,6 +41333,14 @@
    "size:SInt32": [
     "int",
     4
+   ],
+   "size:SInt64": [
+    "int",
+    8
+   ],
+   "size:SInt8": [
+    "int",
+    1
    ],
    "size:SMPTETime": [
     "int",
@@ -40974,6 +41654,10 @@
     "int",
     8
    ],
+   "size:audit_token_t": [
+    "int",
+    32
+   ],
    "size:blkcnt_t": [
     "int",
     8
@@ -41246,6 +41930,10 @@
     "int",
     192
    ],
+   "size:kauth_cred_t": [
+    "int",
+    8
+   ],
    "size:kern_return_t": [
     "int",
     4
@@ -41270,15 +41958,75 @@
     "int",
     4
    ],
+   "size:mach_msg_audit_trailer_t": [
+    "int",
+    52
+   ],
+   "size:mach_msg_context_trailer_t": [
+    "int",
+    60
+   ],
+   "size:mach_msg_filter_id": [
+    "int",
+    4
+   ],
+   "size:mach_msg_mac_trailer_t": [
+    "int",
+    68
+   ],
+   "size:mach_msg_max_trailer_t": [
+    "int",
+    68
+   ],
+   "size:mach_msg_security_trailer_t": [
+    "int",
+    20
+   ],
+   "size:mach_msg_seqno_trailer_t": [
+    "int",
+    12
+   ],
+   "size:mach_msg_size_t": [
+    "int",
+    4
+   ],
+   "size:mach_msg_trailer_size_t": [
+    "int",
+    4
+   ],
+   "size:mach_msg_trailer_t": [
+    "int",
+    8
+   ],
+   "size:mach_msg_trailer_type_t": [
+    "int",
+    4
+   ],
    "size:mach_msg_type_number_t": [
     "int",
     4
+   ],
+   "size:mach_port_context_t": [
+    "int",
+    8
    ],
    "size:mach_port_name_t": [
     "int",
     4
    ],
+   "size:mach_port_right_t": [
+    "int",
+    4
+   ],
+   "size:mach_port_seqno_t": [
+    "int",
+    4
+   ],
    "size:mach_port_t": [
+    "int",
+    4
+   ],
+   "size:mach_port_type_t": [
     "int",
     4
    ],
@@ -41329,6 +42077,10 @@
    "size:mode_t": [
     "int",
     2
+   ],
+   "size:msg_labels_t": [
+    "int",
+    4
    ],
    "size:msglen_t": [
     "int",
@@ -41422,6 +42174,10 @@
     "int",
     8
    ],
+   "size:pthread_jit_write_callback_t": [
+    "int",
+    8
+   ],
    "size:pthread_key_t": [
     "int",
     8
@@ -41482,6 +42238,10 @@
     "int",
     1
    ],
+   "size:security_token_t": [
+    "int",
+    8
+   ],
    "size:segsz_t": [
     "int",
     4
@@ -41529,6 +42289,10 @@
    "size:stack_t": [
     "int",
     24
+   ],
+   "size:struct AEDesc": [
+    "int",
+    12
    ],
    "size:struct AURenderCallbackStruct": [
     "int",
@@ -41865,6 +42629,10 @@
    "size:struct kevent": [
     "int",
     32
+   ],
+   "size:struct kevent64_s": [
+    "int",
+    48
    ],
    "size:struct kinfo_proc": [
     "int",
@@ -62969,6 +63737,7 @@
    "AudioObjectPropertyScope": "typeof(AudioObjectPropertyScope)",
    "AudioObjectPropertySelector": "typeof(AudioObjectPropertySelector)",
    "AudioTimeStampFlags": "typeof(AudioTimeStampFlags)",
+   "AudioUnitParameterOptions": "typeof(AudioUnitParameterOptions)",
    "AudioUnitPropertyID": "typeof(AudioUnitPropertyID)",
    "AudioUnitRenderActionFlags": "typeof(AudioUnitRenderActionFlags)",
    "AudioUnitScope": "typeof(AudioUnitScope)",
@@ -62976,6 +63745,7 @@
    "CFIndex": "typeof(CFIndex)",
    "CFStringEncoding": "typeof(CFStringEncoding)",
    "CGBitmapInfo": "typeof(CGBitmapInfo)",
+   "CGEventFilterMask": "typeof(CGEventFilterMask)",
    "CTFontTableOptions": "typeof(CTFontTableOptions)",
    "NSApplicationOcclusionState": "typeof(NSApplicationOcclusionState)",
    "NSApplicationPresentationOptions": "typeof(NSApplicationPresentationOptions)",
@@ -63246,6 +64016,9 @@
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:": "v40@0:8@16@24@32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:context:": "v48@0:8@16@24@32^v40",
    "NSArray class - writeToFile:atomically:": "c28@0:8@16c24",
+   "NSAssertionHandler class + currentHandler": "@16@0:8",
+   "NSAssertionHandler class - handleFailureInFunction:file:lineNumber:description:": "v48@0:8@16@24q32@40",
+   "NSAssertionHandler class - handleFailureInMethod:object:file:lineNumber:description:": "v56@0:8:16@24@32q40@48",
    "NSAttributedString class - attribute:atIndex:effectiveRange:": "@40@0:8@16Q24^{_NSRange=QQ}32",
    "NSAttributedString class - attribute:atIndex:longestEffectiveRange:inRange:": "@56@0:8@16Q24^{_NSRange=QQ}32{_NSRange=QQ}40",
    "NSAttributedString class - drawInRect:": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
@@ -63275,6 +64048,9 @@
    "NSBundle class - bundlePath": "@16@0:8",
    "NSBundle class - isLoaded": "c16@0:8",
    "NSBundle class - load": "c16@0:8",
+   "NSBundle class - localizedAttributedStringForKey:value:table:": "@40@0:8@16@24@32",
+   "NSBundle class - localizedStringForKey:value:table:": "@40@0:8@16@24@32",
+   "NSBundle class - localizedStringForKey:value:table:localizations:": "@48@0:8@16@24@32@40",
    "NSBundle class - objectForInfoDictionaryKey:": "@24@0:8@16",
    "NSButton class - highlight:": "v20@0:8c16",
    "NSButton class - image": "@16@0:8",
@@ -64273,6 +65049,12 @@
    }
   },
   "spellings": {
+   "AEDeleteParam": "_AEDeleteParam",
+   "AEGetParamDesc": "_AEGetParamDesc",
+   "AEGetParamPtr": "_AEGetParamPtr",
+   "AEPutParamDesc": "_AEPutParamDesc",
+   "AEPutParamPtr": "_AEPutParamPtr",
+   "AESizeOfParam": "_AESizeOfParam",
    "AudioComponentFindNext": "_AudioComponentFindNext",
    "AudioComponentInstanceDispose": "_AudioComponentInstanceDispose",
    "AudioComponentInstanceNew": "_AudioComponentInstanceNew",
@@ -64361,6 +65143,7 @@
    "CGRectIsInfinite": "_CGRectIsInfinite",
    "CGRectIsNull": "_CGRectIsNull",
    "CGSessionCopyCurrentDictionary": "_CGSessionCopyCurrentDictionary",
+   "CGSetLocalEventsFilterDuringSuppressionState": "_CGSetLocalEventsFilterDuringSuppressionState",
    "CGWarpMouseCursorPosition": "_CGWarpMouseCursorPosition",
    "CTFontCopyAvailableTables": "_CTFontCopyAvailableTables",
    "CTFontCopyTable": "_CTFontCopyTable",
@@ -64484,6 +65267,7 @@
    "_DefaultRuneLocale": "__DefaultRuneLocale",
    "_Exit": "__Exit",
    "_NSConcreteGlobalBlock": "__NSConcreteGlobalBlock",
+   "_NSDictionaryOfVariableBindings": "__NSDictionaryOfVariableBindings",
    "_NSGetArgc": "__NSGetArgc",
    "_NSGetArgv": "__NSGetArgv",
    "_NSGetEnviron": "__NSGetEnviron",
@@ -64499,11 +65283,14 @@
    "__inf": "___inf",
    "__math_errhandling": "___math_errhandling",
    "__mb_cur_max": "___mb_cur_max",
+   "__srget": "___srget",
    "__stderrp": "___stderrp",
    "__stdinp": "___stdinp",
    "__stdoutp": "___stdoutp",
    "__tolower": "___tolower",
    "__toupper": "___toupper",
+   "_asl_evaluate_send": "__asl_evaluate_send",
+   "_asl_lib_log": "__asl_lib_log",
    "_dispatch_data_destructor_free": "__dispatch_data_destructor_free",
    "_dispatch_data_destructor_munmap": "__dispatch_data_destructor_munmap",
    "_dispatch_main_q": "__dispatch_main_q",
@@ -64566,6 +65353,7 @@
    "backtrace": "_backtrace",
    "backtrace_symbols": "_backtrace_symbols",
    "bcmp": "_bcmp",
+   "bcopy": "_bcopy",
    "bind": "_bind",
    "brk": "_brk",
    "bsd_signal": "_bsd_signal",
@@ -64633,6 +65421,9 @@
    "dispatch_after_f": "_dispatch_after_f",
    "dispatch_apply": "_dispatch_apply",
    "dispatch_apply_f": "_dispatch_apply_f",
+   "dispatch_assert_queue": "_dispatch_assert_queue$V2",
+   "dispatch_assert_queue_barrier": "_dispatch_assert_queue_barrier",
+   "dispatch_assert_queue_not": "_dispatch_assert_queue_not$V2",
    "dispatch_async": "_dispatch_async",
    "dispatch_async_and_wait": "_dispatch_async_and_wait",
    "dispatch_async_and_wait_f": "_dispatch_async_and_wait_f",
@@ -64911,6 +65702,7 @@
    "inet_ntop": "_inet_ntop",
    "inet_pton": "_inet_pton",
    "inflate": "_inflate",
+   "inflateBackInit_": "_inflateBackInit_",
    "inflateEnd": "_inflateEnd",
    "inflateInit2_": "_inflateInit2_",
    "inflateInit_": "_inflateInit_",
@@ -65572,9 +66364,29 @@
    "zlibVersion": "_zlibVersion"
   },
   "values": {
+   "align:AEDataStorage": [
+    "int",
+    8
+   ],
+   "align:AEDataStorageType": [
+    "int",
+    8
+   ],
+   "align:AEDesc": [
+    "int",
+    2
+   ],
+   "align:AEDescList": [
+    "int",
+    2
+   ],
    "align:AEKeyword": [
     "int",
     4
+   ],
+   "align:AERecord": [
+    "int",
+    2
    ],
    "align:AURenderCallback": [
     "int",
@@ -65583,6 +66395,10 @@
    "align:AURenderCallbackStruct": [
     "int",
     8
+   ],
+   "align:AppleEvent": [
+    "int",
+    2
    ],
    "align:AreaID": [
     "int",
@@ -65657,6 +66473,10 @@
     8
    ],
    "align:AudioUnitElement": [
+    "int",
+    4
+   ],
+   "align:AudioUnitParameterOptions": [
     "int",
     4
    ],
@@ -65940,6 +66760,14 @@
     "int",
     4
    ],
+   "align:CGEventFilterMask": [
+    "int",
+    4
+   ],
+   "align:CGEventSuppressionState": [
+    "int",
+    4
+   ],
    "align:CGFloat": [
     "int",
     8
@@ -66004,6 +66832,10 @@
     "int",
     8
    ],
+   "align:DescType": [
+    "int",
+    4
+   ],
    "align:Dl_info": [
     "int",
     8
@@ -66053,6 +66885,10 @@
     8
    ],
    "align:FourCharCode": [
+    "int",
+    4
+   ],
+   "align:HRESULT": [
     "int",
     4
    ],
@@ -66584,6 +67420,10 @@
     "int",
     8
    ],
+   "align:ResType": [
+    "int",
+    4
+   ],
    "align:SEL": [
     "int",
     8
@@ -66599,6 +67439,14 @@
    "align:SInt32": [
     "int",
     4
+   ],
+   "align:SInt64": [
+    "int",
+    8
+   ],
+   "align:SInt8": [
+    "int",
+    1
    ],
    "align:SMPTETime": [
     "int",
@@ -66916,6 +67764,10 @@
     "int",
     8
    ],
+   "align:audit_token_t": [
+    "int",
+    4
+   ],
    "align:blkcnt_t": [
     "int",
     8
@@ -67188,6 +68040,10 @@
     "int",
     4
    ],
+   "align:kauth_cred_t": [
+    "int",
+    8
+   ],
    "align:kern_return_t": [
     "int",
     4
@@ -67212,15 +68068,75 @@
     "int",
     4
    ],
+   "align:mach_msg_audit_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_context_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_filter_id": [
+    "int",
+    4
+   ],
+   "align:mach_msg_mac_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_max_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_security_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_seqno_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_size_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_size_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_t": [
+    "int",
+    4
+   ],
+   "align:mach_msg_trailer_type_t": [
+    "int",
+    4
+   ],
    "align:mach_msg_type_number_t": [
     "int",
     4
+   ],
+   "align:mach_port_context_t": [
+    "int",
+    8
    ],
    "align:mach_port_name_t": [
     "int",
     4
    ],
+   "align:mach_port_right_t": [
+    "int",
+    4
+   ],
+   "align:mach_port_seqno_t": [
+    "int",
+    4
+   ],
    "align:mach_port_t": [
+    "int",
+    4
+   ],
+   "align:mach_port_type_t": [
     "int",
     4
    ],
@@ -67271,6 +68187,10 @@
    "align:mode_t": [
     "int",
     2
+   ],
+   "align:msg_labels_t": [
+    "int",
+    4
    ],
    "align:msglen_t": [
     "int",
@@ -67364,6 +68284,10 @@
     "int",
     8
    ],
+   "align:pthread_jit_write_callback_t": [
+    "int",
+    8
+   ],
    "align:pthread_key_t": [
     "int",
     8
@@ -67424,6 +68348,10 @@
     "int",
     1
    ],
+   "align:security_token_t": [
+    "int",
+    4
+   ],
    "align:segsz_t": [
     "int",
     4
@@ -67471,6 +68399,10 @@
    "align:stack_t": [
     "int",
     8
+   ],
+   "align:struct AEDesc": [
+    "int",
+    2
    ],
    "align:struct AURenderCallbackStruct": [
     "int",
@@ -67843,6 +68775,10 @@
    "align:struct kevent": [
     "int",
     4
+   ],
+   "align:struct kevent64_s": [
+    "int",
+    8
    ],
    "align:struct kinfo_proc": [
     "int",
@@ -70384,6 +71320,10 @@
     "int",
     64
    ],
+   "enum:false32b": [
+    "int",
+    0
+   ],
    "enum:fiLigature": [
     "int",
     222
@@ -70859,6 +71799,22 @@
    "enum:kAudioFormatFlagsAreAllClear": [
     "int",
     2147483648
+   ],
+   "enum:kAudioFormatFlagsAudioUnitCanonical": [
+    "int",
+    41
+   ],
+   "enum:kAudioFormatFlagsCanonical": [
+    "int",
+    9
+   ],
+   "enum:kAudioFormatFlagsNativeEndian": [
+    "int",
+    0
+   ],
+   "enum:kAudioFormatFlagsNativeFloatPacked": [
+    "int",
+    9
    ],
    "enum:kAudioFormatLinearPCM": [
     "int",
@@ -71407,6 +72363,94 @@
    "enum:kAudioUnitManufacturer_Apple": [
     "int",
     1634758764
+   ],
+   "enum:kAudioUnitParameterFlag_CFNameRelease": [
+    "int",
+    16
+   ],
+   "enum:kAudioUnitParameterFlag_CanRamp": [
+    "int",
+    33554432
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayCubeRoot": [
+    "int",
+    262144
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayCubed": [
+    "int",
+    196608
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayExponential": [
+    "int",
+    327680
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayLogarithmic": [
+    "int",
+    4194304
+   ],
+   "enum:kAudioUnitParameterFlag_DisplayMask": [
+    "int",
+    4653056
+   ],
+   "enum:kAudioUnitParameterFlag_DisplaySquareRoot": [
+    "int",
+    65536
+   ],
+   "enum:kAudioUnitParameterFlag_DisplaySquared": [
+    "int",
+    131072
+   ],
+   "enum:kAudioUnitParameterFlag_ExpertMode": [
+    "int",
+    67108864
+   ],
+   "enum:kAudioUnitParameterFlag_HasCFNameString": [
+    "int",
+    134217728
+   ],
+   "enum:kAudioUnitParameterFlag_HasClump": [
+    "int",
+    1048576
+   ],
+   "enum:kAudioUnitParameterFlag_IsElementMeta": [
+    "int",
+    536870912
+   ],
+   "enum:kAudioUnitParameterFlag_IsGlobalMeta": [
+    "int",
+    268435456
+   ],
+   "enum:kAudioUnitParameterFlag_IsHighResolution": [
+    "int",
+    8388608
+   ],
+   "enum:kAudioUnitParameterFlag_IsReadable": [
+    "int",
+    1073741824
+   ],
+   "enum:kAudioUnitParameterFlag_IsWritable": [
+    "int",
+    2147483648
+   ],
+   "enum:kAudioUnitParameterFlag_MeterReadOnly": [
+    "int",
+    32768
+   ],
+   "enum:kAudioUnitParameterFlag_NonRealTime": [
+    "int",
+    16777216
+   ],
+   "enum:kAudioUnitParameterFlag_OmitFromPresets": [
+    "int",
+    8192
+   ],
+   "enum:kAudioUnitParameterFlag_PlotHistory": [
+    "int",
+    16384
+   ],
+   "enum:kAudioUnitParameterFlag_ValuesHaveStrings": [
+    "int",
+    2097152
    ],
    "enum:kAudioUnitProperty_AUHostIdentifier": [
     "int",
@@ -72136,6 +73180,26 @@
     "int",
     1008
    ],
+   "enum:kCGEventFilterMaskPermitLocalKeyboardEvents": [
+    "int",
+    2
+   ],
+   "enum:kCGEventFilterMaskPermitLocalMouseEvents": [
+    "int",
+    1
+   ],
+   "enum:kCGEventFilterMaskPermitSystemDefinedEvents": [
+    "int",
+    4
+   ],
+   "enum:kCGEventSuppressionStateRemoteMouseDrag": [
+    "int",
+    1
+   ],
+   "enum:kCGEventSuppressionStateSuppressionInterval": [
+    "int",
+    0
+   ],
    "enum:kCGImageAlphaFirst": [
     "int",
     4
@@ -72167,6 +73231,10 @@
    "enum:kCGImageAlphaPremultipliedLast": [
     "int",
     1
+   ],
+   "enum:kCGNumberOfEventSuppressionStates": [
+    "int",
+    2
    ],
    "enum:kCGRenderingIntentAbsoluteColorimetric": [
     "int",
@@ -72441,6 +73509,10 @@
     0
    ],
    "enum:tokenOverflow": [
+    "int",
+    1
+   ],
+   "enum:true32b": [
     "int",
     1
    ],
@@ -72772,6 +73844,10 @@
     "int",
     8
    ],
+   "fieldsize:audit_token_t:val": [
+    "int",
+    32
+   ],
    "fieldsize:div_t:quot": [
     "int",
     4
@@ -72868,6 +73944,122 @@
     "int",
     8
    ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_audit_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_context": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_context_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_ad": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_audit": [
+    "int",
+    32
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_context": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_labels": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_mac_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_sender": [
+    "int",
+    8
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_security_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_seqno": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_seqno_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "fieldsize:mach_msg_trailer_t:msgh_trailer_type": [
+    "int",
+    4
+   ],
+   "fieldsize:msg_labels_t:sender": [
+    "int",
+    4
+   ],
    "fieldsize:regex_t:re_endp": [
     "int",
     8
@@ -72891,6 +74083,18 @@
    "fieldsize:regmatch_t:rm_so": [
     "int",
     8
+   ],
+   "fieldsize:security_token_t:val": [
+    "int",
+    8
+   ],
+   "fieldsize:struct AEDesc:dataHandle": [
+    "int",
+    8
+   ],
+   "fieldsize:struct AEDesc:descriptorType": [
+    "int",
+    4
    ],
    "fieldsize:struct AURenderCallbackStruct:inputProc": [
     "int",
@@ -75931,6 +77135,34 @@
    "fieldsize:struct itimerval:it_value.tv_usec": [
     "int",
     4
+   ],
+   "fieldsize:struct kevent64_s:data": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kevent64_s:ext": [
+    "int",
+    16
+   ],
+   "fieldsize:struct kevent64_s:fflags": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kevent64_s:filter": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kevent64_s:flags": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kevent64_s:ident": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kevent64_s:udata": [
+    "int",
+    8
    ],
    "fieldsize:struct kevent:data": [
     "int",
@@ -99292,6 +100524,10 @@
     "int",
     0
    ],
+   "offset:audit_token_t:val": [
+    "int",
+    0
+   ],
    "offset:div_t:quot": [
     "int",
     0
@@ -99388,6 +100624,122 @@
     "int",
     8
    ],
+   "offset:mach_msg_audit_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_audit_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_context": [
+    "int",
+    52
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_context_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_ad": [
+    "int",
+    60
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_audit": [
+    "int",
+    20
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_context": [
+    "int",
+    52
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_labels": [
+    "int",
+    64
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_mac_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_sender": [
+    "int",
+    12
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_security_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_seqno": [
+    "int",
+    8
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_seqno_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:mach_msg_trailer_t:msgh_trailer_size": [
+    "int",
+    4
+   ],
+   "offset:mach_msg_trailer_t:msgh_trailer_type": [
+    "int",
+    0
+   ],
+   "offset:msg_labels_t:sender": [
+    "int",
+    0
+   ],
    "offset:regex_t:re_endp": [
     "int",
     16
@@ -99409,6 +100761,18 @@
     8
    ],
    "offset:regmatch_t:rm_so": [
+    "int",
+    0
+   ],
+   "offset:security_token_t:val": [
+    "int",
+    0
+   ],
+   "offset:struct AEDesc:dataHandle": [
+    "int",
+    4
+   ],
+   "offset:struct AEDesc:descriptorType": [
     "int",
     0
    ],
@@ -102452,6 +103816,34 @@
     "int",
     24
    ],
+   "offset:struct kevent64_s:data": [
+    "int",
+    16
+   ],
+   "offset:struct kevent64_s:ext": [
+    "int",
+    32
+   ],
+   "offset:struct kevent64_s:fflags": [
+    "int",
+    12
+   ],
+   "offset:struct kevent64_s:filter": [
+    "int",
+    8
+   ],
+   "offset:struct kevent64_s:flags": [
+    "int",
+    10
+   ],
+   "offset:struct kevent64_s:ident": [
+    "int",
+    0
+   ],
+   "offset:struct kevent64_s:udata": [
+    "int",
+    24
+   ],
    "offset:struct kevent:data": [
     "int",
     16
@@ -104804,9 +106196,29 @@
     "int",
     8
    ],
+   "size:AEDataStorage": [
+    "int",
+    8
+   ],
+   "size:AEDataStorageType": [
+    "int",
+    8
+   ],
+   "size:AEDesc": [
+    "int",
+    12
+   ],
+   "size:AEDescList": [
+    "int",
+    12
+   ],
    "size:AEKeyword": [
     "int",
     4
+   ],
+   "size:AERecord": [
+    "int",
+    12
    ],
    "size:AURenderCallback": [
     "int",
@@ -104815,6 +106227,10 @@
    "size:AURenderCallbackStruct": [
     "int",
     16
+   ],
+   "size:AppleEvent": [
+    "int",
+    12
    ],
    "size:AreaID": [
     "int",
@@ -104889,6 +106305,10 @@
     8
    ],
    "size:AudioUnitElement": [
+    "int",
+    4
+   ],
+   "size:AudioUnitParameterOptions": [
     "int",
     4
    ],
@@ -105172,6 +106592,14 @@
     "int",
     4
    ],
+   "size:CGEventFilterMask": [
+    "int",
+    4
+   ],
+   "size:CGEventSuppressionState": [
+    "int",
+    4
+   ],
    "size:CGFloat": [
     "int",
     8
@@ -105236,6 +106664,10 @@
     "int",
     136
    ],
+   "size:DescType": [
+    "int",
+    4
+   ],
    "size:Dl_info": [
     "int",
     32
@@ -105285,6 +106717,10 @@
     8
    ],
    "size:FourCharCode": [
+    "int",
+    4
+   ],
+   "size:HRESULT": [
     "int",
     4
    ],
@@ -105816,6 +107252,10 @@
     "int",
     128
    ],
+   "size:ResType": [
+    "int",
+    4
+   ],
    "size:SEL": [
     "int",
     8
@@ -105831,6 +107271,14 @@
    "size:SInt32": [
     "int",
     4
+   ],
+   "size:SInt64": [
+    "int",
+    8
+   ],
+   "size:SInt8": [
+    "int",
+    1
    ],
    "size:SMPTETime": [
     "int",
@@ -106148,6 +107596,10 @@
     "int",
     8
    ],
+   "size:audit_token_t": [
+    "int",
+    32
+   ],
    "size:blkcnt_t": [
     "int",
     8
@@ -106420,6 +107872,10 @@
     "int",
     148
    ],
+   "size:kauth_cred_t": [
+    "int",
+    8
+   ],
    "size:kern_return_t": [
     "int",
     4
@@ -106444,15 +107900,75 @@
     "int",
     4
    ],
+   "size:mach_msg_audit_trailer_t": [
+    "int",
+    52
+   ],
+   "size:mach_msg_context_trailer_t": [
+    "int",
+    60
+   ],
+   "size:mach_msg_filter_id": [
+    "int",
+    4
+   ],
+   "size:mach_msg_mac_trailer_t": [
+    "int",
+    68
+   ],
+   "size:mach_msg_max_trailer_t": [
+    "int",
+    68
+   ],
+   "size:mach_msg_security_trailer_t": [
+    "int",
+    20
+   ],
+   "size:mach_msg_seqno_trailer_t": [
+    "int",
+    12
+   ],
+   "size:mach_msg_size_t": [
+    "int",
+    4
+   ],
+   "size:mach_msg_trailer_size_t": [
+    "int",
+    4
+   ],
+   "size:mach_msg_trailer_t": [
+    "int",
+    8
+   ],
+   "size:mach_msg_trailer_type_t": [
+    "int",
+    4
+   ],
    "size:mach_msg_type_number_t": [
     "int",
     4
+   ],
+   "size:mach_port_context_t": [
+    "int",
+    8
    ],
    "size:mach_port_name_t": [
     "int",
     4
    ],
+   "size:mach_port_right_t": [
+    "int",
+    4
+   ],
+   "size:mach_port_seqno_t": [
+    "int",
+    4
+   ],
    "size:mach_port_t": [
+    "int",
+    4
+   ],
+   "size:mach_port_type_t": [
     "int",
     4
    ],
@@ -106503,6 +108019,10 @@
    "size:mode_t": [
     "int",
     2
+   ],
+   "size:msg_labels_t": [
+    "int",
+    4
    ],
    "size:msglen_t": [
     "int",
@@ -106596,6 +108116,10 @@
     "int",
     8
    ],
+   "size:pthread_jit_write_callback_t": [
+    "int",
+    8
+   ],
    "size:pthread_key_t": [
     "int",
     8
@@ -106656,6 +108180,10 @@
     "int",
     1
    ],
+   "size:security_token_t": [
+    "int",
+    8
+   ],
    "size:segsz_t": [
     "int",
     4
@@ -106703,6 +108231,10 @@
    "size:stack_t": [
     "int",
     24
+   ],
+   "size:struct AEDesc": [
+    "int",
+    12
    ],
    "size:struct AURenderCallbackStruct": [
     "int",
@@ -107075,6 +108607,10 @@
    "size:struct kevent": [
     "int",
     32
+   ],
+   "size:struct kevent64_s": [
+    "int",
+    48
    ],
    "size:struct kinfo_proc": [
     "int",

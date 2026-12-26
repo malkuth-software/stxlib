@@ -19,6 +19,28 @@
 extern "C" {
 #endif
 #define OSATOMIC_DEPRECATED 1
+#if !defined(__cplusplus)
+#define OSATOMIC_BARRIER_DEPRECATED_MSG(_r) "Use " # _r "() from <stdatomic.h> instead"
+#endif
+#if !defined(__cplusplus)
+#define OSATOMIC_DEPRECATED_MSG(_r) "Use " # _r "_explicit(memory_order_relaxed) from <stdatomic.h> instead"
+#endif
+#if defined(__cplusplus)
+#define OSATOMIC_BARRIER_DEPRECATED_MSG(_r) "Use std::" # _r "() from <atomic> instead"
+#endif
+#if defined(__cplusplus)
+#define OSATOMIC_DEPRECATED_MSG(_r) "Use std::" # _r "_explicit(std::memory_order_relaxed) from <atomic> instead"
+#endif
+#if defined(__cplusplus)
+#define OSATOMIC_BARRIER_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use std::" "_r" "() from <atomic> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use std::" "_r" "() from <atomic> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use std::" "_r" "() from <atomic> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use std::" "_r" "() from <atomic> instead" ) ) )
+#elif !defined(__cplusplus)
+#define OSATOMIC_BARRIER_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use " "_r" "() from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use " "_r" "() from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use " "_r" "() from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use " "_r" "() from <stdatomic.h> instead" ) ) )
+#endif
+#if defined(__cplusplus)
+#define OSATOMIC_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use std::" "_r" "_explicit(std::memory_order_relaxed) from <atomic> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use std::" "_r" "_explicit(std::memory_order_relaxed) from <atomic> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use std::" "_r" "_explicit(std::memory_order_relaxed) from <atomic> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use std::" "_r" "_explicit(std::memory_order_relaxed) from <atomic> instead" ) ) )
+#elif !defined(__cplusplus)
+#define OSATOMIC_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) )
+#endif
 typedef int64_t OSAtomic_int64_aligned64_t;
 extern bool OSAtomicCompareAndSwap32(int32_t, int32_t, volatile int32_t *);
 extern bool OSAtomicCompareAndSwapPtr(void *, void *, void *volatile *);

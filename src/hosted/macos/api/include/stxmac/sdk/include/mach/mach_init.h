@@ -24,6 +24,7 @@ extern "C" {
 extern mach_port_t mach_thread_self(void);
 extern mach_port_t mach_task_self_;
 #define mach_task_self() mach_task_self_
+#define current_task() mach_task_self ( )
 #ifdef __cplusplus
 }
 #endif

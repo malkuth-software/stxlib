@@ -25,6 +25,11 @@ extern "C" {
 #endif
 #define MACH_PORT_NULL 0
 #define MACH_PORT_DEAD 0xffffffffu
+#define MACH_PORT_VALID(name) ( ( ( name ) != 0 ) && ( ( name ) != ( ( mach_port_name_t ) ~ 0 ) ) )
+#define MACH_PORT_INDEX(name) ( ( name ) >> 8 )
+#define MACH_PORT_GEN(name) ( ( ( name ) & 0xff ) << 24 )
+#define MACH_PORT_MAKE(index, gen) ( ( ( index ) << 8 ) | ( gen ) >> 24 )
+typedef natural_t mach_port_right_t;
 #define MACH_PORT_RIGHT_SEND 0u
 #define MACH_PORT_RIGHT_RECEIVE 1u
 #define MACH_PORT_RIGHT_SEND_ONCE 2u
@@ -32,6 +37,8 @@ extern "C" {
 #define MACH_PORT_RIGHT_DEAD_NAME 4u
 #define MACH_PORT_RIGHT_LABELH 5u
 #define MACH_PORT_RIGHT_NUMBER 6u
+#define MACH_PORT_TYPE(right) ( ( mach_port_type_t ) ( ( ( mach_port_type_t ) 1 ) << ( ( right ) + ( ( mach_port_right_t ) 16 ) ) ) )
+typedef natural_t mach_port_type_t;
 #define MACH_PORT_TYPE_NONE 0u
 #define MACH_PORT_TYPE_SEND 0x10000u
 #define MACH_PORT_TYPE_RECEIVE 0x20000u
@@ -47,6 +54,7 @@ extern "C" {
 #define MACH_PORT_TYPE_PORT_RIGHTS 0x70000u
 #define MACH_PORT_TYPE_PORT_OR_DEAD 0x170000u
 #define MACH_PORT_TYPE_ALL_RIGHTS 0x1f0000u
+typedef natural_t mach_port_seqno_t;
 #define MACH_PORT_SRIGHTS_NONE 0
 #define MACH_PORT_SRIGHTS_PRESENT 1
 #define MACH_PORT_QLIMIT_ZERO 0

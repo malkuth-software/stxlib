@@ -33,6 +33,7 @@ struct ComponentInstanceRecord {
     long data[1];
 };
 #pragma pack(pop)
+#define ComponentCallNow(callNumber, paramSize)
 #ifdef __cplusplus
 }
 #endif

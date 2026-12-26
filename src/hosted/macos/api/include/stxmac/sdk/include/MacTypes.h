@@ -30,6 +30,7 @@ extern "C" {
 #define nil ((void *)0)
 #endif
 typedef unsigned char UInt8;
+typedef signed char SInt8;
 typedef unsigned short UInt16;
 typedef short SInt16;
 typedef unsigned int UInt32;
@@ -41,6 +42,7 @@ struct wide {
 };
 #pragma pack(pop)
 typedef struct wide wide;
+typedef long long SInt64;
 typedef unsigned long long UInt64;
 typedef double Float64;
 typedef char *Ptr;
@@ -53,6 +55,7 @@ typedef unsigned long ByteCount;
 typedef SInt32 Duration;
 typedef UInt32 FourCharCode;
 typedef FourCharCode OSType;
+typedef FourCharCode ResType;
 typedef unsigned char Boolean;
 enum {
     noErr = 0,

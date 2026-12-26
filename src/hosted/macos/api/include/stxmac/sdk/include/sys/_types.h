@@ -40,5 +40,12 @@ typedef unsigned char __darwin_uuid_t[16];
 }
 #endif
 #include <stxmac/sdk/include/sys/_pthread/_pthread_types.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define __offsetof(type, field) __builtin_offsetof ( type , field )
+#ifdef __cplusplus
+}
+#endif
 
 #endif

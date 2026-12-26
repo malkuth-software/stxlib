@@ -37,6 +37,8 @@ struct itimerval {
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define TIMEVAL_TO_TIMESPEC(tv, ts) { ( ts ) -> tv_sec = ( tv ) -> tv_sec ; ( ts ) -> tv_nsec = ( tv ) -> tv_usec * 1000 ; }
+#define TIMESPEC_TO_TIMEVAL(tv, ts) { ( tv ) -> tv_sec = ( ts ) -> tv_sec ; ( tv ) -> tv_usec = ( __darwin_suseconds_t ) ( ( ts ) -> tv_nsec / 1000 ) ; }
 struct timezone {
     int tz_minuteswest;
     int tz_dsttime;
@@ -48,6 +50,12 @@ struct timezone {
 #define DST_MET 4
 #define DST_EET 5
 #define DST_CAN 6
+#define timerclear(tvp) ( tvp ) -> tv_sec = ( tvp ) -> tv_usec = 0
+#define timerisset(tvp) ( ( tvp ) -> tv_sec || ( tvp ) -> tv_usec )
+#define timercmp(tvp, uvp, cmp) ( ( ( tvp ) -> tv_sec == ( uvp ) -> tv_sec ) ? ( ( tvp ) -> tv_usec cmp ( uvp ) -> tv_usec ) : ( ( tvp ) -> tv_sec cmp ( uvp ) -> tv_sec ) )
+#define timeradd(tvp, uvp, vvp) do { ( vvp ) -> tv_sec = ( tvp ) -> tv_sec + ( uvp ) -> tv_sec ; ( vvp ) -> tv_usec = ( tvp ) -> tv_usec + ( uvp ) -> tv_usec ; if ( ( vvp ) -> tv_usec >= 1000000 ) { ( vvp ) -> tv_sec ++ ; ( vvp ) -> tv_usec -= 1000000 ; } } while ( 0 )
+#define timersub(tvp, uvp, vvp) do { ( vvp ) -> tv_sec = ( tvp ) -> tv_sec - ( uvp ) -> tv_sec ; ( vvp ) -> tv_usec = ( tvp ) -> tv_usec - ( uvp ) -> tv_usec ; if ( ( vvp ) -> tv_usec < 0 ) { ( vvp ) -> tv_sec -- ; ( vvp ) -> tv_usec += 1000000 ; } } while ( 0 )
+#define timevalcmp(l, r, cmp) timercmp ( l , r , cmp )
 #ifdef __cplusplus
 }
 #endif

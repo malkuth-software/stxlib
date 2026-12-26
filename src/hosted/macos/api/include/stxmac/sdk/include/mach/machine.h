@@ -64,6 +64,7 @@ typedef integer_t cpu_subtype_t;
 #define CPU_SUBTYPE_MC68030 1
 #define CPU_SUBTYPE_MC68040 2
 #define CPU_SUBTYPE_MC68030_ONLY 3
+#define CPU_SUBTYPE_INTEL(f, m) ( ( cpu_subtype_t ) ( f ) + ( ( m ) << 4 ) )
 #define CPU_SUBTYPE_I386_ALL 3
 #define CPU_SUBTYPE_386 3
 #define CPU_SUBTYPE_486 4
@@ -85,7 +86,9 @@ typedef integer_t cpu_subtype_t;
 #define CPU_SUBTYPE_ITANIUM_2 27
 #define CPU_SUBTYPE_XEON 12
 #define CPU_SUBTYPE_XEON_MP 28
+#define CPU_SUBTYPE_INTEL_FAMILY(x) ( ( x ) & 15 )
 #define CPU_SUBTYPE_INTEL_FAMILY_MAX 15
+#define CPU_SUBTYPE_INTEL_MODEL(x) ( ( x ) >> 4 )
 #define CPU_SUBTYPE_INTEL_MODEL_ALL 0
 #define CPU_SUBTYPE_X86_ALL 3
 #define CPU_SUBTYPE_X86_64_ALL 3
@@ -142,6 +145,7 @@ typedef integer_t cpu_subtype_t;
 #define CPU_SUBTYPE_ARM64_V8 1
 #define CPU_SUBTYPE_ARM64E 2
 #define CPU_SUBTYPE_ARM64_PTR_AUTH_MASK 0xf000000
+#define CPU_SUBTYPE_ARM64_PTR_AUTH_VERSION(x) ( ( ( x ) & 0x0f000000 ) >> 24 )
 #define CPU_SUBTYPE_ARM64_32_ALL 0
 #define CPU_SUBTYPE_ARM64_32_V8 1
 #define CPUFAMILY_UNKNOWN 0

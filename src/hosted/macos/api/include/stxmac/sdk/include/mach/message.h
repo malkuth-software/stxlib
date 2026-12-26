@@ -36,6 +36,21 @@ extern "C" {
 #define MACH_MSGH_BITS_DENAPHOLDASRT 0x10000000u
 #define MACH_MSGH_BITS_CIRCULAR 0x10000000u
 #define MACH_MSGH_BITS_USED 0xb01f1f1fu
+#define MACH_MSGH_BITS(remote, local) ( ( remote ) | ( ( local ) << 8 ) )
+#define MACH_MSGH_BITS_SET_PORTS(remote, local, voucher) ( ( ( remote ) & 0x0000001f ) | ( ( ( local ) << 8 ) & 0x00001f00 ) | ( ( ( voucher ) << 16 ) & 0x001f0000 ) )
+#define MACH_MSGH_BITS_SET(remote, local, voucher, other) ( MACH_MSGH_BITS_SET_PORTS ( ( remote ) , ( local ) , ( voucher ) ) | ( ( other ) & ~ ( 0x0000001f | 0x00001f00 | 0x001f0000 ) ) )
+#define MACH_MSGH_BITS_REMOTE(bits) ( ( bits ) & 0x0000001f )
+#define MACH_MSGH_BITS_LOCAL(bits) ( ( ( bits ) & 0x00001f00 ) >> 8 )
+#define MACH_MSGH_BITS_VOUCHER(bits) ( ( ( bits ) & 0x001f0000 ) >> 16 )
+#define MACH_MSGH_BITS_PORTS(bits) ( ( bits ) & ( 0x0000001f | 0x00001f00 | 0x001f0000 ) )
+#define MACH_MSGH_BITS_OTHER(bits) ( ( bits ) & ~ ( 0x0000001f | 0x00001f00 | 0x001f0000 ) )
+#define MACH_MSGH_BITS_HAS_REMOTE(bits) ( MACH_MSGH_BITS_REMOTE ( bits ) != 0x00000000 )
+#define MACH_MSGH_BITS_HAS_LOCAL(bits) ( MACH_MSGH_BITS_LOCAL ( bits ) != 0x00000000 )
+#define MACH_MSGH_BITS_HAS_VOUCHER(bits) ( MACH_MSGH_BITS_VOUCHER ( bits ) != 0x00000000 )
+#define MACH_MSGH_BITS_IS_COMPLEX(bits) ( ( ( bits ) & 0x80000000U ) != 0x00000000 )
+#define MACH_MSGH_BITS_RAISED_IMPORTANCE(bits) ( ( ( bits ) & 0x20000000U ) != 0x00000000 )
+#define MACH_MSGH_BITS_HOLDS_IMPORTANCE_ASSERTION(bits) ( ( ( bits ) & 0x10000000U ) != 0x00000000 )
+typedef natural_t mach_msg_size_t;
 #define MACH_MSG_PRIORITY_UNSPECIFIED 0u
 #define MACH_MSG_TYPE_MOVE_RECEIVE 16
 #define MACH_MSG_TYPE_MOVE_SEND 17
@@ -61,11 +76,84 @@ extern "C" {
 #define MACH_MSG_OOL_VOLATILE_DESCRIPTOR 3
 #define MACH_MSG_GUARDED_PORT_DESCRIPTOR 4
 #define MACH_MSG_DESCRIPTOR_MAX 4
+#define __ipc_desc_sign(d)
+typedef unsigned int mach_msg_trailer_type_t;
 #define MACH_MSG_TRAILER_FORMAT_0 0
+typedef unsigned int mach_msg_trailer_size_t;
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+} mach_msg_trailer_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+    mach_port_seqno_t msgh_seqno;
+} mach_msg_seqno_trailer_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    unsigned int val[2];
+} security_token_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+    mach_port_seqno_t msgh_seqno;
+    security_token_t msgh_sender;
+} mach_msg_security_trailer_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    unsigned int val[8];
+} audit_token_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+    mach_port_seqno_t msgh_seqno;
+    security_token_t msgh_sender;
+    audit_token_t msgh_audit;
+} mach_msg_audit_trailer_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+    mach_port_seqno_t msgh_seqno;
+    security_token_t msgh_sender;
+    audit_token_t msgh_audit;
+    mach_port_context_t msgh_context;
+} mach_msg_context_trailer_t;
+#pragma pack(pop)
+#pragma pack(push, 4)
+typedef struct {
+    mach_port_name_t sender;
+} msg_labels_t;
+#pragma pack(pop)
+typedef int mach_msg_filter_id;
 #define MACH_MSG_FILTER_POLICY_ALLOW 0
+#pragma pack(push, 4)
+typedef struct {
+    mach_msg_trailer_type_t msgh_trailer_type;
+    mach_msg_trailer_size_t msgh_trailer_size;
+    mach_port_seqno_t msgh_seqno;
+    security_token_t msgh_sender;
+    audit_token_t msgh_audit;
+    mach_port_context_t msgh_context;
+    mach_msg_filter_id msgh_ad;
+    msg_labels_t msgh_labels;
+} mach_msg_mac_trailer_t;
+#pragma pack(pop)
 #define MACH_MSG_TRAILER_MINIMUM_SIZE 8ul
+typedef mach_msg_mac_trailer_t mach_msg_max_trailer_t;
 #define MAX_TRAILER_SIZE 68u
 #define MACH_MSG_TRAILER_FORMAT_0_SIZE 20ul
+#define round_msg(x) ( ( ( mach_msg_size_t ) ( x ) + sizeof ( natural_t ) - 1 ) & ~ ( sizeof ( natural_t ) - 1 ) )
 #define MACH_MSG_SIZE_MAX 0xffffffffu
 #define MACH_MSG_SIZE_RELIABLE 0x40000u
 #define MACH_MSGH_KIND_NORMAL 0
@@ -78,6 +166,10 @@ typedef natural_t mach_msg_type_number_t;
 #define MACH_MSG_TYPE_PORT_SEND_ONCE 18
 #define MACH_MSG_TYPE_LAST 22
 #define MACH_MSG_TYPE_POLYMORPHIC 0xffffffffu
+#define MACH_MSG_TYPE_PORT_ANY(x) ( ( ( x ) >= 16 ) && ( ( x ) <= 21 ) )
+#define MACH_MSG_TYPE_PORT_ANY_SEND(x) ( ( ( x ) >= 17 ) && ( ( x ) <= 21 ) )
+#define MACH_MSG_TYPE_PORT_ANY_SEND_ONCE(x) ( ( ( x ) == 18 ) || ( ( x ) == 21 ) )
+#define MACH_MSG_TYPE_PORT_ANY_RIGHT(x) ( ( ( x ) >= 16 ) && ( ( x ) <= 18 ) )
 #define MACH_MSG_OPTION_NONE 0
 #define MACH_SEND_MSG 1
 #define MACH_RCV_MSG 2
@@ -114,7 +206,12 @@ typedef natural_t mach_msg_type_number_t;
 #define MACH_RCV_TRAILER_CTX 4
 #define MACH_RCV_TRAILER_AV 7
 #define MACH_RCV_TRAILER_LABELS 8
+#define MACH_RCV_TRAILER_TYPE(x) ( ( ( x ) & 0xf ) << 28 )
+#define MACH_RCV_TRAILER_ELEMENTS(x) ( ( ( x ) & 0xf ) << 24 )
 #define MACH_RCV_TRAILER_MASK 0xf000000
+#define GET_RCV_ELEMENTS(y) ( ( ( y ) >> 24 ) & 0xf )
+#define REQUESTED_TRAILER_SIZE_NATIVE(y) ( ( mach_msg_trailer_size_t ) ( ( GET_RCV_ELEMENTS ( y ) == 0 ) ? sizeof ( mach_msg_trailer_t ) : ( ( GET_RCV_ELEMENTS ( y ) == 1 ) ? sizeof ( mach_msg_seqno_trailer_t ) : ( ( GET_RCV_ELEMENTS ( y ) == 2 ) ? sizeof ( mach_msg_security_trailer_t ) : ( ( GET_RCV_ELEMENTS ( y ) == 3 ) ? sizeof ( mach_msg_audit_trailer_t ) : ( ( GET_RCV_ELEMENTS ( y ) == 4 ) ? sizeof ( mach_msg_context_trailer_t ) : ( ( GET_RCV_ELEMENTS ( y ) == 7 ) ? sizeof ( mach_msg_mac_trailer_t ) : sizeof ( mach_msg_max_trailer_t ) ) ) ) ) ) ) )
+#define REQUESTED_TRAILER_SIZE(y) REQUESTED_TRAILER_SIZE_NATIVE ( y )
 #define MACH_MSG_SUCCESS 0
 #define MACH_MSG_MASK 15872
 #define MACH_MSG_IPC_SPACE 8192

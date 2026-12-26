@@ -135,6 +135,7 @@ struct ifreq {
 #define ifr_route_refcnt ifr_ifru.ifru_route_refcnt
 #define ifr_reqcap ifr_ifru.ifru_cap[0]
 #define ifr_curcap ifr_ifru.ifru_cap[1]
+#define _SIZEOF_ADDR_IFREQ(ifr) ( ( ifr ) . ifr_ifru . ifru_addr . sa_len > sizeof ( struct sockaddr ) ? ( sizeof ( struct ifreq ) - sizeof ( struct sockaddr ) + ( ifr ) . ifr_ifru . ifru_addr . sa_len ) : sizeof ( struct ifreq ) )
 #define IFSTATMAX 800
 #pragma pack(push, 4)
 struct ifconf {

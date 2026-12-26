@@ -40,6 +40,9 @@ typedef uint64_t mach_vm_address_t;
 #if defined(__aarch64__)
 typedef uint64_t mach_vm_size_t;
 #endif
+#if defined(__aarch64__)
+typedef vm_offset_t mach_port_context_t;
+#endif
 #ifdef __cplusplus
 }
 #endif

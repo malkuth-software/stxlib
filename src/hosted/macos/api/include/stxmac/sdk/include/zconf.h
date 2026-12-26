@@ -12,6 +12,8 @@ extern "C" {
 #endif
 #define MAX_MEM_LEVEL 9
 #define MAX_WBITS 15
+#define OF(args) args
+#define Z_ARG(args) args
 #ifdef __cplusplus
 }
 #endif

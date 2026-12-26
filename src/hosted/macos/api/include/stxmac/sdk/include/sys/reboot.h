@@ -32,16 +32,22 @@ extern "C" {
 extern int reboot(int);
 #define B_ADAPTORSHIFT 24
 #define B_ADAPTORMASK 15
+#define B_ADAPTOR(val) ( ( ( val ) >> 24 ) & 0x0f )
 #define B_CONTROLLERSHIFT 20
 #define B_CONTROLLERMASK 15
+#define B_CONTROLLER(val) ( ( ( val ) >> 20 ) & 0xf )
 #define B_UNITSHIFT 16
 #define B_UNITMASK 255
+#define B_UNIT(val) ( ( ( val ) >> 16 ) & 0xff )
 #define B_PARTITIONSHIFT 8
 #define B_PARTITIONMASK 255
+#define B_PARTITION(val) ( ( ( val ) >> 8 ) & 0xff )
 #define B_TYPESHIFT 0
 #define B_TYPEMASK 255
+#define B_TYPE(val) ( ( ( val ) >> 0 ) & 0xff )
 #define B_MAGICMASK 0xf0000000u
 #define B_DEVMAGIC 0xa0000000u
+#define MAKEBOOTDEV(type, adaptor, controller, unit, partition) ( ( ( type ) << 0 ) | ( ( adaptor ) << 24 ) | ( ( controller ) << 20 ) | ( ( unit ) << 16 ) | ( ( partition ) << 8 ) | 0xa0000000 )
 #ifdef __cplusplus
 }
 #endif

@@ -23,6 +23,7 @@ struct ucred;
 extern "C" {
 #endif
 #define _KAUTH_CRED_T
+typedef struct ucred *kauth_cred_t;
 #ifdef __cplusplus
 }
 #endif
@@ -40,6 +41,7 @@ struct xucred {
 };
 #define XUCRED_VERSION 0
 #define cr_gid cr_groups[0]
+#define IS_VALID_CRED(_cr) ( ( _cr ) != ( ( kauth_cred_t ) 0 ) && ( _cr ) != ( ( kauth_cred_t ) - 1 ) )
 #ifdef __cplusplus
 }
 #endif

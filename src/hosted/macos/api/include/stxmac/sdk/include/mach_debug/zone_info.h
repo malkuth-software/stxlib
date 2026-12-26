@@ -16,6 +16,10 @@ struct zone_name {
     char zn_name[80];
 };
 #define MACH_ZONE_NAME_MAX_LEN 80
+#define GET_MZI_COLLECTABLE_BYTES(val) ( ( val ) >> 1 )
+#define GET_MZI_COLLECTABLE_FLAG(val) ( ( val ) & 1 )
+#define SET_MZI_COLLECTABLE_BYTES(val, size) ( val ) = ( ( val ) & 1 ) | ( ( size ) << 1 )
+#define SET_MZI_COLLECTABLE_FLAG(val, flag) ( val ) = ( flag ) ? ( ( val ) | 1 ) : ( val )
 #define MACH_MEMORY_INFO_NAME_MAX_LEN 80
 #define MAX_ZTRACE_DEPTH 15
 #define ZOP_ALLOC 1

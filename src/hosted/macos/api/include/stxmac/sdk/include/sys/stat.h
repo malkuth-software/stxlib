@@ -84,6 +84,11 @@ extern "C" {
 #define S_ISREG(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0x8)
 #define S_ISLNK(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0xa)
 #define S_ISSOCK(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0xc)
+#define S_ISWHT(m) ( ( ( m ) & 0170000 ) == 0160000 )
+#define S_TYPEISMQ(buf) ( 0 )
+#define S_TYPEISSEM(buf) ( 0 )
+#define S_TYPEISSHM(buf) ( 0 )
+#define S_TYPEISTMO(buf) ( 0 )
 #define ACCESSPERMS 511
 #define ALLPERMS 4095
 #define DEFFILEMODE 438

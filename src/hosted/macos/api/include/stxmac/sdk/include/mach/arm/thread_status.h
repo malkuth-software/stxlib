@@ -28,10 +28,55 @@ extern "C" {
 #define THREAD_STATE_FLAVORS 50
 #endif
 #if defined(__aarch64__)
+#define ARM_STATE_FLAVOR_IS_OTHER_VALID(_flavor_) 0
+#endif
+#if defined(__aarch64__)
+#define FLAVOR_MODIFIES_CORE_CPU_REGISTERS(x) ( ( x == 1 ) || ( x == 9 ) || ( x == ARM_THREAD_STATE64 ) )
+#endif
+#if defined(__aarch64__)
+#define VALID_THREAD_STATE_FLAVOR(x) ( ( x == 1 ) || ( x == 2 ) || ( x == 3 ) || ( x == 4 ) || ( x == 5 ) || ( x == 9 ) || ( x == ARM_THREAD_STATE64 ) || ( x == 7 ) || ( x == 10 ) || ( x == 16 ) || ( x == 17 ) || ( x == 14 ) || ( x == 15 ) || ( x == 27 ) || ( ARM_STATE_FLAVOR_IS_OTHER_VALID ( x ) ) )
+#endif
+#if defined(__aarch64__)
 typedef struct __darwin_arm_thread_state64 arm_thread_state64_t;
 #endif
 #if defined(__aarch64__)
+#define arm_thread_state64_get_pc(ts) __darwin_arm_thread_state64_get_pc ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_get_pc_fptr(ts) __darwin_arm_thread_state64_get_pc_fptr ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_pc_fptr(ts, fptr) __darwin_arm_thread_state64_set_pc_fptr ( ts , fptr )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_pc_presigned_fptr(ts, fptr) __darwin_arm_thread_state64_set_pc_presigned_fptr ( ts , fptr )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_get_lr(ts) __darwin_arm_thread_state64_get_lr ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_get_lr_fptr(ts) __darwin_arm_thread_state64_get_lr_fptr ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_lr_fptr(ts, fptr) __darwin_arm_thread_state64_set_lr_fptr ( ts , fptr )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_lr_presigned_fptr(ts, fptr) __darwin_arm_thread_state64_set_lr_presigned_fptr ( ts , fptr )
+#endif
+#if defined(__aarch64__)
 #define arm_thread_state64_get_sp(ts) __darwin_arm_thread_state64_get_sp ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_sp(ts, ptr) __darwin_arm_thread_state64_set_sp ( ts , ptr )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_get_fp(ts) __darwin_arm_thread_state64_get_fp ( ts )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_set_fp(ts, ptr) __darwin_arm_thread_state64_set_fp ( ts , ptr )
+#endif
+#if defined(__aarch64__)
+#define arm_thread_state64_ptrauth_strip(ts) __darwin_arm_thread_state64_ptrauth_strip ( ts )
 #endif
 #if defined(__aarch64__)
 #define MACHINE_THREAD_STATE 1

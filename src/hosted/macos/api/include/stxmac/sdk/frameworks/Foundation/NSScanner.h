@@ -18,6 +18,9 @@ extern "C" {
 #if defined(__OBJC__)
 @class NSDictionary<__covariant KeyType, __covariant ObjectType>;
 #endif
+#if defined(__OBJC__)
+#define _NS_SCANNER_DEPRECATED_FOR_SWIFT_ONLY_WITH_REPLACEMENT(...)
+#endif
 #ifdef __cplusplus
 }
 #endif

@@ -1463,6 +1463,58 @@ class ConstantProofTests(unittest.TestCase):
             probes.trial = original
         return run_, asked
 
+    def test_a_function_like_sdk_macro_is_written_or_its_drop_fails_the_run(self):
+        # The class: a function-like SDK macro FORMS has no form of was dropped with a report line
+        # (arm_thread_state64_get_fp, which compiler-rt reaches by `arm_thread_state64_get_##r`).
+        # It is an expansion target (its SDK definition, rebuilt), and one reached from a root
+        # that the SDK defines in a variant and no block writes there fails the run.
+        import types
+        run_ = generate.Run.__new__(generate.Run)
+        info = {'arm_thread_state64_get_fp': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
+                'arm_thread_state64_get_sp': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
+                'arm_thread_state64_get_lr': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
+                '__darwin_arm_thread_state64_get_sp': {'file': SDK + 'mach/arm/_structs.h', 'function_like': True},
+                'OTHER_MACRO': {'file': SDK + 'o.h', 'function_like': True},
+                'KEEP_OUT': {'file': SDK + 'o.h', 'function_like': True}}
+        run_.tokens = {'arm_thread_state64_get_', 'arm_thread_state64_get_sp', '__darwin_arm_thread_state64_get_sp'}
+        pasted = generate.pasted_macros(run_.tokens, info, set())
+        # A root that is a paste's prefix reaches what it begins; the negative control: a whole name
+        # (no trailing `_`) reaches nothing beyond itself.
+        self.assertEqual(pasted, {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr', 'arm_thread_state64_get_sp'})
+        self.assertEqual(generate.pasted_macros({'OTHER'}, info, set()), set())
+        # Nor does a trailing-`_` root with no sibling root naming a macro it begins (a member
+        # name, `_`): the evidence of a paste is a root of the same family.
+        self.assertEqual(generate.pasted_macros({'arm_thread_state64_get_', '_', 'OTHER_'}, info, set()), set())
+        run_.tokens |= pasted
+        run_.macro_info, run_.predefined, run_.macro_declared, run_.graphs = info, set(), set(), {}
+        run_.classes = {}
+        run_.extra_macros = {'OTHER_MACRO'}
+        # The negative control: the function-like macro FORMS covers keeps our form, never the SDK's.
+        self.assertIn('__darwin_arm_thread_state64_get_sp', generate.FORMS)
+        self.assertEqual(run_.expansion_targets(),
+                         {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr', 'arm_thread_state64_get_sp',
+                          'OTHER_MACRO'})
+        arm = [variant for variant in emit.VARIANTS if variant[0] == 'arm64']
+        listings = {variant: types.SimpleNamespace(final={'arm_thread_state64_get_fp': 'a', 'arm_thread_state64_get_lr': 'b'}
+                                                   if variant in arm else {})
+                    for variant in emit.VARIANTS}
+        run_.umbrella_listing = lambda variant: listings[variant]
+        run_.wants_form = lambda name: False
+        written = {variant: {('form', 'arm_thread_state64_get_fp'): emit.Block('form', 'arm_thread_state64_get_fp', 'x')}
+                   for variant in arm}
+        failures = run_.unwritten_macros(written)
+        # get_lr is unwritten where arm64 defines it: one fault per arm64 variant, none on x86_64,
+        # whose SDK defines neither (the per-variant condition, not a drop).
+        self.assertEqual(failures, ['macro arm_thread_state64_get_lr on %s %s: reached from a root, defined by the SDK '
+                                    'there, and not written' % variant for variant in arm])
+        original = dict(generate.UNWRITTEN)
+        generate.UNWRITTEN['arm_thread_state64_get_lr'] = 'the reason it is not written'
+        try:
+            self.assertEqual(run_.unwritten_macros(written), [])
+        finally:
+            generate.UNWRITTEN.clear()
+            generate.UNWRITTEN.update(original)
+
     def test_runtime_values_take_the_expression_form_and_constants_keep_their_value(self):
         classes = {'kCGSessionUserIDKey': {'kind': 'pointer', 'type': 'CFStringRef'},
                    'IUnknownUUID': {'kind': 'pointer', 'type': 'CFUUIDRef'},

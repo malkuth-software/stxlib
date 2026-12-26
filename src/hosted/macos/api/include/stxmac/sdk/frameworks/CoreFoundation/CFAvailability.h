@@ -9,5 +9,20 @@
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>
 #include <AvailabilityMacros.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+#define __CF_ANON_ENUM(_type) enum __attribute__ ( ( enum_extensibility ( open ) ) ) : _type
+#endif
+#if !defined(__OBJC__)
+#define _CF_TYPED_ENUM __attribute__ ( ( swift_wrapper ( enum ) ) )
+#endif
+#if !defined(__OBJC__)
+#define _CF_TYPED_EXTENSIBLE_ENUM __attribute__ ( ( swift_wrapper ( struct ) ) )
+#endif
+#ifdef __cplusplus
+}
+#endif
 
 #endif

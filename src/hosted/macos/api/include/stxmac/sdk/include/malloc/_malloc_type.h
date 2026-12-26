@@ -21,6 +21,7 @@ extern "C" {
 #endif
 struct _malloc_zone_t;
 typedef struct _malloc_zone_t malloc_zone_t;
+#define _MALLOC_TYPED(override, type_param_pos)
 #ifdef __cplusplus
 }
 #endif

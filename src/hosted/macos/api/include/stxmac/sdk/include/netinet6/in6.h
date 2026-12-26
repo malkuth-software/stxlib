@@ -30,15 +30,29 @@ struct in6_addr {
     } __u6_addr;
 };
 #define INET6_ADDRSTRLEN 46
+#define IN6_ARE_ADDR_EQUAL(a, b) ( memcmp ( & ( a ) -> __u6_addr . __u6_addr8 [ 0 ] , & ( b ) -> __u6_addr . __u6_addr8 [ 0 ] , sizeof ( struct in6_addr ) ) == 0 )
+#define IN6_IS_ADDR_UNSPECIFIED(a) ( ( * ( const __uint32_t * ) ( const void * ) ( & ( a ) -> __u6_addr . __u6_addr8 [ 0 ] ) == 0 ) && ( * ( const __uint32_t * ) ( const void * ) ( & ( a ) -> __u6_addr . __u6_addr8 [ 4 ] ) == 0 ) && ( * ( const __uint32_t * ) ( const void * ) ( & ( a ) -> __u6_addr . __u6_addr8 [ 8 ] ) == 0 ) && ( * ( const __uint32_t * ) ( const void * ) ( & ( a ) -> __u6_addr . __u6_addr8 [ 12 ] ) == 0 ) )
 #define __IPV6_ADDR_SCOPE_NODELOCAL 1
 #define __IPV6_ADDR_SCOPE_INTFACELOCAL 1
 #define __IPV6_ADDR_SCOPE_LINKLOCAL 2
 #define __IPV6_ADDR_SCOPE_SITELOCAL 5
 #define __IPV6_ADDR_SCOPE_ORGLOCAL 8
 #define __IPV6_ADDR_SCOPE_GLOBAL 14
+#define IN6_IS_ADDR_LINKLOCAL(a) ( ( ( a ) -> __u6_addr . __u6_addr8 [ 0 ] == 0xfe ) && ( ( ( a ) -> __u6_addr . __u6_addr8 [ 1 ] & 0xc0 ) == 0x80 ) )
+#define IN6_IS_ADDR_SITELOCAL(a) ( ( ( a ) -> __u6_addr . __u6_addr8 [ 0 ] == 0xfe ) && ( ( ( a ) -> __u6_addr . __u6_addr8 [ 1 ] & 0xc0 ) == 0xc0 ) )
+#define IN6_IS_ADDR_MULTICAST(a) ( ( a ) -> __u6_addr . __u6_addr8 [ 0 ] == 0xff )
+#define IPV6_ADDR_MC_FLAGS(a) ( ( a ) -> __u6_addr . __u6_addr8 [ 1 ] & 0xf0 )
 #define IPV6_ADDR_MC_FLAGS_TRANSIENT 16
 #define IPV6_ADDR_MC_FLAGS_PREFIX 32
 #define IPV6_ADDR_MC_FLAGS_UNICAST_BASED 48
+#define IN6_IS_ADDR_UNICAST_BASED_MULTICAST(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( IPV6_ADDR_MC_FLAGS ( a ) == ( 0x10 | 0x20 ) ) )
+#define IN6_IS_ADDR_UNIQUE_LOCAL(a) ( ( ( a ) -> __u6_addr . __u6_addr8 [ 0 ] == 0xfc ) || ( ( a ) -> __u6_addr . __u6_addr8 [ 0 ] == 0xfd ) )
+#define __IPV6_ADDR_MC_SCOPE(a) ( ( a ) -> __u6_addr . __u6_addr8 [ 1 ] & 0x0f )
+#define IN6_IS_ADDR_MC_NODELOCAL(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( __IPV6_ADDR_MC_SCOPE ( a ) == 0x01 ) )
+#define IN6_IS_ADDR_MC_LINKLOCAL(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( IPV6_ADDR_MC_FLAGS ( a ) != ( 0x10 | 0x20 ) ) && ( __IPV6_ADDR_MC_SCOPE ( a ) == 0x02 ) )
+#define IN6_IS_ADDR_MC_SITELOCAL(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( __IPV6_ADDR_MC_SCOPE ( a ) == 0x05 ) )
+#define IN6_IS_ADDR_MC_ORGLOCAL(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( __IPV6_ADDR_MC_SCOPE ( a ) == 0x08 ) )
+#define IN6_IS_ADDR_MC_GLOBAL(a) ( IN6_IS_ADDR_MULTICAST ( a ) && ( __IPV6_ADDR_MC_SCOPE ( a ) == 0x0e ) )
 #define IPV6_SOCKOPT_RESERVED1 3
 #define IPV6_UNICAST_HOPS 4
 #define IPV6_MULTICAST_IF 9

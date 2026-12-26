@@ -17,10 +17,18 @@ extern "C" {
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef SInt32 HRESULT;
 typedef UInt32 ULONG;
 typedef void *LPVOID;
+#define SUCCEEDED(Status) ( ( HRESULT ) ( Status ) >= 0 )
+#define FAILED(Status) ( ( HRESULT ) ( Status ) < 0 )
+#define IS_ERROR(Status) ( ( unsigned long ) ( Status ) >> 31 == 1 )
+#define HRESULT_CODE(hr) ( ( hr ) & 0xFFFF )
+#define HRESULT_FACILITY(hr) ( ( ( hr ) >> 16 ) & 0x1fff )
+#define HRESULT_SEVERITY(hr) ( ( ( hr ) >> 31 ) & 0x1 )
 #define SEVERITY_SUCCESS 0
 #define SEVERITY_ERROR 1
+#define MAKE_HRESULT(sev, fac, code) ( ( HRESULT ) ( ( ( unsigned long ) ( sev ) << 31 ) | ( ( unsigned long ) ( fac ) << 16 ) | ( ( unsigned long ) ( code ) ) ) )
 #define S_OK 0
 #define S_FALSE 1
 #define E_UNEXPECTED (-2147418113)

@@ -86,5 +86,35 @@ class BaselineTests(unittest.TestCase):
         self.assertIn("no longer found", findings[0])
 
 
+class ExclusionTests(unittest.TestCase):
+    """The generated macOS SDK fragments are foreign declarations (tools/cast_zones.toml,
+    excluded): a cast there is not judged; the same cast in a file of ours beside them is."""
+
+    def test_a_generated_fragment_is_not_judged_and_our_file_beside_it_is(self) -> None:
+        import tempfile
+        here: Path = Path(__file__).resolve().parent
+        zones: Path = here.parent / "tools" / "cast_zones.toml"
+        if not zones.is_file():
+            zones = here / "cast_zones.toml"
+        # A caller-layout walk (S5), the smell the host zone judges.
+        cast: str = "const Record* r = reinterpret_cast<const Record*>(base + offset);\n"
+        api: str = "src/hosted/macos/api/include/stxmac/"
+        with tempfile.TemporaryDirectory() as folder:
+            root: Path = Path(folder)
+            (root / "tools").mkdir()
+            (root / "tools" / "cast_zones.toml").write_text(zones.read_text(encoding="utf-8"), encoding="utf-8")
+            for relative in (api + "sdk/include/sys/socket.h", api + "supplement.h", api + "../IOKit/a.h"):
+                path: Path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(cast, encoding="utf-8")
+            configuration = cast_smells.check_casts.load_configuration(root / "tools" / "cast_zones.toml")
+            paths: set[str] = {smell.path for smell in cast_smells.scan(configuration)}
+        self.assertNotIn(api + "sdk/include/sys/socket.h", paths)
+        # The negative control: the same cast in supplement.h, written by hand, and in a public
+        # wrapper is judged.
+        self.assertIn(api + "supplement.h", paths)
+        self.assertIn("src/hosted/macos/api/include/IOKit/a.h", paths)
+
+
 if __name__ == "__main__":
     unittest.main()

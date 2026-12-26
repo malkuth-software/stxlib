@@ -28,6 +28,21 @@ typedef NSObject<OS_dispatch_object> *dispatch_object_t;
 #if defined(__OBJC__)
 #define DISPATCH_DECL(name) @ protocol OS_ ## name < OS_dispatch_object > @ end typedef NSObject < OS_ ## name > * __attribute__ ( ( objc_independent_class ) ) name ## _t
 #endif
+#if defined(__OBJC__)
+#define DISPATCH_DECL_SUBCLASS(name, base) @ protocol OS_ ## name < OS_ ## base > @ end typedef NSObject < OS_ ## name > * __attribute__ ( ( objc_independent_class ) ) name ## _t
+#endif
+#if defined(__OBJC__)
+#define DISPATCH_DECL_FACTORY_CLASS_SWIFT(name, swift_name) DISPATCH_DECL_SWIFT ( name , swift_name )
+#endif
+#if defined(__OBJC__)
+#define DISPATCH_DECL_SWIFT(name, swift_name) DISPATCH_DECL ( name )
+#endif
+#if defined(__OBJC__)
+#define DISPATCH_DECL_SUBCLASS_SWIFT(name, base, swift_name) DISPATCH_DECL_SUBCLASS ( name , base )
+#endif
+#if defined(__OBJC__)
+#define DISPATCH_GLOBAL_OBJECT(type, object) ( ( __bridge type ) & ( object ) )
+#endif
 #if !defined(__OBJC__) && defined(__cplusplus)
 struct dispatch_object_s {
 };
@@ -37,6 +52,21 @@ typedef struct dispatch_object_s *dispatch_object_t;
 #endif
 #if !defined(__OBJC__) && defined(__cplusplus)
 #define DISPATCH_DECL(name) typedef struct name ## _s : public dispatch_object_s { } * name ## _t
+#endif
+#if !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_DECL_SUBCLASS(name, base) typedef struct name ## _s : public base ## _s { } * name ## _t
+#endif
+#if !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_DECL_FACTORY_CLASS_SWIFT(name, swift_name) DISPATCH_DECL_SWIFT ( name , swift_name )
+#endif
+#if !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_DECL_SWIFT(name, swift_name) typedef struct name ## _s : public dispatch_object_s { } * name ## _t
+#endif
+#if !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_DECL_SUBCLASS_SWIFT(name, base, swift_name) typedef struct name ## _s : public base ## _s { } * name ## _t
+#endif
+#if !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_GLOBAL_OBJECT(type, object) ( static_cast < type > ( & ( object ) ) )
 #endif
 #if !defined(__OBJC__) && !defined(__cplusplus)
 typedef union {
@@ -57,6 +87,39 @@ typedef union {
 #if !defined(__OBJC__) && !defined(__cplusplus)
 #define DISPATCH_DECL(name) typedef struct name ## _s * name ## _t
 #endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_DECL_SUBCLASS(name, base) typedef base ## _t name ## _t
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_DECL_FACTORY_CLASS_SWIFT(name, swift_name) DISPATCH_DECL_SWIFT ( name , swift_name )
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_DECL_SWIFT(name, swift_name) typedef struct name ## _s * name ## _t
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_DECL_SUBCLASS_SWIFT(name, base, swift_name) typedef base ## _t name ## _t
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_GLOBAL_OBJECT(type, object) ( ( type ) & ( object ) )
+#endif
+#if defined(__OBJC__)
+#define DISPATCH_SOURCE_DECL(name) DISPATCH_DECL ( name ) ;
+#elif !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_SOURCE_DECL(name) typedef struct name ## _s : public dispatch_object_s { } * name ## _t ;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_SOURCE_DECL(name) typedef struct name ## _s * name ## _t ;
+#endif
+#define DISPATCH_SOURCE_DECL_SWIFT(name, swift_name, protocol_name) DISPATCH_SOURCE_DECL ( name )
+#if defined(__OBJC__)
+#define DISPATCH_DATA_DECL(name) DISPATCH_DECL ( name )
+#elif !defined(__OBJC__) && defined(__cplusplus)
+#define DISPATCH_DATA_DECL(name) typedef struct name ## _s : public dispatch_object_s { } * name ## _t
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+#define DISPATCH_DATA_DECL(name) typedef struct name ## _s * name ## _t
+#endif
+#define DISPATCH_DATA_DECL_SWIFT(name, swift_name) DISPATCH_DATA_DECL ( name )
+#define DISPATCH_SOURCE_TYPE_DECL(name) extern __attribute__ ( ( visibility ( "default" ) ) ) const struct dispatch_source_type_s _dispatch_source_type_ ## name
+#define DISPATCH_SOURCE_TYPE_DECL_SWIFT(name, swift_name) extern __attribute__ ( ( visibility ( "default" ) ) ) const struct dispatch_source_type_s _dispatch_source_type_ ## name
 #if defined(__cplusplus)
 typedef void (^dispatch_block_t)();
 #elif !defined(__cplusplus)

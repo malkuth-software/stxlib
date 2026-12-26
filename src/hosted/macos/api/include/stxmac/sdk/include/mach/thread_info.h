@@ -52,6 +52,7 @@ typedef struct thread_identifier_info thread_identifier_info_data_t;
 #define THREAD_EXTENDED_INFO_COUNT 28u
 #define THREAD_DEBUG_INFO_INTERNAL 6
 #define IO_NUM_PRIORITIES 4
+#define UPDATE_IO_STATS(info, size) { info . count ++ ; info . size += size ; }
 #define THREAD_SCHED_TIMESHARE_INFO 10
 #define THREAD_SCHED_RR_INFO 11
 #define THREAD_SCHED_FIFO_INFO 12

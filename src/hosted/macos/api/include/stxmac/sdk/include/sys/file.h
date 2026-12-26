@@ -16,6 +16,7 @@ extern "C" {
 #endif
 #define _KAUTH_CRED_T
 struct ucred;
+typedef struct ucred *kauth_cred_t;
 #ifdef __cplusplus
 }
 #endif

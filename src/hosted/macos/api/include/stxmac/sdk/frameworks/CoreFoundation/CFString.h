@@ -67,6 +67,8 @@ enum CFStringBuiltInEncodings : CFStringEncoding {
 #endif
 extern CFTypeID CFStringGetTypeID(void);
 #define CFSTR(cStr) ( ( CFStringRef ) __builtin___CFStringMakeConstantString ( "" cStr "" ) )
+#define CF_FORMAT_FUNCTION(F, A) __attribute__ ( ( format ( CFString , F , A ) ) )
+#define CF_FORMAT_ARGUMENT(A) __attribute__ ( ( format_arg ( A ) ) )
 extern CFStringRef CFStringCreateWithBytes(CFAllocatorRef, const UInt8 *, CFIndex, CFStringEncoding, Boolean);
 extern CFIndex CFStringGetLength(CFStringRef);
 extern Boolean CFStringGetCString(CFStringRef, char *, CFIndex, CFStringEncoding);

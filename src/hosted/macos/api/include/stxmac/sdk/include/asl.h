@@ -91,6 +91,8 @@ typedef struct __asl_object_s *asl_object_t;
 #define ASL_FILTER_MASK_NOTICE 32
 #define ASL_FILTER_MASK_INFO 64
 #define ASL_FILTER_MASK_DEBUG 128
+#define ASL_FILTER_MASK(level) ( 1 << ( level ) )
+#define ASL_FILTER_MASK_UPTO(level) ( ( 1 << ( ( level ) + 1 ) ) - 1 )
 #define ASL_OPT_STDERR 1
 #define ASL_OPT_NO_DELAY 2
 #define ASL_OPT_NO_REMOTE 4
@@ -110,6 +112,8 @@ typedef struct __asl_object_s *asl_object_t;
 #define ASL_ENCODE_SAFE 1
 #define ASL_ENCODE_ASL 2
 #define ASL_ENCODE_XML 3
+extern int _asl_lib_log(asl_object_t, uint32_t, asl_object_t, const char *, ...);
+extern uint32_t _asl_evaluate_send(asl_object_t, asl_object_t, int);
 extern int asl_log(asl_object_t, asl_object_t, int, const char *, ...);
 #ifdef __cplusplus
 }

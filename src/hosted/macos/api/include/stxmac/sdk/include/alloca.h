@@ -14,6 +14,8 @@
 extern "C" {
 #endif
 extern void *alloca(size_t);
+#undef __alloca
+#define __alloca(size) __builtin_alloca ( size )
 #ifdef __cplusplus
 }
 #endif

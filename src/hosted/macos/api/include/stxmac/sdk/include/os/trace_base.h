@@ -20,10 +20,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define OS_LOG_FORMATLIKE(x, y) __attribute__ ( ( format ( os_log , x , y ) ) )
 #define OS_LOG_TARGET_HAS_10_15_FEATURES 1
 #define OS_LOG_TARGET_HAS_10_14_FEATURES 1
 #define OS_LOG_TARGET_HAS_10_13_FEATURES 1
 #define OS_LOG_TARGET_HAS_10_12_FEATURES 1
+#define OS_COUNT_ARGS1(z, a, b, c, d, e, f, g, h, cnt, ...) cnt
+#define OS_LOG_STRING(_ns, _var, _str) _Static_assert ( __builtin_constant_p ( _str ) , "format/label/description argument must be a string constant" ) ; __attribute__ ( ( section ( "__TEXT,__oslogstring,cstring_literals" ) , internal_linkage ) ) static const char _var [ ] __asm ( "OS_CONCAT ( LOS_ ## _ns , __COUNTER__ )" ) = _str
+#define OS_LOG_REMOVE_PARENS(...) __VA_ARGS__
 extern struct mach_header __dso_handle;
 #ifdef __cplusplus
 }

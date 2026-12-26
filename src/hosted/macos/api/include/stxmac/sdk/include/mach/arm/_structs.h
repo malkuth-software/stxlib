@@ -37,10 +37,40 @@ struct __darwin_arm_thread_state64 {
 #define __darwin_arm_thread_state64_get_pc(state) ((state).__pc)
 #endif
 #if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_pc_fptr(ts) ( ( void * ) ( uintptr_t ) ( ( ts ) . __pc ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_pc_fptr(ts, fptr) ( ( ts ) . __pc = ( uintptr_t ) ( fptr ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_pc_presigned_fptr(ts, presigned_fptr) ( ( ts ) . __pc = ( uintptr_t ) ( presigned_fptr ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_lr(ts) ( ( ts ) . __lr )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_lr_fptr(ts) ( ( void * ) ( uintptr_t ) ( ( ts ) . __lr ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_lr_fptr(ts, fptr) ( ( ts ) . __lr = ( uintptr_t ) ( fptr ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_lr_presigned_fptr(ts, presigned_fptr) ( ( ts ) . __lr = ( ( uintptr_t ) presigned_fptr ) )
+#endif
+#if defined(__aarch64__)
 #define __darwin_arm_thread_state64_get_sp(state) ((state).__sp)
 #endif
 #if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_sp(ts, ptr) ( ( ts ) . __sp = ( uintptr_t ) ( ptr ) )
+#endif
+#if defined(__aarch64__)
 #define __darwin_arm_thread_state64_get_fp(state) ((state).__fp)
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_set_fp(ts, ptr) ( ( ts ) . __fp = ( uintptr_t ) ( ptr ) )
+#endif
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_ptrauth_strip(ts) ( void ) ( ts )
 #endif
 #if defined(__aarch64__)
 struct __darwin_arm_neon_state64 {
