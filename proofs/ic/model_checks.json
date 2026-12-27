@@ -620,14 +620,14 @@
       "sources": {
         "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
         "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/region.cpp": "22d87064052f78b7cb11b442d3e8c799a5b43dc520e3bbce10845b951f70284e",
+        "src/state/stx_minmallocpp/allocator.cpp": "00d1826f66ea24d715dcae1cb88ce9e4adb2be32ce836d9284a7a27d9cd841a9"
       },
       "model_code": {
         "proofs/genmc/stx_minmallocpp_growth.c": "d664a75a0a980dc93fc28a343031c0f707e0aff0fd24ecddd95a30bed3c719eb",
         "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
-        "src/state/stx_minmallocpp/region.cpp": "f9651ed25100afecff790b024008bd18003e4364c905f338dc841582336c0dcc",
-        "src/state/stx_minmallocpp/allocator.cpp": "05e3b0e2facb5c24c5efbfeaa8628fa095f915a87687f98eab7a121941107be1"
+        "src/state/stx_minmallocpp/region.cpp": "94c145bd51eae0980118a46b9c03b5a84db7b544e34e7b6f9a56a8135e26dd60",
+        "src/state/stx_minmallocpp/allocator.cpp": "eb4fbc5e3fc27ce07477f05a61d1dfa3a0786ebc92cd2ea9c9d0e1f5fb481b86"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -638,7 +638,7 @@
         "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-23",
+      "recorded": "2026-12-27",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
@@ -682,7 +682,7 @@
         "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-26",
+      "recorded": "2026-12-27",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
