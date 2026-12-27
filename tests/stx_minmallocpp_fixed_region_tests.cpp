@@ -17,13 +17,24 @@
 //   R3  small blocks fill the block the same way and refuse the same way;
 //   R4  through os.hpp directly: a recommitted range reads zero, a range
 //       committed twice is charged once, decommit returns it to the budget,
-//       and a commit past the budget is refused with nothing changed.
+//       and a commit past the budget is refused with nothing changed;
+//   R5  a released range is never lost: 600 runs of 64 KiB reserved, every
+//       other one released (300 separate free ranges, more than any fixed
+//       list held), then the rest, four rounds over: every reservation is
+//       met, and after the first round the runs span the same addresses.
+//       The negative control replays the rounds on a model of the free list
+//       as it was until 2026-12-27 (256 ranges, a range that found it full
+//       dropped), whose highest address climbs, and on the model with no
+//       capacity, whose does not.
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/os.hpp"
 #include "test_support.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -133,11 +144,102 @@ void backend_directly() {
     CHECK(os::fixed_region_committed() == before);
 }
 
+// A model of a sorted, merged free list of address ranges with `capacity`
+// entries, and a break above them (R5's negative control).
+struct ModelList final {
+    std::vector<std::pair<usize, usize>> ranges{};
+    usize capacity{0};
+    usize top{0};
+
+    usize take(const usize bytes) {
+        for (usize index = 0; index < ranges.size(); ++index) {
+            const usize begin = ranges[index].first;
+            const usize end = ranges[index].second;
+            if (end - begin < bytes) continue;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+            if (end - begin > bytes) give(begin + bytes, end);
+            return begin;
+        }
+        const usize at = top;
+        top = top + bytes;
+        return at;
+    }
+
+    void give(const usize begin, const usize end) {
+        usize index = 0;
+        while (index < ranges.size() && ranges[index].first < begin) index = index + 1;
+        const bool before = index > 0 && ranges[index - 1].second == begin;
+        const bool after = index < ranges.size() && ranges[index].first == end;
+        if (before && after) {
+            ranges[index - 1].second = ranges[index].second;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+        } else if (before) {
+            ranges[index - 1].second = end;
+        } else if (after) {
+            ranges[index].first = begin;
+        } else if (ranges.size() < capacity) {
+            ranges.insert(ranges.begin() + static_cast<std::ptrdiff_t>(index), std::pair<usize, usize>{begin, end});
+        }
+    }
+};
+
+constexpr usize churn_runs = 600;
+constexpr usize churn_bytes = static_cast<usize>(64) * 1024;
+constexpr usize churn_rounds = 4;
+
+// The model's highest address after each round.
+[[nodiscard]] std::vector<usize> model_rounds(const usize capacity) {
+    ModelList list{};
+    list.capacity = capacity;
+    std::vector<usize> tops{};
+    std::vector<usize> held(churn_runs);
+    for (usize round = 0; round < churn_rounds; ++round) {
+        for (usize run = 0; run < churn_runs; ++run) held[run] = list.take(churn_bytes);
+        for (usize run = 1; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        for (usize run = 0; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        tops.push_back(list.top);
+    }
+    return tops;
+}
+
+void free_list_never_loses_ranges() {
+    const std::vector<usize> capped = model_rounds(256);
+    const std::vector<usize> uncapped = model_rounds(churn_runs * 2);
+    CHECK(capped.back() > capped.front());
+    CHECK(uncapped.back() == uncapped.front());
+
+    std::vector<void*> held(churn_runs, nullptr);
+    std::vector<std::uintptr_t> highest(churn_rounds, 0);
+    bool all_made = true;
+    for (usize round = 0; round < churn_rounds; ++round) {
+        std::uintptr_t top = 0;
+        for (usize run = 0; run < churn_runs; ++run) {
+            held[run] = os::reserve(churn_bytes, 4096);
+            if (held[run] == nullptr) {
+                all_made = false;
+                continue;
+            }
+            const std::uintptr_t end = reinterpret_cast<std::uintptr_t>(held[run]) + churn_bytes;
+            if (end > top) top = end;
+        }
+        for (usize run = 1; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) CHECK(os::release(held[run], churn_bytes, 4096));
+        }
+        for (usize run = 0; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) CHECK(os::release(held[run], churn_bytes, 4096));
+        }
+        highest[round] = top;
+    }
+    CHECK(all_made); // R5
+    CHECK(highest.back() == highest.front()); // R5
+}
+
 } // namespace
 
 int main() {
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
     backend_directly();
+    free_list_never_loses_ranges();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }

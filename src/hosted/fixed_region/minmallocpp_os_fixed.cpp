@@ -27,8 +27,18 @@
 // coordinator (2026-11-28 report, decision G1).
 //
 // How memory stays bounded. The block's address space is handed out by
-// reserve as runs from a free list (sorted, merged, as the Emscripten layer
-// keeps its own). Memory is the commit budget: commit counts the 4 KiB
+// reserve as runs of free granules: a second bitmap over the block marks
+// each 4 KiB granule free or taken, so the free ranges are its maximal runs
+// of free bits, always sorted and merged, and there is no list to fill: a
+// released range cannot be lost. (Until 2026-12-27 the ranges were an
+// array of 256, and a release that found it full and touched no neighbour
+// was dropped, its address space gone for the program's life; the
+// Emscripten layer had the same loss, fixed the same day.) Records inside
+// the free ranges, the Emscripten layer's way, are not possible here: in
+// placement 2 a free range is uncommitted address space, and writing a
+// record would fault or take budget. reserve scans the bitmap a word at a
+// time; it runs only when the allocator adds a region, a huge mapping or
+// its heap table. Memory is the commit budget: commit counts the 4 KiB
 // granules of its range not yet committed (a bitmap over
 // the block, since region.cpp commits ranges partly committed already) and
 // refuses, changing nothing, when they would take the committed total past
@@ -154,8 +164,6 @@ struct FreeRange final {
     uptr end{0};
 };
 
-inline constexpr usize free_capacity = 256;
-
 struct Block final {
     std::atomic<bool> locked{false};
     bool ready{false};
@@ -167,9 +175,10 @@ struct Block final {
     usize committed{0};
     // The most the block has held committed at once (fixed_region_usage).
     usize committed_peak{0};
-    FreeRange ranges[free_capacity]{};
-    usize count{0};
     u64 bitmap[bitmap_words]{};
+    // A bit per granule, set while the granule is free address space (in
+    // no reservation).
+    u64 free_bits[bitmap_words]{};
 };
 
 constinit Block block{};
@@ -195,37 +204,56 @@ public:
     return (value + mask) & ~mask;
 }
 
-void remove_range(const usize index) noexcept {
-    for (usize next = index + 1; next < block.count; ++next) block.ranges[next - 1] = block.ranges[next];
-    block.count = block.count - 1;
+// Marks granules [first, last) free or taken. Under the lock.
+void mark_free(const usize first, const usize last, const bool free) noexcept {
+    usize granule = first;
+    while (granule < last) {
+        const usize word = granule / 64;
+        const usize low = granule % 64;
+        const usize count = (last - granule) < (64 - low) ? (last - granule) : (64 - low);
+        const u64 bits = count == 64 ? ~u64{0} : ((u64{1} << count) - 1) << low;
+        if (free) {
+            block.free_bits[word] = block.free_bits[word] | bits;
+        } else {
+            block.free_bits[word] = block.free_bits[word] & ~bits;
+        }
+        granule = granule + count;
+    }
 }
 
-// Puts [begin, end) in the free list, merged with the ranges it touches;
-// left out when the list is full and it touches none (address space lost,
-// never given twice). Under the lock.
+// The first granule at or after `from` whose free bit is `free`;
+// granule_count when there is none. Under the lock.
+[[nodiscard]] usize next_with(const usize from, const bool free) noexcept {
+    usize granule = from;
+    while (granule < granule_count) {
+        const usize word = granule / 64;
+        const u64 value = free ? block.free_bits[word] : ~block.free_bits[word];
+        const u64 ahead = value & (~u64{0} << (granule % 64));
+        if (ahead != 0) {
+            const usize found = word * 64 + static_cast<usize>(__builtin_ctzll(ahead));
+            return found < granule_count ? found : granule_count;
+        }
+        granule = (word + 1) * 64;
+    }
+    return granule_count;
+}
+
+// The free range that starts at the first free granule at or after
+// `from`; {0, 0} when there is none. Under the lock.
+[[nodiscard]] FreeRange free_run_from(const usize from) noexcept {
+    const usize first = next_with(from, true);
+    if (first == granule_count) return FreeRange{};
+    const usize last = next_with(first, false);
+    const FreeRange range{.begin = block.begin + first * granule_bytes, .end = block.begin + last * granule_bytes};
+    return range;
+}
+
+// Puts [begin, end) (inside the block, on granules) back as free address
+// space; it merges with what it touches by construction. Under the lock.
 void give_range(const uptr begin, const uptr end) noexcept {
     if (begin >= end) return;
-    usize index = 0;
-    while (index < block.count && block.ranges[index].begin < begin) index = index + 1;
-    const bool joins_before = index > 0 && block.ranges[index - 1].end == begin;
-    const bool joins_after = index < block.count && block.ranges[index].begin == end;
-    if (joins_before && joins_after) {
-        block.ranges[index - 1].end = block.ranges[index].end;
-        remove_range(index);
-        return;
-    }
-    if (joins_before) {
-        block.ranges[index - 1].end = end;
-        return;
-    }
-    if (joins_after) {
-        block.ranges[index].begin = begin;
-        return;
-    }
-    if (block.count == free_capacity) return;
-    for (usize slot = block.count; slot > index; --slot) block.ranges[slot] = block.ranges[slot - 1];
-    block.ranges[index] = FreeRange{.begin = begin, .end = end};
-    block.count = block.count + 1;
+    mark_free(static_cast<usize>((begin - block.begin) / granule_bytes),
+              static_cast<usize>((end - block.begin) / granule_bytes), true);
 }
 
 // Takes [begin, begin + span_bytes) as the block: its bounds, its region
@@ -331,8 +359,11 @@ void mark_granule(const usize granule, const bool committed) noexcept {
 
 } // namespace
 
-void* reserve(const usize bytes, const usize alignment) noexcept {
-    if (bytes == 0 || alignment == 0 || bytes > usize_max - alignment) return nullptr;
+void* reserve(const usize asked, const usize asked_alignment) noexcept {
+    if (asked == 0 || asked_alignment == 0 || asked > usize_max - asked_alignment - granule_bytes) return nullptr;
+    // Whole granules, at a granule at least (the free bitmap's unit).
+    const usize bytes = (asked + granule_bytes - 1) & ~(granule_bytes - 1);
+    const usize alignment = asked_alignment > granule_bytes ? asked_alignment : granule_bytes;
     uptr start = 0;
     {
         const BlockLock scope;
@@ -341,14 +372,16 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
         // the first fit anywhere.
         const bool small = alignment < region_bytes && bytes < region_bytes;
         for (usize pass = small ? 0 : 1; pass < 2 && start == 0; ++pass) {
-            for (usize index = 0; index < block.count; ++index) {
-                const FreeRange range = block.ranges[index];
+            usize from = 0;
+            while (from < granule_count) {
+                const FreeRange range = free_run_from(from);
+                if (range.end == 0) break;
+                from = static_cast<usize>((range.end - block.begin) / granule_bytes);
                 const uptr found = pass == 0 ? fit_outside_zone(range, bytes, alignment)
                                              : fit_in(range, range.begin, bytes, alignment);
                 if (found == 0) continue;
-                remove_range(index);
-                give_range(range.begin, found);
-                give_range(found + bytes, range.end);
+                const usize first = static_cast<usize>((found - block.begin) / granule_bytes);
+                mark_free(first, first + bytes / granule_bytes, false);
                 start = found;
                 break;
             }
@@ -393,12 +426,15 @@ void decommit(void* const address, const usize bytes) noexcept {
     }
 }
 
-bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+bool release(void* const address, const usize asked, const usize alignment) noexcept {
     static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
+    // As reserve rounded it: whole granules.
+    const usize bytes = (asked + granule_bytes - 1) & ~(granule_bytes - 1);
     {
         const BlockLock scope;
-        if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin)) {
+        if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin) ||
+            (begin - block.begin) % granule_bytes != 0) {
             return false;
         }
     }
