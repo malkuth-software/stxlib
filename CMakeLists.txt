@@ -3328,6 +3328,13 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_fft_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_fft_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_tests PRIVATE ${stxlib_test_warnings})
+    # The memory count after each case (tests/fft_tests.cpp, memory_count)
+    # reads stx_minmallocpp's free list where the state has its Emscripten
+    # address space.
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten" AND STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp"
+       AND STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        target_compile_definitions(stxlib_fft_tests PRIVATE STXLIB_TESTS_MINMALLOCPP_OS_COUNTS=1)
+    endif()
     # In 5 parts a level (cases dealt, tests/shard.hpp): 79 to 90 s a level
     # on the web tree (NUC, 2026-12-23), 5 to 6 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)

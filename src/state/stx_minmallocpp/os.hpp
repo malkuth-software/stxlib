@@ -129,12 +129,18 @@ void release_thread_exit() noexcept;
 // What reserve has done since the program began (minmallocpp_os_emscripten.cpp):
 // every reservation is linear memory for the page's life, so these are its
 // census. A reservation is zeroed only when its range may have been written.
+// The free list now: its ranges and their bytes (memory reserved once and
+// released, held for the next reservation), and the bytes no range could
+// record (none by construction: every piece is whole granules).
 struct ReserveCounts final {
     usize reservations{0};
     usize reserved_bytes{0};
     usize largest_reservation{0};
     usize zeroed_reservations{0};
     usize zeroed_bytes{0};
+    usize listed_ranges{0};
+    usize listed_bytes{0};
+    usize unrecorded_bytes{0};
 };
 [[nodiscard]] ReserveCounts reserve_counts() noexcept;
 #endif

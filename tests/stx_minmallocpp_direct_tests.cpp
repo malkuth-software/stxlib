@@ -49,8 +49,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cstddef>
 #include <functional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if defined(__EMSCRIPTEN__)
@@ -1129,6 +1131,117 @@ void reservations_zeroed_once() {
 }
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// The free list's class: a released range is never lost for good, however
+// many ranges the list holds at once, so a pattern of releases that leaves
+// more separate ranges than any fixed capacity, repeated, keeps linear
+// memory flat. Each round reserves `runs` ranges of 64 KiB, releases every
+// other one (`runs` / 2 separate ranges, each between two still held), then
+// the rest. After the first round every later one is met from the list.
+//
+// The negative control replays the same rounds on a model of the list as it
+// was until 2026-12-27 (an array of 256 ranges, a range that finds it full
+// left out) and on the same model with no capacity: the capped model's
+// break moves on every round, which the check below would fail; the
+// uncapped one's stays, which shows the model replays the pattern right.
+struct ModelList final {
+    std::vector<std::pair<usize, usize>> ranges{};
+    usize capacity{0};
+    usize top{0};
+
+    usize take(const usize bytes) {
+        for (usize index = 0; index < ranges.size(); ++index) {
+            const usize begin = ranges[index].first;
+            const usize end = ranges[index].second;
+            if (end - begin < bytes) continue;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+            if (end - begin > bytes) give(begin + bytes, end);
+            return begin;
+        }
+        const usize at = top;
+        top = top + bytes;
+        return at;
+    }
+
+    void give(const usize begin, const usize end) {
+        usize index = 0;
+        while (index < ranges.size() && ranges[index].first < begin) index = index + 1;
+        const bool before = index > 0 && ranges[index - 1].second == begin;
+        const bool after = index < ranges.size() && ranges[index].first == end;
+        if (before && after) {
+            ranges[index - 1].second = ranges[index].second;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+        } else if (before) {
+            ranges[index - 1].second = end;
+        } else if (after) {
+            ranges[index].first = begin;
+        } else if (ranges.size() < capacity) {
+            ranges.insert(ranges.begin() + static_cast<std::ptrdiff_t>(index), std::pair<usize, usize>{begin, end});
+        }
+    }
+};
+
+constexpr usize churn_runs = 600;
+constexpr usize churn_bytes = static_cast<usize>(64) * 1024;
+constexpr usize churn_rounds = 4;
+
+// The model's break after each round.
+[[nodiscard]] std::vector<usize> model_rounds(const usize capacity) {
+    ModelList list{};
+    list.capacity = capacity;
+    std::vector<usize> tops{};
+    std::vector<usize> held(churn_runs);
+    for (usize round = 0; round < churn_rounds; ++round) {
+        for (usize run = 0; run < churn_runs; ++run) held[run] = list.take(churn_bytes);
+        for (usize run = 1; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        for (usize run = 0; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        tops.push_back(list.top);
+    }
+    return tops;
+}
+
+void free_list_never_loses_ranges() {
+    namespace os = stxlib::stx_minmallocpp::os;
+    // The negative control first: the old capacity leaks on this pattern.
+    const std::vector<usize> capped = model_rounds(256);
+    const std::vector<usize> uncapped = model_rounds(churn_runs * 2);
+    CHECK(capped.back() > capped.front());
+    CHECK(uncapped.back() == uncapped.front());
+
+    // The real list. The vector is made first, so that nothing else moves
+    // the break while the rounds run (Emscripten's malloc takes from it too).
+    std::vector<void*> held(churn_runs, nullptr);
+    const os::ReserveCounts start = os::reserve_counts();
+    std::vector<std::uintptr_t> tops(churn_rounds, 0);
+    bool all_made = true;
+    for (usize round = 0; round < churn_rounds; ++round) {
+        for (usize run = 0; run < churn_runs; ++run) {
+            held[run] = os::reserve(churn_bytes, 16);
+            if (held[run] == nullptr) all_made = false;
+        }
+        for (usize run = 1; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) static_cast<void>(os::release(held[run], churn_bytes, 16));
+        }
+        for (usize run = 0; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) static_cast<void>(os::release(held[run], churn_bytes, 16));
+        }
+        tops[round] = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    }
+    const os::ReserveCounts end = os::reserve_counts();
+    CHECK(all_made);
+    // After the first round the break never moves: every range came back.
+    CHECK(tops.back() == tops.front());
+    CHECK(end.unrecorded_bytes == start.unrecorded_bytes);
+    // Merged again: the rounds leave no more ranges than they found, plus
+    // the one their memory became.
+    CHECK(end.listed_ranges <= start.listed_ranges + 1);
+    if (tops.back() != tops.front()) {
+        std::printf("free list: the break moved by %zu bytes after the first round\n",
+                    static_cast<usize>(tops.back() - tops.front()));
+    }
+}
+#endif
+
 } // namespace
 
 int main() {
@@ -1151,6 +1264,7 @@ int main() {
     mapping_traffic_never_refused();
 #if defined(__EMSCRIPTEN__)
     reservations_zeroed_once();
+    free_list_never_loses_ranges();
 #endif
     const int status = stxlib_tests::finish("stxlib stx_minmallocpp");
     return status;
