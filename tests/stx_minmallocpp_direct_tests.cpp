@@ -22,6 +22,10 @@
 //   - exhaustion and bad arguments as null; trim; mappings reserved and
 //     released on several threads at once, never refused while the host
 //     has room;
+//   - on fixed memory (the one-thread web build: linear memory that never
+//     grows), growth up to the memory's capacity and then a clean refusal:
+//     null, the live blocks unchanged, and never while the break still has
+//     room for any reservation the request could ask;
 //   - capacity out and growth in place (allocate_at_least,
 //     resize_in_place): their fixed rules on each kind of block, their
 //     refusals, and long random sequences of allocations, resizes and
@@ -50,6 +54,7 @@
 #include <vector>
 
 #if defined(__EMSCRIPTEN__)
+#include <emscripten/heap.h>
 #include <unistd.h>
 #endif
 
@@ -604,15 +609,70 @@ struct GrowthTally final {
     std::atomic<usize> single_shrunk{0};
     std::atomic<usize> huge_grown{0};
     std::atomic<usize> huge_shrunk{0};
+    std::atomic<usize> capacity_refused{0};
     std::atomic<int> first_line{0};
 };
+
+// Fixed memory: the program's memory cannot grow past its size now (a
+// one-thread web build, ALLOW_MEMORY_GROWTH=0: cmake/StxlibWebMemory.cmake).
+// There, past the memory's capacity, a request is refused; with growth, the
+// host grows and a request the test makes is never refused.
+[[nodiscard]] bool memory_fixed() noexcept {
+#if defined(__EMSCRIPTEN__)
+    const usize now = static_cast<usize>(__builtin_wasm_memory_size(0)) * 65536;
+    return emscripten_get_heap_max() <= now;
+#else
+    return false;
+#endif
+}
+
+// The bytes the break can still move by: memory no reservation has taken,
+// in one run. The break never moves back (minmallocpp_os_emscripten.cpp),
+// so this only falls, whatever other threads do.
+[[nodiscard]] usize room_above_break() noexcept {
+#if defined(__EMSCRIPTEN__)
+    const usize top = static_cast<usize>(reinterpret_cast<std::uintptr_t>(::sbrk(0)));
+    const usize limit = emscripten_get_heap_max();
+    return limit > top ? limit - top : 0;
+#else
+    return stxlib::usize_max;
+#endif
+}
+
+// Whether a refusal of `size` at `alignment`, with `room` left above the
+// break after it, is the fixed memory's capacity: only on fixed memory, and
+// only when the break could not have held any reservation the request asks
+// for, which is at most the request, a region of rounding and a region of
+// alignment (alignment_limit is region_bytes) past a region the break's own
+// alignment can waste. A refusal with more room is early: a defect.
+[[nodiscard]] bool refusal_is_capacity(const usize size, const usize alignment, const usize room,
+                                       const bool fixed) noexcept {
+    using stxlib::stx_minmallocpp::region_bytes;
+    if (!fixed) return false;
+    const usize slack = 3 * region_bytes + (alignment > region_bytes ? alignment : 0);
+    if (size > stxlib::usize_max - slack) return true;
+    return room < size + slack;
+}
+
+// A null from allocate_at_least(size, alignment): counted as the capacity
+// when it is one, else a failure, printed with `what`.
+void judge_refusal(GrowthTally& tally, const char* const what, const usize size, const usize alignment, const int line) {
+    const usize room = room_above_break();
+    if (refusal_is_capacity(size, alignment, room, memory_fixed())) {
+        static_cast<void>(tally.capacity_refused.fetch_add(1));
+        return;
+    }
+    std::printf("%s: allocate_at_least(%zu, %zu) gave null with %zu bytes above the break\n", what, size, alignment, room);
+    if (tally.failures.fetch_add(1) == 0) tally.first_line.store(line);
+}
 
 // Counts a failure and keeps the line of the first, for the report.
 void report(const char* const name, const GrowthTally& tally) {
     std::printf("%s: in-class resizes %zu; pages of one block grown %zu, refused %zu, shrunk %zu; mappings grown %zu, "
-                "shrunk %zu\n",
+                "shrunk %zu; allocations refused at the fixed memory's capacity %zu\n",
                 name, tally.class_kept.load(), tally.single_grown.load(), tally.single_refused.load(),
-                tally.single_shrunk.load(), tally.huge_grown.load(), tally.huge_shrunk.load());
+                tally.single_shrunk.load(), tally.huge_grown.load(), tally.huge_shrunk.load(),
+                tally.capacity_refused.load());
 }
 
 void fail_at(GrowthTally& tally, const int line) {
@@ -699,19 +759,19 @@ void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot*
             const usize alignment = draw.below(4) != 0 ? 16 : static_cast<usize>(1) << (4 + draw.below(18));
             const SizedBlock made = allocate_at_least(size, alignment);
             unsigned char* const block = static_cast<unsigned char*>(made.address);
-            if (block == nullptr || made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
-                if (block == nullptr) {
-                    std::printf("growth step: allocate_at_least(%zu, %zu) gave null\n", size, alignment);
-                } else {
-                    static const char* const kinds[] = {"in_class", "single", "huge"};
-                    const char* const broke = made.bytes < size                   ? "short"
-                                              : made.bytes != usable_size(block) ? "usable size differs"
-                                                                                 : "misaligned";
-                    std::printf("growth step: allocate_at_least(%zu, %zu) %s: %zu bytes, usable %zu, kind %s, address mod 2^21 %zu\n",
-                                size, alignment, broke, made.bytes, usable_size(block),
-                                kinds[static_cast<unsigned>(kind_of(block))],
-                                static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) & ((static_cast<usize>(1) << 21) - 1)));
-                }
+            if (block == nullptr) {
+                judge_refusal(tally, "growth step", size, alignment, __LINE__);
+                continue;
+            }
+            if (made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
+                static const char* const kinds[] = {"in_class", "single", "huge"};
+                const char* const broke = made.bytes < size                   ? "short"
+                                          : made.bytes != usable_size(block) ? "usable size differs"
+                                                                             : "misaligned";
+                std::printf("growth step: allocate_at_least(%zu, %zu) %s: %zu bytes, usable %zu, kind %s, address mod 2^21 %zu\n",
+                            size, alignment, broke, made.bytes, usable_size(block),
+                            kinds[static_cast<unsigned>(kind_of(block))],
+                            static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) & ((static_cast<usize>(1) << 21) - 1)));
                 fail(tally);
                 continue;
             }
@@ -796,16 +856,16 @@ void force_mapping_growth(GrowthTally& tally) {
     using stxlib::stx_minmallocpp::slice_bytes;
     const SizedBlock made = allocate_at_least(static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes);
     unsigned char* const block = static_cast<unsigned char*>(made.address);
-    if (block == nullptr || kind_of(block) != BlockKind::huge) {
+    if (block == nullptr) {
+        judge_refusal(tally, "force_mapping_growth", static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes, __LINE__);
+        return;
+    }
+    if (kind_of(block) != BlockKind::huge) {
         static const char* const kinds[] = {"in_class", "single", "huge"};
-        if (block == nullptr) {
-            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave null\n");
-        } else {
-            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave a block of kind %s, %zu bytes\n",
-                        kinds[static_cast<unsigned>(kind_of(block))], made.bytes);
-        }
+        std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave a block of kind %s, %zu bytes\n",
+                    kinds[static_cast<unsigned>(kind_of(block))], made.bytes);
         fail(tally);
-        if (block != nullptr) static_cast<void>(release(block));
+        static_cast<void>(release(block));
         return;
     }
     mark(block, 0, made.bytes);
@@ -828,7 +888,11 @@ void force_single_growth(GrowthTally& tally) {
     using stxlib::stx_minmallocpp::slice_bytes;
     const SizedBlock made = allocate_at_least(600000, 16);
     unsigned char* const block = static_cast<unsigned char*>(made.address);
-    if (block == nullptr || kind_of(block) != BlockKind::single) {
+    if (block == nullptr) {
+        judge_refusal(tally, "force_single_growth", 600000, 16, __LINE__);
+        return;
+    }
+    if (kind_of(block) != BlockKind::single) {
         fail(tally);
         if (block != nullptr) static_cast<void>(release(block));
         return;
@@ -955,6 +1019,43 @@ void mapping_traffic_never_refused() {
     CHECK(traffic.not_huge.load() == 0);
 }
 
+// The fixed memory's contract, and the judge the growth sequences use. The
+// negative control: a refusal while the break has room for the request is
+// early, on fixed memory as with growth, so the sequences fail on one; and
+// with growth no refusal is ever the capacity. On fixed memory, a request
+// past all the room left is refused cleanly: null, a block made before it
+// keeps its bytes and is released as before, and a request that fits is
+// still met afterwards.
+void fixed_memory_refuses_cleanly() {
+    using stxlib::stx_minmallocpp::region_bytes;
+    using stxlib::stx_minmallocpp::slice_bytes;
+    const usize room = room_above_break();
+    CHECK(!refusal_is_capacity(slice_bytes, 16, 4 * region_bytes + slice_bytes, true));
+    CHECK(!refusal_is_capacity(slice_bytes, 16, 0, false));
+    CHECK(refusal_is_capacity(slice_bytes, 16, region_bytes, true));
+    if (!memory_fixed()) return;
+    // Run first, while the memory is mostly unreserved: the judge calls a
+    // refusal of a slice now early.
+    CHECK(room >= 4 * region_bytes + slice_bytes);
+    CHECK(!refusal_is_capacity(slice_bytes, 16, room, true));
+    const SizedBlock kept = allocate_at_least(4 * slice_bytes, 16);
+    unsigned char* const before = static_cast<unsigned char*>(kept.address);
+    CHECK(before != nullptr);
+    if (before == nullptr) return;
+    mark(before, 0, kept.bytes);
+    const usize past = room_above_break() + region_bytes;
+    const SizedBlock refused = allocate_at_least(past, 16);
+    CHECK(refused.address == nullptr);
+    if (refused.address != nullptr) static_cast<void>(release(refused.address));
+    CHECK(refusal_is_capacity(past, 16, room_above_break(), true));
+    CHECK(marked(before, kept.bytes));
+    CHECK(usable_size(before) == kept.bytes);
+    void* const after = allocate(slice_bytes, 16);
+    CHECK(after != nullptr);
+    if (after != nullptr) CHECK(release(after) == Release::released);
+    CHECK(release(before) == Release::released);
+}
+
 void trim_then_use() {
     stxlib::stx_minmallocpp::trim();
     fill_and_drain(96, 4000, 7);
@@ -1031,6 +1132,7 @@ void reservations_zeroed_once() {
 } // namespace
 
 int main() {
+    fixed_memory_refuses_cleanly();
     round_trips();
     every_class();
     pages_fill_and_drain();
