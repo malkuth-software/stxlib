@@ -33,6 +33,20 @@ struct give_fixed_region_t final {
 };
 inline constexpr give_fixed_region_t give_fixed_region{};
 
+// The block's census: its budget (STXLIB_MINMALLOCPP_FIXED_BYTES), the
+// address space it spans, what is committed now, and the most ever
+// committed at once, the figure a program's block is sized from.
+struct FixedRegionUsage final {
+    usize budget{};
+    usize span{};
+    usize committed{};
+    usize committed_peak{};
+};
+struct fixed_region_usage_t final {
+    [[nodiscard]] FixedRegionUsage operator()() const noexcept;
+};
+inline constexpr fixed_region_usage_t fixed_region_usage{};
+
 } // namespace stxlib
 
 #endif

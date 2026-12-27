@@ -974,6 +974,7 @@ endif()
 # (threads.hpp, thread_pool_limit); the one count of Web Workers the
 # browser makes at start (src/settings.js, PTHREAD_POOL_SIZE).
 set(STXLIB_EMSCRIPTEN_POOL_SIZE 8 CACHE STRING "Emscripten pthread pool size (Web Workers made at start)")
+option(STXLIB_EMSCRIPTEN_THREADS "Emscripten: threads as Web Workers over shared memory (-pthread); OFF builds for one thread" ON)
 if(NOT STXLIB_EMSCRIPTEN_POOL_SIZE MATCHES "^[0-9]+$")
     message(FATAL_ERROR "STXLIB_EMSCRIPTEN_POOL_SIZE must be a decimal count")
 endif()
@@ -1282,18 +1283,28 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # A program linking these settings itself must use the same values
     # (the pool's size is reported from STXLIB_EMSCRIPTEN_POOL_SIZE).
     target_compile_definitions(stxlib_boundary PRIVATE
-        STXLIB_EMSCRIPTEN_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}
+        STXLIB_EMSCRIPTEN_POOL_SIZE=$<IF:$<BOOL:${STXLIB_EMSCRIPTEN_THREADS}>,${STXLIB_EMSCRIPTEN_POOL_SIZE},0>
         $<$<BOOL:${STXLIB_EMSCRIPTEN_EXIT_RUNTIME}>:STXLIB_EMSCRIPTEN_EXIT_RUNTIME>
         $<$<STREQUAL:${STXLIB_EMSCRIPTEN_FILESYSTEM},wasmfs>:STXLIB_EMSCRIPTEN_WASMFS>)
-    target_compile_options(stxlib_boundary PUBLIC -pthread)
-    target_link_options(stxlib_boundary INTERFACE
-        -pthread
-        "SHELL:-s PTHREAD_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}"
-        "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
-        "SHELL:-s ABORTING_MALLOC=0"
-        "SHELL:-s ALLOW_MEMORY_GROWTH=1"
-        "SHELL:-s FORCE_FILESYSTEM=1"
-        "SHELL:-s STACK_SIZE=4194304")
+    # STXLIB_EMSCRIPTEN_THREADS OFF: one thread, the page's (a module that
+    # needs no SharedArrayBuffer). Nothing is compiled or linked with
+    # -pthread, there is no pool, Thread::start refuses (the host's
+    # pthread_create answers EAGAIN), and the memory settings are the
+    # program's own: a fixed linear memory over the fixed-region backend
+    # sets ALLOW_MEMORY_GROWTH=0 and its INITIAL_MEMORY and STACK_SIZE.
+    if(STXLIB_EMSCRIPTEN_THREADS)
+        target_compile_options(stxlib_boundary PUBLIC -pthread)
+        target_link_options(stxlib_boundary INTERFACE
+            -pthread
+            "SHELL:-s PTHREAD_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}"
+            "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
+            "SHELL:-s ABORTING_MALLOC=0"
+            "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+            "SHELL:-s FORCE_FILESYSTEM=1"
+            "SHELL:-s STACK_SIZE=4194304")
+    else()
+        target_link_options(stxlib_boundary INTERFACE "SHELL:-s FORCE_FILESYSTEM=1")
+    endif()
     if(STXLIB_TESTS)
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s STACK_OVERFLOW_CHECK=2")
     endif()
@@ -1305,7 +1316,9 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     if(STXLIB_EMSCRIPTEN_EXIT_RUNTIME)
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s EXIT_RUNTIME=1")
     endif()
-    target_compile_options(stxlib_state PUBLIC -pthread)
+    if(STXLIB_EMSCRIPTEN_THREADS)
+        target_compile_options(stxlib_state PUBLIC -pthread)
+    endif()
 endif()
 # musl and FreeBSD carry the dl* functions in libc (FreeBSD: lib/libc/gen/
 # dlfcn.c:65-149 at fb9033d2876d, the stubs rtld-elf replaces), and macOS in
