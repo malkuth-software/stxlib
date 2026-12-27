@@ -969,8 +969,9 @@ void growth_across_threads() {
 // a bounded number of tries running out) shows here as a null. Every
 // request is a mapping on every target, and a small one: aligned above
 // huge_threshold, which no page of one block takes (layout.hpp,
-// singleton_admits), with a size of a few slices. A mapping still starts
-// on a region boundary, so the reservations compete for the same aligned
+// singleton_admits), with a size of a few slices. A mapping starts on a
+// region boundary where addresses are wide, and at its own alignment (8 or
+// 16 MiB here) on wasm32, so the reservations compete for the same aligned
 // addresses as large ones do, while on wasm32, where each reservation is
 // zeroed whole, the zeroing stays a few slices. Each thread holds at most
 // two, so the host's memory is never what runs out, and the sizes and
@@ -1240,12 +1241,155 @@ void free_list_never_loses_ranges() {
                     static_cast<usize>(tops.back() - tops.front()));
     }
 }
+
+// The class of aligned reservations stranding memory (2905257a's count: the
+// fft tests' break climbed to the 512 MiB ceiling with 340 MiB free, each
+// free range holding no run at the 16 MiB alignment every mapping then
+// asked): large mappings of varying sizes at alignments above a slice, made
+// and released in a sliding window over many rounds, keep the break within
+// the peak of live bytes and a fixed slack (two regions). The pattern is
+// the same in the models below and in the allocator.
+//
+// Negative controls, on a model of the list: one that always takes an
+// aligned reservation from the break fails the bound, and so does one that
+// takes from the list but aligns every mapping to a region (wasm32's
+// mappings until 2026-12-27); the first-fit list at each mapping's own
+// alignment, as the host layer and region.cpp now do it, passes.
+constexpr usize aligned_rounds = 240;
+constexpr usize aligned_window = 3;
+constexpr usize aligned_slack = 2 * stxlib::stx_minmallocpp::region_bytes;
+
+struct AlignedRequest final {
+    usize bytes{0};
+    usize alignment{0};
+};
+
+// Round `round`'s request: above huge_threshold (4 MiB on wasm32) and up to
+// about 26 MiB, in whole 64 KiB pages, at 128 KiB to 1 MiB, so that every
+// one is a mapping of its own (layout.hpp, singleton_admits).
+[[nodiscard]] std::vector<AlignedRequest> aligned_requests() {
+    std::vector<AlignedRequest> requests{};
+    unsigned long long seed = 12345;
+    constexpr usize mib = static_cast<usize>(1) << 20;
+    constexpr usize alignments[4] = {128 * 1024, 256 * 1024, mib, 128 * 1024};
+    for (usize round = 0; round < aligned_rounds; ++round) {
+        seed = (seed * 1103515245ULL + 12345ULL) & 0x7fffffffULL;
+        const usize raw = 4 * mib + 65536 + static_cast<usize>((seed >> 8) % (22 * mib));
+        const usize bytes = (raw + 65535) & ~static_cast<usize>(65535);
+        requests.push_back(AlignedRequest{.bytes = bytes, .alignment = alignments[(seed >> 4) % 4]});
+    }
+    return requests;
+}
+
+enum class AlignedModel : unsigned char { first_fit, region_aligned, break_only };
+
+struct AlignedOutcome final {
+    usize grown{0};
+    usize peak{0};
+};
+
+// An aligned run of `bytes` from the model: the first range that holds
+// one, else the break (and only the break for break_only).
+[[nodiscard]] usize model_take(ModelList& list, const AlignedModel model, const usize bytes, const usize alignment) {
+    if (model != AlignedModel::break_only) {
+        for (usize index = 0; index < list.ranges.size(); ++index) {
+            const usize begin = list.ranges[index].first;
+            const usize end = list.ranges[index].second;
+            const usize start = (begin + alignment - 1) & ~(alignment - 1);
+            if (start + bytes > end) continue;
+            list.ranges.erase(list.ranges.begin() + static_cast<std::ptrdiff_t>(index));
+            if (start > begin) list.give(begin, start);
+            if (start + bytes < end) list.give(start + bytes, end);
+            return start;
+        }
+    }
+    const usize start = (list.top + alignment - 1) & ~(alignment - 1);
+    if (start > list.top) list.give(list.top, start);
+    list.top = start + bytes;
+    return start;
+}
+
+// The pattern on a model of the host's list: the break's growth and the
+// peak of live bytes.
+[[nodiscard]] AlignedOutcome model_aligned(const AlignedModel model) {
+    ModelList list{};
+    list.capacity = ~static_cast<usize>(0);
+    const usize base = static_cast<usize>(32) * 1024 * 1024 + 5 * 65536;
+    list.top = base;
+    std::vector<std::pair<usize, usize>> live{};
+    AlignedOutcome outcome{};
+    for (const AlignedRequest request : aligned_requests()) {
+        const usize alignment =
+            model == AlignedModel::region_aligned ? stxlib::stx_minmallocpp::region_bytes : request.alignment;
+        live.emplace_back(model_take(list, model, request.bytes, alignment), request.bytes);
+        usize held = 0;
+        for (const std::pair<usize, usize>& block : live) held = held + block.second;
+        if (held > outcome.peak) outcome.peak = held;
+        if (live.size() > aligned_window) {
+            list.give(live.front().first, live.front().first + live.front().second);
+            live.erase(live.begin());
+        }
+    }
+    outcome.grown = list.top - base;
+    return outcome;
+}
+
+[[nodiscard]] bool within_aligned_bound(const AlignedOutcome outcome) {
+    const bool result = outcome.grown <= outcome.peak + aligned_slack;
+    return result;
+}
+
+void aligned_reservations_reuse_free_ranges() {
+    using namespace stxlib::stx_minmallocpp;
+    CHECK(within_aligned_bound(model_aligned(AlignedModel::first_fit)));
+    CHECK(!within_aligned_bound(model_aligned(AlignedModel::region_aligned)));
+    CHECK(!within_aligned_bound(model_aligned(AlignedModel::break_only)));
+
+    // The allocator. Everything this keeps is made before the first
+    // measure, so that nothing else moves the break while it runs.
+    const std::vector<AlignedRequest> requests = aligned_requests();
+    std::vector<SizedBlock> live{};
+    live.reserve(aligned_window + 2);
+    const std::uintptr_t start = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    usize peak = 0;
+    usize nulls = 0;
+    usize not_huge = 0;
+    for (const AlignedRequest request : requests) {
+        const SizedBlock made = allocate_at_least(request.bytes, request.alignment);
+        if (made.address == nullptr) {
+            nulls = nulls + 1;
+            continue;
+        }
+        if (kind_of(static_cast<unsigned char*>(made.address)) != BlockKind::huge) not_huge = not_huge + 1;
+        if ((reinterpret_cast<std::uintptr_t>(made.address) & (request.alignment - 1)) != 0) nulls = nulls + 1;
+        live.push_back(made);
+        usize held = 0;
+        for (const SizedBlock& block : live) held = held + block.bytes;
+        if (held > peak) peak = held;
+        if (live.size() > aligned_window) {
+            CHECK(release(live.front().address) == Release::released);
+            live.erase(live.begin());
+        }
+    }
+    const std::uintptr_t end = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    for (const SizedBlock& block : live) CHECK(release(block.address) == Release::released);
+    const AlignedOutcome real{.grown = static_cast<usize>(end - start), .peak = peak};
+    CHECK(nulls == 0);
+    CHECK(not_huge == 0);
+    CHECK(within_aligned_bound(real));
+    if (!within_aligned_bound(real)) {
+        std::printf("aligned reservations: the break grew %zu bytes for a peak of %zu live\n", real.grown, real.peak);
+    }
+}
 #endif
 
 } // namespace
 
 int main() {
     fixed_memory_refuses_cleanly();
+#if defined(__EMSCRIPTEN__)
+    aligned_reservations_reuse_free_ranges();
+#endif
     round_trips();
     every_class();
     pages_fill_and_drain();

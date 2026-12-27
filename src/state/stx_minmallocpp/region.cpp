@@ -434,23 +434,92 @@ void give_huge_record(const usize index) noexcept {
     return committed;
 }
 
-// The directory cells a huge mapping of `reserved` bytes touches; its last
-// cell is partly its own on wasm32.
-[[nodiscard]] constexpr usize huge_cells(const usize reserved) noexcept {
-    if constexpr (wide_addresses) return reserved >> region_shift;
-    return round_up(reserved, region_bytes) >> region_shift;
+// The directory cells a huge mapping of `reserved` bytes covers (wide
+// addresses only: on wasm32 only the cell of its start is recorded). Each
+// family uses only its own of these helpers, hence maybe_unused.
+[[maybe_unused]] [[nodiscard]] constexpr usize huge_cells(const usize reserved) noexcept { return reserved >> region_shift; }
+
+// The alignment a huge mapping's reservation asks (region.hpp, "huge
+// mappings").
+[[nodiscard]] usize huge_alignment(const usize alignment) noexcept {
+    if constexpr (wide_addresses) return region_bytes;
+    return alignment > structure.os_page ? alignment : structure.os_page;
+}
+
+[[nodiscard]] u32 huge_start_slot(const usize cell, const usize slot) noexcept {
+    const std::atomic_ref<u32> value(structure.huge_starts[cell][slot]);
+    const u32 result = value.load(std::memory_order_acquire);
+    return result;
+}
+
+void set_huge_start_slot(const usize cell, const usize slot, const u32 value) noexcept {
+    const std::atomic_ref<u32> place(structure.huge_starts[cell][slot]);
+    place.store(value, std::memory_order_release);
+}
+
+// wasm32: lists record `index` in its start's cell, and marks the cell.
+// False when the list is full (region.hpp says why it cannot be). Takes
+// the lock.
+[[maybe_unused]] [[nodiscard]] bool list_huge_start(const uptr address, const usize index) noexcept {
+    const usize cell = static_cast<usize>(address >> region_shift);
+    const LockScope scope(structure.lock);
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        if (huge_start_slot(cell, slot) != 0) continue;
+        set_huge_start_slot(cell, slot, static_cast<u32>(index) + 1);
+        set_directory_cell(cell, cell_huge_first);
+        return true;
+    }
+    return false;
+}
+
+// wasm32: takes record `index` out of its start's cell's list, and unmarks
+// the cell when the list is empty. Takes the lock.
+[[maybe_unused]] void unlist_huge_start(const uptr address, const usize index) noexcept {
+    const usize cell = static_cast<usize>(address >> region_shift);
+    const LockScope scope(structure.lock);
+    bool others = false;
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        const u32 value = huge_start_slot(cell, slot);
+        if (value == static_cast<u32>(index) + 1) {
+            set_huge_start_slot(cell, slot, 0);
+        } else if (value != 0) {
+            others = true;
+        }
+    }
+    if (!others) set_directory_cell(cell, cell_none);
+}
+
+// The record of the live huge block that starts at `address`, which
+// directory cell value `cell` names; huge_capacity when there is none.
+// Takes no lock. Where addresses are wide the cell names the record; on
+// wasm32 the start's cell lists it.
+[[nodiscard]] usize huge_record_of(const u32 cell, const uptr address) noexcept {
+    if (address == 0 || cell < cell_huge_first) return huge_capacity;
+    if constexpr (wide_addresses) {
+        const usize index = static_cast<usize>(cell - cell_huge_first);
+        return index < huge_capacity ? index : huge_capacity;
+    }
+    const usize start_cell = static_cast<usize>(address >> region_shift);
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        const u32 value = huge_start_slot(start_cell, slot);
+        if (value == 0 || value > huge_capacity) continue;
+        const usize index = static_cast<usize>(value - 1);
+        if (structure.huge[index].block.load(std::memory_order_acquire) == address) return index;
+    }
+    return huge_capacity;
 }
 
 } // namespace
 
-void* allocate_huge(const usize bytes) noexcept {
+void* allocate_huge(const usize bytes, const usize alignment) noexcept {
     // The record first, so that the host calls are made outside the lock
     // and only when the mapping can be recorded.
     const usize index = take_huge_record();
     if (index == huge_capacity) return nullptr;
     const usize committed = round_up(bytes, structure.os_page);
     const usize reserved = huge_reservation(committed);
-    void* const block = os::reserve(reserved, region_bytes);
+    const usize placed_at = huge_alignment(alignment);
+    void* const block = os::reserve(reserved, placed_at);
     if (block == nullptr) {
         give_huge_record(index);
         return nullptr;
@@ -458,7 +527,7 @@ void* allocate_huge(const usize bytes) noexcept {
     const uptr address = reinterpret_cast<uptr>(block);
     const bool below_limit = (address >> address_bits) == 0 && ((address + reserved - 1) >> address_bits) == 0;
     if (!below_limit || !os::commit(block, committed)) {
-        release_reservation(block, reserved, region_bytes);
+        release_reservation(block, reserved, placed_at);
         give_huge_record(index);
         return nullptr;
     }
@@ -466,36 +535,49 @@ void* allocate_huge(const usize bytes) noexcept {
     record.reserved_bytes = reserved;
     record.committed_bytes.store(committed, std::memory_order_relaxed);
     record.block.store(address);
-    const usize first_cell = static_cast<usize>(address >> region_shift);
-    const usize cells = huge_cells(reserved);
-    for (usize cell = 0; cell < cells; ++cell) {
-        set_directory_cell(first_cell + cell, cell_huge_first + static_cast<u32>(index));
+    if constexpr (wide_addresses) {
+        const usize first_cell = static_cast<usize>(address >> region_shift);
+        const usize cells = huge_cells(reserved);
+        for (usize cell = 0; cell < cells; ++cell) {
+            set_directory_cell(first_cell + cell, cell_huge_first + static_cast<u32>(index));
+        }
+    } else if (!list_huge_start(address, index)) {
+        record.block.store(0);
+        release_reservation(block, reserved, placed_at);
+        give_huge_record(index);
+        return nullptr;
     }
     return block;
 }
 
 bool release_huge(const u32 cell, const uptr address) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
+    const usize index = huge_record_of(cell, address);
     if (index >= huge_capacity) return false;
     HugeRecord& record = structure.huge[index];
     // Taking the address out of the record is the release: a second one, or
     // a release of any other address in the mapping, finds no match.
     uptr expected = address;
-    if (address == 0 || !record.block.compare_exchange_strong(expected, 0)) return false;
+    if (!record.block.compare_exchange_strong(expected, 0)) return false;
     const usize reserved = record.reserved_bytes;
-    const usize first_cell = static_cast<usize>(address >> region_shift);
-    const usize cells = huge_cells(reserved);
-    for (usize cell_index = 0; cell_index < cells; ++cell_index) {
-        set_directory_cell(first_cell + cell_index, cell_none);
+    if constexpr (wide_addresses) {
+        const usize first_cell = static_cast<usize>(address >> region_shift);
+        const usize cells = huge_cells(reserved);
+        for (usize cell_index = 0; cell_index < cells; ++cell_index) {
+            set_directory_cell(first_cell + cell_index, cell_none);
+        }
+    } else {
+        unlist_huge_start(address, index);
     }
-    release_reservation(reinterpret_cast<void*>(address), reserved, region_bytes);
+    // The wasm32 host layers take a range back whatever its alignment
+    // (os.hpp, release); the wide hosts get their region alignment.
+    release_reservation(reinterpret_cast<void*>(address), reserved, huge_alignment(1));
     give_huge_record(index);
     return true;
 }
 
 usize huge_usable_size(const u32 cell, const uptr address) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
-    if (index >= huge_capacity || address == 0) return 0;
+    const usize index = huge_record_of(cell, address);
+    if (index >= huge_capacity) return 0;
     const HugeRecord& record = structure.huge[index];
     if (record.block.load(std::memory_order_acquire) != address) return 0;
     const usize bytes = record.committed_bytes.load(std::memory_order_relaxed);
@@ -503,8 +585,8 @@ usize huge_usable_size(const u32 cell, const uptr address) noexcept {
 }
 
 usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
-    if (index >= huge_capacity || address == 0) return 0;
+    const usize index = huge_record_of(cell, address);
+    if (index >= huge_capacity) return 0;
     HugeRecord& record = structure.huge[index];
     if (record.block.load(std::memory_order_acquire) != address) return 0;
     const usize wanted = round_up(bytes, structure.os_page);
@@ -532,10 +614,13 @@ void release_regions_locked() noexcept {
         HugeRecord& record = structure.huge[index];
         const uptr block = record.block.load(std::memory_order_relaxed);
         if (block != 0 && record.reserved_bytes != 0) {
-            release_reservation(reinterpret_cast<void*>(block), record.reserved_bytes, region_bytes);
+            release_reservation(reinterpret_cast<void*>(block), record.reserved_bytes, huge_alignment(1));
         }
     }
     for (usize cell = 0; cell < directory_cells; ++cell) directory[cell] = 0;
+    for (usize cell = 0; cell < huge_start_cells; ++cell) {
+        for (usize slot = 0; slot < huge_starts_per_cell; ++slot) structure.huge_starts[cell][slot] = 0;
+    }
 }
 #endif
 

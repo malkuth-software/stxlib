@@ -59,9 +59,10 @@ namespace {
     // allocate_singleton make the same test themselves.
     if (os::process_ending()) return nullptr;
     if (!ensure_started()) return nullptr;
-    // A mapping starts on a region boundary (1 GiB; 64 MiB on wasm32),
-    // which meets every alignment allocate accepts.
-    void* const mapped = allocate_huge(request);
+    // A mapping starts on a region boundary where addresses are wide (1
+    // GiB, which meets every alignment allocate accepts), and at its own
+    // alignment on wasm32 (region.hpp, "huge mappings").
+    void* const mapped = allocate_huge(request, alignment);
     return mapped;
 }
 
