@@ -54,6 +54,7 @@
 #else
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #if defined(__FreeBSD__)
 #include <sys/param.h>
@@ -360,6 +361,115 @@ void child_reaped_elsewhere() {
     CHECK(code_of(child.wait(Duration())) == HostCode::invalid_state);
     (void)::sigaction(SIGCHLD, &previous, nullptr);
 }
+
+// Abandoned children (children_posix.cpp, abandon): the class is a child
+// destroyed while running and then never reaped, a zombie for the
+// process's life. The list held 256 before layout 23 and dropped the rest;
+// this abandons more than that, every child still running, lets them all
+// end, and asserts each was reaped by STXlib and none is left a zombie.
+constexpr usize old_abandoned_capacity = 256;
+constexpr usize abandoned_children_started = old_abandoned_capacity + 64;
+
+// What a child looks like from here without reaping it (waitid, WNOWAIT).
+enum class ChildSeen : stxlib::u8 {
+    running = 0,
+    zombie = 1,
+    reaped = 2,
+};
+
+ChildSeen seen(const pid_t child) {
+    siginfo_t information{};
+    const int found = ::waitid(P_PID, static_cast<id_t>(child), &information, WEXITED | WNOHANG | WNOWAIT);
+    if (found < 0) return ChildSeen::reaped;
+    const ChildSeen result = information.si_pid == 0 ? ChildSeen::running : ChildSeen::zombie;
+    return result;
+}
+
+// The children left zombies, as the list before layout 23 would leave
+// them: a table of `capacity` that drops every child past it (none of the
+// children ends before the last is abandoned, so no pass frees room).
+usize bounded_list_lost(const usize children, const usize capacity) {
+    usize listed = 0;
+    usize lost = 0;
+    for (usize index = 0; index < children; ++index) {
+        if (listed == capacity) {
+            lost = lost + 1;
+        } else {
+            listed = listed + 1;
+        }
+    }
+    return lost;
+}
+
+// Starts and waits for one short child, which runs a reaping pass first.
+void run_reaping_pass() {
+    Child pass = start_self({"exit", "0"}, ChildStreams::discard);
+    CHECK(pass.wait(Duration::seconds(30)).succeeded());
+}
+
+void abandoned_children_never_lost() {
+    // Negative control: the same count against the old table loses
+    // children, so a lost count of 0 below is a finding, not a vacuity.
+    CHECK(bounded_list_lost(abandoned_children_started, old_abandoned_capacity) == 64);
+    CHECK(bounded_list_lost(old_abandoned_capacity, old_abandoned_capacity) == 0);
+    // And the check sees a zombie: a child of this process's own, not
+    // STXlib's, left unreaped until it is seen.
+    const pid_t unreaped = ::fork();
+    if (unreaped == 0) ::_exit(0);
+    CHECK(unreaped > 0);
+    if (unreaped > 0) {
+        ChildSeen state = seen(unreaped);
+        for (int round = 0; round < 600 && state == ChildSeen::running; ++round) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            state = seen(unreaped);
+        }
+        CHECK(state == ChildSeen::zombie);
+        (void)::waitpid(unreaped, nullptr, 0);
+        CHECK(seen(unreaped) == ChildSeen::reaped);
+    }
+    const char* const directory = std::getenv("TMPDIR");
+    const std::string gate = std::string(directory != nullptr && directory[0] != 0 ? directory : "/tmp") +
+                             "/stxlib-abandon-gate-" + std::to_string(::getpid());
+    (void)std::remove(gate.c_str());
+    std::vector<pid_t> children;
+    for (usize index = 0; index < abandoned_children_started; ++index) {
+        Child child = start_self({"gate", gate}, ChildStreams::capture);
+        if (!child.started()) break;
+        const std::string pid = output_text(child, 64);
+        CHECK(!pid.empty());
+        if (!pid.empty()) children.push_back(static_cast<pid_t>(std::atoi(pid.c_str())));
+        // Destroyed while waiting for the gate: abandoned, not reaped.
+    }
+    CHECK(children.size() == abandoned_children_started);
+    usize running_at_abandon = 0;
+    for (const pid_t child : children) {
+        if (seen(child) == ChildSeen::running) running_at_abandon = running_at_abandon + 1;
+    }
+    CHECK(running_at_abandon == children.size());
+    std::FILE* const opened = std::fopen(gate.c_str(), "w");
+    CHECK(opened != nullptr);
+    if (opened != nullptr) (void)std::fclose(opened);
+    // Every child ends; a pass then reaps every one that has.
+    usize running = children.size();
+    for (int round = 0; round < 600 && running != 0; ++round) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        running = 0;
+        for (const pid_t child : children) {
+            if (seen(child) == ChildSeen::running) running = running + 1;
+        }
+    }
+    CHECK(running == 0);
+    run_reaping_pass();
+    usize lost = 0;
+    for (const pid_t child : children) {
+        if (seen(child) == ChildSeen::zombie) lost = lost + 1;
+    }
+    CHECK(lost == 0);
+    for (const pid_t child : children) {
+        if (seen(child) == ChildSeen::zombie) (void)::waitpid(child, nullptr, 0);
+    }
+    (void)std::remove(gate.c_str());
+}
 #endif
 
 // A child started with ChildStreams::inherit writes to its parent's own
@@ -544,6 +654,18 @@ int child_mode(const int argument_count, char** const arguments) {
         std::printf("%s\n", ::fcntl(descriptor, F_GETFD) == -1 ? "closed" : "open");
         return 0;
     }
+    if (mode == "gate" && argument_count == 3) {
+        // Writes its process id, closes its output, then waits for the
+        // gate file (at most 30 s) and ends.
+        std::printf("%ld\n", static_cast<long>(::getpid()));
+        (void)std::fflush(stdout);
+        (void)::close(STDOUT_FILENO);
+        for (int round = 0; round < 3000; ++round) {
+            if (::access(arguments[2], F_OK) == 0) return 0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return 3;
+    }
     if (mode == "sigpipe") {
         struct sigaction current {};
         (void)::sigaction(SIGPIPE, nullptr, &current);
@@ -567,6 +689,7 @@ int main(const int argument_count, char** const arguments) {
     children_reset_signals();
     descriptors_not_inherited();
     child_reaped_elsewhere();
+    abandoned_children_never_lost();
 #endif
     inherited_streams();
 #if defined(_WIN32)

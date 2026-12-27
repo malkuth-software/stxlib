@@ -62,6 +62,10 @@
 // a run started from any module arms the one key.
 // Layout 22 (2026-12-25) gives the process state the SIMD path selection
 // (simd_path_selection; include/stxlib/simd.hpp, Path), beside the level's.
+// Layout 23 (2026-12-27) holds the abandoned children in a block from
+// STXlib's allocator (abandoned_children, abandoned_child_room) in place
+// of a 256-entry table that dropped a child when full, and removes
+// abandoned_children_lost: no child is ever dropped.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -115,7 +119,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 22;
+inline constexpr u32 layout_version = 23;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -361,7 +365,6 @@ inline constexpr usize exit_task_capacity = 32;
 // active (events_posix.cpp checks sizeof(struct sigaction) against it).
 inline constexpr usize saved_signal_action_bytes = 256;
 inline constexpr usize watched_signal_count = 5;
-inline constexpr usize abandoned_child_capacity = 256;
 // The backends CoreAudio's listener queue serves at once
 // (audio_coreaudio_macos.cpp).
 inline constexpr usize audio_listener_capacity = 64;
@@ -440,14 +443,16 @@ struct ProcessState final {
     std::atomic<u64> temporary_serial{0};
 
     // Child processes (children_posix.cpp): children destroyed before being
-    // waited for, reaped without blocking by later starts and waits. A fixed
-    // table (stx_auxlib's list grew on the heap); when it is full and a
-    // reaping pass frees nothing, the child is left to the process's end and
-    // counted in abandoned_children_lost.
+    // waited for, reaped without blocking by later starts and waits. The
+    // list is a block from STXlib's allocator (memory::allocate_at_least)
+    // with room for abandoned_child_room children, grown by doubling and
+    // kept for the process's life; it has no capacity of its own. When it
+    // cannot grow, the abandoning thread waits for that child itself, so a
+    // child is never dropped and never left a zombie.
     SpinLock children_lock{};
-    i64 abandoned_children[abandoned_child_capacity]{};
+    i64* abandoned_children{nullptr};
     usize abandoned_child_count{0};
-    u64 abandoned_children_lost{0};
+    usize abandoned_child_room{0};
     // Threads (issue_thread_identity): the last thread identity issued;
     // identities are never reused, and the issuer refuses past
     // last_issued_identity.
