@@ -26,6 +26,12 @@ it.
 
 Every tree's ctest runs through `tools/ci_ctest.py`: a test with no TIMEOUT
 of its own stops at 60 seconds times the tree's multiplier (WD-3).
+Every Python test is registered through `stxlib_python_test`
+(`cmake/StxlibPythonTests.cmake`) with a weight. The heavy ones (whole-tree
+scans, and those over 2 s alone on the M4) share one RESOURCE_LOCK, so ctest
+never runs two at once, and start first; `stxlib_python_test_weights`
+(`tools/check_test_weights.py`) fails a tree where a Python test has no
+weight, a heavy one lacks the lock, or a whole-tree scan is registered light.
 
 The checks registered as ctest tests (`CMakeLists.txt`), so they run in
 every leg that configures them:
