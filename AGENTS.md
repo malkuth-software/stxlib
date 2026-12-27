@@ -116,7 +116,7 @@ library's whole purpose:
 
 ## Early exits and termination (hard boundary)
 
-Owner decisions of 2026-11-15, notes `decisions/2026-11-15-early-exit-integrity.md` and `decisions/2026-11-15-thread-local-exit-safety.md`. Audit E (notes `audits/E-early-exit.md`) classifies every site. Its section 1 defines the annotations that the shared check (template_harness) enforces.
+Owner decisions of 2026-11-15, notes `decisions/2026-11-15-early-exit-integrity.md` and `decisions/2026-11-15-thread-local-exit-safety.md`. Audit E (notes `audits/E-early-exit.md`) classifies every site. Its section 1 defines the annotations. No tool checks them: they record each site's form for review, and a change that adds a foreign call adds its marker.
 
 **Every call to code we do not control is a possible early exit.**
 - **Foreign code** is:

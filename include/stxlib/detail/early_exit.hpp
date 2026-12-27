@@ -1,16 +1,15 @@
 #pragma once
 
 // The early-exit annotations (AGENTS.md, "Early exits and termination";
-// notes audits/E-early-exit.md, section 1, which the shared check in
-// template_harness reads).
+// notes audits/E-early-exit.md, section 1).
 //
 // Declaration marks expand to [[clang::annotate("early_exit.<name>")]] where
-// the attribute exists and to nothing elsewhere; the shared check keys on the
-// string. Site markers are local declarations of the empty types below,
-// placed as the statement immediately before the foreign call's statement;
-// they cover every foreign call in that one statement. Every marker states
-// its reason as a string literal, so the reason is in the AST. They generate
-// no code.
+// the attribute exists and to nothing elsewhere, so a mark is in the AST for
+// a reader or a later check. Site markers are local declarations of the empty
+// types below, placed as the statement immediately before the foreign call's
+// statement; they cover every foreign call in that one statement. Every marker
+// states its reason as a string literal, so the reason is in the AST. They
+// generate no code.
 
 #include "stxlib/types.hpp"
 
@@ -39,7 +38,7 @@ struct Guarded final {
 };
 
 // The callee cannot exit early, or its only early exit is termination the
-// owner accepted; the reason says which (the check lists these for review).
+// owner accepted; the reason says which, for review.
 struct NoExit final {
     template <usize Count>
     consteval explicit NoExit(const char (&reason)[Count]) noexcept {
