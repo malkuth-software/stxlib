@@ -52,6 +52,7 @@ find_package(Threads REQUIRED)
 # Emscripten.cmake:17 at emscripten 6.0.13); cmake/emscripten.cmake is the
 # toolchain file that loads it.
 include(CheckCXXSourceCompiles)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibPythonTests.cmake")
 if(WIN32)
     set(STXLIB_HOST_FAMILY windows)
 elseif(APPLE)
@@ -2135,15 +2136,15 @@ if(STXLIB_TESTS)
         if(stxlib_sanitized)
             set(stxlib_stx_minmallocpp_sanitized --sanitized)
         endif()
-        add_test(NAME stxlib_stx_minmallocpp_surface
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+        stxlib_python_test(NAME stxlib_stx_minmallocpp_surface WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/stx_minmallocpp.toml
                     --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
                     --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_checked.dir
                     ${stxlib_stx_minmallocpp_sanitized})
         if(TARGET stxlib_stx_minmallocpp_fixed_checked)
-            add_test(NAME stxlib_stx_minmallocpp_fixed_surface
-                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+            stxlib_python_test(NAME stxlib_stx_minmallocpp_fixed_surface WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
                         --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/stx_minmallocpp_fixed.toml
                         --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
                         --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_fixed_checked.dir
@@ -2295,8 +2296,8 @@ if(STXLIB_TESTS)
         if(stxlib_sanitized)
             set(stxlib_xml_bounded_sanitized --sanitized)
         endif()
-        add_test(NAME stxlib_xml_bounded_surface
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+        stxlib_python_test(NAME stxlib_xml_bounded_surface WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/xml_bounded.toml
                     --nm ${CMAKE_NM} --family posix
                     --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_xml_bounded_checked.dir
@@ -2495,8 +2496,8 @@ if(STXLIB_TESTS)
         if(STXLIB_STATE_SHARED)
             list(APPEND stxlib_outline_atomics_binaries $<TARGET_FILE:stxlib_state>)
         endif()
-        add_test(NAME stxlib_outline_atomics_link
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_outline_atomics.py
+        stxlib_python_test(NAME stxlib_outline_atomics_link WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_outline_atomics.py
                     --nm ${CMAKE_NM} ${stxlib_outline_atomics_binaries})
     endif()
     # stxlib::syntax's hand tool: a source file as highlighted HTML, and the
@@ -2808,8 +2809,8 @@ if(STXLIB_TESTS)
         if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
             list(APPEND stxlib_glyphs_surface_options --web)
         endif()
-        add_test(NAME stxlib_glyphs_surface
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_glyphs_surface.py
+        stxlib_python_test(NAME stxlib_glyphs_surface WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_glyphs_surface.py
                     --nm ${CMAKE_NM} --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_algorithms.dir
                     --under src/algorithms/glyphs/ ${stxlib_glyphs_surface_options})
     endif()
@@ -2911,8 +2912,8 @@ if(STXLIB_TESTS)
             if(stxlib_sanitized)
                 set(stxlib_textlayout_sanitized --sanitized)
             endif()
-            add_test(NAME stxlib_textlayout_surface
-                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_textlayout_surface.py
+            stxlib_python_test(NAME stxlib_textlayout_surface WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_textlayout_surface.py
                         --nm ${CMAKE_NM} --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_algorithms.dir
                         ${stxlib_textlayout_sanitized})
         endif()
@@ -2973,8 +2974,8 @@ if(STXLIB_TESTS)
         set_tests_properties(stxlib_markdown_tests PROPERTIES TIMEOUT 600)
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
-            add_test(NAME stxlib_markdown_tables
-                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_markdown_tables.py --check)
+            stxlib_python_test(NAME stxlib_markdown_tables WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_markdown_tables.py --check)
         endif()
     endif()
     # calendar_tests' reference is std::chrono's year_month_day, whose libc++
@@ -3764,18 +3765,18 @@ if(STXLIB_TESTS)
     # The public-header boundary (AGENTS.md): no std:: name, no angle include.
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
-        add_test(NAME stxlib_public_headers
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_public_headers.py
+        stxlib_python_test(NAME stxlib_public_headers WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_public_headers.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # include/stxlib/prefer.hpp is current, and every public free
         # function is a function object (tools/generate_prefer_header.py).
-        add_test(NAME stxlib_prefer_header
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_prefer_header.py --check
+        stxlib_python_test(NAME stxlib_prefer_header WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_prefer_header.py --check
                     --root ${CMAKE_CURRENT_SOURCE_DIR})
         # The governance check (R4; audit B, section 3.16): the standard
         # library rules over STXlib's own sources, and the check's own tests.
-        add_test(NAME stxlib_std_rules
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_std_rules.py
+        stxlib_python_test(NAME stxlib_std_rules WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_std_rules.py
                     --profile stxlib --root ${CMAKE_CURRENT_SOURCE_DIR}
                     # The Windows C library headers and the generated macOS
                     # declarations declare the functions the rules forbid
@@ -3788,46 +3789,46 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         # The globals gate (STXC F4; tools/check_globals.py, shrink-only
         # allowance tools/globals_allowance.txt) and its own tests.
-        add_test(NAME stxlib_globals
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_globals.py
+        stxlib_python_test(NAME stxlib_globals WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_globals.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR}
                     --allowance ${CMAKE_CURRENT_SOURCE_DIR}/tools/globals_allowance.txt
                     --exclude src/hosted/windows/crt/* --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
-        add_test(NAME stxlib_globals_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
+        stxlib_python_test(NAME stxlib_globals_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
         # The C library's definition check (tools/windows_libcxx/check_crt_headers.py):
         # every _STXLIB_LIBC and _STXLIB_LIBC_POSIX declaration in
         # src/hosted/windows/crt/include is defined once in src/hosted/windows/libc,
         # and the library defines nothing the C++ runtime or libc++ owns.
-        add_test(NAME stxlib_crt_headers
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
+        stxlib_python_test(NAME stxlib_crt_headers WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
         # Its readers and findings.
-        add_test(NAME stxlib_crt_headers_self_test
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
+        stxlib_python_test(NAME stxlib_crt_headers_self_test WEIGHT LIGHT
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
         # script, zones and shrink-only allowance in tools/cast_zones.toml):
         # outside the host surface and the allocator zone, pointer
         # reinterpretation goes through include/stxlib/casts.hpp. And its
         # own tests.
-        add_test(NAME stxlib_cast_zones
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_casts.py check
+        stxlib_python_test(NAME stxlib_cast_zones WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_casts.py check
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
-        add_test(NAME stxlib_cast_zones_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_casts_tests.py)
+        stxlib_python_test(NAME stxlib_cast_zones_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_casts_tests.py)
         # STXC B4: the cast smell triggers S1-S5; only a smell missing from
         # tools/cast_smells_baseline.txt fails.
-        add_test(NAME stxlib_cast_smells
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_smells.py check
+        stxlib_python_test(NAME stxlib_cast_smells WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_smells.py check
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
-        add_test(NAME stxlib_cast_smells_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
+        stxlib_python_test(NAME stxlib_cast_smells_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
         # The wait-rule gate (STXC-CONC-W; tools/check_wait_rules.py, shrink-only
         # baseline tools/wait_baseline.txt): every blocking wait can be ended
         # by its owner, and no raw blocking I/O outside the io layer's
         # backends. Its own tests beside it.
-        add_test(NAME stxlib_wait_rules
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wait_rules.py
+        stxlib_python_test(NAME stxlib_wait_rules WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wait_rules.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR}
                     --baseline tools/wait_baseline.txt
                     --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
@@ -3835,117 +3836,118 @@ if(STXLIB_TESTS)
                     --exclude src/hosted/macos/api/*
                     --exclude runtime/*/test/*
                     src include runtime)
-        add_test(NAME stxlib_wait_rules_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        stxlib_python_test(NAME stxlib_wait_rules_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
         # The lifetimebound gate (roadmap item 12; tools/check_lifetimebound.py,
         # no baseline): a function that returns a view and takes something it
         # could borrow from marks the borrowed parameter STXLIB_LIFETIMEBOUND,
         # deletes its rvalue overload, or says it borrows none. Its own tests
         # beside it.
-        add_test(NAME stxlib_lifetimebound
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_lifetimebound.py
+        stxlib_python_test(NAME stxlib_lifetimebound WEIGHT HEAVY
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_lifetimebound.py
                     ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
-        add_test(NAME stxlib_lifetimebound_self_test
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_lifetimebound_tests.py)
+        stxlib_python_test(NAME stxlib_lifetimebound_self_test WEIGHT LIGHT
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_lifetimebound_tests.py)
         # The optimisation divergence comparator's own tests
         # (tools/divergence/compare_divergence.py): seeded divergences of each
         # class are caught and attributed, the baseline only shrinks.
-        add_test(NAME stxlib_divergence_comparator_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_divergence_tests.py)
+        stxlib_python_test(NAME stxlib_divergence_comparator_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_divergence_tests.py)
         # STXC group E: the smell triggers (tools/check_stxc_smells.py, GUI.Forms'
         # script; scope and reviewed verdicts in tools/stxc_smells/): recursion
         # bounds (E1), raw new (E3), implicit constructors (E5), dynamic_cast
         # (E6). Only a new smell, a TODO verdict or a stale line fails.
-        add_test(NAME stxlib_stxc_smells
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_stxc_smells.py
+        stxlib_python_test(NAME stxlib_stxc_smells WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_stxc_smells.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR})
-        add_test(NAME stxlib_stxc_smells_self_test
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_stxc_smells_tests.py)
+        stxlib_python_test(NAME stxlib_stxc_smells_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_stxc_smells_tests.py)
         # The STXC sweeping passes (tools/stxc_passes/README.md, audit D1
         # and D2): the driver's unit tests and the text passes, which need no
         # build (Python 3.11, tomllib). The clang passes run in CI's
         # linux-glibc job on the Debug build's compile_commands.json.
-        add_test(NAME stxlib_stxc_passes_tests
-            COMMAND ${Python3_EXECUTABLE} -I -B -m unittest discover
+        stxlib_python_test(NAME stxlib_stxc_passes_tests WEIGHT HEAVY
+            COMMAND -I -B -m unittest discover
                     -s ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes -p test_stxc_passes.py)
-        add_test(NAME stxlib_stxc_passes_text
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes/stxc_passes.py
+        stxlib_python_test(NAME stxlib_stxc_passes_text WEIGHT HEAVY
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes/stxc_passes.py
                     check --text-only)
-        add_test(NAME stxlib_case_folding_table
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
+        stxlib_python_test(NAME stxlib_case_folding_table WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt
                     ${CMAKE_CURRENT_SOURCE_DIR}/src/algorithms/case_folding_table.inc
                     ${CMAKE_CURRENT_SOURCE_DIR}/src/algorithms/case_folding_full_table.inc)
-        add_test(NAME stxlib_textlayout_tables
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_textlayout_tables.py --check
+        stxlib_python_test(NAME stxlib_textlayout_tables WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_textlayout_tables.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0
                     ${CMAKE_CURRENT_SOURCE_DIR}/src/algorithms/textlayout/textlayout_tables.inc)
-        add_test(NAME stxlib_std_rules_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_std_rules_tests.py
+        stxlib_python_test(NAME stxlib_std_rules_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_std_rules_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # Its whole-text reading against the line-by-line reading it replaced.
-        add_test(NAME stxlib_std_rules_reading
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_std_rules_reading_tests.py
+        stxlib_python_test(NAME stxlib_std_rules_reading WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_std_rules_reading_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The CI ctest runner's own tests (tools/ci_ctest.py: the per-test
         # watchdog and its multipliers; no ctest run).
-        add_test(NAME stxlib_ci_ctest_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ci_ctest_tests.py
+        stxlib_python_test(NAME stxlib_ci_ctest_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ci_ctest_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The glyph surface check's own tests (no nm).
-        add_test(NAME stxlib_glyphs_surface_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_glyphs_surface_tests.py
+        stxlib_python_test(NAME stxlib_glyphs_surface_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_glyphs_surface_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The outline-atomics link check's own tests (no nm).
-        add_test(NAME stxlib_outline_atomics_link_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_outline_atomics_tests.py
+        stxlib_python_test(NAME stxlib_outline_atomics_link_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_outline_atomics_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The object surface check on the allocator's component file (every
         # family, no nm).
-        add_test(NAME stxlib_stx_minmallocpp_surface_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_object_surface_tests.py
+        stxlib_python_test(NAME stxlib_stx_minmallocpp_surface_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_object_surface_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The behavioural constraint declarations (tools/ic/project.toml;
         # template_harness's tools/ic_declarations.py, kept identical here):
         # every generated output current and every generated check called,
         # then STXlib's own cases (the components IC1 covers, each
         # requirement through its generated check, each message spelled once).
-        add_test(NAME stxlib_ic_declarations
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic_declarations.py check
+        stxlib_python_test(NAME stxlib_ic_declarations WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic_declarations.py check
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic/project.toml --root ${CMAKE_CURRENT_SOURCE_DIR})
-        add_test(NAME stxlib_ic_declarations_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ic_declarations_tests.py
+        stxlib_python_test(NAME stxlib_ic_declarations_tool WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ic_declarations_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # Recorded model-checker runs discharge only when every run ended as
         # expected and the hashes are current (STXC F2; tools/ic_record_run.py).
-        add_test(NAME stxlib_ic_model_checks
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic_model_checks_tests.py)
+        stxlib_python_test(NAME stxlib_ic_model_checks WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic_model_checks_tests.py)
         # The FFT straight-line kernels' extent proof (STXC C1): the generated
         # files are the generator's current output, which it emits only after
         # proving every access within its extent; and every planted miss is
         # refused.
-        add_test(NAME stxlib_fft_walk_generator
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --check)
-        add_test(NAME stxlib_fft_walk_generator_self_test
-            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --self-test)
+        stxlib_python_test(NAME stxlib_fft_walk_generator WEIGHT HEAVY
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --check)
+        stxlib_python_test(NAME stxlib_fft_walk_generator_self_test WEIGHT HEAVY
+            COMMAND -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --self-test)
         # The deductions (IC4, tools/ic_deduce.py): current against the
         # declarations and the sources they read.
-        add_test(NAME stxlib_ic_deductions
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic_deduce.py check
+        stxlib_python_test(NAME stxlib_ic_deductions WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic_deduce.py check
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/ic/project.toml --root ${CMAKE_CURRENT_SOURCE_DIR})
         # The cross-host bit identity: each run must print the frozen lines
         # (unfrozen items are reported, not failed, until the first freeze).
         # Under Emscripten the program runs under the emulator, named before it.
-        set(stxlib_bit_identity_compare ${Python3_EXECUTABLE} -I
+        set(stxlib_bit_identity_compare -I
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/compare_bit_identity.py
             --expected ${CMAKE_CURRENT_SOURCE_DIR}/tests/bit_identity_expected.txt --run
             ${CMAKE_CROSSCOMPILING_EMULATOR})
-        add_test(NAME stxlib_bit_identity COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity>)
-        add_test(NAME stxlib_bit_identity_dekker
+        stxlib_python_test(NAME stxlib_bit_identity WEIGHT LIGHT
+            COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity>)
+        stxlib_python_test(NAME stxlib_bit_identity_dekker WEIGHT LIGHT
             COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity_dekker>)
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_bit_identity_${level}
+                stxlib_python_test(NAME stxlib_bit_identity_${level} WEIGHT LIGHT
                     COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity> --simd-level ${level})
                 set_tests_properties(stxlib_bit_identity_${level} PROPERTIES SKIP_RETURN_CODE 77)
             endforeach()
@@ -3953,8 +3955,8 @@ if(STXLIB_TESTS)
         # The compiled zones (D12 a): the tables' reading agrees with the
         # tzdata source's full expansion at every change point, for every
         # name (tools/tzvectors.py; proofs/REPORT.md, batch 3b).
-        add_test(NAME stxlib_zone_tables
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/tzvectors.py
+        stxlib_python_test(NAME stxlib_zone_tables WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/tzvectors.py
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/tzdata
                     ${CMAKE_CURRENT_SOURCE_DIR}/src/zones/zone_data.inc)
         # No exception machinery in STXlib's objects (notes planning/stages/
@@ -3983,8 +3985,8 @@ if(STXLIB_TESTS)
                 list(APPEND stxlib_exception_allowed --allow entries_ --allow frames_macos.cpp --allow frames_elf.cpp
                     --allow guarded.cpp --allow symbols_itanium.cpp)
             endif()
-            add_test(NAME stxlib_no_exception_symbols
-                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py
+            stxlib_python_test(NAME stxlib_no_exception_symbols WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py
                         --nm ${CMAKE_NM}
                         --probe ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_exception_probe.dir
                         ${stxlib_exception_allowed} ${stxlib_exception_free_objects})
@@ -3992,18 +3994,28 @@ if(STXLIB_TESTS)
             message(STATUS "STXlib: stxlib_no_exception_symbols not registered (it needs nm and a Ninja or Makefile generator)")
         endif()
         # The export directive check's own tests (objects built in memory, every host).
-        add_test(NAME stxlib_export_directives_tool
-            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py
+        stxlib_python_test(NAME stxlib_export_directives_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # A static stxlib_state exports nothing from the module that links it
         # (Windows: no export directive in its objects' .drectve sections).
         # The probe must carry one, so the scan cannot pass by not seeing them.
         if(WIN32 AND NOT STXLIB_STATE_SHARED AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
-            add_test(NAME stxlib_state_static_no_exports
-                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_export_directives.py
+            stxlib_python_test(NAME stxlib_state_static_no_exports WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_export_directives.py
                         --probe ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_export_probe.dir
                         --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_state.dir)
         endif()
+        # Every Python test says its weight and no two heavy ones run at once
+        # (cmake/StxlibPythonTests.cmake; tools/check_test_weights.py reads
+        # ctest's own list of this tree's tests). And its own tests.
+        stxlib_python_test(NAME stxlib_python_test_weights WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_test_weights.py
+                    --ctest ${CMAKE_CTEST_COMMAND} --build ${CMAKE_CURRENT_BINARY_DIR}
+                    --python ${Python3_EXECUTABLE})
+        stxlib_python_test(NAME stxlib_python_test_weights_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_test_weights_tests.py
+                    ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
 endif()
 
