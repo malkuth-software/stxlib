@@ -68,12 +68,15 @@ function(stxlib_web_fixed_memory_options out)
         message(FATAL_ERROR "stxlib_web_fixed_memory: LINEAR_BYTES (${memory_LINEAR_BYTES}) leaves less than 8 MiB "
                             "beside the stack (${memory_STACK_BYTES}) and the fixed region's span (${span})")
     endif()
+    # One word each, in this order: the form and order GUI.Forms' static
+    # web host linked before it called this, so its programs' link lines
+    # did not change.
     set(${out}
-        "SHELL:-s ALLOW_MEMORY_GROWTH=0"
-        "SHELL:-s ABORTING_MALLOC=${aborting}"
-        "SHELL:-s INITIAL_MEMORY=${memory_LINEAR_BYTES}"
-        "SHELL:-s MAXIMUM_MEMORY=${memory_LINEAR_BYTES}"
-        "SHELL:-s STACK_SIZE=${memory_STACK_BYTES}"
+        -sALLOW_MEMORY_GROWTH=0
+        -sABORTING_MALLOC=${aborting}
+        -sINITIAL_MEMORY=${memory_LINEAR_BYTES}
+        -sMAXIMUM_MEMORY=${memory_LINEAR_BYTES}
+        -sSTACK_SIZE=${memory_STACK_BYTES}
         PARENT_SCOPE)
 endfunction()
 
