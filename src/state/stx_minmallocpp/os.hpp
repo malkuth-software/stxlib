@@ -125,6 +125,20 @@ void release_thread_exit() noexcept;
 [[nodiscard]] inline bool process_ending() noexcept { return false; }
 #endif
 
+#if defined(__EMSCRIPTEN__) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+// What reserve has done since the program began (minmallocpp_os_emscripten.cpp):
+// every reservation is linear memory for the page's life, so these are its
+// census. A reservation is zeroed only when its range may have been written.
+struct ReserveCounts final {
+    usize reservations{0};
+    usize reserved_bytes{0};
+    usize largest_reservation{0};
+    usize zeroed_reservations{0};
+    usize zeroed_bytes{0};
+};
+[[nodiscard]] ReserveCounts reserve_counts() noexcept;
+#endif
+
 #if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 // The fixed-region backend's own calls (src/hosted/fixed_region/
 // minmallocpp_os_fixed.cpp, STXC G1), which then provides reserve, commit,

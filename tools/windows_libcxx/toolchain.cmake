@@ -102,3 +102,12 @@ if(STXLIB_LIBCXX_TARGET MATCHES "-stx-")
 endif()
 set(CMAKE_C_FLAGS_INIT "${_stx_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_stx_flags}")
+
+# libc++'s standard, spelled for clang++ (flags.cmake): rewritten and checked
+# once, at the end of the top directory, after libc++ has added its options.
+include("${CMAKE_CURRENT_LIST_DIR}/flags.cmake")
+get_property(_stx_flags_deferred GLOBAL PROPERTY _STX_LIBCXX_FLAGS_DEFERRED)
+if(NOT _stx_flags_deferred)
+    set_property(GLOBAL PROPERTY _STX_LIBCXX_FLAGS_DEFERRED ON)
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL stx_libcxx_flags_at_end)
+endif()

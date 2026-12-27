@@ -62,6 +62,7 @@
 
 #include "core/managed_poll.hpp"
 #include "stxlib/managed_thread.hpp"
+#include "stxlib/threads.hpp"
 #include "stxlib/types.hpp"
 
 #include <atomic>
@@ -73,8 +74,10 @@ inline constexpr u64 control_bytes = static_cast<u64>(256) << 10;
 inline constexpr u64 stack_bytes = static_cast<u64>(128) << 10;
 inline constexpr u64 guard_bytes = static_cast<u64>(64) << 10;
 inline constexpr u64 arena_offset = control_bytes + stack_bytes + guard_bytes;
-// The run's own stack (the operating system's, freed when the thread ends).
-inline constexpr usize run_stack_bytes = static_cast<usize>(4) << 20;
+// The run's own stack (the operating system's, freed when the thread ends):
+// default_thread_stack_bytes, 1 MiB on wasm32, where a stack is linear
+// memory (threads.hpp gives the measurement), and 4 MiB elsewhere.
+inline constexpr usize run_stack_bytes = ::stxlib::default_thread_stack_bytes;
 
 inline constexpr usize ledger_capacity = 4096;
 inline constexpr usize lock_capacity = 256;

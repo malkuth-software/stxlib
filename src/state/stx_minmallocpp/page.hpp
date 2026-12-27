@@ -15,12 +15,12 @@
 //                    (u32)
 //   5..20 / 5        PageMeta, 64 bytes per slice; a page's is at its first
 //                    slice
-//   21..148 / 6..13  free words, 64 per slice
-//   149..276 / 14..21  remote words, 64 per slice
-//   277..287 / 22..31  never committed: a guard between metadata and data
+//   21..148 / 6..7   free words, 64 per slice
+//   149..276 / 8..9  remote words, 64 per slice
+//   277..287 / 10..15  never committed: a guard between metadata and data
 //                    (with no page protection, as on Emscripten, nothing
 //                    traps there)
-//   288.. / 32..     data
+//   288.. / 16..     data
 //
 // The host hands these tables over as zero pages. Zero is the empty value
 // of every table (not a page; no owner; on no list; no run; no free
@@ -379,8 +379,8 @@ inline constexpr usize page_meta_slice = 5;
 inline constexpr usize free_words_slice = page_meta_slice + table_slices(region_slices * sizeof(PageMeta));
 inline constexpr usize remote_words_slice = free_words_slice + table_slices(region_slices * page_words * sizeof(u64));
 inline constexpr usize guard_slice = remote_words_slice + table_slices(region_slices * page_words * sizeof(u64));
-// The first data slice, on a unit boundary (288 = 18 units; 32-bit: 32 = 2
-// units).
+// The first data slice, on a unit boundary (288 = 18 units; 32-bit: 16 = 1
+// unit).
 inline constexpr usize first_data_slice = round_up(guard_slice + 1, unit_slices);
 // Slices committed when a region is made: 0 up to the free words.
 inline constexpr usize eager_meta_slices = free_words_slice;
@@ -393,12 +393,12 @@ static_assert(guard_slice < first_data_slice && first_data_slice % unit_slices =
 static_assert(!wide_addresses || (free_words_slice == 21 && remote_words_slice == 149 && guard_slice == 277 &&
                                   first_data_slice == 288),
               "the 64-bit region layout");
-static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 14 && guard_slice == 22 &&
-                                 first_data_slice == 32),
+static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 8 && guard_slice == 10 &&
+                                 first_data_slice == 16),
               "the 32-bit region layout");
 
 // The region that holds `address`, which is inside one: its base (1 GiB
-// aligned; 32-bit: 64 MiB).
+// aligned; 32-bit: 16 MiB).
 [[nodiscard]] constexpr uptr region_base_of(const uptr address) noexcept {
     const uptr result = address & ~static_cast<uptr>(region_bytes - 1);
     return result;

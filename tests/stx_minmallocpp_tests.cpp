@@ -120,11 +120,12 @@ void layout_adds_up() {
         CHECK(directory_cells == static_cast<usize>(1) << 18);
     } else {
         // wasm32 (layout.hpp, 32-bit addresses).
-        CHECK(region_bytes == static_cast<usize>(1) << 26);
-        CHECK(first_data_slice * slice_bytes == 2 * unit_bytes);
-        CHECK(region_slices - first_data_slice == 992);
-        CHECK(huge_threshold / slice_bytes == 256);
-        CHECK(directory_cells == 32);
+        CHECK(region_bytes == static_cast<usize>(1) << 24);
+        CHECK(first_data_slice * slice_bytes == unit_bytes);
+        CHECK(region_slices - first_data_slice == 240);
+        CHECK(huge_threshold / slice_bytes == 64);
+        CHECK(singleton_limit / slice_bytes == 224);
+        CHECK(directory_cells == 128);
     }
     // At both widths: the run names hold a slice index, the highest
     // address considered is a defined shift, and a page of one block at the

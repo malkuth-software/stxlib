@@ -14,8 +14,8 @@
 //
 // Owner decision D11 = b (decisions/2026-11-13-d11-d12-threads-clocks.md):
 // - Every thread's stack size is STXlib's, the same on every host: the
-//   caller's, or default_thread_stack_bytes (4 MiB) when the caller does
-//   not state one; never the host's default (which is 8 MiB from
+//   caller's, or default_thread_stack_bytes (4 MiB; 1 MiB on wasm32,
+//   below) when the caller does not state one; never the host's default (which is 8 MiB from
 //   RLIMIT_STACK on glibc, 128 KiB on musl, 512 KiB on macOS and 1 MiB on
 //   Windows: the survey's D11 table). Every thread has a guard page below
 //   its stack.
@@ -154,7 +154,18 @@ inline constexpr is_main_thread_t is_main_thread{};
 // page size; a size outside [minimum, maximum] is refused by Thread::start.
 // The minimum is above every phase I host's PTHREAD_STACK_MIN (glibc on
 // arm64 needs 128 KiB, finding 20).
+// On wasm32 (Emscripten) a thread's stack is not a virtual reservation but
+// linear memory, allocated whole when the thread starts and never given
+// back to the host, so the default there is 1 MiB: twice the deepest
+// measured, 264 KiB, in a GUI.Forms web page's workers on 2026-12-26 (most
+// of its 12 STXlib threads wrote about 6 KiB), where 4 MiB a thread had
+// held about 50 MiB. Native stacks stay 4 MiB: there they are reserved
+// address space, committed only as deep as they are used.
+#if defined(__EMSCRIPTEN__)
+inline constexpr usize default_thread_stack_bytes = 1048576;  // 1 MiB
+#else
 inline constexpr usize default_thread_stack_bytes = 4194304;  // 4 MiB
+#endif
 inline constexpr usize minimum_thread_stack_bytes = 262144;   // 256 KiB
 inline constexpr usize maximum_thread_stack_bytes = 1073741824; // 1 GiB
 

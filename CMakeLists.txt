@@ -515,7 +515,7 @@ endif()
 #   checks defaults to it (their reports then name STXlib's own blocks).
 # The C mimalloc that was a third backend is gone (the owner, 2026-11-15;
 # notes decisions/2026-11-15-gui-forms-priority.md).
-# Emscripten: stx_minmallocpp is the default there too, with 64 MiB regions
+# Emscripten: stx_minmallocpp is the default there too, with 16 MiB regions
 # for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp) and its
 # address space taken from Emscripten's dlmalloc
 # (src/hosted/emscripten/minmallocpp_os_emscripten.cpp); host (Emscripten's
@@ -3761,6 +3761,11 @@ if(STXLIB_TESTS)
     # 22 to 55 s in the Debug trees and 34 s under TSan (STXlib CI,
     # 2026-11-29).
     stxlib_add_shards(stxlib_platform_rest_exhaustive 2 stxlib_platform_rest_exhaustive)
+
+    # The Windows libc++ recipe's standard flag (tools/windows_libcxx/flags.cmake):
+    # clang-cl's spelling becomes the GNU one, and "latest" is refused.
+    add_test(NAME stxlib_windows_libcxx_flags
+        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_flags.cmake)
 
     # The public-header boundary (AGENTS.md): no std:: name, no angle include.
     find_package(Python3 COMPONENTS Interpreter)
