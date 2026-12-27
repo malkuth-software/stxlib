@@ -515,7 +515,7 @@ endif()
 #   checks defaults to it (their reports then name STXlib's own blocks).
 # The C mimalloc that was a third backend is gone (the owner, 2026-11-15;
 # notes decisions/2026-11-15-gui-forms-priority.md).
-# Emscripten: stx_minmallocpp is the default there too, with 64 MiB regions
+# Emscripten: stx_minmallocpp is the default there too, with 16 MiB regions
 # for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp) and its
 # address space taken from Emscripten's dlmalloc
 # (src/hosted/emscripten/minmallocpp_os_emscripten.cpp); host (Emscripten's

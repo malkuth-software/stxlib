@@ -377,8 +377,12 @@ void probe_stack(const StopSignal&, void* const address) noexcept {
 }
 
 void stacks() {
+#if defined(__EMSCRIPTEN__)
+    CHECK(stxlib::default_thread_stack_bytes == 1048576);
+#else
     CHECK(stxlib::default_thread_stack_bytes == 4194304);
-    // The default stack holds three quarters of 4 MiB of frames on every
+#endif
+    // The default stack holds three quarters of its size of frames on every
     // host (musl's own default is 128 KiB, macOS's 512 KiB).
     StackProbe default_probe{};
     default_probe.bytes = stxlib::default_thread_stack_bytes;

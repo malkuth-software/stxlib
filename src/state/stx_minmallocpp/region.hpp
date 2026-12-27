@@ -54,7 +54,7 @@ struct Heap;
 // ---- the directory ---------------------------------------------------------------
 
 // A cell's value: not ours; a standard region occupying exactly this cell
-// (1 GiB; 32-bit: 64 MiB);
+// (1 GiB; 32-bit: 16 MiB);
 // or cell_huge_first + the index of the huge mapping that covers it.
 inline constexpr u32 cell_none = 0;
 inline constexpr u32 cell_region = 1;
@@ -101,8 +101,9 @@ inline constexpr u32 idle_unit_limit = 8;
 struct RegionHeader final {
     // Allocated slices in each unit, 0 to 16.
     u8 unit_used[region_units]{};
-    // Bit set: the unit's data is committed.
-    u64 unit_committed[region_units / word_bits]{};
+    // Bit set: the unit's data is committed (one word holds a 32-bit
+    // region's 16 units).
+    u64 unit_committed[(region_units + word_bits - 1) / word_bits]{};
     // Committed units with no slice allocated.
     u32 idle_units{0};
     // This region's index in Structure::region_bases.
@@ -182,8 +183,9 @@ static_assert(run_list_floor(run_list_of(1)) == 1 && run_list_floor(run_list_of(
 // one (take_run); at the largest size and alignment a page of one block
 // may have (huge_threshold each), a new region's one free run must be in a
 // list at or above the one fitting_list starts from. 64-bit: 1,023 slices
-// against a run of 16,096; 32-bit: 511 against 992 (it is what sets the
-// 32-bit huge_threshold at 16 MiB: 32 MiB would need 1,023).
+// against a run of 16,096; 32-bit: 127 against 240 (it is what bounds the
+// 32-bit huge_threshold: above 7 MiB it would need more than 224, and 4 MiB
+// keeps four of it within alignment_limit).
 static_assert(fitting_floor(2 * (huge_threshold >> slice_shift) - 1) <=
                   run_list_floor(run_list_of(region_slices - first_data_slice)),
               "a page of one block, at any size and alignment it admits, fits a new region");
