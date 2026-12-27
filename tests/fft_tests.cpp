@@ -83,9 +83,13 @@
 #include <vector>
 
 #if defined(__EMSCRIPTEN__)
-#include <emscripten/heap.h>
+#if defined(STXLIB_WEB_OWN_MALLOC)
+#include "stxlib/web_memory.hpp"
+#else
+#include <cstdint>
 #include <malloc.h>
 #include <unistd.h>
+#endif
 #if defined(STXLIB_TESTS_MINMALLOCPP_OS_COUNTS)
 #include "state/stx_minmallocpp/os.hpp"
 #endif
@@ -111,27 +115,34 @@ using stxlib::simd::Level;
 using stxlib::simd::Path;
 
 // The memory count on the web (a report, never a check): after each case
-// this shard ran, one line with linear memory's size, the break (the most
-// any sbrk user has taken), stx_minmallocpp's free list (ranges, bytes, and
-// bytes no range could record) and what it has reserved, and Emscripten
-// malloc's footprint (mallinfo: arena taken from sbrk, in use). Elsewhere
-// nothing. Read on the fixed-memory web tree to see where memory goes over
-// a shard: the list and the break should stay flat across cases that free
-// what they made.
+// this shard ran, one line with linear memory's size and the break (the
+// most the allocator has taken), and, where malloc is STXlib's
+// (STXLIB_WEB_OWN_MALLOC: every allocation is stx_minmallocpp's), what it
+// holds, its free list (ranges, bytes, and bytes no range could record)
+// and what it has reserved; elsewhere Emscripten malloc's footprint
+// (mallinfo: arena taken from sbrk, in use). On other hosts nothing. Read
+// on the fixed-memory web tree to see where memory goes over a shard: the
+// held bytes and the break should stay flat across cases that free what
+// they made.
 void memory_count(const unsigned long long index) {
 #if defined(__EMSCRIPTEN__)
     constexpr double mib = 1024.0 * 1024.0;
+#if defined(STXLIB_WEB_OWN_MALLOC)
+    const stxlib::WebMemoryUsage usage = stxlib::web_memory_usage();
+    usize unrecorded = 0;
+#if defined(STXLIB_TESTS_MINMALLOCPP_OS_COUNTS)
+    unrecorded = stxlib::stx_minmallocpp::os::reserve_counts().unrecorded_bytes;
+#endif
+    std::printf("memory after case %llu: linear %.1f MiB, break %.1f MiB; held %.1f MiB; free list %zu ranges "
+                "%.1f MiB, unrecorded %zu bytes; reserved %.1f MiB in %zu\n",
+                index, static_cast<double>(usage.linear_bytes) / mib, static_cast<double>(usage.break_address) / mib,
+                static_cast<double>(usage.held_bytes) / mib, usage.listed_ranges,
+                static_cast<double>(usage.listed_bytes) / mib, unrecorded,
+                static_cast<double>(usage.reserved_bytes) / mib, usage.reservations);
+#else
     const double memory = static_cast<double>(__builtin_wasm_memory_size(0)) * 65536.0 / mib;
     const double top = static_cast<double>(reinterpret_cast<std::uintptr_t>(::sbrk(0))) / mib;
     const struct mallinfo info = mallinfo();
-#if defined(STXLIB_TESTS_MINMALLOCPP_OS_COUNTS)
-    const stxlib::stx_minmallocpp::os::ReserveCounts counts = stxlib::stx_minmallocpp::os::reserve_counts();
-    std::printf("memory after case %llu: linear %.1f MiB, break %.1f MiB; free list %zu ranges %.1f MiB, "
-                "unrecorded %zu bytes; reserved %.1f MiB in %zu; malloc arena %.1f MiB, in use %.1f MiB\n",
-                index, memory, top, counts.listed_ranges, static_cast<double>(counts.listed_bytes) / mib,
-                counts.unrecorded_bytes, static_cast<double>(counts.reserved_bytes) / mib, counts.reservations,
-                static_cast<double>(info.arena) / mib, static_cast<double>(info.uordblks) / mib);
-#else
     std::printf("memory after case %llu: linear %.1f MiB, break %.1f MiB; malloc arena %.1f MiB, in use %.1f MiB\n",
                 index, memory, top, static_cast<double>(info.arena) / mib, static_cast<double>(info.uordblks) / mib);
 #endif

@@ -517,11 +517,12 @@ endif()
 # The C mimalloc that was a third backend is gone (the owner, 2026-11-15;
 # notes decisions/2026-11-15-gui-forms-priority.md).
 # Emscripten: stx_minmallocpp is the default there too, with 16 MiB regions
-# for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp) and its
-# address space taken from Emscripten's dlmalloc
-# (src/hosted/emscripten/minmallocpp_os_emscripten.cpp); host (Emscripten's
-# malloc, dlmalloc, src/settings.js MALLOC at emscripten 6.0.13) is
-# admitted.
+# for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp), its address
+# space taken from the break (src/hosted/emscripten/
+# minmallocpp_os_emscripten.cpp), and malloc, Emscripten's runtime's heap
+# and operator new its own (malloc_emscripten.cpp, MALLOC=none); host
+# (Emscripten's malloc, dlmalloc, src/settings.js MALLOC at emscripten
+# 6.0.13) is admitted.
 if(stxlib_sanitized)
     set(stxlib_allocator_default host)
 else()
@@ -604,6 +605,35 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
     elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/minmallocpp_os_emscripten.cpp)
+    endif()
+    # Emscripten: the C heap, Emscripten's runtime's heap, the break and
+    # operator new and delete are stx_minmallocpp's (malloc_emscripten.cpp,
+    # new_delete_emscripten.cpp; our allocator inside the membrane, the
+    # owner 2026-12-15), and every program linking stxlib_state links with
+    # MALLOC=none (below), so no web program has a second heap. The new and
+    # delete file once per function, each its own archive member, as on
+    # Windows (src/hosted/windows/msvc_runtime/CMakeLists.txt).
+    set(stxlib_web_own_malloc OFF)
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_web_own_malloc ON)
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/malloc_emscripten.cpp)
+        set(stxlib_web_new_delete_parts)
+        foreach(part RANGE 19)
+            set(part_source "${CMAKE_CURRENT_BINARY_DIR}/web_new_delete_part_${part}.cpp")
+            set(part_text "#define STXLIB_NEW_DELETE_PART ${part}\n#include \"${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/emscripten/new_delete_emscripten.cpp\"\n")
+            if(EXISTS "${part_source}")
+                file(READ "${part_source}" part_old)
+            else()
+                set(part_old "")
+            endif()
+            if(NOT part_old STREQUAL part_text)
+                file(WRITE "${part_source}" "${part_text}")
+            endif()
+            list(APPEND stxlib_web_new_delete_parts "${part_source}")
+        endforeach()
+        # Exceptions for these alone: the throwing forms throw bad_alloc.
+        set_source_files_properties(${stxlib_web_new_delete_parts} PROPERTIES COMPILE_OPTIONS -fexceptions)
+        list(APPEND STXLIB_STATE_SOURCES ${stxlib_web_new_delete_parts})
     endif()
 else()
     set(STXLIB_STATE_SOURCES src/state/state.cpp src/state/allocator.cpp)
@@ -1320,6 +1350,14 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     if(STXLIB_EMSCRIPTEN_THREADS)
         target_compile_options(stxlib_state PUBLIC -pthread)
     endif()
+endif()
+# The web's one heap (malloc_emscripten.cpp, above): Emscripten's libmalloc
+# is left out of every program that links stxlib_state, threads on or off,
+# and STXLIB_WEB_OWN_MALLOC tells a consumer that malloc is STXlib's (the
+# census in include/stxlib/web_memory.hpp; GUI.Forms' gfMemory).
+if(stxlib_web_own_malloc)
+    target_link_options(stxlib_state INTERFACE "SHELL:-s MALLOC=none")
+    target_compile_definitions(stxlib_state PUBLIC STXLIB_WEB_OWN_MALLOC)
 endif()
 # musl and FreeBSD carry the dl* functions in libc (FreeBSD: lib/libc/gen/
 # dlfcn.c:65-149 at fb9033d2876d, the stubs rtld-elf replaces), and macOS in
@@ -2145,6 +2183,31 @@ if(STXLIB_TESTS)
         target_link_options(stxlib_stx_minmallocpp_direct_tests PRIVATE ${stxlib_stx_minmallocpp_web_links})
         target_link_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_stx_minmallocpp_web_links})
         target_link_options(stxlib_stx_minmallocpp_interleave PRIVATE ${stxlib_stx_minmallocpp_web_links})
+    endif()
+    # The web's one heap (src/hosted/emscripten/malloc_emscripten.cpp): every
+    # allocation entry lands in stx_minmallocpp (tests/web_own_malloc_tests.cpp),
+    # and the program's link map names no member of Emscripten's libmalloc,
+    # read beside the map of a probe linked with dlmalloc, its negative
+    # control (tests/web_own_malloc_link_tests.py).
+    if(stxlib_web_tests AND stxlib_web_own_malloc)
+        add_executable(stxlib_web_own_malloc_tests tests/web_own_malloc_tests.cpp)
+        target_include_directories(stxlib_web_own_malloc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_web_own_malloc_tests PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_web_own_malloc_tests PRIVATE stxlib::boundary)
+        target_link_options(stxlib_web_own_malloc_tests PRIVATE
+            "LINKER:--Map=${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_own_malloc_tests.map")
+        add_test(NAME stxlib_web_own_malloc_tests COMMAND stxlib_web_own_malloc_tests)
+        add_executable(stxlib_web_dlmalloc_probe tests/web_dlmalloc_probe.cpp)
+        target_compile_options(stxlib_web_dlmalloc_probe PRIVATE ${stxlib_test_warnings})
+        target_link_options(stxlib_web_dlmalloc_probe PRIVATE "SHELL:-s MALLOC=dlmalloc"
+            "LINKER:--Map=${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_dlmalloc_probe.map")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            stxlib_python_test(NAME stxlib_web_own_malloc_link WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/web_own_malloc_link_tests.py
+                        ${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_own_malloc_tests.map
+                        ${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_dlmalloc_probe.map)
+        endif()
     endif()
     # The allocator's leaves: every symbol its objects leave undefined is a
     # listed host call or a toolchain helper (tools/check_object_surface.py,
@@ -4028,6 +4091,11 @@ if(STXLIB_TESTS)
                 # The runtime itself defines them.
                 list(APPEND stxlib_exception_allowed --allow entries_ --allow frames_macos.cpp --allow frames_elf.cpp
                     --allow guarded.cpp --allow symbols_itanium.cpp)
+            endif()
+            if(stxlib_web_own_malloc)
+                # operator new throws bad_alloc, and its nothrow forms catch
+                # it (new_delete_emscripten.cpp).
+                list(APPEND stxlib_exception_allowed --allow web_new_delete_part_)
             endif()
             stxlib_python_test(NAME stxlib_no_exception_symbols WEIGHT LIGHT
                 COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py

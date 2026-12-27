@@ -20,6 +20,10 @@
 // first range in it that holds an aligned run of its size, before it moves
 // the break; the pieces before and after that run stay in the list.
 // Nothing is given back to the host, since linear memory cannot shrink.
+// In a program that links stxlib_state the break is malloc_emscripten.cpp's
+// and this is its one user (malloc is stx_minmallocpp's there); a program
+// that links the allocator alone (its direct tests) keeps Emscripten's
+// sbrk and dlmalloc beside it, which this file allows for below.
 //
 // os.hpp promises that committed pages read as zero. Memory above the
 // break has never been written: linear memory grows zeroed (memory.grow),

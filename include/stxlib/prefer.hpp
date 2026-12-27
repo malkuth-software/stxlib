@@ -134,6 +134,7 @@
 #include "stxlib/voting.hpp"
 #include "stxlib/wake.hpp"
 #include "stxlib/web.hpp"
+#include "stxlib/web_memory.hpp"
 #include "stxlib/xml.hpp"
 
 namespace stxlib::detail {
@@ -874,6 +875,11 @@ using ::stxlib::fixed_region_usage;
 using ::stxlib::fixed_region_usage_t;
 using ::stxlib::give_fixed_region;
 using ::stxlib::give_fixed_region_t;
+#endif
+#if defined(STXLIB_WEB_OWN_MALLOC)
+using ::stxlib::WebMemoryUsage;
+using ::stxlib::web_memory_usage;
+using ::stxlib::web_memory_usage_t;
 #endif
 
 #endif // STXLIB_PREFER_HPP_DECLARED
