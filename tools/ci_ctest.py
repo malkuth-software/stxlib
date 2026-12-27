@@ -12,6 +12,7 @@ time. The multipliers live here and nowhere else:
   asan           3   (ASan+UBSan)
   tsan           5   (TSan)
   msan           3   (MSan with origins, cmake/msan-linux.cmake; no CI leg yet)
+  web            3   (Emscripten under Node, the one-thread web job)
 
 ctest runs as many tests at once as the machine has processors.
 
@@ -34,6 +35,7 @@ MULTIPLIERS: dict[str, int] = {
     'asan': 3,
     'tsan': 5,
     'msan': 3,
+    'web': 3,
 }
 
 # ctest's line for a finished test, e.g.

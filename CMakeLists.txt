@@ -53,6 +53,7 @@ find_package(Threads REQUIRED)
 # toolchain file that loads it.
 include(CheckCXXSourceCompiles)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibPythonTests.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibWebMemory.cmake")
 if(WIN32)
     set(STXLIB_HOST_FAMILY windows)
 elseif(APPLE)
@@ -1289,9 +1290,9 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # STXLIB_EMSCRIPTEN_THREADS OFF: one thread, the page's (a module that
     # needs no SharedArrayBuffer). Nothing is compiled or linked with
     # -pthread, there is no pool, Thread::start refuses (the host's
-    # pthread_create answers EAGAIN), and the memory settings are the
-    # program's own: a fixed linear memory over the fixed-region backend
-    # sets ALLOW_MEMORY_GROWTH=0 and its INITIAL_MEMORY and STACK_SIZE.
+    # pthread_create answers EAGAIN), and the memory is the program's own,
+    # sized when it is linked: it calls stxlib_web_fixed_memory
+    # (cmake/StxlibWebMemory.cmake), as STXlib's tests do below.
     if(STXLIB_EMSCRIPTEN_THREADS)
         target_compile_options(stxlib_boundary PUBLIC -pthread)
         target_link_options(stxlib_boundary INTERFACE
@@ -1808,6 +1809,27 @@ if(STXLIB_TESTS)
     if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         set(stxlib_web_tests ON)
         add_link_options("SHELL:-s EXIT_RUNTIME=1")
+        # One thread: every test is linked as a one-thread program is, with
+        # its memory fixed at link time (cmake/StxlibWebMemory.cmake), and
+        # an allocation past it refused, as with threads on. 512 MiB: no
+        # census of the tests' peaks exists yet, and with threads on they
+        # grow as they need; this is above the largest one-thread program's
+        # 320 MiB (GUI.Forms' page) and well inside wasm32's 4 GiB, and it
+        # costs a test nothing it does not touch (linear memory reads as
+        # zero until written). A test that needs more aborts in
+        # abortOnCannotGrowMemory's place with out_of_memory, by name.
+        if(NOT STXLIB_EMSCRIPTEN_THREADS)
+            set(STXLIB_WEB_TEST_MEMORY_BYTES 536870912 CACHE STRING
+                "Emscripten, threads off: each test's fixed linear memory in bytes (a multiple of 65536)")
+            set(stxlib_web_test_region)
+            if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "static")
+                set(stxlib_web_test_region FIXED_REGION_BYTES ${STXLIB_MINMALLOCPP_FIXED_BYTES})
+            endif()
+            stxlib_web_fixed_memory_options(stxlib_web_test_memory
+                LINEAR_BYTES ${STXLIB_WEB_TEST_MEMORY_BYTES} STACK_BYTES 4194304 EXHAUSTION refuse
+                ${stxlib_web_test_region})
+            add_link_options(${stxlib_web_test_memory})
+        endif()
         string(JOIN "|" stxlib_emulator_text ${CMAKE_CROSSCOMPILING_EMULATOR})
     endif()
     # A test whose parts write tallies into the build tree for its collect
@@ -2112,7 +2134,9 @@ if(STXLIB_TESTS)
     # memory and thread settings stxlib_boundary gives every program: memory
     # that grows, malloc (and so the allocator's reservations) null rather
     # than an abort when it cannot, and the fixed pool of workers.
-    if(stxlib_web_tests)
+    # With threads off they take the one-thread memory every test takes
+    # (stxlib_web_fixed_memory, above).
+    if(stxlib_web_tests AND STXLIB_EMSCRIPTEN_THREADS)
         set(stxlib_stx_minmallocpp_web_links
             "SHELL:-s ALLOW_MEMORY_GROWTH=1"
             "SHELL:-s ABORTING_MALLOC=0"
@@ -4316,4 +4340,5 @@ if(STXLIB_MANAGED_SAFEPOINTS)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
+              "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibWebMemory.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)
