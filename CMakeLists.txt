@@ -285,6 +285,16 @@ stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 # consumer, so optional.hpp has no exception-dependent branch), and only
 # while STXLIB_EXCEPTIONS is ON (below).
 set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp src/core/optional_copy.cpp)
+# The C++ runtime's replaceable allocation functions, built with exceptions
+# in every configuration, STXLIB_EXCEPTIONS OFF included: the standard has
+# the throwing forms of operator new throw std::bad_alloc and the nothrow
+# forms catch it from a new-handler ([new.delete.single]), whatever the
+# program's own code does. Windows builds them so in the C++ runtime's own
+# targets (src/hosted/windows/msvc_runtime, new_delete.cpp's parts); the
+# web's parts are stxlib_state's (new_delete_emscripten.cpp, below). This
+# list is that class, and nothing else may join it: the exception flag
+# check allows it by name, as stxlib_no_exception_symbols allows its objects.
+set(STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES)
 
 set(stxlib_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 # The thread-safety gate (STXC F1; include/stxlib/thread_safety.hpp): under
@@ -631,8 +641,11 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
             endif()
             list(APPEND stxlib_web_new_delete_parts "${part_source}")
         endforeach()
-        # Exceptions for these alone: the throwing forms throw bad_alloc.
+        # The C++ runtime's allocation functions: exceptions in every
+        # configuration (STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES, above), as
+        # Windows builds its new_delete.cpp parts.
         set_source_files_properties(${stxlib_web_new_delete_parts} PROPERTIES COMPILE_OPTIONS -fexceptions)
+        list(APPEND STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES ${stxlib_web_new_delete_parts})
         list(APPEND STXLIB_STATE_SOURCES ${stxlib_web_new_delete_parts})
     endif()
 else()
@@ -4187,10 +4200,12 @@ stxlib_check_float_flags()
 # STXlib's own code is built without exceptions (AGENTS.md), checked at
 # configure time: every library target must end its options with
 # -fno-exceptions (the last of -fexceptions and -fno-exceptions wins), and
-# the one source of theirs that may add -fexceptions is the recorder, only
-# while STXLIB_EXCEPTIONS is ON. With it OFF, every target defined here must
-# be built without exceptions, except the probe that shows the object check
-# can see them. stxlib_no_exception_symbols checks the objects themselves.
+# the sources of theirs that may add -fexceptions are the recorder, only
+# while STXLIB_EXCEPTIONS is ON, and the C++ runtime's allocation functions
+# (STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES), in every configuration. With
+# STXLIB_EXCEPTIONS OFF, every target defined here must be built without
+# exceptions, except the probe that shows the object check can see them.
+# stxlib_no_exception_symbols checks the objects themselves.
 function(stxlib_check_exception_flags)
     set(libraries stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio)
     foreach(optional IN ITEMS stxlib_math_avx2_fma)
@@ -4233,7 +4248,8 @@ function(stxlib_check_exception_flags)
             get_target_property(sources ${target} SOURCES)
             foreach(source IN LISTS sources)
                 get_source_file_property(source_options "${source}" COMPILE_OPTIONS)
-                if(source_options AND "-fexceptions" IN_LIST source_options)
+                if(source_options AND "-fexceptions" IN_LIST source_options
+                   AND NOT source IN_LIST STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES)
                     if(NOT STXLIB_EXCEPTIONS OR NOT source IN_LIST STXLIB_EXCEPTION_RECORDER)
                         message(FATAL_ERROR "STXlib exceptions: ${source} in ${target} is built with -fexceptions")
                     endif()
