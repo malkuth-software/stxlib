@@ -165,6 +165,8 @@ struct Block final {
     uptr zone_begin{0};
     uptr zone_end{0};
     usize committed{0};
+    // The most the block has held committed at once (fixed_region_usage).
+    usize committed_peak{0};
     FreeRange ranges[free_capacity]{};
     usize count{0};
     u64 bitmap[bitmap_words]{};
@@ -371,6 +373,7 @@ bool commit(void* const address, const usize bytes) noexcept {
     if (fresh != 0 && !host_commit(address, bytes)) return false;
     for (usize granule = first; granule < last; ++granule) mark_granule(granule, true);
     block.committed = block.committed + fresh * granule_bytes;
+    if (block.committed > block.committed_peak) block.committed_peak = block.committed;
     return true;
 }
 
@@ -442,5 +445,17 @@ bool give_fixed_region_t::operator()(void* const memory, const usize bytes) cons
 }
 
 usize fixed_region_span_bytes_t::operator()() const noexcept { return stx_minmallocpp::os::fixed_region_span(); }
+
+FixedRegionUsage fixed_region_usage_t::operator()() const noexcept {
+    FixedRegionUsage usage{};
+    usage.budget = stx_minmallocpp::os::budget_bytes;
+    usage.span = stx_minmallocpp::os::fixed_region_span();
+    {
+        const stx_minmallocpp::os::BlockLock scope;
+        usage.committed = stx_minmallocpp::os::block.committed;
+        usage.committed_peak = stx_minmallocpp::os::block.committed_peak;
+    }
+    return usage;
+}
 
 } // namespace stxlib

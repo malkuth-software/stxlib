@@ -873,6 +873,9 @@ using ::stxlib::fixed_region_span_bytes;
 using ::stxlib::fixed_region_span_bytes_t;
 using ::stxlib::give_fixed_region;
 using ::stxlib::give_fixed_region_t;
+using ::stxlib::fixed_region_usage;
+using ::stxlib::fixed_region_usage_t;
+using ::stxlib::FixedRegionUsage;
 #endif
 
 #endif // STXLIB_PREFER_HPP_DECLARED
