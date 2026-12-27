@@ -3761,6 +3761,11 @@ if(STXLIB_TESTS)
     # 2026-11-29).
     stxlib_add_shards(stxlib_platform_rest_exhaustive 2 stxlib_platform_rest_exhaustive)
 
+    # The Windows libc++ recipe's standard flag (tools/windows_libcxx/flags.cmake):
+    # clang-cl's spelling becomes the GNU one, and "latest" is refused.
+    add_test(NAME stxlib_windows_libcxx_flags
+        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_flags.cmake)
+
     # The public-header boundary (AGENTS.md): no std:: name, no angle include.
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
