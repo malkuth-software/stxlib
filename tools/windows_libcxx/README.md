@@ -8,6 +8,7 @@ API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`)
 | `build_libcxx.sh`, `toolchain.cmake` | build static libc++ with `LIBCXX_CXX_ABI=vcruntime` and `LIBCXX_NO_VCRUNTIME=ON` (STXlib's `tools/windows_own_runtime.py` runs it in STXlib's Windows CI, GUI.Forms' `tools/own_runtime.py` in GUI.Forms') |
 | `api_gaps.h` | Windows API names libc++'s own build needs that the API headers lack yet |
 | `check_crt_headers.py`, `gen_math_header.py` | the C library's definition check (every declared C function defined once in `src/hosted/windows/libc`) and `stxlib_math_windows.h`'s generated block (the declarations STXlib's `math.h` includes) |
+| `flags.cmake`, `test_flags.cmake` | libc++'s own standard (C++26 at 23.1.7) spelled for clang++, the GNU driver: libc++ takes any compiler that simulates MSVC for clang-cl and adds `/std:c++latest`; the toolchain rewrites it and fails the configuration on any `/std:` under the GNU driver or any "latest" standard |
 | `__config_site` | that build's `__config_site`, written out (below) |
 
 ## The Windows `__config_site`
