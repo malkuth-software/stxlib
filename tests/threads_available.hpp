@@ -14,7 +14,9 @@
 //
 // The rule, one for every test: a test or phase that needs threads (a
 // thread, a pool, a task group, a loop thread, a child, a stream's device
-// thread) or a wait with a deadline says so before it does, with
+// thread) or a wait with a deadline (a call given a timeout, such as
+// BlockingStream::write, waits on the host's futex inside the library) says
+// so before it does, with
 // skipped_without_threads or a branch on threads_available. Under
 // STXLIB_EMSCRIPTEN_THREADS OFF, stxlib_thread_needs
 // (tools/check_thread_needs.py) reads every registered program from main

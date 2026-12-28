@@ -22,7 +22,7 @@ def findings(files):
             path = Path(directory) / name
             path.write_text(text, encoding="utf-8")
             paths.append(path)
-        return [message for _, _, message in check_thread_needs.check_program("probe", paths)]
+        return [finding[2] for finding in check_thread_needs.check_program("probe", paths)]
 
 
 def program(body, extra=""):
@@ -42,7 +42,9 @@ class Needs(unittest.TestCase):
                      "CHECK(rig->start());",
                      "CHECK(word.wait_for(5, Duration::milliseconds(20)) == WaitResult::timed_out);",
                      "word.wait_until(5, deadline);",
-                     "auto quiet = channel.wait(View<i64>(), Duration::milliseconds(30));"):
+                     "auto quiet = channel.wait(View<i64>(), Duration::milliseconds(30));",
+                     "auto wrote = stream.write(View<float>(frames.data(), frames.size()), Duration::milliseconds(30));",
+                     "const Duration limit = Duration::seconds(5); CHECK(backend.wait_periods(4, limit));"):
             with self.subTest(body=body):
                 self.assertEqual(len(findings(program(body))), 1)
 
@@ -51,6 +53,8 @@ class Needs(unittest.TestCase):
                      "CHECK(group.start(&entry, &context).succeeded() || true); // a named start is a call",
                      "machine.begin();",
                      "AtomicPool empty{}; CHECK(empty.thread_count() == 0);",
+                     "const IntervalTime late = IntervalTime::now().after(Duration::seconds(1)); CHECK(late.since(now) > d);",
+                     "word.wait(4); ring.write(data, 4);",
                      "// Thread::start(entry, nullptr);",
                      "const char* text = \"TaskGroup group; stream.start()\";"):
             with self.subTest(body=body):
@@ -139,6 +143,22 @@ class Travel(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("main -> InChild", found[0])
 
+    def test_a_timeout_through_a_helper_and_a_named_time(self):
+        text = ("constexpr Duration quiet_limit = Duration::milliseconds(30);\n"
+                "void wait_quietly(WakeChannel& channel) { channel.wait(View<i64>(), quiet_limit); }\n"
+                "void phase() { WakeChannel channel; wait_quietly(channel); }\n"
+                "int main() { phase(); return 0; }\n")
+        found = findings({"probe_tests.cpp": text})
+        self.assertEqual(len(found), 1)
+        self.assertIn("main -> phase -> wait_quietly", found[0])
+
+    def test_each_undeclared_case_of_main_is_named(self):
+        text = ("void one() { TaskGroup group; }\n"
+                "void two() { word.wait_for(5, d); }\n"
+                "int main() { one(); two(); return 0; }\n")
+        found = findings({"probe_tests.cpp": text})
+        self.assertEqual(len(found), 2)
+
     def test_a_namespace_scope_using_is_no_need(self):
         self.assertEqual(findings({"probe_tests.cpp": "using stxlib::TaskGroup;\nint main() { return 0; }\n"}), [])
 
@@ -167,6 +187,14 @@ class Registrations(unittest.TestCase):
         probe = Path(__file__).resolve().parent / "thread_needs_probe.cpp"
         self.assertEqual(check_thread_needs.main(["--expect-violation", "--source", str(probe)]), 0)
         self.assertEqual(check_thread_needs.main(["--source", str(probe)]), 1)
+
+    def test_a_marked_form_must_be_caught(self):
+        with tempfile.TemporaryDirectory() as directory:
+            probe = Path(directory) / "probe_tests.cpp"
+            probe.write_text("// thread-needs: expected timed-call\n"
+                             "void phase() { TaskGroup group; }\nint main() { phase(); return 0; }\n",
+                             encoding="utf-8")
+            self.assertEqual(check_thread_needs.main(["--expect-violation", "--source", str(probe)]), 1)
 
 
 if __name__ == "__main__":

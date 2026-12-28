@@ -5,7 +5,8 @@ and a build without threads skips it with the reason.
 The rule (tests/threads_available.hpp is the one mechanism):
   A test program, or a phase of one, that starts a thread, a pool, a task
   group, a loop thread, a child, or a stream's device thread, or that waits
-  with a deadline, needs threads. Before it does, on its way from main, the
+  with a deadline (wait_for, wait_until, or any call given a timeout, which
+  waits on the host's futex inside the library), needs threads. Before it does, on its way from main, the
   code says so: `if (stxlib_tests::skipped_without_threads("<program>:
   <phase>")) return;`, which prints "skipped: threads off: <phase>" where
   the build has no threads (the web built with STXLIB_EMSCRIPTEN_THREADS
@@ -48,8 +49,12 @@ Usage:
   check_thread_needs.py [--expect-violation] --source FILE...
       reads the files as one program, registered or not (the negative
       control's form).
-With --expect-violation the run passes only when there is a finding: the
-negative control, whose program needs threads without saying so.
+With --expect-violation the run passes only when there is a finding and
+each form the sources mark `// thread-needs: expected <need>` is among
+them: the negative control, whose program needs threads without saying so.
+Each finding names one way out of a root (main, or a case no function
+names): the root's own first need, and each function it calls undeclared
+that needs threads.
 """
 
 import json
@@ -76,10 +81,25 @@ NEEDS = (
     ("child", re.compile(r"\bChild\s*::\s*start\s*\("), "a child, whose streams a loop thread serves"),
     ("device", re.compile(r"(?:\.|->)\s*start\s*\(\s*\)"), "starts a stream or device, which a device thread runs"),
     ("timed-wait", re.compile(r"(?:\.|->)\s*(?:wait_for|wait_until)\s*\("), "a wait with a deadline"),
-    ("timed-wait", re.compile(r"(?:\.|->)\s*wait\s*\((?=[^;]*?\b(?:Duration|IntervalTime)\b)"), "a wait with a deadline"),
 )
 
+# A call given a timeout: a member call whose arguments hold a Duration or
+# an IntervalTime (`Duration::milliseconds(30)`, or a name the program
+# declares as one, `wait_limit`), as BlockingStream::write(frames, timeout)
+# and WakeChannel::wait(handles, timeout) are: such a call waits on the
+# host's futex until its deadline (AtomicWord inside the library, where
+# this reader cannot see). The members that only compute with a time are
+# not calls given a timeout.
+TIMED_CALL = re.compile(r"(?:\.|->)\s*([A-Za-z_]\w*)\s*\(")
+TIME_TYPES = re.compile(r"\b(?:Duration|IntervalTime)\b")
+TIME_DECLARATION = re.compile(r"\b(?:Duration|IntervalTime)\s*&?\s+([A-Za-z_]\w*)\b(?!\s*::)")
+COMPUTING = frozenset(("after", "before", "since", "count_nanoseconds", "count_milliseconds", "count_seconds",
+                       "plus", "minus", "push_back", "emplace_back", "store", "assign", "append"))
+TIMED_REASON = "a call given a timeout, which waits until its deadline"
+
 DECLARATION = re.compile(r"\b(?:skipped_without_threads|threads_available)\b")
+# The negative control marks each form it holds, which must be caught.
+EXPECTED = re.compile(r"//\s*thread-needs:\s*expected\s+(\S+)")
 REGISTRATION = re.compile(r"//\s*thread-needs:\s*none\s+\S")
 IDENTIFIER = re.compile(r"~?\b[A-Za-z_]\w*\b")
 DEFINITION_NAME = re.compile(r"\b(operator\s*(?:\(\s*\)|[^\s(\w]+|\w+)|~?[A-Za-z_]\w*)\s*\(")
@@ -234,10 +254,30 @@ def class_scopes(stripped):
     return scopes
 
 
-def functions_in(path, text):
+def time_names(stripped):
+    """The names a file declares as a Duration or an IntervalTime."""
+    return set(TIME_DECLARATION.findall(stripped))
+
+
+def timed_calls(body, limit, times):
+    """(offset, member) of each member call before `limit` given a timeout."""
+    found = []
+    for call in TIMED_CALL.finditer(body, 0, limit):
+        member = call.group(1)
+        if member in COMPUTING:
+            continue
+        close = matching(body, call.end() - 1, "(", ")")
+        arguments = body[call.end():close if close > 0 else len(body)]
+        if TIME_TYPES.search(arguments) or set(IDENTIFIER.findall(arguments)) & times:
+            found.append((call.start(), member))
+    return found
+
+
+def functions_in(path, text, times=frozenset()):
     """The function definitions of one file, with their needs and names. A
     class's operators take the class's name, as its constructors have it:
-    a use of the class reaches them."""
+    a use of the class reaches them. `times`: the names the program declares
+    as a Duration or an IntervalTime."""
     lines = text.splitlines()
     stripped = strip(text)
     scopes = class_scopes(stripped)
@@ -277,6 +317,11 @@ def functions_in(path, text):
                 line = line_of(stripped, brace + site.start())
                 if not registered(lines, line):
                     function.sites.append((site.start(), need, reason, line))
+        for offset, member in timed_calls(body, limit, times):
+            line = line_of(stripped, brace + offset)
+            if not registered(lines, line):
+                function.sites.append((offset, "timed-call", "%s (%s)" % (TIMED_REASON, member), line))
+        function.sites.sort()
         for identifier in IDENTIFIER.finditer(body):
             if not use_of_function(body, identifier):
                 continue
@@ -327,21 +372,25 @@ def check_program(label, files):
     """Findings of one program: (path, line, message)."""
     functions = []
     findings = []
-    for path in files:
-        text = path.read_text(encoding="utf-8", errors="replace")
-        found, outside = functions_in(path, text)
+    texts = [(path, path.read_text(encoding="utf-8", errors="replace")) for path in files]
+    times = set()
+    for _, text in texts:
+        times |= time_names(strip(text))
+    for path, text in texts:
+        found, outside = functions_in(path, text, frozenset(times))
         functions.extend(found)
         for where, line, need, reason in outside:
-            findings.append((where, line, "%s: %s (%s) outside any function this reader finds" % (label, need, reason)))
+            findings.append((where, line, "%s: %s (%s) outside any function this reader finds" % (label, need, reason),
+                             need))
     by_name = {}
     for function in functions:
         by_name.setdefault(function.name, []).append(function)
-    # need[f]: the first unguarded need f reaches, as a chain of names.
+    # need[f]: (the first unguarded need f reaches, as a chain of names; its kind).
     need = {}
     for function in functions:
         if function.sites:
             _, kind, reason, line = function.sites[0]
-            need[function] = [(function, "%s at %s:%d (%s)" % (kind, function.path.name, line, reason))]
+            need[function] = ([(function, "%s at %s:%d (%s)" % (kind, function.path.name, line, reason))], kind)
     changed = True
     while changed:
         changed = False
@@ -351,7 +400,8 @@ def check_program(label, files):
             for _, name, line in function.calls:
                 for callee in by_name.get(name, ()):
                     if callee is not function and callee in need:
-                        need[function] = [(function, "%s:%d" % (function.path.name, line))] + need[callee]
+                        chain, kind = need[callee]
+                        need[function] = ([(function, "%s:%d" % (function.path.name, line))] + chain, kind)
                         changed = True
                         break
                 if function in need:
@@ -365,11 +415,24 @@ def check_program(label, files):
         root = function.name == "main" or (function.path.suffix != ".hpp" and function.name not in named)
         if not root:
             continue
-        chain = need[function]
-        steps = " -> ".join(step.name for step, _ in chain)
-        findings.append((function.path, function.line,
-                         "%s: %s reaches %s, with no skipped_without_threads or threads_available before it "
-                         "(tests/threads_available.hpp): %s" % (label, function.name, chain[-1][1], steps)))
+        # Each way out of the root: its own first need, then each function
+        # it calls undeclared that needs threads, once each.
+        ways = []
+        if function.sites:
+            ways.append(need[function])
+        seen = set()
+        for _, name, line in function.calls:
+            for callee in by_name.get(name, ()):
+                if callee is function or callee not in need or id(callee) in seen:
+                    continue
+                seen.add(id(callee))
+                chain, kind = need[callee]
+                ways.append(([(function, "%s:%d" % (function.path.name, line))] + chain, kind))
+        for chain, kind in ways:
+            steps = " -> ".join(step.name for step, _ in chain)
+            findings.append((function.path, function.line,
+                             "%s: %s reaches %s, with no skipped_without_threads or threads_available before it "
+                             "(tests/threads_available.hpp): %s" % (label, function.name, chain[-1][1], steps), kind))
     return findings
 
 
@@ -412,6 +475,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     findings = []
+    expected = set()
     read = 0
     for target, sources in programs:
         files = program_files(sources, tests_root)
@@ -419,17 +483,22 @@ def main(argv):
             continue
         read += 1
         findings.extend(check_program(target, files))
-    for path, line, message in findings:
+        for path in files:
+            expected |= set(EXPECTED.findall(path.read_text(encoding="utf-8", errors="replace")))
+    for path, line, message, _ in findings:
         print("%s:%d: %s" % (path, line, message))
     print("thread needs: %d programs read, %d findings" % (read, len(findings)))
     if expect_violation:
-        if findings:
-            print("thread needs: the negative control was caught")
+        # Each form the control marks must be caught; with no marks, any.
+        caught = set(kind for _, _, _, kind in findings)
+        missed = sorted(expected - caught)
+        if findings and not missed:
+            print("thread needs: the negative control was caught (%s)" % ", ".join(sorted(caught)))
             return 0
-        print("thread needs: FAILED: the negative control was not caught")
+        print("thread needs: FAILED: the negative control was not caught%s" %
+              (": " + ", ".join(missed) if missed else ""))
         return 1
     return 1 if findings else 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

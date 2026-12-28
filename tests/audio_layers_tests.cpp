@@ -475,6 +475,9 @@ OperationResult<BlockingStream> open_blocking_null(const StreamConfig& config, c
 }
 
 void blocking_streams() {
+    // Every write and read waits on the stream's ring until its timeout, and
+    // the null device runs on a thread of its own.
+    if (stxlib_tests::skipped_without_threads("audio_layers: blocking_streams")) return;
     StreamConfig config{};
     config.rate = 48000;
     config.output_channels = 2;
@@ -498,8 +501,6 @@ void blocking_streams() {
     if (got.succeeded()) CHECK(*got.value() == 0);
     // Running at the real rate: half a second of frames goes out in about
     // half a second, and the capture side delivers its silence.
-    // The null device runs on a thread of its own.
-    if (stxlib_tests::skipped_without_threads("audio_layers: blocking_streams: started")) return;
     CHECK(stream.start().succeeded());
     OperationResult<usize> wrote_running = stream.write(View<float>(frames.data(), frames.size()), Duration::seconds(5));
     CHECK(wrote_running.succeeded());
