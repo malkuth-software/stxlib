@@ -304,7 +304,11 @@ inline constexpr read_file_t read_file{};
 // lets the gate go once it holds the lock. A holder that releases and asks
 // again waits at the gate behind the waiter there, which takes the lock on
 // its next try, so a lock two processes pass back and forth alternates.
-// Among several waiters for the gate there is no order.
+// Among several waiters for the gate there is no order. Neither file is
+// removed when its last holder lets go: a holder removing a lock file
+// another has open would let a third open a new file of that name and hold
+// it beside the second, two holders at once. Both stay in their directory,
+// which whoever owns it removes (a store's directory, a test's scratch).
 // ic: stxlib::FileLock: generated from include/stxlib/file_lock.ic.toml by tools/ic_declarations.py; edit the
 // ic: declaration, not these lines. States: released (initial), held. Observed by held(): released false, held true.
 // ic: Thread: owner, unless a call says otherwise.
