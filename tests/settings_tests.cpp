@@ -131,6 +131,35 @@ bool has_issue(const Store& store, const Issue issue) {
     return false;
 }
 
+// A scratch directory is "stxlib-settings-<name>-<stamp>", the stamp the
+// IntervalTime nanoseconds it was made at. A run ctest kills past its
+// budget leaves its directory behind; each new Scratch removes those of
+// this prefix older than stale_scratch, longer than any run lasts, so the
+// directories of runs going on beside it (the other shards, the race's
+// children) are kept.
+constexpr Duration stale_scratch = Duration::seconds(1800);
+const std::string scratch_prefix = "stxlib-settings-";
+
+void remove_stale_scratch(const Path& temporary, const long long now) {
+    const OperationResult<stxlib::DirectoryListing> listing = stxlib::list_directory(temporary, 1U << 16);
+    if (listing.failed()) return;
+    const stxlib::DirectoryListing& entries = *listing.value();
+    for (usize index = 0; index < entries.count(); ++index) {
+        const stxlib::PathText text = entries.name(index);
+        const std::string name(text.data(), text.count());
+        if (name.compare(0, scratch_prefix.size(), scratch_prefix) != 0) continue;
+        const std::string::size_type dash = name.rfind('-');
+        if (dash == std::string::npos || dash + 1 >= name.size()) continue;
+        const std::string digits = name.substr(dash + 1);
+        if (digits.find_first_not_of("0123456789") != std::string::npos || digits.size() > 18) continue;
+        long long stamp = 0;
+        for (const char digit : digits) stamp = stamp * 10 + (digit - '0');
+        if (stamp < now - stale_scratch.count_nanoseconds()) {
+            static_cast<void>(stxlib::remove_tree(under(temporary, name)));
+        }
+    }
+}
+
 class Scratch final {
 public:
     explicit Scratch(const std::string& name) {
@@ -138,7 +167,8 @@ public:
         CHECK(temporary.succeeded());
         if (temporary.failed()) return;
         const long long stamp = stxlib::IntervalTime::now().count_nanoseconds();
-        root = under(*temporary.value(), "stxlib-settings-" + name + "-" + std::to_string(stamp));
+        remove_stale_scratch(*temporary.value(), stamp);
+        root = under(*temporary.value(), scratch_prefix + name + "-" + std::to_string(stamp));
         CHECK(stxlib::create_directory(root).succeeded());
     }
     ~Scratch() { (void)stxlib::remove_tree(root); }
@@ -702,12 +732,19 @@ void file_lock_takes_turns() {
     CHECK(exists(under(scratch.root, ".lock.gate")));
 }
 
-constexpr int race_rounds = 25;
-// A busy save (the other child held the lock past lock_timeout_milliseconds)
-// is retried until this long has passed since the child began; the parent
-// waits 120 s for each child. The children save back to back with no pause:
-// FileLock's gate (files.hpp) makes the two take turns.
-constexpr Duration race_limit = Duration::seconds(90);
+// Each child saves its key race_rounds times, back to back with no pause:
+// FileLock's gate (files.hpp) makes the two take turns, so every save but
+// the first of each child follows one of the other's and merges it, and 8
+// rounds race as surely as more. Each save is durable (two flushes), which
+// a loaded host takes up to a second or two over; 2 x 8 of them keep the
+// shard inside its 60 s budget at load 12-18, where 2 x 25 did not (70,
+// 91 and 115 s, w8). A busy save (the other child held the lock past
+// lock_timeout_milliseconds) is retried until race_limit has passed since
+// the child began; the parent waits race_wait for each child, so a stuck
+// child is reported inside the budget.
+constexpr int race_rounds = 8;
+constexpr Duration race_limit = Duration::seconds(40);
+constexpr Duration race_wait = Duration::seconds(45);
 
 // The child's exit codes, which the parent names.
 constexpr int race_done = 0;
@@ -822,7 +859,7 @@ void two_processes() {
         if (started.succeeded()) children.push_back(static_cast<OperationResult<stxlib::Child>&&>(started).take_value());
     }
     for (usize index = 0; index < children.size(); ++index) {
-        const OperationResult<stxlib::ChildEnd> end = children[index].wait(Duration::seconds(120));
+        const OperationResult<stxlib::ChildEnd> end = children[index].wait(race_wait);
         CHECK(end.succeeded());
         if (end.succeeded()) {
             const stxlib::u32* const status = (*end.value()).exit_status();
