@@ -77,17 +77,19 @@ void waits_without_waker() {
     // A word that already differs returns at once, with its value.
     CHECK(word.wait(4) == 5);
     CHECK(word.wait(4, MemoryOrder::acquire) == 5);
+    // thread-needs: none the word already differs, so nothing waits
     CHECK(word.wait_for(4, Duration::seconds(30)) == WaitResult::satisfied);
     // ... even with a deadline already past.
+    // thread-needs: none the word already differs, so nothing waits
     CHECK(word.wait_until(4, IntervalTime::now().after(Duration::seconds(-1))) == WaitResult::satisfied);
 
-    // An unchanged word times out, no earlier than the deadline.
-    const IntervalTime before = IntervalTime::now();
-    CHECK(word.wait_for(5, Duration::milliseconds(20)) == WaitResult::timed_out);
-    CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(20));
+    // An unchanged word with a deadline already past times out at once.
     const IntervalTime quick = IntervalTime::now();
+    // thread-needs: none the deadline has passed, so nothing waits
     CHECK(word.wait_for(5, Duration::seconds(-5)) == WaitResult::timed_out);
+    // thread-needs: none the deadline has passed, so nothing waits
     CHECK(word.wait_for(5, Duration::nanoseconds(stxlib::i64_min)) == WaitResult::timed_out);
+    // thread-needs: none the deadline has passed, so nothing waits
     CHECK(word.wait_until(5, quick) == WaitResult::timed_out);
     CHECK(IntervalTime::now().since(quick) < Duration::seconds(1));
 
@@ -95,6 +97,16 @@ void waits_without_waker() {
     word.notify_one();
     word.notify_all();
     CHECK(word.load() == 5);
+}
+
+// An unchanged word times out, no earlier than the deadline: a wait on the
+// host's futex, which a build without threads does not have.
+void unchanged_word_times_out() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: unchanged_word_times_out")) return;
+    const AtomicWord word(5);
+    const IntervalTime before = IntervalTime::now();
+    CHECK(word.wait_for(5, Duration::milliseconds(20)) == WaitResult::timed_out);
+    CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(20));
 }
 
 // ---- One waiter, one waker ------------------------------------------------------------
@@ -260,6 +272,7 @@ void generation_gate() {
 int main() {
     operations();
     waits_without_waker();
+    unchanged_word_times_out();
     one_waiter();
     timed_waiter_woken();
     many_waiters();

@@ -351,15 +351,20 @@ void wake_channel() {
     CHECK(channel.drain());
     CHECK(!channel.drain());
 
-    const IntervalTime before = IntervalTime::now();
-    OperationResult<WakeWait> quiet = channel.wait(stxlib::View<stxlib::i64>(), Duration::milliseconds(30));
-    CHECK(quiet.succeeded() && (*quiet.value()).is_timed_out());
-    CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(30));
-
     // A page has no host handles to wait on.
     const stxlib::i64 handles[1] = {0};
+    // thread-needs: none refused before any wait
     OperationResult<WakeWait> with_handle = channel.wait(stxlib::View<stxlib::i64>(handles), Duration::nanoseconds(0));
     CHECK(kind_of(with_handle) == ErrorKind::unsupported);
+
+    // A quiet channel times out, no earlier than its deadline: a wait on
+    // Emscripten's futex, which a build without threads does not have.
+    if (!stxlib_tests::skipped_without_threads("emscripten: wake_channel: quiet")) {
+        const IntervalTime before = IntervalTime::now();
+        OperationResult<WakeWait> quiet = channel.wait(stxlib::View<stxlib::i64>(), Duration::milliseconds(30));
+        CHECK(quiet.succeeded() && (*quiet.value()).is_timed_out());
+        CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(30));
+    }
 
     if (!stxlib_tests::skipped_without_threads("emscripten: wake_channel: woken from a thread")) {
         OperationResult<stxlib::Thread> started = stxlib::Thread::start(wake_later, &channel);
@@ -374,6 +379,7 @@ void wake_channel() {
 
     WakeChannel moved = static_cast<WakeChannel&&>(channel);
     CHECK(!channel.is_open() && moved.is_open());
+    // thread-needs: none a closed channel refuses before any wait
     OperationResult<WakeWait> closed = channel.wait(stxlib::View<stxlib::i64>(), Duration::nanoseconds(0));
     CHECK(kind_of(closed) == ErrorKind::disposed);
 }

@@ -161,12 +161,15 @@ void creation_rules() {
     gui_forms_atomic_pool_t* const sentinel = reinterpret_cast<gui_forms_atomic_pool_t*>(
         static_cast<std::uintptr_t>(0x10));
     gui_forms_atomic_pool_t* output = sentinel;
+    // thread-needs: none refused before any thread starts
     require(gui_forms_atomic_pool_create_checked(4, nullptr) == THREADPOOL_INVALID_ARGUMENT,
             "creation accepted a null output");
+    // thread-needs: none refused before any thread starts
     require(gui_forms_atomic_pool_create_checked(0, &output) == THREADPOOL_INVALID_ARGUMENT,
             "creation accepted zero threads");
     // The reference returns before clearing the output on invalid arguments.
     require(output == sentinel, "rejected creation changed its output");
+    // thread-needs: none refused before any thread starts
     require(gui_forms_atomic_pool_create(0) == nullptr, "convenience creation accepted zero");
     require(gui_forms_atomic_pool_thread_count(nullptr) == 0, "null pool reported threads");
     gui_forms_atomic_pool_destroy(nullptr);
@@ -441,6 +444,7 @@ STXLIB_MODULAR void benchmark_task(void* const address) {
 }
 
 void benchmark() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: benchmark")) return;
     const std::uint32_t threads = std::thread::hardware_concurrency() == 0
                                       ? 4
                                       : std::thread::hardware_concurrency();

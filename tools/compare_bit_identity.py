@@ -21,7 +21,9 @@ Usage:
 
 Fails (exit 1) when the program fails, an output line is malformed, two
 outputs disagree, an output differs from a frozen line, or a frozen item is
-missing. An unfrozen item, or one the expected file does not list, is
+missing. An item the program skipped with the line
+`# skipped: threads off: <item>` (a build without threads,
+tests/threads_available.hpp) is not missing; it is reported. An unfrozen item, or one the expected file does not list, is
 reported (as a GitHub Actions warning under CI) and does not fail.
 
 Kernel paths (src/algorithms/math/paths.hpp): a math function with two
@@ -33,8 +35,11 @@ with --keep.
 """
 
 import os
+import re
 import subprocess
 import sys
+
+SKIPPED = re.compile(r"^# skipped: threads off: (\S+)$")
 
 HEADER = """# Frozen output hashes of stxlib_bit_identity (tests/bit_identity.cpp), one
 # per item: `<item> <hash> <values hashed>`, or `<item> unfrozen` until the
@@ -146,8 +151,17 @@ def compare(expected, outputs):
         else:
             matched += 1
     printed_bases = set(path_base(item) for item in items)
+    skipped = set()
+    for _, (_, _, comments) in outputs:
+        for comment in comments:
+            match = SKIPPED.match(comment)
+            if match:
+                skipped.add(path_base(match.group(1)))
     for item, frozen in sorted(expected.items()):
         if frozen is not None and item not in items and path_base(item) not in printed_bases:
+            if path_base(item) in skipped:
+                print("bit identity: %s skipped: threads off" % item)
+                continue
             status = fail("%s is frozen but was not printed" % item)
     if unfrozen:
         warn("%d items not frozen yet: %s" % (len(unfrozen), " ".join(unfrozen)))

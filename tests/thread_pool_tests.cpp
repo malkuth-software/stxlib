@@ -65,11 +65,13 @@ AtomicPool create_or_fail(const u32 thread_count) {
 // ---- Ported: creation, the empty pool, moving the owner ------------------------
 
 void creation() {
+    // thread-needs: none refused before any thread starts
     const OperationResult<AtomicPool> rejected = AtomicPool::create(0);
     CHECK(rejected.failed());
     CHECK(refused_with(rejected.status(), PoolFailure::zero_threads));
 
     // Audit A, C7: the thread count is bounded before any thread starts.
+    // thread-needs: none refused before any thread starts
     const OperationResult<AtomicPool> too_many = AtomicPool::create(stxlib::maximum_pool_threads + 1);
     CHECK(too_many.failed());
     CHECK(refused_with(too_many.status(), PoolFailure::too_many_threads));

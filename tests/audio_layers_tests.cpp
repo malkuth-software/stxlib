@@ -349,6 +349,8 @@ void inventory_on_null() {
     CHECK(facts.output_inventory_frames == 960);
     CHECK(facts.output_inventory_ceiling == 4800);
     CHECK(facts.output_latency.count_nanoseconds() == 20000000); // 960 frames at 48 kHz
+    // The null device runs on a thread of its own.
+    if (stxlib_tests::skipped_without_threads("audio_layers: inventory_on_null: started")) return;
     CHECK(stream.start().succeeded());
     CHECK(periods_pass(backend, 20, wait_limit, "inventory_on_null start"));
     CHECK(stream.counters().output_underflows == 0);
@@ -396,6 +398,8 @@ void fixed_blocks() {
         CHECK(opened.succeeded());
         if (opened.failed()) continue;
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
+        // The null device runs on a thread of its own.
+        if (stxlib_tests::skipped_without_threads("audio_layers: fixed_blocks: started")) return;
         CHECK(stream.start().succeeded());
         CHECK(periods_pass(null_of(stream), 400, wait_limit, "fixed_blocks"));
         CHECK(stream.abort().succeeded());
@@ -448,6 +452,8 @@ void duplex_drift() {
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
         NullBackend& backend = null_of(stream);
         CHECK(stream.facts().input_inventory_ceiling == 2 * period);
+        // The null device runs on a thread of its own.
+        if (stxlib_tests::skipped_without_threads("audio_layers: duplex_drift: started")) return;
         CHECK(stream.start().succeeded());
         CHECK(periods_pass(backend, 3000, Duration::seconds(40), "duplex_drift settling"));
         const StreamCounters settled = stream.counters();
@@ -492,6 +498,8 @@ void blocking_streams() {
     if (got.succeeded()) CHECK(*got.value() == 0);
     // Running at the real rate: half a second of frames goes out in about
     // half a second, and the capture side delivers its silence.
+    // The null device runs on a thread of its own.
+    if (stxlib_tests::skipped_without_threads("audio_layers: blocking_streams: started")) return;
     CHECK(stream.start().succeeded());
     OperationResult<usize> wrote_running = stream.write(View<float>(frames.data(), frames.size()), Duration::seconds(5));
     CHECK(wrote_running.succeeded());

@@ -110,6 +110,7 @@ void join_self(const StopSignal&, void* const address) noexcept {
 }
 
 void thread_lifetime() {
+    // thread-needs: none refused before any thread starts
     const OperationResult<Thread> rejected = Thread::start(nullptr, nullptr);
     CHECK(rejected.failed());
     CHECK(rejected.failed() && (*rejected.error()).kind() == stxlib::ErrorKind::invalid_argument &&
