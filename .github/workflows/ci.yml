@@ -1,8 +1,11 @@
 # STXlib CI (owner, 2026-11-13: "Add CI"; notes decisions/2026-11-13-survey-round-4.md).
 # Modelled on GUI.Forms' native.yml and native-platform.yml, much reduced:
 # one job (or one leg per tree) per platform, plus the census and Windows API
-# headers jobs (no build). The M4 integrator covers macOS (seven builds per
-# fold); CI covers the platforms the M4 does not host.
+# headers jobs (no build). Every platform and STXlib configuration a
+# consumer builds is built here too (tools/ci_platforms.txt, checked by
+# tools/check_ci_platforms.py): macOS on a Mac and from the NUC (macos,
+# macos-cross), FreeBSD from the NUC (freebsd), and gui_forms'
+# high-integrity configuration (linux-glibc high-integrity).
 # Budget (owner, 2026-11-29): "30 minutes is the budget. if it goes over 50
 # minutes this is a problem. if any test goes over 1 minute this is a
 # problem." Every tree's ctest runs through tools/ci_ctest.py: as many tests
@@ -112,6 +115,7 @@ jobs:
           --producer-branch-prefix checkpoint/
           --job "linux-glibc (debug)"
           --job "linux-glibc (no-exceptions)"
+          --job "linux-glibc (high-integrity)"
           --job "linux-glibc (asan)"
           --job "linux-glibc (tsan-1)"
           --job "linux-glibc (tsan-2)"
@@ -120,10 +124,15 @@ jobs:
           --job "windows-api-headers"
           --job "linux-musl"
           --job "linux-aarch64"
+          --job "macos (macos-15, arm64)"
+          --job "macos-cross (nuc, arm64)"
+          --job "freebsd (nuc, freebsd-arm64)"
+          --job "freebsd (nuc, freebsd-x64)"
           --job "windows (debug)"
           --job "windows (plain)"
           --needs-artifact stxlib-ccache-linux-glibc-debug
           --needs-artifact stxlib-ccache-linux-glibc-no-exceptions
+          --needs-artifact stxlib-ccache-linux-glibc-high-integrity
           --needs-artifact stxlib-ccache-linux-glibc-asan
           --needs-artifact stxlib-ccache-linux-glibc-tsan-1
           --needs-artifact stxlib-ccache-linux-glibc-tsan-2
@@ -151,6 +160,10 @@ jobs:
     #   every target built with -fno-exceptions, checked at configure time and
     #   on the objects (stxlib_no_exception_symbols); tests that throw are
     #   left out.
+    # - high-integrity: STXlib as gui_forms' high-integrity tree builds it
+    #   (gui_forms cmake/HighIntegrity.cmake, GUI_FORMS_HIGH_INTEGRITY_STX_ARGUMENTS,
+    #   and cmake/Stx.cmake's static state): no math or CRC-32C dispatch, the
+    #   bounded XML forms only, stx_minmallocpp, stxlib_state static. Release.
     # - asan: ASan+UBSan, then the static-state unload check under LSan.
     # - tsan-1, tsan-2: TSan with libc++ (RelWithDebInfo), each leg running
     #   every other test of the same build (ctest -I start,,2), since TSan
@@ -175,6 +188,9 @@ jobs:
             kind: debug
           - leg: no-exceptions
             cache: no-exceptions
+            kind: plain
+          - leg: high-integrity
+            cache: high-integrity
             kind: plain
           - leg: asan
             cache: asan
@@ -257,6 +273,11 @@ jobs:
                 -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
             no-exceptions)
               cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_EXCEPTIONS=OFF \
+                -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
+            high-integrity)
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_MATH_DISPATCH=OFF \
+                -DSTXLIB_CRC32C_DISPATCH=OFF -DSTXLIB_XML_BOUNDED_ONLY=ON -DSTXLIB_ALLOCATOR=stx_minmallocpp \
+                -DSTXLIB_STATE_SHARED=OFF \
                 -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
             asan)
               c="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
@@ -877,6 +898,334 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  macos:
+    # macOS arm64 on a Mac, as stx builds STXlib there (stx-packages.yml,
+    # packages (macos-15)): GitHub's macos-15 runner with Xcode 16.4 for the
+    # macOS 15 SDK (owner ruling, 2026-12-04; the install step refuses
+    # another SDK), our pinned LLVM (template_harness harness/
+    # pinned_toolchain.py: llvm-23.1.7-gf1-macos-arm64), deployment target
+    # 15.0 (docs/building.md), and the shared state stx installs. Release
+    # with the tests: ctest, then the install-and-consume check. Until
+    # 2026-12-28 only the M4's folds built macOS, and ManagedThread's macOS
+    # compile slips (4feed423) reached gui_forms first (tools/ci_platforms.txt).
+    # GitHub-hosted, so the CI freeze skips it; macos-cross builds macOS on
+    # the NUC during a freeze.
+    name: macos (macos-15, arm64)
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' && vars.CI_FREEZE != '1' }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      - name: Key the pinned toolchain cache
+        id: pinned-toolchain-key
+        run: python3 template_harness/harness/pinned_toolchain.py cache-key --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: pinned-toolchain
+        if: steps.pinned-toolchain-key.outputs.key != ''
+        with:
+          path: ${{ steps.pinned-toolchain-key.outputs.path }}
+          key: ${{ steps.pinned-toolchain-key.outputs.key }}
+      - name: Install the macOS tools and the pinned LLVM 23
+        run: |
+          brew install cmake ninja ccache
+          prefix=$(python3 template_harness/harness/pinned_toolchain.py path --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain")
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          case "$sdk" in
+            15.*) echo "macOS SDK $sdk" ;;
+            *) echo "::error::the macOS SDK is $sdk: macOS builds pin SDK 15.x (Xcode 16.4)"; exit 1 ;;
+          esac
+          # Upstream clang finds no SDK by itself.
+          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+          echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
+      - uses: actions/cache/save@v6
+        if: steps.pinned-toolchain-key.outputs.key != '' && steps.pinned-toolchain.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.pinned-toolchain-key.outputs.path }}
+          key: ${{ steps.pinned-toolchain-key.outputs.key }}
+      - name: Compiler
+        run: |
+          clang++ --version | head -1
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 on macos: $(clang++ --version | head -1)"
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-v1-macos-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v1-macos-
+      - name: Configure and build
+        run: |
+          ccache --zero-stats
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build --parallel 3
+      - name: Test
+        run: python3 -I tools/ci_ctest.py build plain
+      - name: Install and consume
+        # The installed state's layout key carries no fault plan
+        # (tests/install_consume), on the platform stx packages first.
+        if: ${{ !cancelled() }}
+        run: sh tests/install_consume/run.sh . build-install-check -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v1-macos-${{ github.sha }}-${{ github.run_attempt }}
+
+  macos-cross:
+    # macOS arm64 built on the NUC by the Go method (cmake/macos-from-linux.cmake;
+    # CrossCompileOSX policy rev 4, owner 2026-12-15): STXlib's own macOS API
+    # declarations, observed against SDK 15.x (src/hosted/macos/api/
+    # GENERATION.json sdk_version; the first step refuses another SDK), and
+    # libc++ 23 built here for macOS 14 (tools/macos_runtimes/build_runtimes.sh,
+    # the census's recipe under the census's cache key, so the two share one
+    # build). The state static, as gui_forms builds STXlib (cmake/Stx.cmake:
+    # STXLIB_STATE_SHARED OFF). Compiled and linked with the tests; nothing
+    # runs (no macOS host here). Not GitHub-hosted for a same-repository
+    # event, so it runs during the CI freeze.
+    name: macos-cross (nuc, arm64)
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 50
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The SDK the macOS declarations were observed against
+        run: |
+          sdk=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['sdk_version'])" src/hosted/macos/api/GENERATION.json)
+          case "$sdk" in
+            15.*) echo "macOS declarations from SDK $sdk" ;;
+            *) echo "::error::src/hosted/macos/api was generated against SDK $sdk: macOS builds pin SDK 15.x"; exit 1 ;;
+          esac
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
+        run: |
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: linux-llvm
+        if: steps.linux-llvm-key.outputs.key != ''
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Install the pinned LLVM 23
+        run: |
+          if ! command -v ninja > /dev/null || ! command -v ccache > /dev/null; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build ccache
+          fi
+          python3 template_harness/harness/linux_llvm.py install
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - uses: actions/cache/save@v6
+        if: steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Compiler
+        run: |
+          /usr/lib/llvm-23/bin/clang++ --version | head -1
+          /usr/lib/llvm-23/bin/clang++ --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for macos-cross"
+      - name: Key the macOS runtimes
+        id: macos-runtimes-key
+        run: |
+          echo "key=census-macos-runtimes-v1-arm64-${{ hashFiles('src/hosted/macos/api/**', 'tools/macos_runtimes/**', 'cmake/macos-from-linux.cmake', 'cmake/macos-from-linux-rules.cmake') }}-${{ steps.linux-llvm-key.outputs.key }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: macos-runtimes
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - name: Build the macOS runtimes
+        if: steps.macos-runtimes.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          base="$RUNNER_TEMP/macos-runtimes"
+          mkdir -p "$base"
+          url=https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
+          sha=dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
+          curl -fsSL --retry 3 -o "$base/llvm.tar.xz" "$url"
+          echo "$sha  $base/llvm.tar.xz" | sha256sum -c --quiet
+          tar -xJf "$base/llvm.tar.xz" -C "$base" --wildcards 'llvm-project-23.1.7.src/cmake/*' \
+            'llvm-project-23.1.7.src/runtimes/*' 'llvm-project-23.1.7.src/libcxx/*' 'llvm-project-23.1.7.src/libcxxabi/*' \
+            'llvm-project-23.1.7.src/libunwind/*' 'llvm-project-23.1.7.src/compiler-rt/*' 'llvm-project-23.1.7.src/libc/*' \
+            'llvm-project-23.1.7.src/llvm/cmake/*' 'llvm-project-23.1.7.src/llvm/utils/*' \
+            'llvm-project-23.1.7.src/third-party/*'
+          rm "$base/llvm.tar.xz"
+          if ! LLVM_SRC="$base/llvm-project-23.1.7.src" STXMAC_ARCH=arm64 BUILD_DIR="$base/tree" PREFIX="$base/prefix" \
+              JOBS="$(nproc)" sh tools/macos_runtimes/build_runtimes.sh > "$base/build.log" 2>&1; then
+            tail -40 "$base/build.log"
+            exit 1
+          fi
+      - uses: actions/cache/save@v6
+        if: steps.macos-runtimes.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-v1-macos-cross-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v1-macos-cross-
+      - name: Cross-compile for macos-arm64
+        run: |
+          ccache --zero-stats
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/cmake/macos-from-linux.cmake" -DSTXMAC_ARCH=arm64 \
+            "-DSTXMAC_RUNTIMES_PREFIX=$RUNNER_TEMP/macos-runtimes/prefix" -DSTXMAC_LLVM_BIN=/usr/lib/llvm-23/bin \
+            -DSTXLIB_STATE_SHARED=OFF
+          cmake --build build --parallel 4
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v1-macos-cross-${{ github.sha }}-${{ github.run_attempt }}
+
+  freebsd:
+    # FreeBSD 15.2, arm64 and x64, cross-compiled on the NUC as gui_forms
+    # builds STXlib there (gui_forms native.yml, native-freebsd): the pinned
+    # LLVM 23 against the FreeBSD sysroots of the NUC's toolchain volume
+    # ($GF_TOOLCHAIN/targets/freebsd-<target>/sysroot), template_harness's
+    # harness/cmake/llvm-freebsd-<target>.cmake (CMakeLists.txt names it),
+    # libc++ 23 built for the target linked statically
+    # ($GF_TOOLCHAIN/runtimes/llvm-23.1.7-freebsd-<processor>, as gui_forms'
+    # cmake/llvm.cmake links it), and the state static (cmake/Stx.cmake).
+    # The first FreeBSD cross build (gui_forms, for the Pi) found the pthread
+    # bridges' and OSS backend's compile slips (aebd4618). Compiled and linked
+    # with the tests. Once the org variable FREEBSD_TEST_HOSTS=1 turns the
+    # test hosts on (the Pi 4 appliance stx-pi4, the amd64 VM stx-amd64-vm;
+    # template_harness runner/freebsd-pi), the tests run there; that run is
+    # advisory until the run list accepts STXlib's tree (run_list.py refuses
+    # a test whose program is outside the build, and the compile gates run
+    # the compiler), and the compile is the gate. Only the NUC has the
+    # sysroots, so a fork's pull request and an unset runner skip the job.
+    name: freebsd (nuc, ${{ matrix.platform }})
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' && vars.LINUX_X64_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ${{ vars.LINUX_X64_RUNNER }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: freebsd-arm64
+            target: arm64
+            processor: aarch64
+            testhost: stx-pi4
+            testjobs: 4
+          - platform: freebsd-x64
+            target: x64
+            processor: x86_64
+            testhost: stx-amd64-vm
+            testjobs: 2
+    env:
+      CC: clang
+      CXX: clang++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
+        run: |
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: linux-llvm
+        if: steps.linux-llvm-key.outputs.key != ''
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Install the pinned LLVM 23
+        run: |
+          python3 template_harness/harness/linux_llvm.py install
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - uses: actions/cache/save@v6
+        if: steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Compiler
+        run: |
+          clang++ --version | head -1
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for freebsd: $(clang++ --version | head -1)"
+      - name: Select the FreeBSD sysroot and runtime
+        run: |
+          set -eu
+          sysroot="$GF_TOOLCHAIN/targets/freebsd-${{ matrix.target }}/sysroot"
+          [ -f "$sysroot/.freebsd-sysroot-stamp" ] || { echo "::error::no freebsd-${{ matrix.target }} sysroot in the toolchain volume (toolchain-volume.sh freebsd)"; exit 1; }
+          prefix="$GF_TOOLCHAIN/runtimes/llvm-23.1.7-freebsd-${{ matrix.processor }}"
+          [ -f "$prefix/runtime-manifest.json" ] || { echo "::error::no llvm-23.1.7-freebsd-${{ matrix.processor }} in the toolchain volume"; exit 1; }
+          grep -q freebsd "$prefix/runtime-manifest.json" || { echo "::error::$prefix is not a FreeBSD runtime"; exit 1; }
+          echo "HARNESS_FREEBSD_SYSROOT=$sysroot" >> "$GITHUB_ENV"
+          echo "STXLIB_FREEBSD_RUNTIME=$prefix" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-v1-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v1-${{ matrix.platform }}-
+      - name: Cross-compile for ${{ matrix.platform }}
+        run: |
+          ccache --zero-stats
+          runtime="$STXLIB_FREEBSD_RUNTIME"
+          cxx="-nostdinc++ -isystem $runtime/include/c++/v1"
+          link="-stdlib=libc++ -nostdlib++"
+          libraries="$runtime/lib/libc++.a $runtime/lib/libc++abi.a $runtime/lib/libunwind.a -lm"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/template_harness/harness/cmake/llvm-freebsd-${{ matrix.target }}.cmake" \
+            -DSTXLIB_STATE_SHARED=OFF "-DCMAKE_CXX_FLAGS=$cxx" "-DCMAKE_EXE_LINKER_FLAGS=$link" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$link" "-DCMAKE_MODULE_LINKER_FLAGS=$link" \
+            "-DCMAKE_CXX_STANDARD_LIBRARIES=$libraries"
+          cmake --build build --parallel 4
+      - name: Write the test host's job
+        id: testhost-job
+        if: vars.FREEBSD_TEST_HOSTS == '1'
+        continue-on-error: true
+        run: |
+          python3 -I template_harness/runner/freebsd-pi/run_list.py --build build --job .ci/testhost-job \
+            --exclude-label stxlib_python_heavy --exclude-label stxlib_python_light
+      # The job's ssh (/etc/gf-testhost, template_harness runner/freebsd-pi/README.md).
+      - name: Run on the FreeBSD test host (${{ matrix.testhost }})
+        if: vars.FREEBSD_TEST_HOSTS == '1' && steps.testhost-job.outcome == 'success'
+        continue-on-error: true
+        run: |
+          bash template_harness/runner/freebsd-pi/run-job.sh --host "${{ matrix.testhost }}" \
+            --job .ci/testhost-job --out .ci/testhost-out --jobs "${{ matrix.testjobs }}" --budget 600
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && vars.FREEBSD_TEST_HOSTS == '1' }}
+        continue-on-error: true
+        with:
+          name: stxlib-testhost-${{ matrix.platform }}
+          path: .ci/testhost-out
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v1-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+
   windows:
     # x86_64-pc-windows-msvc on STXlib's own runtime (owner, 2026-12-07:
     # "building through stxlib runtime"; 2026-11-24: no MinGW, Visual C++
@@ -1044,11 +1393,13 @@ jobs:
           ${{ fromJSON(vars.CI_FREEZE == '1'
           && '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
           {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
+          {"entry": "linux-glibc-high-integrity", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-high-integrity-", "suffix": "-high-integrity"},
           {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
           {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
           {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"}]'
           || '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
           {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
+          {"entry": "linux-glibc-high-integrity", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-high-integrity-", "suffix": "-high-integrity"},
           {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
           {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
           {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"},

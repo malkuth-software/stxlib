@@ -4040,6 +4040,14 @@ if(STXLIB_TESTS)
                     --root ${CMAKE_CURRENT_SOURCE_DIR} --allowance tools/header_tests_allowance.txt)
         stxlib_python_test(NAME stxlib_header_tests_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_header_tests_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
+        # Every platform and STXlib option a consumer builds has an STXlib CI job
+        # that builds it (tools/ci_platforms.txt against .github/workflows), and
+        # the check's own tests on scratch trees.
+        stxlib_python_test(NAME stxlib_ci_platforms WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ci_platforms.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --list tools/ci_platforms.txt)
+        stxlib_python_test(NAME stxlib_ci_platforms_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ci_platforms_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
         # The export directive check's own tests (objects built in memory, every host).
         stxlib_python_test(NAME stxlib_export_directives_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py
