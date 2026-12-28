@@ -155,6 +155,16 @@ stxlib_switch(STXLIB_ALLOCATION_TAGS "Tag and check memory::allocate blocks")
 # Lock checks (include/stxlib/threads.hpp, owner decision D11): recursive
 # locking and foreign unlocks of a Mutex fail fast.
 stxlib_switch(STXLIB_LOCK_CHECKS "Trap recursive locking and foreign unlocks")
+# The test build's fault plan (src/state/state.hpp, FaultPlan;
+# src/core/fault_plan.hpp): host refusals a test asks for, at the
+# boundary's own call sites, the same on every host. On with the tests and
+# off otherwise, for every STXlib target at once (the state's layout key
+# carries it), so a build without the tests (an SDK, a consumer's) has no
+# plan, no check and no cost.
+option(STXLIB_FAULT_INJECTION "Build the test fault plan into STXlib (test builds)" ${STXLIB_TESTS})
+if(STXLIB_FAULT_INJECTION)
+    add_compile_definitions(STXLIB_FAULT_INJECTION)
+endif()
 
 # The generator expression that turns a switch on for this configuration.
 function(stxlib_switch_condition name out)
@@ -1833,6 +1843,15 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::boundary)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+    endforeach()
+    # The tests that arm the fault plan (tests/fault_plan.hpp) read the
+    # state's layout through state.hpp, whose key carries the build type
+    # (STXLIB_SHADOW) as stxlib_state has it.
+    foreach(fault_test IN ITEMS managed_thread)
+        if(TARGET stxlib_${fault_test}_tests)
+            target_include_directories(stxlib_${fault_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_definitions(stxlib_${fault_test}_tests PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+        endif()
     endforeach()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).

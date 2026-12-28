@@ -22,9 +22,11 @@
 #include "stxlib/pipes.hpp"
 #include "stxlib/threads.hpp"
 
+#include "fault_plan.hpp"
 #include "test_support.hpp"
 
 #include <atomic>
+#include <cstdio>
 
 namespace {
 
@@ -917,6 +919,104 @@ void allocations_reclaim_to_zero() {
     }
 }
 
+// The class: a host refusal of a ManagedThread's pages (the test build's
+// fault plan, tests/fault_plan.hpp). Downstream relies on the kind:
+// GUI.Forms' start_managed_run (gui_forms a89a935b9) tells "the system
+// refused the memory" from "every slot is held" by out_of_memory against
+// limit_exceeded, and no STXlib case could make the host refuse. Two
+// sites:
+// - a start's own commits (a slot's control pages at its first build, its
+//   stack every time): each refused in turn, a refused start is
+//   out_of_memory, never another kind, and leaves its slot free, so the
+//   whole range still fills afterwards;
+// - the run's arena growing: a refused commit is a null block for the
+//   content, and the run goes on; the same allocation unrefused succeeds.
+// Negative controls: the first start's first commit is refused (the seam
+// is on the path: refused() counts it), and each refused allocation is
+// followed by the same one unrefused, which succeeds. Not built without
+// STXLIB_FAULT_INJECTION.
+#if defined(STXLIB_FAULT_INJECTION)
+using stxlib::state::FaultSite;
+using stxlib_tests::FaultScope;
+
+void refused_pages_are_out_of_memory() {
+    for (stxlib::u32 passes = 0; passes < 4; ++passes) {
+        Spin spin;
+        ManagedThread thread;
+        FaultScope scope(FaultSite::page_commit, passes, 1);
+        const stxlib::OperationStatus started = thread.start(&returns, &spin, ManagedThreadBudget{});
+        const stxlib::u64 refused = scope.refused();
+        scope.off();
+        if (passes == 0) CHECK(refused == 1 && started.failed());
+        if (started.failed()) {
+            CHECK(refused == 1);
+            CHECK((*started.error()).kind() == stxlib::ErrorKind::out_of_memory);
+            continue;
+        }
+        thread.await_end();
+        CHECK(thread.reclaimed());
+    }
+    // No refusal kept a slot.
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(threads[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) threads[index].condemn();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        threads[index].await_end();
+        CHECK(threads[index].reclaimed());
+    }
+}
+
+// Past the arena's first commit step (managed_slot.hpp, arena_commit_step),
+// so the block needs a commit of its own.
+constexpr stxlib::usize arena_probe_bytes = (static_cast<stxlib::usize>(3) << 20) / 2;
+
+struct ArenaProbe final {
+    std::atomic<int> reached{0};
+    std::atomic<int> step{0};
+    std::atomic<int> refused_null{0};
+    std::atomic<int> later_served{0};
+    std::atomic<int> done{0};
+};
+
+void allocates_on_cue(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    ArenaProbe& probe = *static_cast<ArenaProbe*>(context);
+    probe.reached.store(1, std::memory_order_release);
+    while (probe.step.load(std::memory_order_acquire) == 0) stxlib::sleep_for(Duration::milliseconds(1));
+    void* const first = stxlib::memory::allocate(arena_probe_bytes, 16);
+    probe.refused_null.store(first == nullptr ? 1 : 2, std::memory_order_release);
+    stxlib::memory::release(first);
+    while (probe.step.load(std::memory_order_acquire) == 1) stxlib::sleep_for(Duration::milliseconds(1));
+    void* const second = stxlib::memory::allocate(arena_probe_bytes, 16);
+    probe.later_served.store(second != nullptr ? 1 : 2, std::memory_order_release);
+    stxlib::memory::release(second);
+    probe.done.store(1, std::memory_order_release);
+}
+
+void refused_arena_growth_is_a_null_block() {
+    ArenaProbe probe;
+    ManagedThread thread;
+    CHECK(thread.start(&allocates_on_cue, &probe, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(probe.reached));
+    {
+        FaultScope scope(FaultSite::page_commit, 0, 1);
+        probe.step.store(1, std::memory_order_release);
+        CHECK(wait_flag(probe.refused_null));
+        CHECK(scope.refused() == 1);
+    }
+    CHECK(probe.refused_null.load(std::memory_order_acquire) == 1);
+    probe.step.store(2, std::memory_order_release);
+    CHECK(wait_flag(probe.done));
+    CHECK(probe.later_served.load(std::memory_order_acquire) == 1);
+    thread.await_end();
+    CHECK(thread.state() == ManagedThreadState::ended);
+}
+#endif
+
 struct HandedOut final {
     unsigned char* block{nullptr};
 };
@@ -988,6 +1088,12 @@ int main() {
     return_is_ended_and_slots_reuse();
     starts_below_capacity_never_refused();
     concurrent_owners_never_refused();
+#if defined(STXLIB_FAULT_INJECTION)
+    refused_pages_are_out_of_memory();
+    refused_arena_growth_is_a_null_block();
+#else
+    std::printf("managed_thread: the fault cases are not built (STXLIB_FAULT_INJECTION off)\n");
+#endif
 #if !defined(__EMSCRIPTEN__)
     condemn_wake_never_outlives_its_pipe();
 #endif
