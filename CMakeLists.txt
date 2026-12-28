@@ -1933,6 +1933,12 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    # managed_thread_tests ends with 77 when the host lost a beat in every
+    # heartbeat round (tests/managed_thread_tests.cpp, missed_heartbeat_is_killed):
+    # nothing was shown, so it is a skip in the summary, not a pass.
+    if(TARGET stxlib_managed_thread_tests)
+        set_tests_properties(stxlib_managed_thread_tests PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

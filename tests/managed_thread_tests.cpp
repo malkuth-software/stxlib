@@ -374,13 +374,16 @@ void supervisor_outlives_stuck_runs() {
 // A run condemned while every gap stayed inside the budget fails: the
 // supervisor took a live run. A heartbeat that is not recorded never moves
 // the last heartbeat on, so every round fails. When every round lost a
-// beat to the host, nothing was shown either way: the test says so
-// (inconclusive, with the gaps) and does not fail; a loaded host whole-set
-// run (w8, load 12-18) lost all 4 rounds of the old count. The control, a run that never
-// beats, shows the reading: its last heartbeat stays before its content's
-// beginning, and it
-// is killed for heartbeat_missed. The only waits on time are
-// reclaim_limit's, 25 budgets long.
+// beat to the host, nothing was shown either way: the program ends with
+// ctest's skip code (skip_return_code; SKIP_RETURN_CODE in CMakeLists.txt)
+// once its other checks pass, so the summary shows it skipped, not passed;
+// a loaded host whole-set run (w8, load 12-18) lost all 4 rounds of the old
+// count. The control, a run that never beats, shows the reading: its last
+// heartbeat stays before its content's beginning, and it is killed for
+// heartbeat_missed. The only waits on time are reclaim_limit's, 25 budgets
+// long.
+constexpr int skip_return_code = 77;
+bool heartbeat_inconclusive = false;
 constexpr Duration beat_budget = Duration::milliseconds(200);
 constexpr Duration beat_interval = Duration::milliseconds(5);
 constexpr Duration beats_alive = Duration::milliseconds(400);
@@ -490,7 +493,8 @@ void missed_heartbeat_is_killed() {
     BeatRound result = BeatRound::lost_a_beat;
     for (int round = 0; round < beat_rounds && result == BeatRound::lost_a_beat; ++round) result = beat_round();
     if (result == BeatRound::lost_a_beat) {
-        std::printf("missed_heartbeat_is_killed: inconclusive: the host lost a beat in all %d rounds\n", beat_rounds);
+        std::printf("skipped: missed_heartbeat_is_killed: the host lost a beat in all %d rounds\n", beat_rounds);
+        heartbeat_inconclusive = true;
     } else {
         CHECK(result == BeatRound::kept_alive_then_killed);
     }
@@ -936,5 +940,9 @@ int main() {
     await_end_returns_at_every_end();
     plain_lock_left_by_a_crash_is_torn();
 #endif
-    return stxlib_tests::finish("managed_thread");
+    const int status = stxlib_tests::finish("managed_thread");
+    // A failed check fails; a run whose only gap is the inconclusive
+    // heartbeat claim is a skip.
+    if (status == 0 && heartbeat_inconclusive) return skip_return_code;
+    return status;
 }
