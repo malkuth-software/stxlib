@@ -366,16 +366,35 @@ bool reserve_book_arena() noexcept {
     return true;
 }
 
+namespace {
+
+// Whether the region in `slot` is live and wholly idle. The lock is held.
+[[nodiscard]] bool wholly_idle(const usize slot) noexcept {
+    const uptr book = structure.region_books[slot];
+    if (book == 0 || header_of(book).base == 0) return false;
+    const bool result = run_lengths(book)[0] == region_slices;
+    return result;
+}
+
+} // namespace
+
 usize retire_idle_regions() noexcept {
     usize retired = 0;
     for (usize slot = 0; slot < structure.region_count; ++slot) {
-        const uptr book = structure.region_books[slot];
-        if (book == 0 || header_of(book).base == 0) continue;
-        if (run_lengths(book)[0] != region_slices) continue;
+        if (!wholly_idle(slot)) continue;
         retire_region(slot);
         retired = retired + 1;
     }
     return retired;
+}
+
+usize wholly_idle_regions() noexcept {
+    const LockScope scope(structure.lock);
+    usize result = 0;
+    for (usize slot = 0; slot < structure.region_count; ++slot) {
+        if (wholly_idle(slot)) result = result + 1;
+    }
+    return result;
 }
 
 // ---- taking and giving runs ---------------------------------------------------------

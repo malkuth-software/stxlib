@@ -57,15 +57,29 @@
 // on the web without threads: 288 MiB in regions, the free list's largest
 // range 48 MiB, 256 KiB short of the mapping asked). So a wholly idle region
 // is retired: its run leaves the index, its directory cell reads cell_none,
-// its slot is freed, its data units are decommitted and its address range
-// is released to the host. Its book stays: every table a release reads is
-// there, so a release racing the retirement reads the book, never the
-// released range, and is refused (head_code_names: the heads are all 0,
-// and after the slot is reused they name the new region's cell). The same
-// on every host. When: after the host refuses a reservation (add_region,
-// allocate_huge), then the reservation is tried once more, and in trim();
-// never on a page's free, which would churn a region about to be used
-// again. A fixed number of steps per region, and one release.
+// its slot is freed and its address range is released to the host, which
+// gives back whatever of it was committed (os.hpp, release; no decommit
+// first). Its book stays: every table a release reads is there, so a
+// release racing the retirement reads the book, never the released range,
+// and is refused (head_code_names: the heads are all 0, and after the slot
+// is reused they name the new region's cell). The same on every host.
+// When: after the host refuses a huge mapping's reservation
+// (allocate_huge), then the reservation is tried once more, and in trim().
+// Not in add_region: it is reached only when no free run fits the request,
+// and a wholly idle region's run of region_slices fits every request
+// take_run takes, so none exists then. Never on a page's free, which would
+// churn a region about to be used again. A fixed number of steps per
+// region, and one release.
+//
+// What the stamp leaves open: a release that read a region's cell, then
+// stalls while the region is retired, its slot is reused at another cell
+// and a page is made at the same head there, reads that page's head with
+// the old cell, which no longer matches, and is refused; but if the slot's
+// new region is at the same cell (the host gave the same range back), the
+// stamp matches, and the release acts on the new page. Only a release of
+// an address already released (a client's double release) can be that
+// late, so this narrows, and does not widen, what the refusal argument
+// covers (proofs/REPORT.md, release).
 
 #include "state/stx_minmallocpp/page.hpp"
 
@@ -383,9 +397,14 @@ void release_reservation(void* address, usize bytes, usize alignment) noexcept;
 
 // Retires every wholly idle region ("Retiring a region", above) and
 // returns how many. The structure lock is held. One test per region slot,
-// and for each region retired a fixed number of table steps, one decommit
-// per contiguous range of its committed units and one release.
+// and for each region retired a fixed number of table steps and one
+// release.
 usize retire_idle_regions() noexcept;
+
+// How many regions are wholly idle now: retire_idle_regions' test, counted
+// under the structure lock, nothing changed. A test's and a diagnostic's;
+// one test per region slot.
+[[nodiscard]] usize wholly_idle_regions() noexcept;
 
 // Takes `count` slices whose first slice index is a multiple of
 // `alignment_slices` (a power of two; 1 for no alignment), committing the
