@@ -91,14 +91,20 @@ struct NamePart final {
 
 // ".?A" then V (class), U (struct), T (union) or W4 (enum), then the
 // innermost name and each enclosing scope, each ended by '@', the chain
-// ended by a second '@'. A digit names an earlier name of the chain again
+// ended by a second '@'. The leading '.' is optional: the TypeDescriptor's
+// own name has it (the runtime's current_exception_type_name), and
+// type_info::name() leaves it out, since libc++ under _LIBCPP_NO_VCRUNTIME
+// returns &__decorated_name[1] (libcxx/src/typeinfo.cpp, llvmorg-22.1.0),
+// so a standard exception's type, which the gates take from its own RTTI
+// (exception_shadow.cpp), reads "?AVinvalid_argument@std@@". A digit names an earlier name of the chain again
 // (a back reference). Anything else ("?$" templates, "?A" anonymous
 // namespaces, pointers, scalars) is refused with 0.
 usize demangle_type_name(const char* const mangled, char* const output, const usize capacity) noexcept {
     if (mangled == nullptr || output == nullptr || capacity == 0) return 0;
     const char* cursor = mangled;
-    if (cursor[0] != '.' || cursor[1] != '?' || cursor[2] != 'A') return 0;
-    cursor += 3;
+    if (cursor[0] == '.') cursor += 1;
+    if (cursor[0] != '?' || cursor[1] != 'A') return 0;
+    cursor += 2;
     if (*cursor == 'V' || *cursor == 'U' || *cursor == 'T') {
         cursor += 1;
     } else if (cursor[0] == 'W' && cursor[1] == '4') {
