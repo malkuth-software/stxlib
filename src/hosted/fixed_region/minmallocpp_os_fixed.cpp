@@ -145,15 +145,17 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
 inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
 inline constexpr usize span_bytes = (zone_regions + 1) * region_bytes;
 inline constexpr usize granule_count = span_bytes / granule_bytes;
-// What placement 2 asks the host for. The test build
-// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake target
-// stxlib_stx_minmallocpp_fixed_worst_tests) reserves two regions more and
-// puts the block's start one granule below a region boundary inside it,
-// the address that left a first-fit heap table in the region zone's way
-// (the file comment, "Where a reservation goes").
-#if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2 && defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+// What placement 2 asks the host for, and what placement 0's storage
+// holds. The test build STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake
+// target stxlib_stx_minmallocpp_fixed_worst_tests) takes two regions more
+// and puts the block's start one granule below a region boundary inside
+// them, the address that left a first-fit heap table in the region zone's
+// way (the file comment, "Where a reservation goes"). Placement 1's block
+// is main's, so the test build has no worst address there.
+#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+static_assert(placement != Placement::main_frame, "the worst-address test build places the block itself: placement 0 or 2");
 inline constexpr usize reservation_bytes = span_bytes + 2 * region_bytes;
-#elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2
+#elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT != 1
 inline constexpr usize reservation_bytes = span_bytes;
 #endif
 inline constexpr usize bitmap_words = (granule_count + 63) / 64;
@@ -187,8 +189,9 @@ struct Block final {
 constinit Block block{};
 
 #if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 0
-// The block itself, in the image's zero-initialised storage.
-alignas(slice_bytes) constinit unsigned char storage[span_bytes]{};
+// The block itself, in the image's zero-initialised storage (with the
+// worst-address test build, the larger storage the block lies inside).
+alignas(slice_bytes) constinit unsigned char storage[reservation_bytes]{};
 #endif
 
 class BlockLock final {
@@ -304,13 +307,14 @@ void set_up_block(const uptr begin) noexcept {
 #endif
     if (reserved == nullptr) return false;
     begin = reinterpret_cast<uptr>(reserved);
-#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
-    // The test's worst case (reservation_bytes): the block begins one
-    // granule below a region boundary, inside the larger reservation.
-    begin = aligned_at_or_after(begin + region_bytes, region_bytes) - granule_bytes;
-#endif
 #else
     return false; // placement 1: give_fixed_region sets the block up
+#endif
+#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+    // The test's worst case (reservation_bytes): the block begins one
+    // granule below a region boundary, inside the larger storage or
+    // reservation.
+    begin = aligned_at_or_after(begin + region_bytes, region_bytes) - granule_bytes;
 #endif
     set_up_block(begin);
     return true;

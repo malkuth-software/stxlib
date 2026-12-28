@@ -2127,50 +2127,72 @@ if(STXLIB_TESTS)
     endif()
 
     # The fixed-region backend (STXC G1) in every configuration: the
-    # allocator's sources with the backend, one host reservation at
-    # start-up and a 64 MiB budget, and the test that fills it.
+    # allocator's sources with the backend, a 64 MiB budget, and the test
+    # that fills it. Natively the block is one host reservation at start-up
+    # (placement 2); on Emscripten it is static storage in the image
+    # (placement 0, the one the web's pages run on, reserved having no host
+    # reservation there), with wasm32's own geometry: the POSIX layer's page
+    # size, yield, stop and thread-exit hook, as stxlib_state takes them
+    # with the fixed region.
+    set(stxlib_stx_minmallocpp_fixed_placement 2)
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_stx_minmallocpp_fixed_placement 0)
+    endif()
+    set(stxlib_stx_minmallocpp_fixed_sources
+        src/state/stx_minmallocpp/allocator.cpp
+        src/state/stx_minmallocpp/heap.cpp
+        src/state/stx_minmallocpp/region.cpp
+        src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+    if(WIN32)
+        list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
+    else()
+        list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
+    endif()
+    add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+        ${stxlib_stx_minmallocpp_fixed_sources})
+    target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
+    target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
+    target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+        STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+    target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
+        $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
+    # The same test with the block placed at the host address that broke
+    # it on linux-musl (CI 46323266735): one granule below a region
+    # boundary (minmallocpp_os_fixed.cpp, STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS),
+    # so the run does not depend on where the host's mmap lands.
+    add_executable(stxlib_stx_minmallocpp_fixed_worst_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+        ${stxlib_stx_minmallocpp_fixed_sources})
+    target_include_directories(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_compile_features(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE cxx_std_20)
+    target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
+    target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+        STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+    target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
+        $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)
+    # Emscripten, threads on: these programs link no STXlib target, and
+    # their block (80 MiB, or 112 MiB with the worst address's two extra
+    # regions) lies in the image, past the 16 MiB a threaded module
+    # starts with, so each sets its memory, fixed, as one-thread tests
+    # take it (above; with threads off they take that one already).
+    # FIXED_REGION_BYTES 96 MiB: the size whose span (whole regions plus
+    # one) is the larger block's 112 MiB.
+    if(stxlib_web_tests AND STXLIB_EMSCRIPTEN_THREADS)
+        foreach(fixed_test IN ITEMS stxlib_stx_minmallocpp_fixed_region_tests stxlib_stx_minmallocpp_fixed_worst_tests)
+            stxlib_web_fixed_memory(${fixed_test} PRIVATE LINEAR_BYTES 268435456 STACK_BYTES 4194304
+                EXHAUSTION refuse FIXED_REGION_BYTES 100663296)
+        endforeach()
+    endif()
+    # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml), natively:
+    # no munmap or VirtualFree, and the one mmap or VirtualAlloc is the
+    # block's reservation, so nothing maps memory after start-up.
     if(NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
-        set(stxlib_stx_minmallocpp_fixed_sources
-            src/state/stx_minmallocpp/allocator.cpp
-            src/state/stx_minmallocpp/heap.cpp
-            src/state/stx_minmallocpp/region.cpp
-            src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
-        if(WIN32)
-            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
-        else()
-            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
-        endif()
-        add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
-            ${stxlib_stx_minmallocpp_fixed_sources})
-        target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
-        target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
-        target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
-            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
-            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
-        target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
-            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
-        # The same test with the block placed at the host address that broke
-        # it on linux-musl (CI 46323266735): one granule below a region
-        # boundary (minmallocpp_os_fixed.cpp, STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS),
-        # so the run does not depend on where the host's mmap lands.
-        add_executable(stxlib_stx_minmallocpp_fixed_worst_tests tests/stx_minmallocpp_fixed_region_tests.cpp
-            ${stxlib_stx_minmallocpp_fixed_sources})
-        target_include_directories(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        target_compile_features(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE cxx_std_20)
-        target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
-        target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
-            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
-            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
-        target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
-            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)
-        # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml): no
-        # munmap or VirtualFree, and the one mmap or VirtualAlloc is the
-        # block's reservation, so nothing maps memory after start-up.
         add_library(stxlib_stx_minmallocpp_fixed_checked OBJECT ${stxlib_stx_minmallocpp_fixed_sources})
         target_include_directories(stxlib_stx_minmallocpp_fixed_checked PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)

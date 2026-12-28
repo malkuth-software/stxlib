@@ -2,14 +2,22 @@
 // minmallocpp_os_fixed.cpp): stx_minmallocpp over one block, its memory
 // bounded by the build's STXLIB_MINMALLOCPP_FIXED_BYTES.
 //
-// Built from the allocator's sources with the backend (placement 2, one
-// host reservation at start-up, a 64 MiB budget; the CMake target
-// stxlib_stx_minmallocpp_fixed). Built twice: with the block where the
-// host's reservation lands (stxlib_stx_minmallocpp_fixed_region), and with
-// it one granule below a region boundary, the address at which a heap table
-// reserved first once pushed every region out of the block
+// Built from the allocator's sources with the backend and a 64 MiB budget:
+// natively placement 2 (one host reservation at start-up, 1 GiB regions),
+// on the web placement 0 (static storage in the image, wasm32's 16 MiB
+// regions, the placement the web's pages run on), each with its own
+// geometry (layout.hpp; the unit below is unit_bytes). Built twice: with the
+// block where the host's reservation or the linker puts it
+// (stxlib_stx_minmallocpp_fixed_region), and with it one granule below a
+// region boundary, the address at which a heap table reserved first once
+// pushed every region out of the block
 // (stxlib_stx_minmallocpp_fixed_worst_address;
-// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS). Properties checked:
+// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS). The two cases through
+// os.hpp directly (R4, R5) run first, on the empty block: with wasm32's
+// geometry the allocator's regions take the whole region zone (4 of the
+// span's 5 regions) and never give it back, so after the other cases only
+// the slack, under a region, would be free, too little for R4's run past
+// the budget or R5's 600 runs (37.5 MiB). Properties checked:
 //   R1  allocations succeed until the budget is reached, then refuse (null),
 //       and the committed bytes never pass the budget;
 //   R2  after releasing everything and trimming, the same work fits again
@@ -38,6 +46,8 @@
 //       reclaim_after_refusal); the committed bytes stay within the budget.
 
 #include "state/stx_minmallocpp/allocator.hpp"
+#include "state/stx_minmallocpp/layout.hpp"
+#include "state/stx_minmallocpp/page.hpp"
 #include "state/stx_minmallocpp/os.hpp"
 #include "stxlib/fixed_region.hpp"
 #include "test_support.hpp"
@@ -57,7 +67,8 @@ using stxlib::stx_minmallocpp::release;
 using stxlib::stx_minmallocpp::trim;
 namespace os = stxlib::stx_minmallocpp::os;
 
-static_assert(STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2, "the test build reserves its block from the host");
+static_assert(STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 0 || STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2,
+              "the test build places its block itself: static storage or one host reservation");
 
 // Allocates blocks of `size` until the allocator refuses (at most `limit`),
 // writing each one whole; returns them. Checks the budget after each.
@@ -118,7 +129,8 @@ void small_blocks_fill_and_refuse() {
     drain(blocks);
 }
 
-constexpr usize unit = usize{1} << 20; // layout.hpp, unit_bytes
+// The build's own commit unit (1 MiB on 64-bit and on wasm32 alike today).
+constexpr usize unit = stxlib::stx_minmallocpp::unit_bytes;
 
 // The unit a block lies in (a unit is 1 MiB of a region; regions start on
 // a unit).
@@ -156,8 +168,17 @@ void idle_memory_serves_before_a_refusal() {
         drain(blocks);
         return;
     }
+    // A region's first units hold its tables, not data (page.hpp,
+    // first_data_slice: 18 units on 64-bit, 1 on wasm32), so none is
+    // chosen: on wasm32 a region is 16 units, and the chosen run crosses
+    // into the next region.
+    const usize region_units = stxlib::stx_minmallocpp::region_bytes / unit;
+    const usize table_units = stxlib::stx_minmallocpp::first_data_slice / stxlib::stx_minmallocpp::unit_slices;
     std::vector<usize> chosen;
-    for (usize index = 0; index < 8; ++index) chosen.push_back(first_unit + 2 + 2 * index);
+    for (usize at = first_unit + 2; chosen.size() < 8 && at + 2 <= last_unit; at += 2) {
+        if (at % region_units >= table_units) chosen.push_back(at);
+    }
+    CHECK(chosen.size() == 8);
     std::vector<void*> kept;
     bool released = true;
     for (void* const block : blocks) {
@@ -198,12 +219,10 @@ void idle_memory_serves_before_a_refusal() {
 void backend_directly() {
     // R4 and the commit budget, through os.hpp itself: a run of the block's
     // address space, committed, written, decommitted and committed again.
-    // The run is granule-aligned and just past the budget, not a region: the
-    // block spans the budget's regions plus one region of alignment slack
-    // (minmallocpp_os_fixed.cpp), so with a 64 MiB budget it holds one
-    // region-aligned region, which the allocator's own region took in the
-    // tests above. The rest of the span (a region's worth, split around
-    // that region) holds this run.
+    // The run is granule-aligned and just past the budget. It runs first,
+    // before the allocator has reserved anything (main), so the whole span
+    // (the budget's regions plus one region of alignment slack,
+    // minmallocpp_os_fixed.cpp) is free for it on every geometry.
     const usize piece = usize{1} << 16;
     const usize run = os::fixed_region_budget() + 2 * piece;
     void* const reserved = os::reserve(run, 4096);
@@ -325,10 +344,11 @@ void free_list_never_loses_ranges() {
 } // namespace
 
 int main() {
+    // The backend's own cases first, on the empty block (the file comment).
+    backend_directly();
+    free_list_never_loses_ranges();
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
     idle_memory_serves_before_a_refusal();
-    backend_directly();
-    free_list_never_loses_ranges();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }
