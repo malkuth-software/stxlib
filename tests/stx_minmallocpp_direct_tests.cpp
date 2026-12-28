@@ -1104,7 +1104,20 @@ void reservations_zeroed_once() {
     const std::uintptr_t top = reinterpret_cast<std::uintptr_t>(::sbrk(0));
     void* const first = allocate(bytes, 16);
     CHECK(first != nullptr);
-    if (first == nullptr) return;
+    if (first == nullptr) {
+        // Where the room went: the regions (never given back), what reserve
+        // has done, and the free list's ranges.
+        const os::ReserveCounts now = os::reserve_counts();
+        const std::uintptr_t break_now = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+        std::printf("reservations_zeroed_once: %zu bytes refused; regions %zu (%zu bytes); reservations %zu "
+                    "(%zu bytes, largest %zu); free list %zu ranges, %zu bytes, largest %zu; unrecorded %zu; "
+                    "break %zu, room above it %zu\n",
+                    bytes, stxlib::stx_minmallocpp::structure.region_count,
+                    stxlib::stx_minmallocpp::structure.region_count * region_bytes, now.reservations,
+                    now.reserved_bytes, now.largest_reservation, now.listed_ranges, now.listed_bytes,
+                    now.largest_listed, now.unrecorded_bytes, static_cast<usize>(break_now), room_above_break());
+        return;
+    }
     const os::ReserveCounts fresh = os::reserve_counts();
     CHECK(fresh.reservations == before.reservations + 1);
     if (reinterpret_cast<std::uintptr_t>(first) >= top) {

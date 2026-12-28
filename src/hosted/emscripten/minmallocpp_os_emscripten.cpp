@@ -376,7 +376,13 @@ void* reserve(const usize asked, const usize asked_alignment) noexcept {
 
 ReserveCounts reserve_counts() noexcept {
     const SpaceLock scope;
-    const ReserveCounts result = space.counts;
+    ReserveCounts result = space.counts;
+    for (uptr at = space.head; at != 0;) {
+        const FreeNode range = read_node(at);
+        const usize bytes = static_cast<usize>(range.end - at);
+        if (bytes > result.largest_listed) result.largest_listed = bytes;
+        at = range.next;
+    }
     return result;
 }
 

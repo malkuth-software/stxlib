@@ -131,7 +131,9 @@ void release_thread_exit() noexcept;
 // census. A reservation is zeroed only when its range may have been written.
 // The free list now: its ranges and their bytes (memory reserved once and
 // released, held for the next reservation), and the bytes no range could
-// record (none by construction: every piece is whole granules).
+// record (none by construction: every piece is whole granules); and the
+// free list's largest range, found by a walk of the list (a diagnostic's,
+// not a hot path's).
 struct ReserveCounts final {
     usize reservations{0};
     usize reserved_bytes{0};
@@ -141,6 +143,7 @@ struct ReserveCounts final {
     usize listed_ranges{0};
     usize listed_bytes{0};
     usize unrecorded_bytes{0};
+    usize largest_listed{0};
 };
 [[nodiscard]] ReserveCounts reserve_counts() noexcept;
 #endif
