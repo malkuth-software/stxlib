@@ -1,12 +1,12 @@
 // <bit> for the ESBMC harnesses, without loops (proofs/esbmc; put first on
 // the include path with -I proofs/esbmc/model). ESBMC 8.6's own <bit>
-// model counts bits in a loop whose trip count the solver cannot bound
-// for a symbolic argument, so a harness had to cut it (--unwind 70
-// --no-unwinding-assertions) and every path past the cut was assumed
-// away. These restate the C++20 functions STXlib's allocator uses, for
-// the unsigned integer types up to 64 bits, by halving and parallel sums:
-// no loop, nothing to cut. proofs/esbmc/bit_model.cpp proves each equal
-// to its definition, bit by bit, over every 64-bit argument.
+// model counts bits in a loop whose trip count symbolic execution cannot
+// bound for a symbolic argument, so a harness had to unwind past it or cut
+// it. These restate the C++20 functions STXlib's code uses, for the
+// unsigned integer types up to 64 bits, by halving and parallel sums: no
+// loop, nothing to cut. proofs/esbmc/bit_model.cpp proves each counting
+// function equal to its definition, bit by bit, over every 64-bit
+// argument. std::bit_cast is the compiler's builtin, as in the library.
 
 #pragma once
 
@@ -49,6 +49,13 @@ constexpr int ones(unsigned long long bits) noexcept {
 }
 
 } // namespace esbmc_bit_detail
+
+// std::bit_cast, the compiler's own (no loop to restate).
+template <class To, class From>
+constexpr To bit_cast(const From& from) noexcept {
+    static_assert(sizeof(To) == sizeof(From), "the same size");
+    return __builtin_bit_cast(To, from);
+}
 
 template <class T>
 constexpr int countl_zero(const T value) noexcept {
