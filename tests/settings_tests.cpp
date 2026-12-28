@@ -975,14 +975,18 @@ void two_processes() {
         // One deadline for both: race_wait from their start.
         const Duration left = Duration::nanoseconds(race_wait.count_nanoseconds() -
                                                     stxlib::IntervalTime::now().since(started_children).count_nanoseconds());
-        OperationResult<stxlib::ChildEnd> end = children[index].wait(left);
-        if (end.failed() && code_of(end) == HostCode::timed_out) {
+        OperationResult<stxlib::ChildEnd> first = children[index].wait(left);
+        const bool ran_past = first.failed() && code_of(first) == HostCode::timed_out;
+        if (ran_past) {
             std::fprintf(stderr, "two_processes: the child for key %s ran past race_wait, killed\n",
                          keys[index].c_str());
             killed[index] = true;
             CHECK(children[index].kill().succeeded());
-            end = children[index].wait(race_wait);
         }
+        // An OperationResult is not assigned: the end is the second wait's
+        // after a kill, else the first's, moved.
+        OperationResult<stxlib::ChildEnd> end = ran_past ? children[index].wait(race_wait)
+                                                         : static_cast<OperationResult<stxlib::ChildEnd>&&>(first);
         CHECK(end.succeeded());
         if (end.failed()) continue;
         const stxlib::u32* const status = (*end.value()).exit_status();
