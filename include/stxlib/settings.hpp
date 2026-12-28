@@ -18,6 +18,7 @@
 //                                   at most 3 kept)
 //   <part>.<n>.settings             a conflict copy (below; at most 3 kept)
 //   .lock                           the FileLock every save holds
+//   .lock.gate                      its gate (files.hpp, FileLock)
 //
 // The file. UTF-8, LF line ends, one entry per line, a list as repeated keys:
 //   stxlib.settings 1

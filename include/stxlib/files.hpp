@@ -299,14 +299,21 @@ inline constexpr read_file_t read_file{};
 // Windows: LockFileEx on its first byte. Emscripten: one process per page,
 // so acquire always succeeds. Move-only; the destructor releases it.
 // stxlib::settings holds one around each save (settings.hpp).
+// Waiters take turns: acquire first takes the lock's gate, a second lock
+// file `<path>.gate` beside it (created the same way), then the lock, and
+// lets the gate go once it holds the lock. A holder that releases and asks
+// again waits at the gate behind the waiter there, which takes the lock on
+// its next try, so a lock two processes pass back and forth alternates.
+// Among several waiters for the gate there is no order.
 // ic: stxlib::FileLock: generated from include/stxlib/file_lock.ic.toml by tools/ic_declarations.py; edit the
 // ic: declaration, not these lines. States: released (initial), held. Observed by held(): released false, held true.
 // ic: Thread: owner, unless a call says otherwise.
 class FileLock final {
 public:
-    // Opens the lock file `path` (creating it, empty, if missing; its
-    // directory must exist) and waits until the lock is free or `timeout`
-    // passes, trying again every 10 ms. Past the timeout: limit_exceeded
+    // Opens the lock file `path` and its gate `<path>.gate` (creating each,
+    // empty, if missing; their directory must exist) and waits until the
+    // gate and then the lock are free or `timeout` passes, trying again
+    // every 10 ms. Past the timeout: limit_exceeded
     // with HostCode::busy, nothing held. A zero or negative timeout tries
     // once.
     // ic: Fails limit_exceeded (busy: another holder kept the lock past timeout), unchanged; not_found (the lock file's
