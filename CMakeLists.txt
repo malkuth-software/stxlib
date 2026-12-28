@@ -1331,11 +1331,26 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         $<$<BOOL:${STXLIB_EMSCRIPTEN_EXIT_RUNTIME}>:STXLIB_EMSCRIPTEN_EXIT_RUNTIME>
         $<$<STREQUAL:${STXLIB_EMSCRIPTEN_FILESYSTEM},wasmfs>:STXLIB_EMSCRIPTEN_WASMFS>)
     # STXLIB_EMSCRIPTEN_THREADS OFF: one thread, the page's (a module that
-    # needs no SharedArrayBuffer). Nothing is compiled or linked with
-    # -pthread, there is no pool, Thread::start refuses (the host's
-    # pthread_create answers EAGAIN), and the memory is the program's own,
-    # sized when it is linked: it calls stxlib_web_fixed_memory
+    # needs no SharedArrayBuffer, so no cross-origin isolation). Nothing is
+    # compiled or linked with -pthread: the toolchain file adds it to every
+    # translation unit and link only with the option on (cmake/
+    # emscripten.cmake), and Threads::Threads must carry none (checked
+    # below). There is no pool, Thread::start refuses (Emscripten's
+    # pthread_create stub answers ENOTSUP), and the memory is the program's
+    # own, sized when it is linked: it calls stxlib_web_fixed_memory
     # (cmake/StxlibWebMemory.cmake), as STXlib's tests do below.
+    # stxlib_web_threads_off checks every target of such a build.
+    if(NOT STXLIB_EMSCRIPTEN_THREADS)
+        foreach(property IN ITEMS INTERFACE_COMPILE_OPTIONS INTERFACE_LINK_OPTIONS INTERFACE_LINK_LIBRARIES)
+            get_target_property(threads_value Threads::Threads ${property})
+            if(threads_value AND threads_value MATCHES "pthread")
+                message(FATAL_ERROR "STXLIB_EMSCRIPTEN_THREADS is OFF, but Threads::Threads carries '${threads_value}' (${property}): every target linking it would be a threaded module")
+            endif()
+        endforeach()
+        if(CMAKE_CXX_FLAGS MATCHES "-pthread" OR CMAKE_C_FLAGS MATCHES "-pthread" OR CMAKE_EXE_LINKER_FLAGS MATCHES "-pthread")
+            message(FATAL_ERROR "STXLIB_EMSCRIPTEN_THREADS is OFF, but the cached compiler or linker flags hold -pthread: configure a fresh build directory with -DSTXLIB_EMSCRIPTEN_THREADS=OFF given at the first configure")
+        endif()
+    endif()
     if(STXLIB_EMSCRIPTEN_THREADS)
         target_compile_options(stxlib_boundary PUBLIC -pthread)
         target_link_options(stxlib_boundary INTERFACE
@@ -4141,6 +4156,47 @@ if(STXLIB_TESTS)
         stxlib_python_test(NAME stxlib_python_test_weights_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_test_weights_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+endif()
+
+# ---- the web without threads --------------------------------------------------
+# With STXLIB_EMSCRIPTEN_THREADS OFF no target may be a threaded module: no
+# compile or link of any target defined in this file holds -pthread (or
+# Emscripten's USE_PTHREADS or SHARED_MEMORY setting), and no program's
+# module defines or imports a shared memory (tools/check_web_threads_off.py,
+# reading build.ninja and each .wasm). A page embeds such a module without
+# cross-origin isolation. The negative control, stxlib_threads_off_probe, is
+# built with -pthread on purpose and must be caught by both readings.
+if(STXLIB_TESTS AND STXLIB_HOST_FAMILY STREQUAL "emscripten" AND NOT STXLIB_EMSCRIPTEN_THREADS)
+    add_executable(stxlib_threads_off_probe tests/threads_off_probe.cpp)
+    target_compile_options(stxlib_threads_off_probe PRIVATE ${stxlib_test_warnings} -pthread)
+    target_link_options(stxlib_threads_off_probe PRIVATE -pthread)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND AND CMAKE_GENERATOR MATCHES "Ninja")
+        get_property(stxlib_threads_off_all DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        set(stxlib_threads_off_arguments "")
+        foreach(stxlib_threads_off_target IN LISTS stxlib_threads_off_all)
+            if(stxlib_threads_off_target STREQUAL "stxlib_threads_off_probe")
+                continue()
+            endif()
+            get_target_property(stxlib_threads_off_type ${stxlib_threads_off_target} TYPE)
+            if(NOT stxlib_threads_off_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|OBJECT_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY)$")
+                continue()
+            endif()
+            list(APPEND stxlib_threads_off_arguments --target ${stxlib_threads_off_target})
+            get_target_property(stxlib_threads_off_excluded ${stxlib_threads_off_target} EXCLUDE_FROM_ALL)
+            if(stxlib_threads_off_type STREQUAL "EXECUTABLE" AND NOT stxlib_threads_off_excluded)
+                list(APPEND stxlib_threads_off_arguments
+                    --wasm "$<TARGET_FILE_DIR:${stxlib_threads_off_target}>/$<TARGET_FILE_BASE_NAME:${stxlib_threads_off_target}>.wasm")
+            endif()
+        endforeach()
+        stxlib_python_test(NAME stxlib_web_threads_off WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_web_threads_off.py
+                    --ninja ${CMAKE_BINARY_DIR}/build.ninja ${stxlib_threads_off_arguments})
+        stxlib_python_test(NAME stxlib_web_threads_off_probe WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_web_threads_off.py --expect-violation
+                    --ninja ${CMAKE_BINARY_DIR}/build.ninja --target stxlib_threads_off_probe
+                    --wasm "$<TARGET_FILE_DIR:stxlib_threads_off_probe>/$<TARGET_FILE_BASE_NAME:stxlib_threads_off_probe>.wasm")
     endif()
 endif()
 

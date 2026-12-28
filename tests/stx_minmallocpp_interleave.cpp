@@ -65,6 +65,7 @@
 #include "state/stx_minmallocpp/heap.hpp"
 
 #include "shard.hpp"
+#include "threads_available.hpp"
 
 #include <algorithm>
 #include <condition_variable>
@@ -677,6 +678,8 @@ struct SchedulesSeen final {
 
 int main(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1], "--check-shards") == 0) return check_shards();
+    // Every schedule runs its steps on threads.
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp_interleave: every schedule")) return 0;
     stxlib_tests::Shard shard{};
     if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
         std::fprintf(stderr, "usage: stxlib_stx_minmallocpp_interleave [preemptions] [--shard K/N]\n");

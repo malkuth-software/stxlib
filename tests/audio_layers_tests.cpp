@@ -33,6 +33,7 @@
 
 #include "shard.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <cmath>
@@ -194,6 +195,7 @@ void channels_mapped() {
 // ---- FloatRing ----
 
 void ring_two_threads() {
+    if (stxlib_tests::skipped_without_threads("audio_layers: ring_two_threads")) return;
     FloatRing ring;
     CHECK(ring.allocate(61).succeeded()); // rounded up to 64
     CHECK(ring.capacity() == 64);

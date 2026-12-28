@@ -21,6 +21,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 
@@ -782,6 +783,14 @@ void call_overrun_is_reported() {
 } // namespace
 
 int main() {
+    if (!stxlib_tests::threads_available) {
+        // No ManagedThread can run, so the instantiation refuses
+        // (managed_thread_emscripten.cpp, reserve).
+        CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).failed());
+        CHECK(!ManagedThread::on_managed_thread());
+        static_cast<void>(stxlib_tests::skipped_without_threads("managed_thread: every run"));
+        return stxlib_tests::finish("managed_thread");
+    }
     CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).succeeded());
     CHECK(!ManagedThread::on_managed_thread());
     // First: the range is wholly free only before any run.

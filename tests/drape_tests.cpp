@@ -30,6 +30,7 @@
 #include "core/checked.hpp"
 #include "forced_level.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -469,6 +470,7 @@ void deterministic() {
     stepped.sweeps = 1;
     for (usize n = 0; n < problem.sweeps; ++n) solve(stepped, workspace);
     CHECK(same_bits(first.height, stepped.height) && same_bits(first.lookahead, stepped.lookahead));
+    if (stxlib_tests::skipped_without_threads("drape: deterministic: on threads")) return;
 
     // The same problem on eight threads at once, a workspace each.
     Problem copies[8];

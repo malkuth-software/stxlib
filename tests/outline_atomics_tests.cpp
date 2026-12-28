@@ -28,6 +28,7 @@
 #include "stxlib/types.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -612,6 +613,7 @@ void stress_worker(StressShared* const shared, const StressHelpers* const helper
 }
 
 void stress(const u8 mode, const u8 detected) {
+    if (stxlib_tests::skipped_without_threads("outline_atomics: stress")) return;
     const StressHelpers helpers{
         .ldadd8 = helper_named("aarch64_ldadd8_acq_rel"),
         .cas4 = helper_named("aarch64_cas4_acq_rel"),

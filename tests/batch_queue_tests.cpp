@@ -15,6 +15,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <utility>
@@ -346,6 +347,7 @@ void consume(const StopSignal&, void* const context) noexcept {
 }
 
 void queue_stress() {
+    if (stxlib_tests::skipped_without_threads("batch_queue: queue_stress")) return;
     Stress stress{};
     Consumer consumer{&stress, {}};
     Thread consumer_thread = start_or_fail(consume, &consumer);
@@ -402,6 +404,7 @@ u64 count_batch(BatchQueue<Item>::Batch batch, CloseRace& race) {
 }
 
 void queue_close_race() {
+    if (stxlib_tests::skipped_without_threads("batch_queue: queue_close_race")) return;
     CloseRace race{};
     std::vector<Thread> producers{};
     for (u32 at = 0; at < producer_count; ++at) producers.push_back(start_or_fail(produce_until_closed, &race));
@@ -466,6 +469,7 @@ void recycle_consumer(const StopSignal&, void* const context) noexcept {
 }
 
 void queue_recycling() {
+    if (stxlib_tests::skipped_without_threads("batch_queue: queue_recycling")) return;
     Recycle recycle{};
     Thread consumer = start_or_fail(recycle_consumer, &recycle);
     Thread producer = start_or_fail(recycle_producer, &recycle);

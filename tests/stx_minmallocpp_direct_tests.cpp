@@ -43,6 +43,7 @@
 #include "state/stx_minmallocpp/region.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -348,6 +349,7 @@ void release_batch(const Batch& batch, ReleaseTally& tally) {
 }
 
 void released_by_another_thread() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: released_by_another_thread")) return;
     // This thread allocates; another, which has no heap of its own,
     // releases. The pages that had filled were abandoned: the releases
     // leave them so, list each when its first block comes back, and free
@@ -372,6 +374,7 @@ void released_by_another_thread() {
 }
 
 void thread_exits_holding_blocks() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: thread_exits_holding_blocks")) return;
     // A thread allocates and exits; its pages are abandoned with every
     // block live. This thread releases them all, which claims the pages.
     Batch batch{};
@@ -399,6 +402,7 @@ void allocate_and_release_half(Batch& batch, const usize size, const usize count
 }
 
 void thread_exits_leaving_part_used_pages() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: thread_exits_leaving_part_used_pages")) return;
     // The pages the worker leaves have free blocks: they go on the class's
     // abandoned list, and this thread's allocations of that class adopt
     // them.
@@ -458,6 +462,7 @@ void ring_member(Slot& in, Slot& out, RingTally& tally, const usize rounds, cons
 }
 
 void blocks_round_a_ring() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: blocks_round_a_ring")) return;
     constexpr usize members = 4;
     constexpr usize rounds = 50000;
     Slot slots[members]{};
@@ -941,6 +946,7 @@ void growth_sequences() {
 // through the marks here: a block another thread's block overlaps has its
 // bytes changed.
 void growth_across_threads() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: growth_across_threads")) return;
     constexpr usize members = 4;
     GrowthTally tally{};
     Slot slots[members]{};
@@ -1009,6 +1015,7 @@ void map_among_others(const usize seed, const usize rounds, MappingTraffic& traf
 }
 
 void mapping_traffic_never_refused() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: mapping_traffic_never_refused")) return;
     constexpr usize members = 6;
     constexpr usize rounds = stxlib::stx_minmallocpp::wide_addresses ? 200 : 50;
     static_assert(4 * stxlib::stx_minmallocpp::huge_threshold <= stxlib::stx_minmallocpp::alignment_limit,

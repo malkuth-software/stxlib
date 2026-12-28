@@ -20,7 +20,12 @@
 #
 # The flags every translation unit and link takes, GUI.Forms' set so the
 # two link into one module:
-#   -pthread                threads as Web Workers sharing the memory
+#   -pthread                threads as Web Workers sharing the memory; only
+#                           with STXLIB_EMSCRIPTEN_THREADS on (the default).
+#                           Off, nothing is compiled or linked with it: the
+#                           module needs no SharedArrayBuffer, so no
+#                           cross-origin isolation (CMakeLists.txt; checked
+#                           by stxlib_web_threads_off)
 #   -msimd128               WebAssembly's 128-bit SIMD (simd.hpp: vector128)
 #   -fwasm-exceptions       native WebAssembly exceptions; STXlib's own
 #                           targets add -fno-exceptions, tests and consumers
@@ -61,7 +66,16 @@ endif()
 
 include("${_stxlib_emscripten}/cmake/Modules/Platform/Emscripten.cmake")
 
-set(_stxlib_web_flags "-pthread -msimd128 -fwasm-exceptions -sSUPPORT_LONGJMP=wasm")
+# The option is read here, before CMakeLists.txt declares it, so it must be
+# given at the first configure (-DSTXLIB_EMSCRIPTEN_THREADS=OFF): these are
+# the initial flags, which the cache keeps.
+set(_stxlib_web_flags "-msimd128 -fwasm-exceptions -sSUPPORT_LONGJMP=wasm")
+if(NOT DEFINED STXLIB_EMSCRIPTEN_THREADS OR STXLIB_EMSCRIPTEN_THREADS)
+    string(PREPEND _stxlib_web_flags "-pthread ")
+endif()
+# try_compile projects read this file again: they get the option too, so
+# their checks are compiled as the build is.
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES STXLIB_EMSCRIPTEN_THREADS)
 set(CMAKE_C_FLAGS_INIT "${_stxlib_web_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_stxlib_web_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "${_stxlib_web_flags}")

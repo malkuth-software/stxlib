@@ -9,6 +9,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <thread>
@@ -53,6 +54,7 @@ void report_identity(const StopSignal&, void* const address) noexcept {
 }
 
 void identities() {
+    if (stxlib_tests::skipped_without_threads("threads: identities")) return;
     const ThreadIdentity none{};
     CHECK(!none.present() && none.value() == 0);
     const ThreadIdentity main_thread = stxlib::current_thread();
@@ -116,6 +118,7 @@ void thread_lifetime() {
     CHECK(empty.join() == JoinResult::not_joinable);
     CHECK(!empty.identity().present());
     empty.request_stop();
+    if (stxlib_tests::skipped_without_threads("threads: thread_lifetime: started threads")) return;
 
     // Destruction requests a stop and joins.
     StopReport report{};
@@ -192,6 +195,7 @@ void abandon_self(const StopSignal&, void* const address) noexcept {
 }
 
 void abandoning() {
+    if (stxlib_tests::skipped_without_threads("threads: abandoning")) return;
     Thread empty{};
     CHECK(empty.abandon() == stxlib::AbandonResult::not_joinable);
 
@@ -262,6 +266,7 @@ void try_held(const StopSignal&, void* const address) noexcept {
 }
 
 void mutual_exclusion() {
+    if (stxlib_tests::skipped_without_threads("threads: mutual_exclusion")) return;
     Counter counter{};
     {
         std::vector<Thread> threads{};
@@ -319,6 +324,7 @@ void answer_handshake(const StopSignal&, void* const address) noexcept {
 }
 
 void conditions() {
+    if (stxlib_tests::skipped_without_threads("threads: conditions")) return;
     Handshake handshake{};
     Thread thread = start_or_fail(answer_handshake, &handshake);
     {
@@ -376,6 +382,9 @@ void probe_stack(const StopSignal&, void* const address) noexcept {
     probe.finished.store(true, std::memory_order_release);
 }
 
+void started_stacks(StackProbe& default_probe);
+void refused_stack_sizes();
+
 void stacks() {
 #if defined(__EMSCRIPTEN__)
     CHECK(stxlib::default_thread_stack_bytes == 1048576);
@@ -386,6 +395,13 @@ void stacks() {
     // host (musl's own default is 128 KiB, macOS's 512 KiB).
     StackProbe default_probe{};
     default_probe.bytes = stxlib::default_thread_stack_bytes;
+    if (!stxlib_tests::skipped_without_threads("threads: stacks: started stacks")) {
+        started_stacks(default_probe);
+    }
+    refused_stack_sizes();
+}
+
+void started_stacks(StackProbe& default_probe) {
     {
         Thread thread = start_or_fail(probe_stack, &default_probe);
         CHECK(thread.join() == JoinResult::joined);
@@ -404,8 +420,11 @@ void stacks() {
         }
     }
     CHECK(stated.finished.load(std::memory_order_acquire));
+}
 
-    // Sizes outside D11's bounds are refused before any thread starts.
+// Sizes outside D11's bounds are refused before any thread starts.
+void refused_stack_sizes() {
+    StackProbe stated{};
     const stxlib::usize refused_sizes[] = {0, stxlib::minimum_thread_stack_bytes - 1,
                                            stxlib::maximum_thread_stack_bytes + 1};
     for (const stxlib::usize size : refused_sizes) {
@@ -438,6 +457,7 @@ void call_initializer(const StopSignal&, void* const address) noexcept {
 }
 
 void once() {
+    if (stxlib_tests::skipped_without_threads("threads: once")) return;
     OnceState state{};
     CHECK(!state.flag.done());
     {
@@ -468,7 +488,14 @@ void sleeping_and_host() {
     // The same count as libc++'s hardware_concurrency on every host (audit
     // C, K-1 and K-2: all processor groups on Windows, sysconf on POSIX).
     CHECK(stxlib::processor_count() == std::thread::hardware_concurrency());
-    CHECK(stxlib::capability_supported(stxlib::Capability::threads));
+    // Threads exist except on the web built without them, where Thread::start
+    // refuses (threads_available.hpp).
+    CHECK(stxlib::capability_supported(stxlib::Capability::threads) == stxlib_tests::threads_available);
+    if constexpr (!stxlib_tests::threads_available) {
+        StopReport report{};
+        const OperationResult<Thread> refused = Thread::start(run_until_stopped, &report);
+        CHECK(refused.failed() && (*refused.error()).kind() == stxlib::ErrorKind::limit_exceeded);
+    }
 #if !defined(__EMSCRIPTEN__)
     // Only a browser's pool fixes the number (threads.hpp).
     CHECK(stxlib::thread_pool_limit() == 0);

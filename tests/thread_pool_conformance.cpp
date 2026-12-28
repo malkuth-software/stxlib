@@ -18,6 +18,7 @@
 // executables' tables on one idle machine.
 
 #include "atomic_pool.h"
+#include "threads_available.hpp"
 
 #include "core/checked.hpp"
 
@@ -169,6 +170,7 @@ void creation_rules() {
     require(gui_forms_atomic_pool_create(0) == nullptr, "convenience creation accepted zero");
     require(gui_forms_atomic_pool_thread_count(nullptr) == 0, "null pool reported threads");
     gui_forms_atomic_pool_destroy(nullptr);
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: creation_rules: pools")) return;
 
     for (std::uint32_t threads = 1; threads <= 8; ++threads) {
         output = sentinel;
@@ -186,6 +188,7 @@ void creation_rules() {
 }
 
 void validation_rules() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: validation_rules")) return;
     PoolOwner owner(4);
     std::atomic<std::uint32_t> calls{0};
     std::vector<gui_forms_atomic_pool_task_t> tasks(600);
@@ -234,6 +237,7 @@ void validation_rules() {
 }
 
 void caller_path() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: caller_path")) return;
     const std::thread::id caller = std::this_thread::get_id();
     const std::uint32_t thread_counts[] = {2, 3, 4};
     for (const std::uint32_t threads : thread_counts) {
@@ -265,6 +269,7 @@ void caller_path() {
 }
 
 void worker_path() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: worker_path")) return;
     const std::thread::id caller = std::this_thread::get_id();
     const std::uint32_t thread_counts[] = {2, 3, 4, 8};
     for (const std::uint32_t threads : thread_counts) {
@@ -285,6 +290,7 @@ void worker_path() {
 }
 
 void asynchronous_path() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: asynchronous_path")) return;
     const std::thread::id caller = std::this_thread::get_id();
     // One worker claims from the highest ticket down, so the order is exact.
     PoolOwner single(1);
@@ -357,6 +363,7 @@ void submit_rounds(Submitter* const submitter) {
 }
 
 void concurrent_runs_serialize() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: concurrent_runs_serialize")) return;
     PoolOwner owner(4);
     Serialization shared{};
     SerializedTask contexts[2]{};
@@ -390,6 +397,7 @@ void increment(void* const address) {
 }
 
 void reuse_and_lifetime() {
+    if (stxlib_tests::skipped_without_threads("thread_pool_conformance: reuse_and_lifetime")) return;
     // One pool, many rounds of both paths: each value is touched once a round.
     PoolOwner owner(4);
     std::vector<std::uint32_t> values(9000, 0);

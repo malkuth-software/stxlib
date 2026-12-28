@@ -99,6 +99,8 @@
 #include "stxlib/detail/poison.hpp"
 #include "stxlib/xml.hpp"
 
+#include "threads_available.hpp"
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -331,6 +333,7 @@ void reenter_own_pool(void* const address) noexcept {
 }
 
 int pool_caller_reentry() {
+    if (stxlib_tests::skipped_without_threads("death: pool_caller_reentry")) return 0;
     stxlib::OperationResult<stxlib::AtomicPool> created = stxlib::AtomicPool::create(1);
     if (created.failed()) {
         std::puts("skipped");
@@ -657,6 +660,8 @@ void raw_reporter(void*, const stxlib::ErrorRecord&) noexcept {
 #endif
 
 int reporter_locks_held() {
+    // death_check passes a case that prints "skipped".
+    if (stxlib_tests::skipped_without_threads("death: reporter_locks_held")) return 0;
 #if defined(_WIN32) || defined(__EMSCRIPTEN__)
     std::puts("skipped: POSIX stream locks and signals");
     return 0;
@@ -722,6 +727,8 @@ void* run_exiting_gate(void*) {
 #endif
 
 int gate_cancelled() {
+    // death_check passes a case that prints "skipped".
+    if (stxlib_tests::skipped_without_threads("death: gate_cancelled")) return 0;
 #if defined(__GLIBC__) && (defined(__GLIBCXX__) || defined(_LIBCPP_VERSION))
     pthread_t thread{};
     if (::pthread_create(&thread, nullptr, run_exiting_gate, nullptr) != 0) return 2;

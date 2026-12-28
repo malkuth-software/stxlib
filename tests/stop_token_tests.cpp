@@ -9,6 +9,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <optional>
@@ -156,6 +157,7 @@ void request_from_thread(const StopSignal&, void* const address) noexcept {
 }
 
 void callbacks_in_order() {
+    if (stxlib_tests::skipped_without_threads("stop_token: callbacks_in_order")) return;
     StopSource source = create_or_fail();
     const StopToken token = source.token();
     Record record{};
@@ -282,6 +284,7 @@ void run_slowly(void* const address) noexcept {
 }
 
 void destructor_waits_for_running() {
+    if (stxlib_tests::skipped_without_threads("stop_token: destructor_waits_for_running")) return;
     StopSource source = create_or_fail();
     SlowCallback slow{};
     Requester requester{};
@@ -354,6 +357,7 @@ void race_to_request(const StopSignal&, void* const address) noexcept {
 }
 
 void racing_requests() {
+    if (stxlib_tests::skipped_without_threads("stop_token: racing_requests")) return;
     for (int round = 0; round < 200; ++round) {
         Race race{};
         race.source = create_or_fail();
@@ -412,6 +416,7 @@ void churn_tokens(const StopSignal&, void* const address) noexcept {
 }
 
 void churning_callbacks() {
+    if (stxlib_tests::skipped_without_threads("stop_token: churning_callbacks")) return;
     Churn churn{};
     churn.source = create_or_fail();
     std::vector<Thread> threads{};

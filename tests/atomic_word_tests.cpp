@@ -10,6 +10,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <utility>
@@ -111,6 +112,7 @@ void wait_for_change(const StopSignal&, void* const address) noexcept {
 }
 
 void one_waiter() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: one_waiter")) return;
     Waiter waiter{};
     Thread thread = start_or_fail(wait_for_change, &waiter);
     while (!waiter.waiting.load(std::memory_order_acquire)) stxlib::yield_thread();
@@ -136,6 +138,7 @@ void wait_with_deadline(const StopSignal&, void* const address) noexcept {
 }
 
 void timed_waiter_woken() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: timed_waiter_woken")) return;
     TimedWaiter waiter{};
     const IntervalTime before = IntervalTime::now();
     Thread thread = start_or_fail(wait_with_deadline, &waiter);
@@ -166,6 +169,7 @@ void wait_at_gate(const StopSignal&, void* const address) noexcept {
 }
 
 void many_waiters() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: many_waiters")) return;
     Crowd crowd{};
     std::vector<Thread> threads{};
     for (int index = 0; index < waiter_count; ++index) threads.push_back(start_or_fail(wait_at_gate, &crowd));
@@ -202,6 +206,7 @@ void take_turns(const StopSignal&, void* const address) noexcept {
 }
 
 void ping_pong() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: ping_pong")) return;
     PingPong game{};
     {
         Thread first = start_or_fail(take_turns, &game);
@@ -232,6 +237,7 @@ void follow_generations(const StopSignal&, void* const address) noexcept {
 }
 
 void generation_gate() {
+    if (stxlib_tests::skipped_without_threads("atomic_word: generation_gate")) return;
     Generations gates{};
     std::vector<Thread> threads{};
     for (u32 index = 0; index < gate_workers; ++index) threads.push_back(start_or_fail(follow_generations, &gates));

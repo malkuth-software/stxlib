@@ -21,6 +21,7 @@
 #include "stxlib/detail/poison.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -1502,6 +1503,7 @@ struct Churn final {
 };
 
 void shared_threads() {
+    if (stxlib_tests::skipped_without_threads("owned_vocabulary: shared_threads")) return;
     int destructions = 0;
     {
         stxlib::OperationResult<stxlib::Shared<Counted>> made = stxlib::Shared<Counted>::make(&destructions);
