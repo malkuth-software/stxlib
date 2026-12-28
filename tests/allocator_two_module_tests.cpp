@@ -11,6 +11,7 @@
 
 #include "test_support.hpp"
 
+#include <cstdio>
 #include <cstring>
 #include <utility>
 
@@ -142,9 +143,41 @@ void one_identity_issuer() {
     CHECK(views[1].library != stxlib_allocator_two_module::library_current_thread());
 }
 
+// The class, again: the SIMD selection (simd.hpp: "the level every
+// library uses for the rest of the process ... fixed at the first call, in
+// any module"; ProcessState::simd_selection and simd_path_selection). Two
+// selections would let two modules' kernels take different paths, and
+// their results could differ in the last bit, which the bit-identity rule
+// forbids. Before anything selects (this case runs first), the library's
+// copy asks for the scalar level and the intrinsics path; the program's
+// copy then selects and must see both, the library's copy reads the same,
+// and neither copy may change them after. Negative control: on a machine
+// whose hardware level is above scalar, a second selection would have
+// taken the hardware level, so the level check tells one state from two;
+// the path check tells them apart everywhere when the default is not
+// intrinsics. Each is reported when it cannot tell.
+void one_simd_selection() {
+    namespace simd = stxlib::simd;
+    CHECK(stxlib_allocator_two_module::library_request_level(simd::Level::scalar));
+    CHECK(stxlib_allocator_two_module::library_request_path(simd::Path::intrinsics));
+    CHECK(simd::selected_level() == simd::Level::scalar);
+    CHECK(simd::selected_path() == simd::Path::intrinsics);
+    CHECK(stxlib_allocator_two_module::library_selected_level() == simd::selected_level());
+    CHECK(stxlib_allocator_two_module::library_selected_path() == simd::selected_path());
+    CHECK(!simd::request_level(simd::Level::scalar));
+    CHECK(!stxlib_allocator_two_module::library_request_level(simd::Level::scalar));
+    CHECK(!simd::request_path(simd::Path::autovectorized));
+    CHECK(!stxlib_allocator_two_module::library_request_path(simd::Path::autovectorized));
+    if (simd::hardware_level() == simd::Level::scalar) {
+        std::printf("allocator_two_module: the hardware level is scalar, so the level check cannot tell\n");
+    }
+}
+
 } // namespace
 
 int main() {
+    // First: nothing may select the SIMD level or path before it.
+    one_simd_selection();
     same_allocator();
     raw_blocks();
     owned_objects();

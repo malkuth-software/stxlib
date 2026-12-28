@@ -3438,12 +3438,14 @@ if(STXLIB_TESTS)
     # Emscripten, where a program is one module.
     if(NOT stxlib_web_tests)
         add_library(stxlib_allocator_two_module_library SHARED tests/allocator_two_module_library.cpp)
-        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary)
+        # Each module also links its own copy of stxlib::algorithms, so the
+        # SIMD selection is checked as one across them (one_simd_selection).
+        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary stxlib::algorithms)
         target_compile_definitions(stxlib_allocator_two_module_library PRIVATE STXLIB_ALLOCATOR_TWO_MODULE_BUILDING)
         target_compile_options(stxlib_allocator_two_module_library PRIVATE ${stxlib_test_warnings})
         set_target_properties(stxlib_allocator_two_module_library PROPERTIES CXX_VISIBILITY_PRESET hidden)
         add_executable(stxlib_allocator_two_module_tests tests/allocator_two_module_tests.cpp)
-        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary
+        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary stxlib::algorithms
                               stxlib_allocator_two_module_library)
         target_compile_options(stxlib_allocator_two_module_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_allocator_two_module_tests COMMAND stxlib_allocator_two_module_tests)

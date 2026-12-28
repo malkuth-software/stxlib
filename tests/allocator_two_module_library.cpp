@@ -49,6 +49,14 @@ stxlib::OperationResult<stxlib::Thread> library_identity_thread(stxlib::u64* con
     return result;
 }
 
+bool library_request_level(const stxlib::simd::Level level) noexcept { return stxlib::simd::request_level(level); }
+
+bool library_request_path(const stxlib::simd::Path path) noexcept { return stxlib::simd::request_path(path); }
+
+stxlib::simd::Level library_selected_level() noexcept { return stxlib::simd::selected_level(); }
+
+stxlib::simd::Path library_selected_path() noexcept { return stxlib::simd::selected_path(); }
+
 stxlib::OperationResult<stxlib::AtomicPool> library_pool(const stxlib::u32 thread_count) noexcept {
     stxlib::OperationResult<stxlib::AtomicPool> result = stxlib::AtomicPool::create(thread_count);
     return result;

@@ -6,6 +6,7 @@
 
 #include "stxlib/memory.hpp"
 #include "stxlib/path.hpp"
+#include "stxlib/simd.hpp"
 #include "stxlib/thread_pool.hpp"
 #include "stxlib/threads.hpp"
 
@@ -43,6 +44,12 @@ STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::u64 library_current_thread() noexcept;
 // library reads it, to *seen and returns.
 STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::OperationResult<stxlib::Thread> library_identity_thread(
     stxlib::u64* seen) noexcept;
+// The SIMD selection as the library's copy of stxlib::algorithms makes and
+// reads it (simd.hpp: one level and one path for the process).
+STXLIB_ALLOCATOR_TWO_MODULE_API bool library_request_level(stxlib::simd::Level level) noexcept;
+STXLIB_ALLOCATOR_TWO_MODULE_API bool library_request_path(stxlib::simd::Path path) noexcept;
+STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::simd::Level library_selected_level() noexcept;
+STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::simd::Path library_selected_path() noexcept;
 // Destroys, in the library, a Path the program made.
 STXLIB_ALLOCATOR_TWO_MODULE_API void library_destroy_path(stxlib::OperationResult<stxlib::Path>&& path) noexcept;
 
