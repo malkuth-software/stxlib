@@ -2359,11 +2359,16 @@ if(STXLIB_TESTS)
     # 2026-12-23), 2 s natively.
     target_include_directories(stxlib_precedence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     stxlib_add_sanitizer_shards(stxlib_precedence_tests 4 4 COMMAND stxlib_precedence_tests)
-    # settings in 3 parts (cases dealt, tests/shard.hpp: each check a case):
-    # 66.6 s natively on the NUC (round 12, 2026-12-23; 32 to 52 s before).
+    # settings in 6 parts (cases dealt, tests/shard.hpp: each check a case;
+    # 12 cases, two a part): in 3 parts, part 0 took 59.1 s alone on the
+    # NUC at load 7-8 (w9, 2026-12-28), against ctest's 60 s; every save is
+    # durable, two flushes, and a loaded disk spends seconds on each. A case
+    # of a second or more prints its time (shard.hpp), so the next part near
+    # its budget names its case.
     if(NOT stxlib_web_tests)
-        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        stxlib_add_sanitizer_shards(stxlib_settings_tests 3 3 COMMAND stxlib_settings_tests)
+        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
+                                                         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        stxlib_add_sanitizer_shards(stxlib_settings_tests 6 6 COMMAND stxlib_settings_tests)
     endif()
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
