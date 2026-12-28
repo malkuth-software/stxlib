@@ -4019,6 +4019,14 @@ if(STXLIB_TESTS)
         else()
             message(STATUS "STXlib: stxlib_no_exception_symbols not registered (it needs nm and a Ninja or Makefile generator)")
         endif()
+        # Every public header family is named by a test of its own
+        # (tools/check_header_tests.py; shrink-only allowance
+        # tools/header_tests_allowance.txt), and the check's own tests.
+        stxlib_python_test(NAME stxlib_header_tests WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_header_tests.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --allowance tools/header_tests_allowance.txt)
+        stxlib_python_test(NAME stxlib_header_tests_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_header_tests_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
         # The export directive check's own tests (objects built in memory, every host).
         stxlib_python_test(NAME stxlib_export_directives_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py

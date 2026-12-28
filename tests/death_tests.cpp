@@ -1,4 +1,5 @@
-// Must-end tests: each case runs as its own process (tests/death_check.cmake
+// Must-end tests of fail-fast (include/stxlib/fail_fast.hpp) and the
+// requirements that end in it: each case runs as its own process (tests/death_check.cmake
 // starts this program once per case) and must end abnormally with the
 // expected report on standard error. A case that survives prints "survived"
 // and returns 0, which the check rejects. Cases that need the
