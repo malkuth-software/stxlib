@@ -26,6 +26,9 @@
 //       as it was until 2026-12-27 (256 ranges, a range that found it full
 //       dropped), whose highest address climbs, and on the model with no
 //       capacity, whose does not.
+//   R7  the census's in-use figure (fixed_region_usage) is committed less
+//       the idle units, so released memory held for reuse is not counted
+//       as the program's, and its peak stays within the peak committed;
 //   R6  memory the allocator holds unused is given back before it refuses:
 //       with the block full and 8 units released (idle, still committed:
 //       region.hpp, "Commit units"), a block larger than any released run
@@ -36,6 +39,7 @@
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+#include "stxlib/fixed_region.hpp"
 #include "test_support.hpp"
 
 #include <cstddef>
@@ -164,6 +168,16 @@ void idle_memory_serves_before_a_refusal() {
         }
     }
     CHECK(released);
+    // R7: the released units are committed and idle, and the census tells
+    // the two apart: in use is committed less exactly the idle units, the
+    // peak in use never passes the peak committed. The control: committed
+    // alone still counts the eight units, so it cannot size a block.
+    const stxlib::FixedRegionUsage held = stxlib::fixed_region_usage();
+    const usize idle = stxlib::stx_minmallocpp::idle_unit_bytes();
+    CHECK(idle >= 8 * unit);
+    CHECK(held.in_use + idle == held.committed);
+    CHECK(held.committed - held.in_use >= 8 * unit);
+    CHECK(held.in_use <= held.in_use_peak && held.in_use_peak <= held.committed_peak);
     // The control: a block 2 MiB past the budget left needs more fresh
     // commit than the host allows, and no released run (1 MiB) holds it.
     const usize committed = os::fixed_region_committed();

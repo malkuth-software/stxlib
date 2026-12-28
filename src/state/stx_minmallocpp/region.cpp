@@ -15,6 +15,21 @@ constinit Structure structure{};
 
 namespace {
 
+// Every region's idle units together (os.hpp, idle_unit_bytes): changed
+// with each RegionHeader::idle_units, under the structure lock; read
+// without it.
+constinit std::atomic<usize> idle_unit_total{0};
+
+void add_idle_units(RegionHeader& header, const u32 count) noexcept {
+    header.idle_units = header.idle_units + count;
+    static_cast<void>(idle_unit_total.fetch_add(count, std::memory_order_relaxed));
+}
+
+void take_idle_units(RegionHeader& header, const u32 count) noexcept {
+    header.idle_units = header.idle_units - count;
+    static_cast<void>(idle_unit_total.fetch_sub(count, std::memory_order_relaxed));
+}
+
 // ---- the run tables of one region --------------------------------------------------
 
 // Plain integers, created where the host maps them (page.hpp, "The host
@@ -229,16 +244,21 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
         if (!commit_units(base, unit, range_end - unit)) return false;
         for (usize committed = unit; committed < range_end; ++committed) {
             set_unit_committed(header, committed, true);
-            header.idle_units = header.idle_units + 1;
+            add_idle_units(header, 1);
         }
         unit = range_end;
     }
     for (usize used_unit = first_unit; used_unit <= last_unit; ++used_unit) {
-        if (header.unit_used[used_unit] == 0) header.idle_units = header.idle_units - 1;
+        if (header.unit_used[used_unit] == 0) take_idle_units(header, 1);
         const usize used = static_cast<usize>(header.unit_used[used_unit]) + slices_in_unit(first, end, used_unit);
         STX_MINMALLOCPP_CHECK(used <= unit_slices);
         header.unit_used[used_unit] = static_cast<u8>(used);
     }
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+    // Idle units taken back into use need no commit: the block's peak in
+    // use is brought up to date here.
+    os::fixed_region_note_use();
+#endif
     return true;
 }
 
@@ -329,7 +349,7 @@ void give_run(const uptr base, const usize slice, const usize count) noexcept {
         bool drop = false;
         if (used == 0) {
             if (header.idle_units < idle_unit_limit) {
-                header.idle_units = header.idle_units + 1;
+                add_idle_units(header, 1);
             } else {
                 drop = true;
             }
@@ -390,7 +410,7 @@ void decommit_idle_units() noexcept {
             os::decommit(reinterpret_cast<void*>(base + unit * unit_bytes), unit_bytes);
             set_unit_committed(header, unit, false);
         }
-        header.idle_units = 0;
+        take_idle_units(header, header.idle_units);
     }
 }
 
@@ -606,6 +626,7 @@ usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcep
 
 #if defined(STXLIB_STATE_PRIVATE)
 void release_regions_locked() noexcept {
+    idle_unit_total.store(0, std::memory_order_relaxed);
     for (usize index = 0; index < structure.region_count; ++index) {
         const uptr base = structure.region_bases[index];
         if (base != 0) release_reservation(reinterpret_cast<void*>(base), region_bytes, region_bytes);
@@ -623,5 +644,10 @@ void release_regions_locked() noexcept {
     }
 }
 #endif
+
+usize idle_unit_bytes() noexcept {
+    const usize result = idle_unit_total.load(std::memory_order_relaxed) * unit_bytes;
+    return result;
+}
 
 } // namespace stxlib::stx_minmallocpp

@@ -34,13 +34,21 @@ struct give_fixed_region_t final {
 inline constexpr give_fixed_region_t give_fixed_region{};
 
 // The block's census: its budget (STXLIB_MINMALLOCPP_FIXED_BYTES), the
-// address space it spans, what is committed now, and the most ever
-// committed at once, the figure a program's block is sized from.
+// address space it spans, what is committed now, the most ever committed
+// at once, and what is in use now and at most: committed less the
+// allocator's idle units, the memory it keeps committed for reuse with
+// nothing in it (up to 8 MiB of each 16 MiB region on wasm32), which it
+// gives back before it refuses an allocation. The peak in use is the
+// figure a program's block is sized from; the peak committed climbs toward
+// the budget as idle units gather, whatever the program needs. In use
+// still counts the empty page a thread's heap keeps per size class.
 struct FixedRegionUsage final {
     usize budget{};
     usize span{};
     usize committed{};
     usize committed_peak{};
+    usize in_use{};
+    usize in_use_peak{};
 };
 struct fixed_region_usage_t final {
     [[nodiscard]] FixedRegionUsage operator()() const noexcept;

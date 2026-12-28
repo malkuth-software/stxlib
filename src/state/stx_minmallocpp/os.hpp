@@ -162,6 +162,10 @@ struct ReserveCounts final {
 // Main placement: the block, given once before the first allocation; false
 // in any other placement, when given twice or when too small.
 [[nodiscard]] bool give_fixed_region_block(void* memory, usize bytes) noexcept;
+// The allocator took an idle unit back into use without a commit
+// (region.cpp, commit_run): the block's peak in use (fixed_region_usage) is
+// brought up to date, as commit does.
+void fixed_region_note_use() noexcept;
 #endif
 
 } // namespace stxlib::stx_minmallocpp::os
@@ -172,5 +176,12 @@ namespace stxlib::stx_minmallocpp {
 // thread armed or null (os::arm_thread_exit). Abandons the thread's pages
 // and frees its heap slot.
 void thread_ending(void* context) noexcept;
+
+// The bytes of every region's idle units: committed, with no slice in use
+// (region.hpp, "Commit units"). A relaxed read of one counter, which
+// region.cpp keeps beside each region's own count under the structure
+// lock; the fixed-region backend subtracts it from what it has committed
+// for the block's in-use figure.
+[[nodiscard]] usize idle_unit_bytes() noexcept;
 
 } // namespace stxlib::stx_minmallocpp

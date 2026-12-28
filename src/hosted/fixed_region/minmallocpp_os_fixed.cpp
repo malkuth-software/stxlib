@@ -175,6 +175,9 @@ struct Block final {
     usize committed{0};
     // The most the block has held committed at once (fixed_region_usage).
     usize committed_peak{0};
+    // The most it has held in use at once: committed less the allocator's
+    // idle units (note_in_use).
+    usize in_use_peak{0};
     u64 bitmap[bitmap_words]{};
     // A bit per granule, set while the granule is free address space (in
     // no reservation).
@@ -202,6 +205,23 @@ public:
     const uptr mask = static_cast<uptr>(alignment) - 1;
     if (value > ~mask) return 0;
     return (value + mask) & ~mask;
+}
+
+// What the block holds in use: committed less the allocator's idle units
+// (os.hpp, idle_unit_bytes), which are committed but serve nothing. The
+// empty pages a heap keeps (one per class at most, a medium page's 512 KiB
+// at the largest) count as in use: telling them apart would cost the
+// allocation path a count. Under the lock.
+[[nodiscard]] usize in_use_now() noexcept {
+    const usize idle = stx_minmallocpp::idle_unit_bytes();
+    const usize result = idle < block.committed ? block.committed - idle : 0;
+    return result;
+}
+
+// Brings the peak in use up to date. Under the lock.
+void note_in_use() noexcept {
+    const usize in_use = in_use_now();
+    if (in_use > block.in_use_peak) block.in_use_peak = in_use;
 }
 
 // Marks granules [first, last) free or taken. Under the lock.
@@ -407,6 +427,7 @@ bool commit(void* const address, const usize bytes) noexcept {
     for (usize granule = first; granule < last; ++granule) mark_granule(granule, true);
     block.committed = block.committed + fresh * granule_bytes;
     if (block.committed > block.committed_peak) block.committed_peak = block.committed;
+    note_in_use();
     return true;
 }
 
@@ -452,6 +473,11 @@ usize fixed_region_committed() noexcept {
 
 usize fixed_region_budget() noexcept { return budget_bytes; }
 
+void fixed_region_note_use() noexcept {
+    const BlockLock scope;
+    note_in_use();
+}
+
 usize fixed_region_span() noexcept { return span_bytes + granule_bytes; }
 
 bool give_fixed_region_block(void* const memory, const usize bytes) noexcept {
@@ -490,6 +516,8 @@ FixedRegionUsage fixed_region_usage_t::operator()() const noexcept {
         const stx_minmallocpp::os::BlockLock scope;
         usage.committed = stx_minmallocpp::os::block.committed;
         usage.committed_peak = stx_minmallocpp::os::block.committed_peak;
+        usage.in_use = stx_minmallocpp::os::in_use_now();
+        usage.in_use_peak = stx_minmallocpp::os::block.in_use_peak;
     }
     return usage;
 }
