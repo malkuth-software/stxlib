@@ -372,7 +372,9 @@ void supervisor_outlives_stuck_runs() {
 // a beat: the longest time between two of its beats, which it records just
 // before each beat (the one it is killed at included), passed the budget.
 // A run condemned while every gap stayed inside the budget fails: the
-// supervisor took a live run. A heartbeat that is not recorded never moves
+// supervisor took a live run. A run killed at its first beat has no gap of
+// its own to read (its start on its thread precedes its content), so that
+// round is run again too. A heartbeat that is not recorded never moves
 // the last heartbeat on, so every round fails. When every round lost a
 // beat to the host, nothing was shown either way: the program ends with
 // ctest's skip code (skip_return_code; SKIP_RETURN_CODE in CMakeLists.txt)
@@ -471,8 +473,14 @@ BeatRound beat_round() {
     }
     // Condemned while beating: a lost beat only if beats were recorded and
     // the run's own record shows a gap past the budget.
-    const bool host_lost_a_beat = beat_budget.count_nanoseconds() < run.longest_gap.load(std::memory_order_relaxed);
-    if (began < seen.last_heartbeat && run.beats.load(std::memory_order_relaxed) > 0 && host_lost_a_beat) {
+    // Killed at its first beat, the run recorded no gap it can vouch for:
+    // the time from its start on its thread (the slot's stamp, in run_slot)
+    // to its content's beginning is not its to record. That round cannot
+    // tell a lost beat from a wrong kill, so it is run again.
+    const int beats = run.beats.load(std::memory_order_relaxed);
+    const bool host_lost_a_beat =
+        beats == 0 || beat_budget.count_nanoseconds() < run.longest_gap.load(std::memory_order_relaxed);
+    if (host_lost_a_beat) {
         std::printf("missed_heartbeat_is_killed: a round lost a beat to the host "
                     "(longest gap %lld ms, budget %lld ms)\n",
                     static_cast<long long>(run.longest_gap.load(std::memory_order_relaxed) / 1000000),
