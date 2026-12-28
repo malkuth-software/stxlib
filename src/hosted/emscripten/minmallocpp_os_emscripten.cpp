@@ -107,6 +107,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include <emscripten/heap.h>
 #include <unistd.h>
 
 namespace stxlib::stx_minmallocpp::os {
@@ -404,6 +405,14 @@ bool release(void* const address, const usize asked, const usize alignment) noex
     const SpaceLock scope;
     give_range(begin, begin + bytes, true);
     return true;
+}
+
+// The most linear memory the module may ever have (emscripten/heap.h: the
+// memory's maximum, its size where it cannot grow). A JavaScript import
+// that reads a number; it cannot unwind.
+usize reserve_limit() noexcept {
+    const usize result = static_cast<usize>(::emscripten_get_heap_max());
+    return result;
 }
 
 } // namespace stxlib::stx_minmallocpp::os

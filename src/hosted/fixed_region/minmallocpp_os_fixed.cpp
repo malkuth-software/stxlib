@@ -52,10 +52,13 @@
 // Where a reservation goes. The block's regions sit in its region zone: the
 // whole regions from the first region boundary in the block, as many as
 // the budget needs. What lies outside the zone, before and after it, is
-// one region's worth in all, and a reservation smaller than a region (the
-// heap table, heap.cpp's ensure_started, reserved before any region) is
-// put there first, in whichever side holds it; one at least does, since
-// the table is far smaller than half a region. Taking the first fit
+// one region's worth in all plus the room of the allocator's book arena
+// (layout.hpp, "The book arena": the books of as many regions as the
+// block can hold, and their alignment), and a reservation smaller than a
+// region (the book arena, then the heap table, heap.cpp's ensure_started,
+// both reserved before any region) is put there first, in whichever side
+// holds it; one at least does, since the arena has its own room and the
+// table is far smaller than half a region. Taking the first fit
 // instead put the table at the block's start, and when the block began
 // just below a region boundary the table crossed it and pushed the zone a
 // whole region on, past the block's end: every region reservation was
@@ -139,11 +142,24 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
               "static and main placements need regions of at most 64 MiB (see the file comment)");
 
 // The address space the block spans: the budget rounded up to whole
-// regions, plus one region of slack for alignment. For placement 2 this is
-// address space only; for 0 and 1 it is memory, so their budget is the
-// whole span.
+// regions, plus one region of slack for alignment, plus the book arena the
+// allocator reserves for a block of that span (reserve_limit reports the
+// span, and the arena's own room is part of it: the fixed point below,
+// which the arena's size, far below a region's per region, reaches in a
+// round or two). For placement 2 this is address space only; for 0 and 1
+// it is memory, so their budget is the whole span.
 inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
-inline constexpr usize span_bytes = (zone_regions + 1) * region_bytes;
+inline constexpr usize zone_span_bytes = (zone_regions + 1) * region_bytes;
+
+[[nodiscard]] consteval usize span_with_book_arena() {
+    usize span = zone_span_bytes;
+    for (usize round = 0; round < 8; ++round) span = zone_span_bytes + book_arena_bytes(span) + book_alignment;
+    return span;
+}
+
+inline constexpr usize span_bytes = span_with_book_arena();
+static_assert(span_bytes == zone_span_bytes + book_arena_bytes(span_bytes) + book_alignment,
+              "the block's span holds the book arena a block of its span asks");
 inline constexpr usize granule_count = span_bytes / granule_bytes;
 // What placement 2 asks the host for. The test build
 // STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake target
@@ -443,6 +459,8 @@ bool release(void* const address, const usize asked, const usize alignment) noex
     give_range(begin, begin + bytes);
     return true;
 }
+
+usize reserve_limit() noexcept { return span_bytes; }
 
 usize fixed_region_committed() noexcept {
     const BlockLock scope;

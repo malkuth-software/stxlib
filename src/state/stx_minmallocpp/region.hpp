@@ -10,9 +10,11 @@
 // cancelled), which are: three commits per contiguous range of
 // uncommitted units a run touches; one decommit per contiguous range of
 // units that go idle past the limit; one region reservation with one
-// commit when no run fits; and, in trim only, one decommit per idle unit
-// of every region. Every table is whole whenever control leaves this
-// module.
+// commit (and, the first time a slot is used where there is no book arena,
+// one book reservation) when no run fits; and, in trim and after the host
+// refuses a reservation only, one decommit per idle unit of every region
+// and, for each region wholly idle, its retirement (below). Every table is
+// whole whenever control leaves this module.
 //
 // Bounded costs (the owner, 2026-11-15: no slow path with an unpredictable
 // cost). Free runs of slices are filed by length in a two-level segregated
@@ -21,8 +23,8 @@
 // fits, splitting it, and coalescing a freed run with its neighbours each
 // take a fixed number of steps, whatever the heap's history:
 //
-//   first level   floor(log2(length)), 0 to 13 (a run has 1 to 16,096
-//                 slices);
+//   first level   floor(log2(length)), 0 to 14 (a run has 1 to 16,384
+//                 slices; 32-bit: 0 to 8, 1 to 256);
 //   second level  for lengths of 4 and more, the next two bits of the
 //                 length (4 lists); below that one list per length (1; 2
 //                 and 3).
@@ -42,6 +44,28 @@
 // idle unit, unless the region already has idle_unit_limit of them; then
 // it is decommitted at once. No clock and no schedule: the decision is made
 // under the lock at the moment the unit goes idle.
+//
+// Retiring a region (the owner, 2026-12-28, on the design note
+// design-region-retirement.md). A region is wholly idle when its slices
+// are one free run: run_length[0] == region_slices, one test. Then no page
+// is in it (a page is made from a taken run and gives it back when freed),
+// so no PageMeta of it is on a queue or a list, no block of it is live and
+// no remote release is pending. Where every reserved byte is memory
+// (wasm32's linear memory, the fixed block), keeping such a region keeps
+// its 16 MiB from any other use, and a large request was refused with most
+// of the memory idle (stx_minmallocpp_direct_tests, reservations_zeroed_once,
+// on the web without threads: 288 MiB in regions, the free list's largest
+// range 48 MiB, 256 KiB short of the mapping asked). So a wholly idle region
+// is retired: its run leaves the index, its directory cell reads cell_none,
+// its slot is freed, its data units are decommitted and its address range
+// is released to the host. Its book stays: every table a release reads is
+// there, so a release racing the retirement reads the book, never the
+// released range, and is refused (head_code_names: the heads are all 0,
+// and after the slot is reused they name the new region's cell). The same
+// on every host. When: after the host refuses a reservation (add_region,
+// allocate_huge), then the reservation is tried once more, and in trim();
+// never on a page's free, which would churn a region about to be used
+// again. A fixed number of steps per region, and one release.
 
 #include "state/stx_minmallocpp/page.hpp"
 
@@ -53,14 +77,50 @@ struct Heap;
 
 // ---- the directory ---------------------------------------------------------------
 
-// A cell's value: not ours; a standard region occupying exactly this cell
-// (1 GiB; 32-bit: 16 MiB);
-// or, where addresses are wide, cell_huge_first + the index of the huge
-// mapping that covers it; on wasm32, cell_huge_first when one or more huge
-// mappings start in the cell, which Structure::huge_starts lists.
-inline constexpr u32 cell_none = 0;
-inline constexpr u32 cell_region = 1;
-inline constexpr u32 cell_huge_first = 2;
+// A cell's value (uptr, so a region's can name its book):
+//   cell_none           not ours;
+//   book | 1            a standard region occupying exactly this cell (1 GiB;
+//                       32-bit: 16 MiB), whose book (layout.hpp) is at
+//                       `book`, aligned to a slice, so its low bit is free;
+//   even, from 2        where addresses are wide, huge_cell(index) for the
+//                       huge mapping that covers it; on wasm32,
+//                       cell_huge_first when one or more huge mappings start
+//                       in the cell, which Structure::huge_starts lists.
+inline constexpr uptr cell_none = 0;
+inline constexpr uptr cell_region_tag = 1;
+inline constexpr uptr cell_huge_first = 2;
+static_assert(book_alignment >= 2, "a book's address leaves the region tag free");
+
+[[nodiscard]] constexpr bool is_region_cell(const uptr cell) noexcept {
+    const bool result = (cell & cell_region_tag) != 0;
+    return result;
+}
+
+[[nodiscard]] constexpr bool is_huge_cell(const uptr cell) noexcept {
+    const bool result = cell != cell_none && (cell & cell_region_tag) == 0;
+    return result;
+}
+
+[[nodiscard]] constexpr uptr region_cell(const uptr book) noexcept {
+    const uptr result = book | cell_region_tag;
+    return result;
+}
+
+[[nodiscard]] constexpr uptr book_of_cell(const uptr cell) noexcept {
+    const uptr result = cell & ~cell_region_tag;
+    return result;
+}
+
+// Where addresses are wide: the cell of huge record `index`, and back.
+[[nodiscard]] constexpr uptr huge_cell(const usize index) noexcept {
+    const uptr result = cell_huge_first + (static_cast<uptr>(index) << 1);
+    return result;
+}
+
+[[nodiscard]] constexpr usize huge_index_of_cell(const uptr cell) noexcept {
+    const usize result = static_cast<usize>((cell - cell_huge_first) >> 1);
+    return result;
+}
 
 // One cell per region-sized span below 2^address_bits. Written with release after what it names is
 // ready; read with acquire. The cells are plain integers reached through
@@ -68,69 +128,49 @@ inline constexpr u32 cell_huge_first = 2;
 // compiler one constructor evaluation per element, which passes Clang's
 // limit for a constant initialiser with libc++, and the array must be
 // constant-initialised (a run-time initialiser could zero cells already
-// set).
-extern constinit u32 directory[directory_cells];
+// set). 2 MiB of zero pages where addresses are wide, touched where used.
+extern constinit uptr directory[directory_cells];
 
 // ESBMC's atomics model has no atomic_ref; its harnesses define
 // STXLIB_PROOF_ESBMC and use a single-threaded shim (proofs/esbmc/
 // esbmc_atomic_ref.hpp) without these members. Every real build still
 // checks them.
 #if !defined(STXLIB_PROOF_ESBMC)
-static_assert(std::atomic_ref<u32>::is_always_lock_free && std::atomic_ref<u32>::required_alignment <= alignof(u32),
+static_assert(std::atomic_ref<uptr>::is_always_lock_free && std::atomic_ref<uptr>::required_alignment <= alignof(uptr),
               "stx_minmallocpp: a directory cell is a lock-free atomic in place");
 #endif
 
-[[nodiscard]] inline u32 directory_cell(const usize index) noexcept {
-    const std::atomic_ref<u32> cell(directory[index]);
-    const u32 result = cell.load(std::memory_order_acquire);
+[[nodiscard]] inline uptr directory_cell(const usize index) noexcept {
+    const std::atomic_ref<uptr> cell(directory[index]);
+    const uptr result = cell.load(std::memory_order_acquire);
     return result;
 }
 
-inline void set_directory_cell(const usize index, const u32 value) noexcept {
-    const std::atomic_ref<u32> cell(directory[index]);
+inline void set_directory_cell(const usize index, const uptr value) noexcept {
+    const std::atomic_ref<uptr> cell(directory[index]);
     cell.store(value, std::memory_order_release);
 }
 
 // ---- regions ---------------------------------------------------------------------
 
-inline constexpr usize region_capacity = 1024; // 1 TiB of regions (32-bit: the directory's 32 cells bound it first)
 inline constexpr u32 idle_unit_limit = 8;
-
-// Slice 0 of a region. add_region constructs it (placement new, so its
-// lifetime begins; STXC B5) in the slice the host has just committed; the
-// initialisers below write the zeros the fresh pages already hold, on a
-// page add_region writes anyway.
-struct RegionHeader final {
-    // Allocated slices in each unit, 0 to 16.
-    u8 unit_used[region_units]{};
-    // Bit set: the unit's data is committed (one word holds a 32-bit
-    // region's 16 units).
-    u64 unit_committed[(region_units + word_bits - 1) / word_bits]{};
-    // Committed units with no slice allocated.
-    u32 idle_units{0};
-    // This region's index in Structure::region_bases.
-    u32 index{0};
-};
-
-static_assert(sizeof(RegionHeader) <= slice_bytes, "the region header fits its slice");
-
-// The region's header, constructed by add_region; laundered, so it names
-// that object and not the region's bytes.
-[[nodiscard]] inline RegionHeader& header_of(const uptr base) noexcept {
-    RegionHeader* const header = std::launder(reinterpret_cast<RegionHeader*>(base + header_slice * slice_bytes));
-    return *header;
-}
 
 // ---- free runs (TLSF) ----------------------------------------------------------------
 
-inline constexpr usize run_first_levels = 14;
+inline constexpr usize run_first_levels = 15;
 inline constexpr usize run_second_levels = 4;
 
-// A free run's name in the index: (region index << 14) | first slice. A
-// data slice is never slice 0, so 0 names no run.
+// A free run's name in the index: ((region slot + 1) << 14) | first slice
+// (32-bit: << 8). Every slice is data, slice 0 included, so the slot is
+// counted from 1, and 0 names no run.
 inline constexpr u32 no_run = 0;
-inline constexpr usize run_slice_bits = region_shift - slice_shift; // 14 (32-bit: 10)
-static_assert((static_cast<usize>(1) << run_slice_bits) == region_slices, "a run name holds a slice index");
+inline constexpr usize run_slice_bits = head_bits;
+static_assert((region_capacity + 1) << run_slice_bits <= u32_max, "a run name holds a slot and a slice index");
+
+[[nodiscard]] constexpr u32 run_name(const usize slot, const usize slice) noexcept {
+    const u32 result = static_cast<u32>(((slot + 1) << run_slice_bits) | slice);
+    return result;
+}
 
 struct RunList final {
     usize first{0};
@@ -138,7 +178,7 @@ struct RunList final {
 };
 
 // The list that holds free runs of `length` slices. Requires
-// 1 <= length < 2^14.
+// 1 <= length < 2^15.
 [[nodiscard]] constexpr RunList run_list_of(const usize length) noexcept {
     const usize first = static_cast<usize>(std::bit_width(length)) - 1;
     usize second = 0;
@@ -164,6 +204,8 @@ struct RunList final {
 static_assert(run_list_floor(run_list_of(1)) == 1 && run_list_floor(run_list_of(8)) == 8 &&
                   run_list_floor(run_list_of(64)) == 64,
               "page lengths are a list's smallest length");
+static_assert(run_list_of(region_slices).first < run_first_levels && run_list_floor(run_list_of(region_slices)) == region_slices,
+              "a whole region's run is a list's smallest length");
 
 // The smallest length of the first list all of whose runs hold `need`
 // slices: where fitting_list (region.cpp) starts looking. Requires
@@ -185,22 +227,20 @@ static_assert(run_list_floor(run_list_of(1)) == 1 && run_list_floor(run_list_of(
 // one (take_run); at the largest size and alignment a page of one block
 // may have (huge_threshold each), a new region's one free run must be in a
 // list at or above the one fitting_list starts from. 64-bit: 1,023 slices
-// against a run of 16,096; 32-bit: 127 against 240 (it is what bounds the
-// 32-bit huge_threshold: above 7 MiB it would need more than 224, and 4 MiB
-// keeps four of it within alignment_limit).
-static_assert(fitting_floor(2 * (huge_threshold >> slice_shift) - 1) <=
-                  run_list_floor(run_list_of(region_slices - first_data_slice)),
+// against a run of 16,384; 32-bit: 127 against 256.
+static_assert(fitting_floor(2 * (huge_threshold >> slice_shift) - 1) <= run_list_floor(run_list_of(region_slices)),
               "a page of one block, at any size and alignment it admits, fits a new region");
 
 // The larger pages of one block wasm32 admits (layout.hpp, singleton_limit),
 // aligned to at most a slice, so a run of their slices alone.
-static_assert(fitting_floor(singleton_limit >> slice_shift) <=
-                  run_list_floor(run_list_of(region_slices - first_data_slice)),
+static_assert(fitting_floor(singleton_limit >> slice_shift) <= run_list_floor(run_list_of(region_slices)),
               "a page of one block up to singleton_limit fits a new region");
 
-// A run of slices: `base` is its region, 0 when there is none.
+// A run of slices: `base` is its region, 0 when there is none, and `book`
+// the region's book.
 struct RunPlace final {
     uptr base{0};
+    uptr book{0};
     usize slice{0};
 };
 
@@ -263,8 +303,22 @@ struct Structure final {
     std::atomic<u32> started{start_pending};
     usize os_page{0};
 
+    // Region slots: how many were ever used, the book of each (made when
+    // the slot is first used, kept for the program's life), the free slots
+    // (a stack of slot indices, pushed by retire_region), and the live
+    // regions. A slot's book's header says whether it holds a region now
+    // (RegionHeader::base). The book arena (layout.hpp): its reservation,
+    // the books it holds, and how many are in use.
     usize region_count{0};
-    uptr region_bases[region_capacity]{};
+    uptr region_books[region_capacity]{};
+    u16 free_region_slots[region_capacity]{};
+    usize free_region_count{0};
+    usize live_regions{0};
+    uptr book_arena{0};
+    usize book_arena_books{0};
+    usize book_arena_used{0};
+    // Regions retired since the start (a census, for the tests).
+    usize retired_regions{0};
 
     // The free-run index: bit f of run_first_level set when some list of
     // first level f is not empty; bit s of run_second_level[f] set when list
@@ -307,7 +361,7 @@ struct Structure final {
 extern constinit Structure structure;
 
 #if defined(STXLIB_STATE_PRIVATE)
-// Releases every region and huge mapping and clears the directory
+// Releases every region, huge mapping and book and clears the directory
 // (heap.cpp, release_module). The structure lock is held; the structure's
 // own fields are reset by the caller after it lets go.
 void release_regions_locked() noexcept;
@@ -321,6 +375,18 @@ void release_regions_locked() noexcept;
 // recorded.
 void release_reservation(void* address, usize bytes, usize alignment) noexcept;
 
+// Reserves the book arena (layout.hpp) when the host bounds its
+// reservations (os::reserve_limit); nothing elsewhere. Called once, by the
+// allocator's start, with the structure lock held. False when the host
+// refuses it.
+[[nodiscard]] bool reserve_book_arena() noexcept;
+
+// Retires every wholly idle region ("Retiring a region", above) and
+// returns how many. The structure lock is held. One test per region slot,
+// and for each region retired a fixed number of table steps, one decommit
+// per contiguous range of its committed units and one release.
+usize retire_idle_regions() noexcept;
+
 // Takes `count` slices whose first slice index is a multiple of
 // `alignment_slices` (a power of two; 1 for no alignment), committing the
 // units they touch and making a new region if no run fits. The structure
@@ -330,12 +396,13 @@ void release_reservation(void* address, usize bytes, usize alignment) noexcept;
 // (one range for a run in fresh address space).
 [[nodiscard]] RunPlace take_run(usize count, usize alignment_slices) noexcept;
 
-// Gives back a run taken by take_run, whole. The structure lock is held.
+// Gives back a run taken by take_run, whole, to the region whose book is
+// `book`. The structure lock is held.
 // A fixed number of steps per unit touched, plus one host decommit per
 // contiguous range of units that go idle past the limit.
-void give_run(uptr base, usize slice, usize count) noexcept;
+void give_run(uptr book, usize slice, usize count) noexcept;
 
-// Extends the taken run [slice, slice + count) of the region at `base` by
+// Extends the taken run [slice, slice + count) of the region with book `book` by
 // the `extra` slices directly after it, if a free run starts there and
 // holds them: takes them from that run, commits what they need and counts
 // them as used, as take_run does. False, with the tables as they were (the
@@ -343,12 +410,12 @@ void give_run(uptr base, usize slice, usize count) noexcept;
 // take_run leaves them), when no free run starts there, it is too short,
 // or the host refuses. The structure lock is held. A fixed number of
 // table steps plus extra / 16 + 1 unit steps.
-[[nodiscard]] bool extend_run(uptr base, usize slice, usize count, usize extra) noexcept;
+[[nodiscard]] bool extend_run(uptr book, usize slice, usize count, usize extra) noexcept;
 
 // Gives back the tail of the taken run [slice, slice + count), keeping its
 // first `keep` slices (1 <= keep < count), as give_run gives a run back.
 // The structure lock is held.
-void shorten_run(uptr base, usize slice, usize count, usize keep) noexcept;
+void shorten_run(uptr book, usize slice, usize count, usize keep) noexcept;
 
 // Decommits every idle unit of every region. The structure lock is held.
 // Proportional to the number of regions and their idle units; called only
@@ -359,12 +426,14 @@ void decommit_idle_units() noexcept;
 // power of two up to alignment_limit): on a region boundary (1 GiB) where
 // addresses are wide; on wasm32 at the alignment or a host page, whichever
 // is larger. Null when the host refuses, the records are all in use, or
-// (wasm32) the cell's start list is full. Takes the lock.
+// (wasm32) the cell's start list is full. When the host refuses, the
+// wholly idle regions are retired and the reservation is tried once more.
+// Takes the lock.
 [[nodiscard]] void* allocate_huge(usize bytes, usize alignment) noexcept;
 
 // Releases the huge block that directory cell value `cell` names, if
 // `address` is its start and it is live; false otherwise. Takes the lock.
-[[nodiscard]] bool release_huge(u32 cell, uptr address) noexcept;
+[[nodiscard]] bool release_huge(uptr cell, uptr address) noexcept;
 
 // resize_in_place (allocator.hpp) for the live huge block that directory
 // cell value `cell` names when `address` is its start: its committed bytes
@@ -373,11 +442,11 @@ void decommit_idle_units() noexcept;
 // block's start, the reservation is too small, or the host refuses.
 // Requires 1 <= bytes <= largest_request. Takes no lock: the block is the
 // caller's, and the record's other fields are fixed while it is live.
-[[nodiscard]] usize resize_huge(u32 cell, uptr address, usize bytes) noexcept;
+[[nodiscard]] usize resize_huge(uptr cell, uptr address, usize bytes) noexcept;
 
 // The usable bytes of the live huge block that directory cell value `cell`
 // names when `address` is its start; 0 otherwise. Takes no lock and
 // changes nothing.
-[[nodiscard]] usize huge_usable_size(u32 cell, uptr address) noexcept;
+[[nodiscard]] usize huge_usable_size(uptr cell, uptr address) noexcept;
 
 } // namespace stxlib::stx_minmallocpp

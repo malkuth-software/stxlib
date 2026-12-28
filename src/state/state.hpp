@@ -66,6 +66,12 @@
 // STXlib's allocator (abandoned_children, abandoned_child_room) in place
 // of a 256-entry table that dropped a child when full, and removes
 // abandoned_children_lost: no child is ever dropped.
+// Layout 24 (2026-12-28) moves each stx_minmallocpp region's metadata out of
+// the region into a book of its own (src/state/stx_minmallocpp/layout.hpp),
+// makes a directory cell pointer-sized so a region's names its book, and
+// stamps each slice head with its region's cell, so a wholly idle region
+// can be given back (region.hpp, "Retiring a region"). The allocator's
+// structure is in stxlib_state, so every module must agree on it.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -119,7 +125,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 23;
+inline constexpr u32 layout_version = 24;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the

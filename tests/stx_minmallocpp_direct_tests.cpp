@@ -204,11 +204,17 @@ void refusals() {
     // bytes apart).
     CHECK(release(block + 8) == Release::refused);
     CHECK(release(block + 16) == Release::refused);
-    // The region's metadata: its first slices.
+    // The region's metadata: its book (layout.hpp), the directory cell's
+    // value, at its start and among its free words.
     const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(block);
-    const std::uintptr_t region = address & ~static_cast<std::uintptr_t>(stxlib::stx_minmallocpp::region_bytes - 1);
-    CHECK(release(reinterpret_cast<void*>(region)) == Release::refused);
-    CHECK(release(reinterpret_cast<void*>(region + 5 * stxlib::stx_minmallocpp::slice_bytes)) == Release::refused);
+    {
+        using namespace stxlib::stx_minmallocpp;
+        const stxlib::uptr cell = directory_cell(static_cast<usize>(address >> region_shift));
+        CHECK(is_region_cell(cell));
+        const stxlib::uptr book = book_of_cell(cell);
+        CHECK(release(reinterpret_cast<void*>(book)) == Release::refused);
+        CHECK(release(reinterpret_cast<void*>(book + book_free_offset)) == Release::refused);
+    }
     // The unused tail of the page: 65,536 = 585 * 112 + 16.
     const std::uintptr_t page = address & ~static_cast<std::uintptr_t>(stxlib::stx_minmallocpp::slice_bytes - 1);
     CHECK(release(reinterpret_cast<void*>(page + 585 * 112)) == Release::refused);
@@ -731,10 +737,12 @@ enum class BlockKind : unsigned char { in_class, single, huge };
 [[nodiscard]] BlockKind kind_of(const unsigned char* const block) {
     using namespace stxlib::stx_minmallocpp;
     const stxlib::uptr value = reinterpret_cast<stxlib::uptr>(block);
-    if (directory_cell(static_cast<usize>(value >> region_shift)) != cell_region) return BlockKind::huge;
+    const stxlib::uptr cell = directory_cell(static_cast<usize>(value >> region_shift));
+    if (!is_region_cell(cell)) return BlockKind::huge;
+    const stxlib::uptr book = book_of_cell(cell);
     const stxlib::uptr base = region_base_of(value);
-    const stxlib::u32 code = slice_heads(base)[static_cast<usize>(value - base) >> slice_shift].load();
-    const bool alone = page_metas(base)[code - 1].class_index == singleton_class;
+    const stxlib::u32 code = slice_heads(book)[static_cast<usize>(value - base) >> slice_shift].load();
+    const bool alone = page_metas(book)[head_of_code(code)].class_index == singleton_class;
     const BlockKind result = alone ? BlockKind::single : BlockKind::in_class;
     return result;
 }
