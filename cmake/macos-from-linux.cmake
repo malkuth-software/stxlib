@@ -50,7 +50,12 @@
 # The sysroot is a directory of this build holding only SDKSettings.json,
 # which we write with the SDK version the facts were observed against
 # (GENERATION.json sdk_version): clang reads it for the SDK field of
-# LC_BUILD_VERSION, which AppKit consults for its behaviour defaults.
+# LC_BUILD_VERSION, which AppKit consults for its behaviour defaults. Its
+# SupportedTargets names the triples the SDK serves, as Apple's does: clang
+# 23 checks the target against them (-Wincompatible-sysroot), and without
+# them it assumes the SDK serves x86_64 only, as SDKs before macOS 10.15 did,
+# so every arm64 compile warned "using sysroot for 'macosx15.4' but
+# targeting 'arm64-apple-macosx14.0.0'".
 #
 # Link: -nostdlib (no -lSystem, no -lobjc, no compiler-rt of the host), the
 # runtimes' archives named on every link, and the link launcher, which adds
@@ -109,7 +114,10 @@ file(READ "${STXMAC_API}/GENERATION.json" _stxmac_generation)
 string(JSON STXMAC_SDK_VERSION GET "${_stxmac_generation}" sdk_version)
 set(_stxmac_sysroot "${STXMAC_WORK}/sysroot")
 string(CONCAT _stxmac_settings "{\n  \"CanonicalName\": \"macosx${STXMAC_SDK_VERSION}\",\n  \"Version\": \"${STXMAC_SDK_VERSION}\",\n"
-                     "  \"MaximumDeploymentTarget\": \"${STXMAC_SDK_VERSION}.99\"\n}\n")
+                     "  \"MaximumDeploymentTarget\": \"${STXMAC_SDK_VERSION}.99\",\n"
+                     "  \"SupportedTargets\": {\n    \"macosx\": {\n      \"Archs\": [\"arm64\", \"x86_64\"],\n"
+                     "      \"LLVMTargetTripleVendor\": \"apple\",\n      \"LLVMTargetTripleSys\": \"macosx\",\n"
+                     "      \"MinimumDeploymentTarget\": \"${STXMAC_MINIMUM}\"\n    }\n  }\n}\n")
 file(CONFIGURE OUTPUT "${_stxmac_sysroot}/SDKSettings.json" CONTENT "${_stxmac_settings}" @ONLY)
 set(CMAKE_OSX_SYSROOT "${_stxmac_sysroot}" CACHE PATH "The build's sysroot: SDKSettings.json only (cmake/macos-from-linux.cmake)" FORCE)
 
