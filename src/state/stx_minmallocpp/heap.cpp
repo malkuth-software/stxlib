@@ -565,15 +565,39 @@ bool ensure_started() noexcept {
     return true;
 }
 
-void* refill(Heap& heap, const usize class_index) noexcept {
-    // Every way on takes a lock (allocator.hpp, "Process end").
-    if (os::process_ending()) return nullptr;
+namespace {
+
+[[nodiscard]] void* refill_once(Heap& heap, const usize class_index) noexcept {
     if (heap.owner == owner_unbound) {
         void* const served = refill_unbound(heap, class_index);
         return served;
     }
     void* const block = refill_owned(heap, class_index);
     return block;
+}
+
+} // namespace
+
+void reclaim_after_refusal() noexcept {
+    Heap& heap = *current_heap;
+    if (heap.owner == owner_unbound) {
+        trim_orphan();
+        return;
+    }
+    trim_heap(heap);
+}
+
+void* refill(Heap& heap, const usize class_index) noexcept {
+    // Every way on takes a lock (allocator.hpp, "Process end").
+    if (os::process_ending()) return nullptr;
+    void* const block = refill_once(heap, class_index);
+    if (block != nullptr) return block;
+    // Refused (heap.hpp, reclaim_after_refusal): what the heap and the
+    // regions hold unused goes back, and the refill is tried once more,
+    // from the heap the thread has now (refill_once may have bound one).
+    reclaim_after_refusal();
+    void* const retried = refill_once(*current_heap, class_index);
+    return retried;
 }
 
 void* allocate_singleton(const usize bytes, const usize alignment) noexcept {

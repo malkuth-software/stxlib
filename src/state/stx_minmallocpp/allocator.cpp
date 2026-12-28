@@ -37,8 +37,7 @@ namespace {
 
 // Every allocate the common path does not take: a bad argument, a size of
 // zero, an alignment above a block's own, a size above the classes.
-[[gnu::noinline]] void* allocate_general(Heap& heap, const usize size, const usize alignment) noexcept {
-    if (!ic::admits_allocate(size, alignment)) return nullptr;
+[[gnu::noinline]] void* allocate_general_once(Heap& heap, const usize size, const usize alignment) noexcept {
     const usize request = size == 0 ? 1 : size;
     if (alignment <= class_alignment_limit) {
         // The class of the size rounded up to the alignment has a block
@@ -64,6 +63,30 @@ namespace {
     // alignment on wasm32 (region.hpp, "huge mappings").
     void* const mapped = allocate_huge(request, alignment);
     return mapped;
+}
+
+// Whether allocate_general_once serves the request from a class (whose
+// refill retries a refusal itself).
+[[nodiscard]] bool served_by_class(const usize size, const usize alignment) noexcept {
+    if (alignment > class_alignment_limit) return false;
+    const usize request = size == 0 ? 1 : size;
+    const usize unit = alignment < block_alignment ? block_alignment : alignment;
+    const bool result = round_up(request, unit) <= largest_class_bytes;
+    return result;
+}
+
+// allocate_general_once, and for a page of one block or a huge mapping once
+// more after a refusal, with what the heap and the regions held unused
+// given back (heap.hpp, reclaim_after_refusal).
+[[gnu::noinline]] void* allocate_general(Heap& heap, const usize size, const usize alignment) noexcept {
+    if (!ic::admits_allocate(size, alignment)) return nullptr;
+    void* const block = allocate_general_once(heap, size, alignment);
+    if (block != nullptr || served_by_class(size, alignment) || os::process_ending() || !ensure_started()) {
+        return block;
+    }
+    reclaim_after_refusal();
+    void* const retried = allocate_general_once(*current_heap, size, alignment);
+    return retried;
 }
 
 // allocate's common path. Class sizes are multiples of 16, so the class of

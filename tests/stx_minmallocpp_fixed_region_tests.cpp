@@ -26,6 +26,13 @@
 //       as it was until 2026-12-27 (256 ranges, a range that found it full
 //       dropped), whose highest address climbs, and on the model with no
 //       capacity, whose does not.
+//   R6  memory the allocator holds unused is given back before it refuses:
+//       with the block full and 8 units released (idle, still committed:
+//       region.hpp, "Commit units"), a block larger than any released run
+//       and larger than the budget left (the control, checked first: the
+//       host must refuse the fresh commit it needs) is still served,
+//       because the refusal trims and retries (heap.hpp,
+//       reclaim_after_refusal); the committed bytes stay within the budget.
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/os.hpp"
@@ -105,6 +112,73 @@ void small_blocks_fill_and_refuse() {
     std::vector<void*> blocks = fill(size, 2 * budget / size, within_budget, refused);
     CHECK(refused && within_budget); // R3
     drain(blocks);
+}
+
+constexpr usize unit = usize{1} << 20; // layout.hpp, unit_bytes
+
+// The unit a block lies in (a unit is 1 MiB of a region; regions start on
+// a unit).
+[[nodiscard]] usize unit_of(const void* const block) {
+    const usize result = static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) / unit);
+    return result;
+}
+
+[[nodiscard]] bool among(const std::vector<usize>& units, const usize at) {
+    for (const usize each : units) {
+        if (each == at) return true;
+    }
+    return false;
+}
+
+void idle_memory_serves_before_a_refusal() {
+    const usize budget = os::fixed_region_budget();
+    const usize size = 4096;
+    bool within_budget = true;
+    bool refused = false;
+    std::vector<void*> blocks = fill(size, 2 * budget / size, within_budget, refused);
+    CHECK(refused && within_budget);
+    // Eight whole units in the middle of the fill, every other one,
+    // are released: each goes idle and stays committed, and the runs they
+    // free are 1 MiB, separated by units still in use.
+    usize first_unit = ~usize{0};
+    usize last_unit = 0;
+    for (void* const block : blocks) {
+        const usize at = unit_of(block);
+        if (at < first_unit) first_unit = at;
+        if (at > last_unit) last_unit = at;
+    }
+    CHECK(last_unit > first_unit + 20);
+    if (last_unit <= first_unit + 20) {
+        drain(blocks);
+        return;
+    }
+    std::vector<usize> chosen;
+    for (usize index = 0; index < 8; ++index) chosen.push_back(first_unit + 2 + 2 * index);
+    std::vector<void*> kept;
+    bool released = true;
+    for (void* const block : blocks) {
+        if (among(chosen, unit_of(block))) {
+            released = released && release(block) == Release::released;
+        } else {
+            kept.push_back(block);
+        }
+    }
+    CHECK(released);
+    // The control: a block 2 MiB past the budget left needs more fresh
+    // commit than the host allows, and no released run (1 MiB) holds it.
+    const usize committed = os::fixed_region_committed();
+    CHECK(committed <= budget);
+    const usize left = budget - committed;
+    const usize asked = (left + 2 * unit + 0xFFFF) & ~usize{0xFFFF};
+    CHECK(asked > left && asked > unit);
+    void* const large = allocate(asked, 16);
+    CHECK(large != nullptr); // R6: served once the idle units went back
+    CHECK(os::fixed_region_committed() <= budget);
+    if (large != nullptr) {
+        std::memset(large, 0x3C, asked);
+        CHECK(release(large) == Release::released);
+    }
+    drain(kept);
 }
 
 void backend_directly() {
@@ -239,6 +313,7 @@ void free_list_never_loses_ranges() {
 int main() {
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
+    idle_memory_serves_before_a_refusal();
     backend_directly();
     free_list_never_loses_ranges();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
