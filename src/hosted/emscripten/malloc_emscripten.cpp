@@ -50,6 +50,7 @@
 // allocator refuses it from its own records without touching the address
 // (allocator.hpp), and nothing could be right after it.
 
+#include "stxlib/fail_fast.hpp"
 #include "stxlib/web_memory.hpp"
 
 #include "state/stx_minmallocpp/allocator.hpp"
@@ -60,7 +61,6 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 
 #include <emscripten/heap.h>
@@ -117,9 +117,20 @@ static_assert(sizeof(std::atomic<std::uintptr_t>) == sizeof(std::uintptr_t) &&
     return block;
 }
 
+// A pointer that is not the start of a live block, handed to free or
+// realloc: the caller's defect, which ends the process. The allocator
+// refused it and changed nothing, so its state is whole and the report may
+// allocate.
+[[noreturn]] void not_a_block(const stxlib::Operation operation) noexcept {
+    const stxlib::ErrorRecord record = stxlib::ErrorRecord::make(
+        stxlib::ErrorKind::invalid_argument, operation,
+        stxlib::ErrorDetail{.message = "the pointer is not the start of a live block"});
+    stxlib::fail_fast(record);
+}
+
 void release_or_stop(void* const block) noexcept {
     if (block == nullptr) return;
-    if (mm::release(block) != mm::Release::released) std::abort();
+    if (mm::release(block) != mm::Release::released) not_a_block("stxlib.web_heap.free");
 }
 
 [[nodiscard]] void* zeroed(const usize count, const usize size) noexcept {
@@ -140,7 +151,7 @@ void release_or_stop(void* const block) noexcept {
 [[nodiscard]] void* resized(void* const block, const usize bytes) noexcept {
     if (block == nullptr) return allocate_or_null(bytes, default_alignment);
     const usize usable = mm::usable_size(block);
-    if (usable == 0) std::abort();
+    if (usable == 0) not_a_block("stxlib.web_heap.realloc");
     if (bytes == 0) {
         release_or_stop(block);
         return nullptr;

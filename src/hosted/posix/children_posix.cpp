@@ -143,8 +143,11 @@ void reap_abandoned() noexcept {
 void reap_now(const i64 child) noexcept {
     const detail::CancellationHold no_cancel; // waitpid is a cancellation point (audit E, 4.2)
     int status = 0;
-    pid_t reaped = ::waitpid(child_pid(child), &status, 0);
-    while (reaped < 0 && errno == EINTR) reaped = ::waitpid(child_pid(child), &status, 0);
+    pid_t reaped = -1;
+    do {
+        // stxc-wait: peer the abandoned child, which ends by its own run; no stop reaches it by design, since abandon() never drops a child (2026-12-27) and comes here only when the list cannot grow
+        reaped = ::waitpid(child_pid(child), &status, 0);
+    } while (reaped < 0 && errno == EINTR);
 }
 
 // The room the abandoned list grows to from `room`; 0 when it cannot.
