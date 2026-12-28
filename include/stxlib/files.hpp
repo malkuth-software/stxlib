@@ -316,9 +316,10 @@ public:
     // every 10 ms. Past the timeout: limit_exceeded
     // with HostCode::busy, nothing held. A zero or negative timeout tries
     // once.
-    // ic: Fails limit_exceeded (busy: another holder kept the lock past timeout), unchanged; not_found (the lock file's
-    // ic: directory is missing), unchanged; permission_denied, unchanged; out_of_memory (the host name cannot be
-    // ic: built), unchanged. Thread: any. Returns FileLock in held, owned by the caller.
+    // ic: Fails limit_exceeded (busy: another holder kept the lock, or another waiter its gate, past timeout),
+    // ic: unchanged; not_found (the directory of the lock file and its gate is missing), unchanged; permission_denied,
+    // ic: unchanged; out_of_memory (the host name cannot be built), unchanged. Thread: any. Returns FileLock in held,
+    // ic: owned by the caller.
     [[nodiscard]] static OperationResult<FileLock> acquire(const Path& path, Duration timeout) noexcept;
 
     FileLock() noexcept = default;

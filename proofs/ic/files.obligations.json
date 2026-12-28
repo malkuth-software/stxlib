@@ -32,8 +32,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -98,8 +98,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -126,8 +126,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -154,8 +154,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -182,8 +182,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -210,8 +210,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -238,8 +238,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -271,8 +271,8 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -299,8 +299,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -318,7 +318,7 @@
       "evidence": "generated check stxlib::detail::ic::files::admits_read_at_offset, called in src/core/files.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -334,7 +334,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -361,8 +361,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -418,7 +418,7 @@
       "evidence": "generated check stxlib::detail::ic::files::admits_write_at_extent, called in src/core/files.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -448,7 +448,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -475,8 +475,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -503,8 +503,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -531,8 +531,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -559,8 +559,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -587,8 +587,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -615,8 +615,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -634,7 +634,7 @@
       "evidence": "generated check stxlib::detail::ic::files::admits_set_size_bytes, called in src/core/files.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -650,7 +650,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -677,8 +677,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -705,8 +705,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -733,8 +733,8 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "68196bfa306dc5b578c087ee9b7d16ab88b22e898153e1291cce6bfd9a6dd0b9",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     },
     {
@@ -750,7 +750,7 @@
       "status": "discharged",
       "method": "a stale identity is the state closed, which moving from the object leaves and every stateful call refuses as declared (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     }
   ]

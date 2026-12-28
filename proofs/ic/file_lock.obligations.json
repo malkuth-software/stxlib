@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/file_lock.ic.toml",
-    "sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb"
+    "sha256": "d68ddb4f1ff5929b47dc77d5789767050cc36ae77dde5db4a8f6174e62a0300e"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -35,7 +35,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       }
     }
   ]
