@@ -71,6 +71,28 @@ using stxlib::stx_minmallocpp::Release;
 using stxlib::stx_minmallocpp::release;
 using stxlib::stx_minmallocpp::usable_size;
 
+// The most threads any phase runs at once (mapping_traffic_never_refused).
+constexpr usize most_threads_at_once = 6;
+
+void idle_thread() {}
+
+// A thread's stack, TLS and record come from the C library's heap, not the
+// allocator under test (Emscripten's pthread_create takes them with
+// emscripten_builtin_malloc and answers EAGAIN when it cannot; std::thread
+// then throws). On fixed memory the growth phases fill the memory to its
+// capacity, and the break with it, so a thread started after them could
+// find no memory for its stack: the phase would fail on the test's own
+// thread, not on the allocator. Starting and joining the most threads any
+// phase runs, before anything else, leaves their blocks free in the C
+// library's heap (which never gives memory back), where every later
+// thread's block is found.
+void reserve_thread_memory() {
+    std::vector<std::thread> threads{};
+    threads.reserve(most_threads_at_once);
+    for (usize index = 0; index < most_threads_at_once; ++index) threads.emplace_back(idle_thread);
+    for (std::thread& thread : threads) thread.join();
+}
+
 [[nodiscard]] bool aligned_to(const void* const block, const usize alignment) {
     const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(block);
     const bool result = (address & static_cast<std::uintptr_t>(alignment - 1)) == 0;
@@ -459,6 +481,7 @@ void ring_member(Slot& in, Slot& out, RingTally& tally, const usize rounds, cons
 
 void blocks_round_a_ring() {
     constexpr usize members = 4;
+    static_assert(members <= most_threads_at_once, "reserve_thread_memory covers this phase's threads");
     constexpr usize rounds = 50000;
     Slot slots[members]{};
     RingTally tally{};
@@ -942,6 +965,7 @@ void growth_sequences() {
 // bytes changed.
 void growth_across_threads() {
     constexpr usize members = 4;
+    static_assert(members <= most_threads_at_once, "reserve_thread_memory covers this phase's threads");
     GrowthTally tally{};
     Slot slots[members]{};
     std::vector<std::thread> threads{};
@@ -1009,7 +1033,7 @@ void map_among_others(const usize seed, const usize rounds, MappingTraffic& traf
 }
 
 void mapping_traffic_never_refused() {
-    constexpr usize members = 6;
+    constexpr usize members = most_threads_at_once;
     constexpr usize rounds = stxlib::stx_minmallocpp::wide_addresses ? 200 : 50;
     static_assert(4 * stxlib::stx_minmallocpp::huge_threshold <= stxlib::stx_minmallocpp::alignment_limit,
                   "the alignments asked are ones allocate accepts");
@@ -1399,6 +1423,7 @@ void aligned_reservations_reuse_free_ranges() {
 } // namespace
 
 int main() {
+    reserve_thread_memory();
     fixed_memory_refuses_cleanly();
 #if defined(__EMSCRIPTEN__)
     aligned_reservations_reuse_free_ranges();
