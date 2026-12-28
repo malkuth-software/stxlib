@@ -6,8 +6,10 @@
 // read, a condition wait: killed there), content at its heartbeat or stop
 // point (killed there), content that faults (abandoned, its locks broken),
 // content that holds a lock when it is condemned, content whose
-// allocations and handles must all come back, and every run condemned at
-// once while the supervisor keeps working. Tested, not proved: the
+// allocations and handles must all come back, every run condemned at
+// once while the supervisor keeps working, owners on several threads
+// starting below capacity while others' runs end, and condemns racing a
+// run's own end (no wake after the run released its pipe). Tested, not proved: the
 // handshakes they lean on are GenMC's (proofs/genmc/stxlib_managed_thread.c).
 //
 // A wasm trap ends the whole page, so the crash case is not run on the web;
@@ -241,6 +243,201 @@ void starts_below_capacity_never_refused() {
         CHECK(threads[index].reclaimed());
     }
 }
+
+// The class: starts from several owners at once, below capacity, while
+// other owners' runs are ending, are never refused. Found only downstream
+// (5fb055f1, 9da4964d): one in 60 runs of gui_forms_tests'
+// gui_forms_sub_surface_tests on Windows arm64 was refused, a slot freed
+// between take_slot and slot_leaving counted as neither and a finished
+// run's last blocks counted as held. starts_below_capacity_never_refused
+// starts from one owner, back to back, so no start there meets another
+// owner's run as it ends. Here owner_count owners (at most half the
+// slots, so fewer than slot_count runs ever count) each start, end and
+// await runs on their own threads; half the rounds end by a condemn at a
+// safe point, half by a return that keeps a thread-local block. Negative
+// control: with every slot held, the same owners' starts are all refused
+// and counted, so the count sees a refusal from an owner's thread.
+// Threads: this case needs them (the owners are Threads).
+constexpr stxlib::u32 most_owners = 4;
+constexpr int owner_rounds = 64;
+
+struct Owner final {
+    int rounds{owner_rounds};
+    std::atomic<int> started{0};
+    std::atomic<int> refused{0};
+};
+
+void own_runs(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Owner& owner = *static_cast<Owner*>(context);
+    for (int round = 0; round < owner.rounds; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        const bool condemned = round % 2 == 1;
+        const ManagedThread::Entry entry = condemned ? &sleeps_forever : &keeps_a_thread_block;
+        if (thread.start(entry, &spin, ManagedThreadBudget{}).failed()) {
+            owner.refused.fetch_add(1, std::memory_order_acq_rel);
+            continue;
+        }
+        owner.started.fetch_add(1, std::memory_order_acq_rel);
+        if (condemned) {
+            static_cast<void>(wait_flag(spin.reached));
+            thread.condemn();
+        }
+        thread.await_end();
+    }
+}
+
+// Runs `rounds` rounds on each of `count` owners at once; true when every
+// owner's thread started and was joined.
+bool run_owners(Owner* const owners, const stxlib::u32 count, const int rounds) {
+    stxlib::Thread threads[most_owners];
+    bool all = true;
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        owners[index].rounds = rounds;
+        stxlib::OperationResult<stxlib::Thread> made = stxlib::Thread::start(&own_runs, &owners[index]);
+        if (made.failed()) {
+            all = false;
+            continue;
+        }
+        threads[index] = static_cast<stxlib::OperationResult<stxlib::Thread>&&>(made).take_value();
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        if (threads[index].join() != stxlib::JoinResult::joined) all = false;
+    }
+    return all;
+}
+
+void concurrent_owners_never_refused() {
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    stxlib::u32 owner_count = count / 2 < most_owners ? count / 2 : most_owners;
+    if (owner_count == 0) owner_count = 1;
+    {
+        Owner owners[most_owners];
+        CHECK(run_owners(owners, owner_count, owner_rounds));
+        for (stxlib::u32 index = 0; index < owner_count; ++index) {
+            CHECK(owners[index].refused.load(std::memory_order_acquire) == 0);
+            CHECK(owners[index].started.load(std::memory_order_acquire) == owner_rounds);
+        }
+    }
+    // The control: every slot held, so each owner's one start is refused.
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread held[stxlib::maximum_managed_thread_slots];
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(held[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
+    }
+    {
+        Owner owners[most_owners];
+        CHECK(run_owners(owners, owner_count, 1));
+        for (stxlib::u32 index = 0; index < owner_count; ++index) {
+            CHECK(owners[index].refused.load(std::memory_order_acquire) == 1);
+        }
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) held[index].condemn();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        held[index].await_end();
+        CHECK(held[index].reclaimed());
+    }
+}
+
+#if !defined(__EMSCRIPTEN__)
+// The class: a signal or write to a descriptor or handle after its owner
+// closed it (and the host may have given the number to someone else).
+// Found downstream of its own design once (2403dff6, the SIGPIPE seen
+// under ctest -j8; GUI.Forms' content runs condemn ManagedThreads as they
+// end): a condemner read a slot's wake pipe open and wrote to it after the
+// run's finish had closed both ends, so the write went to whatever the
+// number named by then. Here condemns race runs that are ending on their
+// own (a short nap at a safe point, then a return), while a churner on
+// another thread makes pipes, writes one byte and reads back what the pipe
+// holds: a wake written to a reused number is a stray byte in one of the
+// churner's pipes, and a write to a reused write end whose reader is
+// closed is a SIGPIPE, which ends this program unless the process ignores
+// it. On Windows a stray SetEvent never reaches a pipe, so there the case
+// checks only that every run ends. Negative control: a pipe given a stray
+// byte before the churner's own is reported by the same check.
+// Threads: this case needs them (the churner is a Thread).
+constexpr int wake_race_rounds = 400;
+constexpr stxlib::Byte churn_mark = 0x5a;
+
+// Writes the mark into the pair and reads back what the pipe holds; true
+// when it held exactly the mark.
+bool pipe_holds_only_the_mark(stxlib::PipePair& pair) {
+    const stxlib::Byte mark[1] = {churn_mark};
+    if (pair.writer.write_all(stxlib::View<stxlib::Byte>(mark, 1)).failed()) return false;
+    stxlib::Byte seen[16]{};
+    stxlib::OperationResult<stxlib::PipeRead> read =
+        pair.reader.read(stxlib::MutableView<stxlib::Byte>(seen, sizeof seen));
+    if (read.failed()) return false;
+    const stxlib::usize* const count = (*read.value()).byte_count();
+    const bool only = count != nullptr && *count == 1 && seen[0] == churn_mark;
+    return only;
+}
+
+struct PipeChurn final {
+    std::atomic<int> stop{0};
+    std::atomic<int> pipes{0};
+    std::atomic<int> strays{0};
+};
+
+void churn_pipes(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    PipeChurn& churn = *static_cast<PipeChurn*>(context);
+    while (churn.stop.load(std::memory_order_acquire) == 0) {
+        stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+        if (made.failed()) {
+            stxlib::sleep_for(Duration::microseconds(100));
+            continue;
+        }
+        stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+        // Open long enough for a late wake to land.
+        stxlib::sleep_for(Duration::microseconds(50));
+        if (!pipe_holds_only_the_mark(pair)) churn.strays.fetch_add(1, std::memory_order_acq_rel);
+        churn.pipes.fetch_add(1, std::memory_order_acq_rel);
+    }
+}
+
+void naps_then_returns(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    (*static_cast<Spin*>(context)).reached.store(1, std::memory_order_release);
+    stxlib::sleep_for(Duration::microseconds(300));
+}
+
+void condemn_wake_never_outlives_its_pipe() {
+    // The control: a stray byte ahead of the mark is seen.
+    {
+        stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+        CHECK(made.succeeded());
+        if (made.failed()) return;
+        stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+        const stxlib::Byte stray[1] = {0x01};
+        CHECK(pair.writer.write_all(stxlib::View<stxlib::Byte>(stray, 1)).succeeded());
+        CHECK(!pipe_holds_only_the_mark(pair));
+    }
+    PipeChurn churn;
+    stxlib::OperationResult<stxlib::Thread> made = stxlib::Thread::start(&churn_pipes, &churn);
+    CHECK(made.succeeded());
+    if (made.failed()) return;
+    stxlib::Thread churner = static_cast<stxlib::OperationResult<stxlib::Thread>&&>(made).take_value();
+    for (int round = 0; round < wake_race_rounds; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        const bool started = thread.start(&naps_then_returns, &spin, ManagedThreadBudget{}).succeeded();
+        CHECK(started);
+        if (!started) continue;
+        CHECK(wait_flag(spin.reached));
+        // Condemns spread over the nap and its end.
+        stxlib::sleep_for(Duration::microseconds(static_cast<stxlib::i64>((round % 8) * 50)));
+        thread.condemn();
+        thread.await_end();
+        CHECK(thread.reclaimed());
+    }
+    churn.stop.store(1, std::memory_order_release);
+    CHECK(churner.join() == stxlib::JoinResult::joined);
+    CHECK(churn.pipes.load(std::memory_order_acquire) > 0);
+    CHECK(churn.strays.load(std::memory_order_acquire) == 0);
+}
+#endif
 
 // A run's thread whose thread_local destructor blocks until the test lets
 // it go: the content holding its own thread's end. Only the thread that
@@ -790,6 +987,10 @@ int main() {
     safe_points_kill();
     return_is_ended_and_slots_reuse();
     starts_below_capacity_never_refused();
+    concurrent_owners_never_refused();
+#if !defined(__EMSCRIPTEN__)
+    condemn_wake_never_outlives_its_pipe();
+#endif
     blocked_thread_end_never_stalls_reapers();
     supervisor_outlives_stuck_runs();
     missed_heartbeat_is_killed();
