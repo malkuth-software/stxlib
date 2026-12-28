@@ -405,7 +405,16 @@ static_assert(region_slices * sizeof(u16) <= book_nexts_offset - book_lengths_of
 }
 
 // The tables' objects exist where the host mapped them (above); these
-// name them from the book's address.
+// name them from the book's address. A book is aligned to book_alignment
+// (os::reserve's alignment, or the arena's stride), so each table is
+// aligned to its type where its offset is.
+static_assert(book_alignment % alignof(PageMeta) == 0 && book_alignment % alignof(RegionHeader) == 0 &&
+                  book_alignment % alignof(TableWord<u64>) == 0,
+              "a book is aligned for every table in it");
+static_assert(book_metas_offset % alignof(PageMeta) == 0 && book_header_offset % alignof(RegionHeader) == 0 &&
+                  book_heads_offset % alignof(TableWord<u32>) == 0 && book_free_offset % alignof(TableWord<u64>) == 0 &&
+                  book_remote_offset % alignof(TableWord<u64>) == 0,
+              "each table starts aligned to its type");
 [[nodiscard]] inline RegionHeader& header_of(const uptr book) noexcept {
     // Laundered, so it names the object add_region constructed.
     RegionHeader* const header = std::launder(reinterpret_cast<RegionHeader*>(book + book_header_offset));

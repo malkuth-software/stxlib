@@ -19,7 +19,11 @@ namespace {
 
 // Plain integers in the region's book, created where the host maps them
 // (page.hpp, "The host hands these tables over"); add_region marks where
-// their lifetimes begin.
+// their lifetimes begin. Each starts aligned to its type in a book aligned
+// to book_alignment.
+static_assert(book_alignment % alignof(u32) == 0 && book_lengths_offset % alignof(u16) == 0 &&
+                  book_nexts_offset % alignof(u32) == 0 && book_previouses_offset % alignof(u32) == 0,
+              "each run table starts aligned to its type");
 
 [[nodiscard]] u16* run_lengths(const uptr book) noexcept {
     u16* const result = reinterpret_cast<u16*>(book + book_lengths_offset);
