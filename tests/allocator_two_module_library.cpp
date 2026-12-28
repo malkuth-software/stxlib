@@ -14,6 +14,10 @@ void add_one(const stxlib::StopSignal&, void* const address) noexcept {
     counter = counter + 1;
 }
 
+void write_identity(const stxlib::StopSignal&, void* const address) noexcept {
+    *static_cast<stxlib::u64*>(address) = stxlib::current_thread().value();
+}
+
 } // namespace
 
 void* library_allocate(const stxlib::usize size, const unsigned char fill) noexcept {
@@ -35,6 +39,13 @@ stxlib::OperationResult<stxlib::Path> library_path(const stxlib::TextView text) 
 
 stxlib::OperationResult<stxlib::Thread> library_thread(stxlib::u32* const counter) noexcept {
     stxlib::OperationResult<stxlib::Thread> result = stxlib::Thread::start(add_one, counter);
+    return result;
+}
+
+stxlib::u64 library_current_thread() noexcept { return stxlib::current_thread().value(); }
+
+stxlib::OperationResult<stxlib::Thread> library_identity_thread(stxlib::u64* const seen) noexcept {
+    stxlib::OperationResult<stxlib::Thread> result = stxlib::Thread::start(write_identity, seen);
     return result;
 }
 

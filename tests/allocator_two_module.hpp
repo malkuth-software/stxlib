@@ -36,6 +36,13 @@ STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::OperationResult<stxlib::Thread> library_
 // A pool created in the library.
 STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::OperationResult<stxlib::AtomicPool> library_pool(
     stxlib::u32 thread_count) noexcept;
+// The calling thread's identity as the library's copy reads it
+// (stxlib::current_thread, the issuer in stxlib_state).
+STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::u64 library_current_thread() noexcept;
+// A thread started in the library that writes its own identity, as the
+// library reads it, to *seen and returns.
+STXLIB_ALLOCATOR_TWO_MODULE_API stxlib::OperationResult<stxlib::Thread> library_identity_thread(
+    stxlib::u64* seen) noexcept;
 // Destroys, in the library, a Path the program made.
 STXLIB_ALLOCATOR_TWO_MODULE_API void library_destroy_path(stxlib::OperationResult<stxlib::Path>&& path) noexcept;
 
