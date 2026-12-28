@@ -63,8 +63,9 @@
 // release racing the retirement reads the book, never the released range,
 // and is refused (head_code_names: the heads are all 0, and after the slot
 // is reused they name the new region's cell). The same on every host.
-// When: after the host refuses a huge mapping's reservation
-// (allocate_huge), then the reservation is tried once more, and in trim().
+// When: after the host refuses a huge mapping's reservation or its commit
+// (allocate_huge; on the fixed block idle committed units hold the
+// budget), then the mapping is tried once more, and in trim().
 // Not in add_region: it is reached only when no free run fits the request,
 // and a wholly idle region's run of region_slices fits every request
 // take_run takes, so none exists then. Never on a page's free, which would
@@ -389,8 +390,8 @@ void release_regions_locked() noexcept;
 // recorded.
 void release_reservation(void* address, usize bytes, usize alignment) noexcept;
 
-// Reserves the book arena (layout.hpp) when the host bounds its
-// reservations (os::reserve_limit); nothing elsewhere. Called once, by the
+// Reserves the book arena (layout.hpp) where memory is fixed
+// (os::fixed_memory_bytes); nothing elsewhere. Called once, by the
 // allocator's start, with the structure lock held. False when the host
 // refuses it.
 [[nodiscard]] bool reserve_book_arena() noexcept;
@@ -446,7 +447,8 @@ void decommit_idle_units() noexcept;
 // addresses are wide; on wasm32 at the alignment or a host page, whichever
 // is larger. Null when the host refuses, the records are all in use, or
 // (wasm32) the cell's start list is full. When the host refuses, the
-// wholly idle regions are retired and the reservation is tried once more.
+// wholly idle regions are retired and the reservation is tried once more;
+// so is a refused commit.
 // Takes the lock.
 [[nodiscard]] void* allocate_huge(usize bytes, usize alignment) noexcept;
 

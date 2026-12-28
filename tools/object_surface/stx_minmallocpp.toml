@@ -57,7 +57,7 @@ allowed = [
 must_see = "sbrk"
 allowed = [
   { symbol = "sbrk", reason = "the address space, from the top of linear memory (minmallocpp_os_emscripten.cpp)" },
-  { symbol = "emscripten_get_heap_max", reason = "the memory's maximum, which sizes the book arena (os.hpp, reserve_limit)" },
+  { symbol = "emscripten_get_heap_max", reason = "the memory's maximum, which sizes the book arena (os.hpp, fixed_memory_bytes)" },
   { symbol = "sched_yield", reason = "backs off a contended spin (os.hpp)" },
   { symbol = "sysconf", reason = "reads the page size once (os.hpp)" },
   { symbol = "pthread_key_create", reason = "registers the thread-exit hook (os.hpp)" },

@@ -143,7 +143,7 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
 
 // The address space the block spans: the budget rounded up to whole
 // regions, plus one region of slack for alignment, plus the book arena the
-// allocator reserves for a block of that span (reserve_limit reports the
+// allocator reserves for a block of that span (fixed_memory_bytes reports the
 // span, and the arena's own room is part of it: the fixed point below,
 // which the arena's size, far below a region's per region, reaches in a
 // round or two). For placement 2 this is address space only; for 0 and 1
@@ -460,7 +460,7 @@ bool release(void* const address, const usize asked, const usize alignment) noex
     return true;
 }
 
-usize reserve_limit() noexcept { return span_bytes; }
+usize fixed_memory_bytes() noexcept { return span_bytes; }
 
 usize fixed_region_committed() noexcept {
     const BlockLock scope;

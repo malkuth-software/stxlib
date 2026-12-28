@@ -210,14 +210,13 @@ static_assert(wide_addresses || (book_header_offset == 16 * 1024 && book_eager_b
                                  book_stride == book_bytes),
               "the 32-bit book layout");
 
-// The book arena. Where the host bounds what it can ever reserve (os.hpp,
-// reserve_limit: linear memory on the web, the fixed block), the books
-// come from one reservation made when the allocator starts, with a book
-// for every region the memory can hold at once, so no book is an island
-// among the regions and mappings, as a book reserved on its own would be
-// there. Elsewhere (address space, which costs nothing until it is
-// committed) the limit is 0, there is no arena, and each book is reserved
-// when its slot is first used.
+// The book arena. Where memory is fixed (os.hpp, fixed_memory_bytes: the
+// one-thread web build's linear memory, the fixed block), the books come
+// from one reservation made when the allocator starts, with a book for
+// every region the memory can hold at once, so no book is an island among
+// the regions and mappings, as a book reserved on its own would be there.
+// Elsewhere (memory that can grow, or address space) the size is 0, there
+// is no arena, and each book is reserved when its slot is first used.
 [[nodiscard]] constexpr usize book_arena_books(const usize limit) noexcept {
     usize books = limit / region_bytes;
     if (books > region_capacity) books = region_capacity;

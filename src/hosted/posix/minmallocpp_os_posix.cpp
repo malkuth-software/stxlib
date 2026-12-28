@@ -164,7 +164,7 @@ bool release(void* const address, const usize bytes, const usize alignment) noex
 }
 
 // Address space: no bound the allocator plans for (os.hpp).
-usize reserve_limit() noexcept { return 0; }
+usize fixed_memory_bytes() noexcept { return 0; }
 #endif
 
 void yield() noexcept { static_cast<void>(::sched_yield()); }

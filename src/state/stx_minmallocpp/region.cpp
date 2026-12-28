@@ -361,7 +361,7 @@ void retire_region(const usize slot) noexcept {
 } // namespace
 
 bool reserve_book_arena() noexcept {
-    const usize limit = os::reserve_limit();
+    const usize limit = os::fixed_memory_bytes();
     if (limit == 0) return true;
     void* const arena = os::reserve(book_arena_bytes(limit), book_alignment);
     if (arena == nullptr) return false;
@@ -648,28 +648,40 @@ void* allocate_huge(const usize bytes, const usize alignment) noexcept {
     const usize committed = round_up(bytes, structure.os_page);
     const usize reserved = huge_reservation(committed);
     const usize placed_at = huge_alignment(alignment);
-    void* block = os::reserve(reserved, placed_at);
-    if (block == nullptr) {
-        // Refused: the wholly idle regions are retired, and if any was, the
-        // host is asked once more (region.hpp, "Retiring a region").
-        usize retired = 0;
-        {
-            const LockScope scope(structure.lock);
-            retired = retire_idle_regions();
+    void* block = nullptr;
+    // Two tries at most. When the host refuses the reservation or the
+    // commit, the wholly idle regions are retired, and if any was, the host
+    // is asked once more (region.hpp, "Retiring a region"): a retired
+    // region gives back its address range and whatever of it was committed.
+    for (usize attempt = 0; attempt < 2 && block == nullptr; ++attempt) {
+        if (attempt == 1) {
+            usize retired = 0;
+            {
+                const LockScope scope(structure.lock);
+                retired = retire_idle_regions();
+            }
+            if (retired == 0) break;
         }
-        if (retired != 0) block = os::reserve(reserved, placed_at);
+        void* const reservation = os::reserve(reserved, placed_at);
+        if (reservation == nullptr) continue;
+        const uptr at = reinterpret_cast<uptr>(reservation);
+        const bool below_limit = (at >> address_bits) == 0 && ((at + reserved - 1) >> address_bits) == 0;
+        if (!below_limit) {
+            // Not a refusal of memory: retiring would not change it.
+            release_reservation(reservation, reserved, placed_at);
+            break;
+        }
+        if (!os::commit(reservation, committed)) {
+            release_reservation(reservation, reserved, placed_at);
+            continue;
+        }
+        block = reservation;
     }
     if (block == nullptr) {
         give_huge_record(index);
         return nullptr;
     }
     const uptr address = reinterpret_cast<uptr>(block);
-    const bool below_limit = (address >> address_bits) == 0 && ((address + reserved - 1) >> address_bits) == 0;
-    if (!below_limit || !os::commit(block, committed)) {
-        release_reservation(block, reserved, placed_at);
-        give_huge_record(index);
-        return nullptr;
-    }
     HugeRecord& record = structure.huge[index];
     record.reserved_bytes = reserved;
     record.committed_bytes.store(committed, std::memory_order_relaxed);

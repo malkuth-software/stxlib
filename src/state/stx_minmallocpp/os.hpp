@@ -63,12 +63,14 @@ namespace stxlib::stx_minmallocpp::os {
 // caller relies on the contents of a range it decommitted.
 void decommit(void* address, usize bytes) noexcept;
 
-// The most bytes reserve can ever hand out in all, for the allocator to
-// plan its book arena by (layout.hpp, "The book arena"): where every
-// reserved byte is memory (linear memory on the web: its maximum; the
-// fixed block: its span). 0 where reservations are address space, which
-// is bounded only far past any program's need (POSIX hosts, Windows).
-[[nodiscard]] usize reserve_limit() noexcept;
+// The bytes every reservation comes from, where that is memory of a size
+// fixed for the program's life, for the allocator to plan its book arena
+// by (layout.hpp, "The book arena"): the one-thread web build's linear
+// memory, which cannot grow; the fixed block's span. 0 where memory can
+// grow (the threaded web build) or reservations are address space (POSIX
+// hosts, Windows): there no arena is set aside, and a program does not
+// start heavier by the books of regions it may never make.
+[[nodiscard]] usize fixed_memory_bytes() noexcept;
 
 // Releases a whole reservation made by reserve(bytes, alignment), given
 // by the address reserve returned. False, with nothing released, when the

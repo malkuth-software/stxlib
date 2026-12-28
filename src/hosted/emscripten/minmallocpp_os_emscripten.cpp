@@ -407,11 +407,15 @@ bool release(void* const address, const usize asked, const usize alignment) noex
     return true;
 }
 
-// The most linear memory the module may ever have (emscripten/heap.h: the
-// memory's maximum, its size where it cannot grow). A JavaScript import
-// that reads a number; it cannot unwind.
-usize reserve_limit() noexcept {
-    const usize result = static_cast<usize>(::emscripten_get_heap_max());
+// Linear memory is fixed when its maximum (emscripten/heap.h) is its size
+// now: the one-thread build (ALLOW_MEMORY_GROWTH=0, INITIAL_MEMORY =
+// MAXIMUM_MEMORY; cmake/StxlibWebMemory.cmake). Where it can grow (the
+// threaded build, up to its maximum), 0. One JavaScript import that reads
+// a number, and the memory.size instruction; neither can unwind.
+usize fixed_memory_bytes() noexcept {
+    const usize most = static_cast<usize>(::emscripten_get_heap_max());
+    const usize now = static_cast<usize>(__builtin_wasm_memory_size(0)) * 65536;
+    const usize result = most <= now ? most : 0;
     return result;
 }
 
