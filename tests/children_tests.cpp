@@ -54,6 +54,7 @@
 #else
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #if defined(__FreeBSD__)
@@ -401,6 +402,23 @@ usize bounded_list_lost(const usize children, const usize capacity) {
     return lost;
 }
 
+// Each bounded wait of abandoned_children_never_lost: 2,000 rounds of
+// 10 ms, 20 s at most.
+constexpr int abandoned_wait_rounds = 2000;
+
+// The process id a gate child wrote to `path`, or 0 while there is none
+// (the child writes a temporary name and renames it, so a file that exists
+// is whole).
+pid_t pid_from_file(const std::string& path) {
+    std::FILE* const file = std::fopen(path.c_str(), "r");
+    if (file == nullptr) return 0;
+    long value = 0;
+    const int read = std::fscanf(file, "%ld", &value);
+    (void)std::fclose(file);
+    const pid_t result = read == 1 ? static_cast<pid_t>(value) : 0;
+    return result;
+}
+
 // Starts and waits for one short child, which runs a reaping pass first.
 void run_reaping_pass() {
     Child pass = start_self({"exit", "0"}, ChildStreams::discard);
@@ -427,32 +445,48 @@ void abandoned_children_never_lost() {
         (void)::waitpid(unreaped, nullptr, 0);
         CHECK(seen(unreaped) == ChildSeen::reaped);
     }
-    const char* const directory = std::getenv("TMPDIR");
-    const std::string gate = std::string(directory != nullptr && directory[0] != 0 ? directory : "/tmp") +
-                             "/stxlib-abandon-gate-" + std::to_string(::getpid());
-    (void)std::remove(gate.c_str());
-    std::vector<pid_t> children;
+    // The children report their process ids in files of a directory of
+    // this run's own, not on a stream, so nothing waits on a child's
+    // output; all are started, and abandoned, before any is waited for.
+    // Every wait below is bounded (abandoned_wait_rounds), so a regression
+    // fails in seconds instead of hanging.
+    const char* const temporary = std::getenv("TMPDIR");
+    const std::string directory = std::string(temporary != nullptr && temporary[0] != 0 ? temporary : "/tmp") +
+                                  "/stxlib-abandon-" + std::to_string(::getpid());
+    const std::string gate = directory + "/gate";
+    CHECK(::mkdir(directory.c_str(), 0700) == 0);
+    usize started = 0;
     for (usize index = 0; index < abandoned_children_started; ++index) {
-        Child child = start_self({"gate", gate}, ChildStreams::capture);
+        // Destroyed at once, while it waits for the gate: abandoned.
+        const Child child = start_self({"gate", directory, std::to_string(index)}, ChildStreams::discard);
         if (!child.started()) break;
-        const std::string pid = output_text(child, 64);
-        CHECK(!pid.empty());
-        if (!pid.empty()) children.push_back(static_cast<pid_t>(std::atoi(pid.c_str())));
-        // Destroyed while waiting for the gate: abandoned, not reaped.
+        started = started + 1;
     }
-    CHECK(children.size() == abandoned_children_started);
+    CHECK(started == abandoned_children_started);
+    std::vector<pid_t> children;
+    for (int round = 0; round < abandoned_wait_rounds && children.size() != started; ++round) {
+        children.clear();
+        for (usize index = 0; index < started; ++index) {
+            const pid_t child = pid_from_file(directory + "/" + std::to_string(index));
+            if (child <= 0) break;
+            children.push_back(child);
+        }
+        if (children.size() != started) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(children.size() == started);
     usize running_at_abandon = 0;
     for (const pid_t child : children) {
         if (seen(child) == ChildSeen::running) running_at_abandon = running_at_abandon + 1;
     }
     CHECK(running_at_abandon == children.size());
+    // The gate opens even after a failure above, so no child outlives the test.
     std::FILE* const opened = std::fopen(gate.c_str(), "w");
     CHECK(opened != nullptr);
     if (opened != nullptr) (void)std::fclose(opened);
     // Every child ends; a pass then reaps every one that has.
     usize running = children.size();
-    for (int round = 0; round < 600 && running != 0; ++round) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    for (int round = 0; round < abandoned_wait_rounds && running != 0; ++round) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
         running = 0;
         for (const pid_t child : children) {
             if (seen(child) == ChildSeen::running) running = running + 1;
@@ -468,7 +502,9 @@ void abandoned_children_never_lost() {
     for (const pid_t child : children) {
         if (seen(child) == ChildSeen::zombie) (void)::waitpid(child, nullptr, 0);
     }
+    for (usize index = 0; index < started; ++index) (void)std::remove((directory + "/" + std::to_string(index)).c_str());
     (void)std::remove(gate.c_str());
+    (void)::rmdir(directory.c_str());
 }
 #endif
 
@@ -654,14 +690,20 @@ int child_mode(const int argument_count, char** const arguments) {
         std::printf("%s\n", ::fcntl(descriptor, F_GETFD) == -1 ? "closed" : "open");
         return 0;
     }
-    if (mode == "gate" && argument_count == 3) {
-        // Writes its process id, closes its output, then waits for the
-        // gate file (at most 30 s) and ends.
-        std::printf("%ld\n", static_cast<long>(::getpid()));
-        (void)std::fflush(stdout);
-        (void)::close(STDOUT_FILENO);
+    if (mode == "gate" && argument_count == 4) {
+        // Writes its process id to <directory>/<index> (by a rename, so the
+        // file is whole once it exists), then waits for <directory>/gate (at
+        // most 30 s) and ends. Its output is not read.
+        const std::string directory = arguments[2];
+        const std::string named = directory + "/" + arguments[3];
+        const std::string partial = named + ".partial";
+        std::FILE* const file = std::fopen(partial.c_str(), "w");
+        if (file == nullptr) return 4;
+        std::fprintf(file, "%ld\n", static_cast<long>(::getpid()));
+        if (std::fclose(file) != 0 || std::rename(partial.c_str(), named.c_str()) != 0) return 5;
+        const std::string gate = directory + "/gate";
         for (int round = 0; round < 3000; ++round) {
-            if (::access(arguments[2], F_OK) == 0) return 0;
+            if (::access(gate.c_str(), F_OK) == 0) return 0;
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         return 3;
