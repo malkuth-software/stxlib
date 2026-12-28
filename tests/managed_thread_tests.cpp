@@ -939,6 +939,16 @@ void allocations_reclaim_to_zero() {
 using stxlib::state::FaultSite;
 using stxlib_tests::FaultScope;
 
+// The plan shows in the layout key (bit 30), and a module whose key lacks
+// it is refused this state: the negative control of the install check's
+// probe (tests/install_consume/consumer/main.cpp), which must find the bit
+// clear in every installed state.
+void fault_plan_shows_in_the_layout_key() {
+    CHECK((stxlib::state::layout_key & stxlib::state::layout_fault_plan) != 0);
+    CHECK(stxlib::state::process_state(stxlib::state::layout_key) != nullptr);
+    CHECK(stxlib::state::process_state(stxlib::state::layout_key & ~stxlib::state::layout_fault_plan) == nullptr);
+}
+
 void refused_pages_are_out_of_memory() {
     for (stxlib::u32 passes = 0; passes < 4; ++passes) {
         Spin spin;
@@ -1089,6 +1099,7 @@ int main() {
     starts_below_capacity_never_refused();
     concurrent_owners_never_refused();
 #if defined(STXLIB_FAULT_INJECTION)
+    fault_plan_shows_in_the_layout_key();
     refused_pages_are_out_of_memory();
     refused_arena_growth_is_a_null_block();
 #else

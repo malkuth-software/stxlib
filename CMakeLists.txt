@@ -157,11 +157,24 @@ stxlib_switch(STXLIB_ALLOCATION_TAGS "Tag and check memory::allocate blocks")
 stxlib_switch(STXLIB_LOCK_CHECKS "Trap recursive locking and foreign unlocks")
 # The test build's fault plan (src/state/state.hpp, FaultPlan;
 # src/core/fault_plan.hpp): host refusals a test asks for, at the
-# boundary's own call sites, the same on every host. On with the tests and
-# off otherwise, for every STXlib target at once (the state's layout key
-# carries it), so a build without the tests (an SDK, a consumer's) has no
-# plan, no check and no cost.
-option(STXLIB_FAULT_INJECTION "Build the test fault plan into STXlib (test builds)" ${STXLIB_TESTS})
+# boundary's own call sites, the same on every host. Set for every STXlib
+# target at once (the state's layout key carries it, bit 30). It cannot
+# ship: STXlib's libraries are installed only by a project that adds STXlib
+# as a subproject (stx's cmake/Stxlib.cmake, tests/install_consume), and a
+# subproject is refused the plan, even with STXLIB_TESTS on; STXlib's own
+# tree installs no library. tests/install_consume checks both: the
+# installed state's key has bit 30 clear, and a package configured with
+# the plan is refused.
+set(stxlib_fault_injection_default OFF)
+if(STXLIB_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(stxlib_fault_injection_default ON)
+endif()
+option(STXLIB_FAULT_INJECTION "Build the test fault plan into STXlib (its own test tree only)"
+       ${stxlib_fault_injection_default})
+if(STXLIB_FAULT_INJECTION AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    message(FATAL_ERROR "STXLIB_FAULT_INJECTION is for STXlib's own test tree only: a project that adds STXlib "
+                        "as a subproject installs its libraries, and the fault plan must never ship")
+endif()
 if(STXLIB_FAULT_INJECTION)
     add_compile_definitions(STXLIB_FAULT_INJECTION)
 endif()
