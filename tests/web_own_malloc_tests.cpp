@@ -107,8 +107,13 @@ void large_blocks_are_reservations() {
     CHECK(usage.linear_bytes >= usage.break_address);
     std::free(large);
 #endif
+    // C23 makes realloc(p, 0) undefined, so the compiler may fold a realloc
+    // whose only use is a null test to "not null" and drop the call. The size
+    // and the result go through volatiles, so the call reaches our realloc.
     void* const block = std::malloc(32);
-    CHECK(std::realloc(block, 0) == nullptr);
+    const volatile usize zero = 0;
+    void* volatile shrunk = std::realloc(block, zero);
+    CHECK(shrunk == nullptr);
     // Through a volatile size and pointer, so the compiler cannot fold the
     // unused allocation's null test away.
     const volatile usize too_large = SIZE_MAX / 2 + 1;

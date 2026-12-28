@@ -186,13 +186,17 @@ int double_release() {
     return 0;
 }
 
+// The foreign block: a static buffer no allocator owns, on every host. A
+// malloc block would not do: where malloc is STXlib's (the web, the Windows
+// C library), it is a live block of memory::allocate's own allocator.
+alignas(64) unsigned char foreign_buffer[128];
+
 int foreign_release() {
     if (!stxlib::memory::tags_checked()) {
         std::puts("skipped");
         return 0;
     }
-    void* const block = std::malloc(64);
-    if (block == nullptr) return 2;
+    void* const block = foreign_buffer + 64;
     stxlib::memory::release(block);
     std::puts("survived");
     return 0;
