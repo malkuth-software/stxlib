@@ -7,11 +7,11 @@
 //
 //   esbmc proofs/esbmc/case_folding.cpp --std c++20 -I proofs/esbmc/model \
 //     -I include -I src -I $(clang -print-resource-dir)/include \
-//     --function <harness> --unwind 14
+//     --function <harness> --unwind <bound>
 //
-// (the lookup halves 1,533 to nothing in 11 steps, so --unwind 12 is the
-// least for harness_fold_growth and --unwind 11 fails; texts are at most 8
-// bytes). -DBROKEN_CLAIM gives each harness a false claim (ASCII folds to
+// with <bound> 12 for harness_fold_scalar and harness_fold_growth (the
+// lookup halves 1,533 to nothing in 11 steps; --unwind 11 fails) and 14
+// for the text harnesses (texts are at most 8 bytes). -DBROKEN_CLAIM gives each harness a false claim (ASCII folds to
 // itself; no folding is longer; folding never grows a text; texts of
 // different sizes differ), which must fail.
 // ESBMC 8.6's unwinding assertions are on by default (8.6 has no
