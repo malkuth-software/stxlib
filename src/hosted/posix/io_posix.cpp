@@ -256,7 +256,7 @@ namespace {
 // as Windows refuses another integrity level.
 [[nodiscard]] PeerCheck::Verdict compare_peer(const uid_t user, const gid_t group) noexcept {
     const PeerCheck::Verdict result =
-        judge_peer(true, user == ::geteuid(), static_cast<u64>(::getegid()), static_cast<u64>(group));
+        backend::judge_peer(true, user == ::geteuid(), static_cast<u64>(::getegid()), static_cast<u64>(group));
     return result;
 }
 
