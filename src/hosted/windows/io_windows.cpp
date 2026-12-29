@@ -44,11 +44,14 @@
 // The user's own (section 4): every instance carries a protected DACL with
 // one entry, GENERIC_ALL for the process token's user SID, built at open
 // into the loop's record (no allocation). An accepted client is checked
-// again (GetNamedPipeClientProcessId, its process token's user, EqualSid),
-// and connect_local checks its server the same way
-// (GetNamedPipeServerProcessId), so a squatted name gets nothing: it can
-// deny service, never read or write as us. A process whose token cannot be
-// read counts as another user's.
+// again (GetNamedPipeClientProcessId, its process token's user, EqualSid,
+// and its mandatory integrity level), and connect_local checks its server
+// the same way (GetNamedPipeServerProcessId), so a squatted name gets
+// nothing: it can deny service, never read or write as us. A process of
+// this user at another integrity level (an unelevated process and an
+// elevated one) is another peer and is refused both ways, as POSIX refuses
+// another effective uid or gid. A process whose token cannot be read counts
+// as another user's.
 
 #include "stxlib/capabilities.hpp"
 
@@ -101,8 +104,9 @@ struct TokenRecord final {
 // The loop's own record, after the tokens': the handle accept handed out
 // last (already associated with the port), and open_pair's counter.
 // A token user's SID, read into fixed room (TOKEN_USER and the SID it
-// points into).
+// points into), and its integrity label the same way.
 constexpr usize user_bytes = sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE;
+constexpr usize label_bytes = sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE;
 constexpr usize acl_bytes = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE;
 
 struct LoopRecord final {
@@ -112,6 +116,7 @@ struct LoopRecord final {
     SECURITY_DESCRIPTOR descriptor;
     alignas(8) Byte user[user_bytes];
     alignas(8) Byte acl[acl_bytes];
+    DWORD integrity; // this process's mandatory integrity level, read with user
 };
 
 // A watched job's completion key: the slot plus one (never 0) and the
@@ -269,37 +274,65 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
     return true;
 }
 
-// The user SID of process's token into room (user_bytes), or null when the
-// token cannot be read.
-[[nodiscard]] PSID token_user(const HANDLE process, Byte* const room) noexcept {
+// Who a process runs as: its token's user SID (pointing into the caller's
+// room of user_bytes) and its mandatory integrity level (the label SID's
+// last sub-authority: untrusted, low, medium, high, system).
+struct TokenIdentity final {
+    PSID user{nullptr};
+    DWORD integrity{0};
+};
+
+// process's identity into room and identity, or false when its token, its
+// user or its label cannot be read.
+[[nodiscard]] bool token_identity(const HANDLE process, Byte* const room, TokenIdentity& identity) noexcept {
     HANDLE token = nullptr;
-    if (::OpenProcessToken(process, TOKEN_QUERY, &token) == FALSE) return nullptr;
+    if (::OpenProcessToken(process, TOKEN_QUERY, &token) == FALSE) return false;
+    alignas(8) Byte label[label_bytes];
     DWORD length = 0;
-    const BOOL read = ::GetTokenInformation(token, TokenUser, room, static_cast<DWORD>(user_bytes), &length);
+    const BOOL user_read = ::GetTokenInformation(token, TokenUser, room, static_cast<DWORD>(user_bytes), &length);
+    const BOOL label_read =
+        ::GetTokenInformation(token, TokenIntegrityLevel, label, static_cast<DWORD>(label_bytes), &length);
     static_cast<void>(::CloseHandle(token));
-    if (read == FALSE) return nullptr;
-    const PSID result = (*reinterpret_cast<TOKEN_USER*>(room)).User.Sid;
+    if (user_read == FALSE || label_read == FALSE) return false;
+    const PSID level = (*reinterpret_cast<TOKEN_MANDATORY_LABEL*>(label)).Label.Sid;
+    const UCHAR parts = *::GetSidSubAuthorityCount(level);
+    if (parts == 0) return false;
+    identity.user = (*reinterpret_cast<TOKEN_USER*>(room)).User.Sid;
+    identity.integrity = *::GetSidSubAuthority(level, static_cast<DWORD>(parts - 1));
+    return true;
+}
+
+// How process id compares with own: the same user at the same integrity
+// level, another user, the same user at another level, or unknown when its
+// token cannot be read (refused like another user).
+[[nodiscard]] PeerCheck::Verdict compare_peer(const ULONG process_id, const TokenIdentity& own) noexcept {
+    if (process_id == ::GetCurrentProcessId()) return judge_peer(true, true, own.integrity, own.integrity);
+    const HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
+    if (process == nullptr) return judge_peer(false, false, own.integrity, 0);
+    alignas(8) Byte room[user_bytes];
+    TokenIdentity peer;
+    const bool read = token_identity(process, room, peer);
+    static_cast<void>(::CloseHandle(process));
+    const bool same_user = read && ::EqualSid(peer.user, own.user) != FALSE;
+    const PeerCheck::Verdict result = judge_peer(read, same_user, own.integrity, peer.integrity);
     return result;
 }
 
-// Whether process id runs as the user whose SID is own; false when its
-// token cannot be read.
-[[nodiscard]] bool same_user(const ULONG process_id, const PSID own) noexcept {
-    if (process_id == ::GetCurrentProcessId()) return true;
-    const HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
-    if (process == nullptr) return false;
-    alignas(8) Byte room[user_bytes];
-    const PSID user = token_user(process, room);
-    static_cast<void>(::CloseHandle(process));
-    const bool result = user != nullptr && ::EqualSid(user, own) != FALSE;
+// This process's identity as the loop recorded it at open.
+[[nodiscard]] TokenIdentity loop_identity(LoopRecord& own) noexcept {
+    TokenIdentity result;
+    result.user = (*reinterpret_cast<TOKEN_USER*>(own.user)).User.Sid;
+    result.integrity = own.integrity;
     return result;
 }
 
 // The protected one-entry DACL (GENERIC_ALL for this process's user) in the
 // loop's record; 0 or the host's error.
 [[nodiscard]] DWORD build_security(LoopRecord& own) noexcept {
-    const PSID user = token_user(::GetCurrentProcess(), own.user);
-    if (user == nullptr) return ::GetLastError();
+    TokenIdentity identity;
+    if (!token_identity(::GetCurrentProcess(), own.user, identity)) return ::GetLastError();
+    own.integrity = identity.integrity;
+    const PSID user = identity.user;
     ACL* const acl = reinterpret_cast<ACL*>(own.acl);
     if (::InitializeAcl(acl, static_cast<DWORD>(acl_bytes), ACL_REVISION) == FALSE ||
         ::AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL, user) == FALSE ||
@@ -805,8 +838,7 @@ PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noex
     ULONG process = 0;
     if (::GetNamedPipeClientProcessId(handle_of(handle), &process) == FALSE) return result;
     result.process = static_cast<i64>(process);
-    const PSID own = (*reinterpret_cast<TOKEN_USER*>(loop_record(loop).user)).User.Sid;
-    result.verdict = same_user(process, own) ? PeerCheck::Verdict::same_user : PeerCheck::Verdict::other_user;
+    result.verdict = compare_peer(process, loop_identity(loop_record(loop)));
     return result;
 }
 
@@ -847,11 +879,13 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
         return OperationResult<i64>::failure(
             host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
     }
-    // The user's own: a server of another user (a squatter) hears nothing.
+    // The user's own: a server of another user (a squatter), or of this
+    // user at another integrity level, hears nothing.
     alignas(8) Byte room[user_bytes];
-    const PSID own = token_user(::GetCurrentProcess(), room);
+    TokenIdentity own;
     ULONG server = 0;
-    if (own == nullptr || ::GetNamedPipeServerProcessId(client, &server) == FALSE || !same_user(server, own)) {
+    if (!token_identity(::GetCurrentProcess(), room, own) || ::GetNamedPipeServerProcessId(client, &server) == FALSE ||
+        compare_peer(server, own) != PeerCheck::Verdict::same_identity) {
         close_ledgered(client);
         return OperationResult<i64>::failure(
             host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));

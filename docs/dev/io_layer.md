@@ -262,13 +262,19 @@ only, on every host, and both ends check:
   FreeBSD; macOS gives the pid with `LOCAL_PEERPID`, FreeBSD with
   `LOCAL_PEERCRED`'s `cr_pid`), or on Windows
   `GetNamedPipeClientProcessId`, then that process's token user, compared
-  with `EqualSid`. Another user's connection, or one whose user the host
-  will not say, is closed unread, counted in `refused_connections`, and
+  with `EqualSid`, and its mandatory integrity level. The peer must match
+  in user and privilege: on POSIX the effective uid and gid, on Windows the
+  token user and integrity level, so an unelevated process of this user
+  never reaches an elevated one, nor the reverse. Another user's
+  connection (`other_user`), this user's at another privilege
+  (`other_privilege`), or one whose user the host will not say
+  (`unknown_user`), is closed unread, counted in `refused_connections`, and
   `ListenerEvents::refused` says why. `accepted` carries the peer's process
   id (0 where the host does not say).
 - *Connecting.* `connect_local` reads the server's user the same way
   (`getpeereid`/`SO_PEERCRED`; `GetNamedPipeServerProcessId` on Windows) and
-  refuses another user's endpoint with `permission_denied`, the handle closed
+  refuses an endpoint of another user or privilege with `permission_denied`,
+  the handle closed
   unwritten. A name squatted by another user can deny service; it never
   reads or writes as us. A POSIX connect that answers `EINPROGRESS` cannot
   be checked yet and fails as busy (AF_UNIX connects complete at once on

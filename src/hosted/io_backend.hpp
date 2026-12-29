@@ -178,16 +178,46 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void close_listener(LoopState
 
 // Who connected to a listener (section 4, "The user's own"): read before
 // the handle becomes a stream. process is 0 when the host does not say.
+// Only same_identity is admitted: the same user at the same privilege
+// (POSIX: effective uid and gid; Windows: token user and integrity level).
 struct PeerCheck final {
     enum class Verdict : u8 {
-        same_user = 0,
+        same_identity = 0,
         other_user = 1,
-        unknown_user = 2, // the host would not say; refused like another user
+        unknown_user = 2,    // the host would not say; refused like another user
+        other_privilege = 3, // this user at another privilege (gid, integrity level)
     };
     Verdict verdict{Verdict::unknown_user};
     i64 process{0};
 };
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN PeerCheck check_peer(LoopState& loop, u32 listener, i64 handle) noexcept;
+
+// The one peer rule, the same on every host: a peer the host would not
+// name is unknown; another user is another user; this user at another
+// privilege (POSIX: the effective gid; Windows: the token's integrity
+// level) is another privilege; only the same user at the same privilege is
+// the same identity. Both check_peer and connect_local judge with it.
+[[nodiscard]] constexpr PeerCheck::Verdict judge_peer(const bool known, const bool same_user,
+                                                      const u64 own_privilege, const u64 peer_privilege) noexcept {
+    if (!known) return PeerCheck::Verdict::unknown_user;
+    if (!same_user) return PeerCheck::Verdict::other_user;
+    if (own_privilege != peer_privilege) return PeerCheck::Verdict::other_privilege;
+    return PeerCheck::Verdict::same_identity;
+}
+
+// The public reason ListenerEvents::refused gives for a refused verdict.
+[[nodiscard]] constexpr PeerRefusal refusal_of(const PeerCheck::Verdict verdict) noexcept {
+    switch (verdict) {
+    case PeerCheck::Verdict::other_user:
+        return PeerRefusal::other_user;
+    case PeerCheck::Verdict::other_privilege:
+        return PeerRefusal::other_privilege;
+    case PeerCheck::Verdict::same_identity:
+    case PeerCheck::Verdict::unknown_user:
+        break;
+    }
+    return PeerRefusal::unknown_user;
+}
 
 // A connected handle to a local endpoint; the caller attaches it. Never
 // waits: a busy endpoint fails with limit_exceeded (HostCode::busy). An
