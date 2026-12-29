@@ -1688,6 +1688,73 @@ void watch_process_events() {
 
 // ---- Windows: the close debt ----
 
+// One watch per child in a loop, on every POSIX backend: a second stream
+// asking to watch a child another stream watches is refused (invalid_argument),
+// whichever backend serves the loop (kqueue keys a process knote by the pid
+// alone). The negative control: the same second stream may watch another
+// child, so the refusal is about the child, not the stream.
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+struct GatedChild final {
+    pid_t pid{-1};
+    int gate{-1};
+};
+
+GatedChild start_gated_child() {
+    int gate[2] = {-1, -1};
+    CHECK(::pipe(gate) == 0);
+    const pid_t child = ::fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        static_cast<void>(::close(gate[1]));
+        char byte = 0;
+        static_cast<void>(::read(gate[0], &byte, 1));
+        ::_exit(0);
+    }
+    static_cast<void>(::close(gate[0]));
+    GatedChild made{};
+    made.pid = child;
+    made.gate = gate[1];
+    return made;
+}
+
+void end_gated_child(const GatedChild& child) {
+    static_cast<void>(::close(child.gate));
+    int status = 0;
+    const pid_t reaped = ::waitpid(child.pid, &status, 0);
+    CHECK(reaped == child.pid);
+}
+#endif
+
+void one_watch_per_child() {
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    Inbox first;
+    Inbox second;
+    Loop loop = make_loop(LoopLimits{});
+    const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
+    pump_passes_only(loop, 4);
+    const GatedChild shared = start_gated_child();
+    const GatedChild other = start_gated_child();
+    const OperationStatus watched = loop.watch_process(pair.first, static_cast<i64>(shared.pid));
+    if (watched.failed()) {
+        // The poll backend without pidfd_open watches nothing.
+        CHECK((*watched.error()).kind() == ErrorKind::unsupported);
+    } else {
+        const OperationStatus twice = loop.watch_process(pair.second, static_cast<i64>(shared.pid));
+        CHECK(twice.failed());
+        if (twice.failed()) CHECK((*twice.error()).kind() == ErrorKind::invalid_argument);
+        // The negative control: the second stream watches another child.
+        const OperationStatus another = loop.watch_process(pair.second, static_cast<i64>(other.pid));
+        CHECK(another.succeeded());
+    }
+    CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
+    CHECK(loop.close(pair.second, CloseMode::discard) == CloseResult::accepted);
+    CHECK(pump(loop, &inbox_ended, &first));
+    CHECK(pump(loop, &inbox_ended, &second));
+    end_gated_child(shared);
+    end_gated_child(other);
+#endif
+}
+
 void windows_close_debt() {
 #if defined(_WIN32)
     Inbox first;
@@ -1743,6 +1810,7 @@ int main() {
     blocking_edge_late_message_after_loop_moved();
     watch_job_events();
     watch_process_events();
+    one_watch_per_child();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }
