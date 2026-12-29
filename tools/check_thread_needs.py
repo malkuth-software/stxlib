@@ -468,7 +468,9 @@ def main(argv):
     if argv[:1] == ["--source"] and len(argv) >= 2:
         sources = [Path(path).resolve() for path in argv[1:]]
         programs = [(sources[0].stem, sources)]
-        tests_root = Path("/")
+        # No confinement but the sources' own file system root: "/" here, the
+        # drive (C:\\) on Windows, where nothing lies under "/".
+        tests_root = Path(sources[0].anchor)
     elif len(argv) == 6 and argv[0] == "--programs" and argv[2] == "--ctest" and argv[4] == "--build":
         programs = registered_programs(argv[1], argv[3], argv[5])
     else:
