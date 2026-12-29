@@ -175,6 +175,25 @@ premises = [
   "a region of 4 slices in 2 units, a grower, a neighbour that releases and allocates, a trimmer and a reader show every ordering of those operations on one run's neighbours",
 ]
 
+# A region's run index across the operations that change it, retirement
+# and the re-add in its slot included (region.cpp: take_run, give_run,
+# extend_run, shorten_run, retire_region, add_region; the owner's design
+# of 2026-12-28). The run tables are only touched under the structure
+# lock, so this is sequential; growth_weak_memory covers the threads.
+# Discharged by the ESBMC runs tools/ic_record_run.py records
+# (model_check).
+[[obligation]]
+id = "runs_across_retirement"
+statement = "After any number of take, give, extend, shorten, retire and re-add operations on a region, every slice of a live region is in exactly one run, every free run is in the index, tagged with its length at both ends and maximal, every taken run's end tags are 0 and each unit's used count is its taken slices; a region is retired only when it is wholly idle, and a retired region has no run in the index, end tags 0, nothing taken and no unit used, so a re-add in its slot starts from its book as from a new region."
+method = "ESBMC over proofs/esbmc/stx_minmallocpp_growth.cpp, by induction: harness_runs with GROWTH_STEPS=0 checks a new region, and harness_runs_step takes any region the invariants allow (retired or not) and one operation from it, with every loop unrolled whole (--unwind 57, unwinding assertions on); four deliberately broken variants must fail, each on its own invariant's message (the grown run's new last tag not cleared; the kept run's last tag stale; the retired run left in the index; a new region one slice short)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the harness's steps are the code's (each names the function of region.cpp it restates; a change there changes the harness)",
+  "8 slices in units of 2 and 3 taken runs show every arrangement of neighbours a step depends on (no step depends on the numbers except through the tags)",
+  "the TLSF lists are a set of free runs: their order is part of no invariant, and take_run may take any free run long enough",
+  "the run tables are changed only under the structure lock, so one operation at a time",
+]
+
 # The steps of page_protocol (each a lemma the deducer proves; the words bit
 # by bit, the counters by sxv's algebra).
 [[obligation]]

@@ -76,9 +76,17 @@
 // the invariants allow, so they hold after any number of operations.
 // harness_runs with steps is the bounded sequence from a new region,
 // kept for its broken variants' traces; it is not needed for the result.
-// The broken variants: -DBROKEN_EXTEND_TAG, -DBROKEN_SHORTEN_TAG and
-// -DBROKEN_RETIRE_LISTED fail harness_runs_step, -DBROKEN_NEW_REGION fails
-// harness_runs.
+// The broken variants, each failing on its own invariant's message:
+//   -DBROKEN_EXTEND_TAG (the grown run's new last tag not cleared) fails
+//     harness_runs_step on "I3: a taken run's end tags are 0";
+//   -DBROKEN_SHORTEN_TAG (the kept run's last tag left at a stale length)
+//     fails harness_runs_step on "I3: a taken run's end tags are 0";
+//   -DBROKEN_RETIRE_LISTED (the retired run left in the index) fails
+//     harness_runs_step on "a retired region's run is out of the index";
+//   -DBROKEN_NEW_REGION (a new region's run one slice short) fails
+//     harness_runs -DGROWTH_STEPS=0 on "I2: no free run starts where this
+//     one ends" (slice 7 is in no run; "I1: one run per slice" is the next
+//     claim it breaks).
 
 #include "esbmc_atomic_ref.hpp"
 #include "state/stx_minmallocpp/region.hpp"
@@ -121,16 +129,20 @@ Region region;
 
 // The invariants are asserted after every step and, for the inductive
 // step (harness_runs_step), assumed of its nondeterministic start: one
-// statement of them, either way.
+// statement of them, either way. A macro, so that each site's message is
+// the literal ESBMC's __ESBMC_assert reports: a failed claim names its
+// own invariant (a function taking the message as an argument made ESBMC
+// report every claim as `condition::0`).
 bool assuming = false;
 
-void claim(const bool condition, const char* const message) {
-    if (assuming) {
-        __ESBMC_assume(condition);
-    } else {
-        __ESBMC_assert(condition, message);
-    }
-}
+#define CLAIM(condition, message)               \
+    do {                                        \
+        if (assuming) {                         \
+            __ESBMC_assume(condition);          \
+        } else {                                \
+            __ESBMC_assert(condition, message); \
+        }                                       \
+    } while (false)
 
 // ---- region.cpp's steps, restated over the model ------------------------------------
 
@@ -227,10 +239,17 @@ bool extend_run(const unsigned slice, const unsigned count, const unsigned extra
 
 // shorten_run
 void shorten_run(const unsigned slice, const unsigned count, const unsigned keep) {
-#if !defined(BROKEN_SHORTEN_TAG)
     region.lengths[slice + keep - 1] = 0;
-#endif
     give_run(slice + keep, count - keep);
+#if defined(BROKEN_SHORTEN_TAG)
+    // The kept run's last tag left at a stale length once the tail is
+    // given back: in bounds (1 fits at any slice), so no index check
+    // stops it, and only I3 ("a taken run's end tags are 0") sees it. Left
+    // uncleared before the give instead, the stale tag makes the tail's
+    // coalesce read past the region first (an array bound, not an
+    // invariant).
+    region.lengths[slice + keep - 1] = 1;
+#endif
 }
 
 // retire_region: the run out of the index, the end tags cleared.
@@ -261,25 +280,25 @@ void check_invariants() {
     // Every slice's owner is a run in use, and every run in use lies in
     // the region.
     for (unsigned slice = 0; slice < slices; ++slice) {
-        claim(region.owner[slice] <= run_limit, "an owner is a run");
-        claim(region.owner[slice] == 0 || region.count[region.owner[slice]] != 0, "an owner is a run in use");
+        CLAIM(region.owner[slice] <= run_limit, "an owner is a run");
+        CLAIM(region.owner[slice] == 0 || region.count[region.owner[slice]] != 0, "an owner is a run in use");
     }
     for (unsigned run = 1; run <= run_limit; ++run) {
-        claim(region.count[run] == 0 || (region.start[run] < slices && region.count[run] <= slices - region.start[run]),
+        CLAIM(region.count[run] == 0 || (region.start[run] < slices && region.count[run] <= slices - region.start[run]),
               "a run in use lies in the region");
     }
-    for (unsigned slice = 0; slice < slices; ++slice) claim(region.listed[slice] <= slices, "a listed length fits");
+    for (unsigned slice = 0; slice < slices; ++slice) CLAIM(region.listed[slice] <= slices, "a listed length fits");
     // R: a retired region has no run in the index, end tags 0 (the book a
     // re-add starts from), and nothing taken or used; I1 to I4 are of a
     // live region.
     if (region.retired) {
         for (unsigned slice = 0; slice < slices; ++slice) {
-            claim(region.listed[slice] == 0, "R: a retired region's run is out of the index");
-            claim(region.owner[slice] == 0, "R: nothing is taken while retired");
+            CLAIM(region.listed[slice] == 0, "R: a retired region's run is out of the index");
+            CLAIM(region.owner[slice] == 0, "R: nothing is taken while retired");
         }
-        for (unsigned run = 1; run <= run_limit; ++run) claim(region.count[run] == 0, "R: no run in use while retired");
-        for (unsigned at = 0; at < units; ++at) claim(region.used[at] == 0, "R: no used unit while retired");
-        claim(region.lengths[0] == 0 && region.lengths[slices - 1] == 0, "R: a retired region's end tags are 0");
+        for (unsigned run = 1; run <= run_limit; ++run) CLAIM(region.count[run] == 0, "R: no run in use while retired");
+        for (unsigned at = 0; at < units; ++at) CLAIM(region.used[at] == 0, "R: no used unit while retired");
+        CLAIM(region.lengths[0] == 0 && region.lengths[slices - 1] == 0, "R: a retired region's end tags are 0");
         return;
     }
     unsigned free_marks[slices];
@@ -287,32 +306,32 @@ void check_invariants() {
     for (unsigned slice = 0; slice < slices; ++slice) {
         const unsigned length = region.listed[slice];
         if (length == 0) continue;
-        claim(slice + length <= slices, "a free run lies in the region");
-        claim(region.lengths[slice] == length && region.lengths[slice + length - 1] == length,
+        CLAIM(slice + length <= slices, "a free run lies in the region");
+        CLAIM(region.lengths[slice] == length && region.lengths[slice + length - 1] == length,
                        "I2: a free run is tagged at both ends");
-        claim(slice == 0 || region.owner[slice - 1] != 0, "I2: no free run ends where this one starts");
-        claim(slice + length == slices || region.owner[slice + length] != 0,
+        CLAIM(slice == 0 || region.owner[slice - 1] != 0, "I2: no free run ends where this one starts");
+        CLAIM(slice + length == slices || region.owner[slice + length] != 0,
                        "I2: no free run starts where this one ends");
         for (unsigned at = slice; at < slice + length; ++at) free_marks[at] = free_marks[at] + 1;
     }
     for (unsigned slice = 0; slice < slices; ++slice) {
         const bool taken = region.owner[slice] != 0;
-        claim(taken ? free_marks[slice] == 0 : free_marks[slice] == 1, "I1: one run per slice");
+        CLAIM(taken ? free_marks[slice] == 0 : free_marks[slice] == 1, "I1: one run per slice");
     }
     for (unsigned run = 1; run <= run_limit; ++run) {
         if (region.count[run] == 0) continue;
         const unsigned first = region.start[run];
         const unsigned last = first + region.count[run] - 1;
-        claim(region.lengths[first] == 0 && region.lengths[last] == 0, "I3: a taken run's end tags are 0");
+        CLAIM(region.lengths[first] == 0 && region.lengths[last] == 0, "I3: a taken run's end tags are 0");
         for (unsigned slice = 0; slice < slices; ++slice) {
             const bool inside = slice >= first && slice <= last;
-            claim(inside == (region.owner[slice] == run), "a taken run owns exactly its slices");
+            CLAIM(inside == (region.owner[slice] == run), "a taken run owns exactly its slices");
         }
     }
     for (unsigned at = 0; at < units; ++at) {
         unsigned taken = 0;
         for (unsigned slice = at * unit; slice < at * unit + unit; ++slice) taken += region.owner[slice] != 0 ? 1U : 0U;
-        claim(region.used[at] == taken, "I4: a unit's used count");
+        CLAIM(region.used[at] == taken, "I4: a unit's used count");
     }
 }
 

@@ -675,145 +675,236 @@ void file_lock() {
 
 // ---- turns -----------------------------------------------------------------------
 //
-// Whether a lock gives a waiter its turn, against a holder that releases
-// and asks again at once, in a loop. With FileLock's gate (files.hpp) the
-// waiter at the gate is next: every ask is had well inside its timeout, and
-// the looping side is never kept out either. Without the gate the waiter's
-// tries, 10 ms apart, fall inside the other's holds nearly every time, and
-// its asks run out (the negative control, which must show it).
+// Whether a lock gives a waiter its turn against a holder that releases and
+// asks again at once. Each round forces one interleaving, by handshakes and
+// not by time, so the result does not depend on load or the scheduler:
+//   1. the holder (a thread) takes the lock;
+//   2. the waiter (this side) asks, and is shown to be waiting: with
+//      FileLock, the holder finds the gate `<path>.gate` taken (the waiter
+//      holds the gate until it holds the lock, files.hpp); without the gate,
+//      the waiter's own try has come back refused;
+//   3. the holder releases and asks again at once, before the waiter's next
+//      try;
+//   4. whoever holds the lock next takes the next number of `order`.
+// With the gate the holder waits at it, so the waiter is next every round,
+// and the holder has its own turn after. Without it (the negative control:
+// the try loop FileLock was, file_backend's open_lock and try_lock) the
+// holder's second ask comes first every round: a lost turn, each time.
 
-// A lock without the gate, the negative control: the try loop FileLock was
-// (file_backend's open_lock and try_lock every 10 ms until the timeout).
-// The handle, or file_backend::no_handle past the timeout.
-stxlib::i64 ungated_acquire(const std::string& name, const Duration timeout) {
+constexpr int turns_rounds = 8;
+constexpr Duration turns_timeout = Duration::seconds(30);
+
+struct Turns final {
+    std::string name;
+    std::string gate_name;
+    const Path* lock_path = nullptr;
+    bool gated = true;
+    // Each side's step in the round, set when it is done (round * 8 + step).
+    std::atomic<int> holder_step{0};
+    std::atomic<int> waiter_step{0};
+    std::atomic<int> order{0};
+    // The order numbers of the round's holds: the waiter's, the holder's
+    // second.
+    std::atomic<int> waiter_hold{0};
+    std::atomic<int> holder_again{0};
+    std::atomic<bool> stalled{false};
+};
+
+constexpr int step_of(const int round, const int step) { return round * 8 + step; }
+
+// Waits, polling, until `value` reaches `wanted`; false (and the run marked
+// stalled) past turns_timeout, so a broken lock fails the case instead of
+// hanging it.
+bool reach(Turns& turns, const std::atomic<int>& value, const int wanted) {
+    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
+    while (value.load(std::memory_order_acquire) < wanted) {
+        if (turns.stalled.load(std::memory_order_acquire)) return false;
+        if (stxlib::IntervalTime::now().since(began) > turns_timeout) {
+            turns.stalled.store(true, std::memory_order_release);
+            return false;
+        }
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return true;
+}
+
+// One try at the lock without the gate: the handle, held, or no_handle.
+stxlib::i64 try_ungated(const std::string& name) {
     stxlib::i64 handle = stxlib::file_backend::no_handle;
     if (!stxlib::file_backend::open_lock(name.c_str(), handle).ok()) return stxlib::file_backend::no_handle;
-    const stxlib::IntervalTime deadline = stxlib::IntervalTime::now().after(timeout);
-    while (true) {
-        bool acquired = false;
-        if (!stxlib::file_backend::try_lock(handle, acquired).ok()) break;
-        if (acquired) return handle;
-        if (deadline <= stxlib::IntervalTime::now()) break;
-        stxlib::sleep_for(Duration::milliseconds(10));
-    }
+    bool acquired = false;
+    if (stxlib::file_backend::try_lock(handle, acquired).ok() && acquired) return handle;
     static_cast<void>(stxlib::file_backend::close(handle));
     return stxlib::file_backend::no_handle;
 }
 
-struct Relocker final {
-    const Path* lock_path = nullptr;
-    std::string name;
-    bool gated = true;
-    Duration timeout{};
-    std::atomic<bool> stop{false};
-    std::atomic<int> busy{0};
-    std::atomic<int> held{0};
+// Whether another holds the gate: one try at it, let go at once if had.
+bool gate_taken(const std::string& gate_name) {
+    const stxlib::i64 probe = try_ungated(gate_name);
+    if (probe == stxlib::file_backend::no_handle) return true;
+    static_cast<void>(stxlib::file_backend::close(probe));
+    return false;
+}
+
+// A hold of the lock, gated (a FileLock) or not (a handle).
+struct Hold final {
+    FileLock gated{};
+    stxlib::i64 handle = stxlib::file_backend::no_handle;
+
+    bool held() const { return gated.held() || handle != stxlib::file_backend::no_handle; }
+
+    void release() {
+        gated.release();
+        if (handle != stxlib::file_backend::no_handle) static_cast<void>(stxlib::file_backend::close(handle));
+        handle = stxlib::file_backend::no_handle;
+    }
 };
 
-// Holds the lock a moment, lets it go, and asks again at once, in a loop.
-void relock_until_stopped(const stxlib::StopSignal&, void* const address) noexcept {
-    Relocker& relocker = *static_cast<Relocker*>(address);
-    while (!relocker.stop.load(std::memory_order_acquire)) {
-        if (relocker.gated) {
-            OperationResult<FileLock> held = FileLock::acquire(*relocker.lock_path, relocker.timeout);
-            if (held.failed()) {
-                relocker.busy.fetch_add(1, std::memory_order_relaxed);
-                continue;
-            }
-            relocker.held.fetch_add(1, std::memory_order_relaxed);
-            stxlib::sleep_for(Duration::milliseconds(1));
-        } else {
-            const stxlib::i64 handle = ungated_acquire(relocker.name, relocker.timeout);
-            if (handle == stxlib::file_backend::no_handle) {
-                relocker.busy.fetch_add(1, std::memory_order_relaxed);
-                continue;
-            }
-            relocker.held.fetch_add(1, std::memory_order_relaxed);
-            stxlib::sleep_for(Duration::milliseconds(1));
-            static_cast<void>(stxlib::file_backend::close(handle));
+// Takes the lock: through FileLock, waiting up to turns_timeout, or by one
+// try without the gate, which the schedule makes certain to succeed.
+void take(const Turns& turns, Hold& hold) {
+    if (turns.gated) {
+        OperationResult<FileLock> acquired = FileLock::acquire(*turns.lock_path, turns_timeout);
+        if (acquired.succeeded()) hold.gated = static_cast<OperationResult<FileLock>&&>(acquired).take_value();
+    } else {
+        hold.handle = try_ungated(turns.name);
+    }
+}
+
+// The holder's rounds (steps 1, 3, 5 of each).
+void hold_and_ask_again(const stxlib::StopSignal&, void* const address) noexcept {
+    Turns& turns = *static_cast<Turns*>(address);
+    for (int round = 1; round <= turns_rounds; ++round) {
+        Hold hold{};
+        take(turns, hold);
+        if (!hold.held()) {
+            turns.stalled.store(true, std::memory_order_release);
+            return;
         }
+        turns.holder_step.store(step_of(round, 1), std::memory_order_release);
+        // The waiter is waiting: at the gate, or refused once.
+        if (turns.gated) {
+            const stxlib::IntervalTime began = stxlib::IntervalTime::now();
+            while (!gate_taken(turns.gate_name)) {
+                if (turns.stalled.load(std::memory_order_acquire) ||
+                    stxlib::IntervalTime::now().since(began) > turns_timeout) {
+                    turns.stalled.store(true, std::memory_order_release);
+                    hold.release();
+                    return;
+                }
+                stxlib::sleep_for(Duration::milliseconds(1));
+            }
+        } else if (!reach(turns, turns.waiter_step, step_of(round, 2))) {
+            hold.release();
+            return;
+        }
+        // Release and ask again at once.
+        hold.release();
+        Hold again{};
+        take(turns, again);
+        if (!again.held()) {
+            turns.stalled.store(true, std::memory_order_release);
+            return;
+        }
+        turns.holder_again.store(turns.order.fetch_add(1, std::memory_order_acq_rel) + 1, std::memory_order_release);
+        turns.holder_step.store(step_of(round, 3), std::memory_order_release);
+        // Ungated, the waiter tries once more while this side holds it (the
+        // lost turn), then this side lets it go.
+        if (!turns.gated && !reach(turns, turns.waiter_step, step_of(round, 4))) {
+            again.release();
+            return;
+        }
+        again.release();
+        turns.holder_step.store(step_of(round, 5), std::memory_order_release);
+        if (!reach(turns, turns.waiter_step, step_of(round, 6))) return;
     }
 }
 
 struct TurnsSeen final {
-    int asks = 0;
-    int had = 0;
-    int other_held = 0;
-    int other_busy = 0;
-    stxlib::i64 longest_wait_milliseconds = 0;
+    int rounds = 0;
+    int waiter_first = 0;
+    int holder_first = 0;
+    bool stalled = false;
 };
 
-void note_wait(TurnsSeen& seen, const stxlib::IntervalTime asked, const bool had) {
-    const stxlib::i64 waited = stxlib::IntervalTime::now().since(asked).count_nanoseconds() / 1000000;
-    if (waited > seen.longest_wait_milliseconds) seen.longest_wait_milliseconds = waited;
-    if (had) seen.had += 1;
-}
-
-// This side asks `asks` times, each with `timeout`, while a thread re-locks
-// in a loop.
-TurnsSeen run_turns(const Path& lock_path, const bool gated, const int asks, const Duration timeout) {
+TurnsSeen run_turns(const Path& lock_path, const bool gated) {
     TurnsSeen seen{};
-    seen.asks = asks;
-    Relocker relocker{};
-    relocker.lock_path = &lock_path;
+    Turns turns{};
+    turns.lock_path = &lock_path;
     const stxlib::PathText text = lock_path.text();
-    relocker.name.assign(text.data(), text.count());
-    relocker.gated = gated;
-    relocker.timeout = timeout;
-    OperationResult<stxlib::Thread> started = stxlib::Thread::start(relock_until_stopped, &relocker);
+    turns.name.assign(text.data(), text.count());
+    turns.gate_name = turns.name + ".gate";
+    turns.gated = gated;
+    OperationResult<stxlib::Thread> started = stxlib::Thread::start(hold_and_ask_again, &turns);
     CHECK(started.succeeded());
     if (started.failed()) return seen;
-    stxlib::Thread other = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
-    // The other side's loop is running before this side asks.
-    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
-    while (relocker.busy.load() == 0 && relocker.held.load() == 0 &&
-           stxlib::IntervalTime::now().since(began) < Duration::seconds(10)) {
-        stxlib::sleep_for(Duration::milliseconds(1));
-    }
-    for (int ask = 0; ask < asks; ++ask) {
-        const stxlib::IntervalTime asked = stxlib::IntervalTime::now();
+    stxlib::Thread holder = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
+    for (int round = 1; round <= turns_rounds; ++round) {
+        if (!reach(turns, turns.holder_step, step_of(round, 1))) break;
+        Hold hold{};
         if (gated) {
-            OperationResult<FileLock> held = FileLock::acquire(lock_path, timeout);
-            note_wait(seen, asked, held.succeeded());
-            stxlib::sleep_for(Duration::milliseconds(1));
+            // Blocks at the lock, holding the gate, until the holder lets go.
+            take(turns, hold);
         } else {
-            const stxlib::i64 handle = ungated_acquire(relocker.name, timeout);
-            note_wait(seen, asked, handle != stxlib::file_backend::no_handle);
-            stxlib::sleep_for(Duration::milliseconds(1));
-            if (handle != stxlib::file_backend::no_handle) static_cast<void>(stxlib::file_backend::close(handle));
+            // Refused once while the holder holds it (step 2), and once more
+            // after its second ask (step 4); then had.
+            CHECK(try_ungated(turns.name) == stxlib::file_backend::no_handle);
+            turns.waiter_step.store(step_of(round, 2), std::memory_order_release);
+            if (!reach(turns, turns.holder_step, step_of(round, 3))) break;
+            const stxlib::i64 refused = try_ungated(turns.name);
+            if (refused != stxlib::file_backend::no_handle) static_cast<void>(stxlib::file_backend::close(refused));
+            turns.waiter_step.store(step_of(round, 4), std::memory_order_release);
+            if (!reach(turns, turns.holder_step, step_of(round, 5))) break;
+            take(turns, hold);
         }
+        if (!hold.held()) {
+            turns.stalled.store(true, std::memory_order_release);
+            break;
+        }
+        turns.waiter_hold.store(turns.order.fetch_add(1, std::memory_order_acq_rel) + 1, std::memory_order_release);
+        hold.release();
+        if (!reach(turns, turns.holder_step, step_of(round, 5))) break;
+        seen.rounds += 1;
+        if (turns.waiter_hold.load() < turns.holder_again.load()) {
+            seen.waiter_first += 1;
+        } else {
+            seen.holder_first += 1;
+        }
+        turns.waiter_step.store(step_of(round, 6), std::memory_order_release);
     }
-    relocker.stop.store(true, std::memory_order_release);
-    static_cast<void>(other.join());
-    seen.other_held = relocker.held.load();
-    seen.other_busy = relocker.busy.load();
+    turns.stalled.store(turns.stalled.load() || seen.rounds < turns_rounds, std::memory_order_release);
+    static_cast<void>(holder.join());
+    seen.stalled = turns.stalled.load();
     return seen;
 }
 
 void print_turns(const char* const which, const TurnsSeen& seen) {
-    std::printf("file_lock_takes_turns: %s: %d of %d asks had, longest wait %lld ms; the other had it %d times, %d "
-                "busy\n",
-                which, seen.had, seen.asks, static_cast<long long>(seen.longest_wait_milliseconds), seen.other_held,
-                seen.other_busy);
+    std::printf("file_lock_takes_turns: %s: %d rounds of %d, the waiter next in %d, the holder's second ask first "
+                "in %d%s\n",
+                which, seen.rounds, turns_rounds, seen.waiter_first, seen.holder_first,
+                seen.stalled ? ", stalled" : "");
 }
 
-// The class: a lock a looping holder asks for again at once still gives a
-// waiter its turn, and the holder its own. The control, the same run on the
-// lock without its gate, must show the starvation this catches.
+// The class: a lock a holder releases and asks for again at once still
+// gives the waiter its turn, and the holder its own after. The control,
+// the same schedule on the lock without its gate, loses the turn in every
+// round.
 void file_lock_takes_turns() {
     Scratch scratch("turns");
     const Path lock_path = under(scratch.root, ".lock");
-    const TurnsSeen gated = run_turns(lock_path, true, 40, Duration::seconds(2));
+    const TurnsSeen gated = run_turns(lock_path, true);
     print_turns("gated", gated);
-    CHECK(gated.had == gated.asks);
-    CHECK(gated.other_busy == 0);
-    CHECK(gated.other_held > 0);
+    CHECK(!gated.stalled);
+    CHECK(gated.rounds == turns_rounds);
+    CHECK(gated.waiter_first == turns_rounds);
     CHECK(exists(under(scratch.root, ".lock.gate")));
 
     const Path control_path = under(scratch.root, "control.lock");
-    const TurnsSeen ungated = run_turns(control_path, false, 10, Duration::milliseconds(300));
+    const TurnsSeen ungated = run_turns(control_path, false);
     print_turns("control without the gate", ungated);
-    CHECK(ungated.had < ungated.asks);
+    CHECK(!ungated.stalled);
+    CHECK(ungated.rounds == turns_rounds);
+    CHECK(ungated.holder_first == turns_rounds);
 }
 
 // Each child saves its key race_rounds times, back to back with no pause:
