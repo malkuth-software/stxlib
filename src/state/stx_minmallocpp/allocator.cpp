@@ -85,7 +85,23 @@ namespace {
         return block;
     }
     reclaim_after_refusal();
-    void* const retried = allocate_general_once(*current_heap, size, alignment);
+    void* retried = allocate_general_once(*current_heap, size, alignment);
+    // On wasm32 a block up to singleton_limit is a page of one block, which
+    // needs one free run inside a region; when the regions' free runs are
+    // all shorter (units released here and there, the zone's regions all
+    // made), the commit the trim gave back cannot be used there. The same
+    // block as a mapping of its own may still fit the block's address space
+    // outside the regions (the slack beside the zone, a released region's
+    // room), so it is asked for there before the refusal stands. Where
+    // addresses are wide a page of one block is never larger than
+    // huge_threshold and every larger block is a mapping already.
+    if constexpr (!wide_addresses) {
+        const usize request = size == 0 ? 1 : size;
+        if (retried == nullptr && singleton_admits(request, alignment) && request > largest_class_bytes &&
+            alignment <= alignment_limit) {
+            retried = allocate_huge(request, alignment);
+        }
+    }
     if (retried == nullptr) note_refused_request(size);
     return retried;
 }

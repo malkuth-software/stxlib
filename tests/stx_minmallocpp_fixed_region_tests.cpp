@@ -60,6 +60,10 @@
 //       host must refuse the fresh commit it needs) is still served,
 //       because the refusal trims and retries (heap.hpp,
 //       reclaim_after_refusal); the committed bytes stay within the budget.
+//       With wasm32's geometry the fill makes every region of the zone and
+//       no region keeps a run that long, so the block, a page of one block
+//       there, is served as a mapping of its own beside the zone
+//       (allocator.cpp, allocate_general).
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
