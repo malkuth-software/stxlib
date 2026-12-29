@@ -1196,6 +1196,7 @@ jobs:
           restore-keys: ccache-v1-macos-cross-
       - name: Cross-compile for macos-arm64
         run: |
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
           ccache --zero-stats
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             "-DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/cmake/macos-from-linux.cmake" -DSTXMAC_ARCH=arm64 \
@@ -1210,6 +1211,23 @@ jobs:
         with:
           path: .ccache
           key: ccache-v1-macos-cross-${{ github.sha }}-${{ github.run_attempt }}
+      # Handed to the push to main that merges this tree (the coverage job).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-macos-cross
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
 
   freebsd:
     # FreeBSD 15.2, arm64 and x64, cross-compiled on the NUC as gui_forms
@@ -1299,6 +1317,7 @@ jobs:
           restore-keys: ccache-v1-${{ matrix.platform }}-
       - name: Cross-compile for ${{ matrix.platform }}
         run: |
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
           ccache --zero-stats
           runtime="$STXLIB_FREEBSD_RUNTIME"
           cxx="-nostdinc++ -isystem $runtime/include/c++/v1"
@@ -1340,6 +1359,23 @@ jobs:
         with:
           path: .ccache
           key: ccache-v1-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+      # Handed to the push to main that merges this tree (the coverage job).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-${{ matrix.platform }}
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
 
   windows:
     # x86_64-pc-windows-msvc on STXlib's own runtime (owner, 2026-12-07:
