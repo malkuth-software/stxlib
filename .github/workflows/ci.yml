@@ -4,8 +4,9 @@
 # headers jobs (no build). Every platform and STXlib configuration a
 # consumer builds is built here too (tools/ci_platforms.txt, checked by
 # tools/check_ci_platforms.py): macOS on a Mac and from the NUC (macos,
-# macos-cross), FreeBSD from the NUC (freebsd), and gui_forms'
-# high-integrity configuration (linux-glibc high-integrity).
+# macos-cross), FreeBSD from the NUC (freebsd), gui_forms' high-integrity
+# configuration (linux-glibc high-integrity), its guest's private state
+# (linux-glibc state-private) and its static web build (web static).
 # Budget (owner, 2026-11-29): "30 minutes is the budget. if it goes over 50
 # minutes this is a problem. if any test goes over 1 minute this is a
 # problem." Every tree's ctest runs through tools/ci_ctest.py: as many tests
@@ -116,11 +117,13 @@ jobs:
           --job "linux-glibc (debug)"
           --job "linux-glibc (no-exceptions)"
           --job "linux-glibc (high-integrity)"
+          --job "linux-glibc (state-private)"
           --job "linux-glibc (asan)"
           --job "linux-glibc (tsan-1)"
           --job "linux-glibc (tsan-2)"
           --job "census"
-          --job "web"
+          --job "web (threads)"
+          --job "web (static)"
           --job "windows-api-headers"
           --job "linux-musl"
           --job "linux-aarch64"
@@ -133,6 +136,7 @@ jobs:
           --needs-artifact stxlib-ccache-linux-glibc-debug
           --needs-artifact stxlib-ccache-linux-glibc-no-exceptions
           --needs-artifact stxlib-ccache-linux-glibc-high-integrity
+          --needs-artifact stxlib-ccache-linux-glibc-state-private
           --needs-artifact stxlib-ccache-linux-glibc-asan
           --needs-artifact stxlib-ccache-linux-glibc-tsan-1
           --needs-artifact stxlib-ccache-linux-glibc-tsan-2
@@ -164,6 +168,10 @@ jobs:
     #   (gui_forms cmake/HighIntegrity.cmake, GUI_FORMS_HIGH_INTEGRITY_STX_ARGUMENTS,
     #   and cmake/Stx.cmake's static state): no math or CRC-32C dispatch, the
     #   bounded XML forms only, stx_minmallocpp, stxlib_state static. Release.
+    # - state-private: STXlib as gui_forms' guest builds it (gui_forms
+    #   cmake/Guest.cmake, GUI_FORMS_GUEST_STX_ARGUMENTS): the state static
+    #   and private to its module (STXLIB_STATE_PRIVATE), which adds the
+    #   private modules' unload test. Release.
     # - asan: ASan+UBSan, then the static-state unload check under LSan.
     # - tsan-1, tsan-2: TSan with libc++ (RelWithDebInfo), each leg running
     #   every other test of the same build (ctest -I start,,2), since TSan
@@ -191,6 +199,9 @@ jobs:
             kind: plain
           - leg: high-integrity
             cache: high-integrity
+            kind: plain
+          - leg: state-private
+            cache: state-private
             kind: plain
           - leg: asan
             cache: asan
@@ -279,6 +290,10 @@ jobs:
                 -DSTXLIB_CRC32C_DISPATCH=OFF -DSTXLIB_XML_BOUNDED_ONLY=ON -DSTXLIB_ALLOCATOR=stx_minmallocpp \
                 -DSTXLIB_STATE_SHARED=OFF \
                 -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
+            state-private)
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_STATE_SHARED=OFF -DSTXLIB_STATE_PRIVATE=ON \
+                -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx \
+                -DCMAKE_MODULE_LINKER_FLAGS=$libcxx ;;
             asan)
               c="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
               flags="$libcxx $c"
@@ -597,8 +612,19 @@ jobs:
     # joins this job once every web entry runs under a minute (33 ran
     # longer on 2026-12-23; they are being split). emsdk comes from its own
     # repository at the pinned tag, cached by that tag; no ccache (emcc).
+    # Two legs (tools/ci_platforms.txt):
+    # - threads: STXlib's default web build;
+    # - static: as gui_forms' static web build makes it (gui_forms
+    #   cmake/WebStatic.cmake, GUI_FORMS_WEB_STATIC_STX_ARGUMENTS): one
+    #   thread, stx_minmallocpp over a static fixed block of 64 MiB, and the
+    #   ordinary XML over that block.
+    name: web (${{ matrix.leg }})
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [threads, static]
     env:
       CMAKE_C_COMPILER_LAUNCHER: ''
       CMAKE_CXX_COMPILER_LAUNCHER: ''
@@ -632,7 +658,14 @@ jobs:
         run: |
           . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null
           em++ --version | head -1
-          cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DSTXLIB_TESTS=ON
+          options=()
+          if [ '${{ matrix.leg }}' = static ]; then
+            options=(-DSTXLIB_EMSCRIPTEN_THREADS=OFF -DSTXLIB_ALLOCATOR=stx_minmallocpp
+                     -DSTXLIB_MINMALLOCPP_FIXED_REGION=static -DSTXLIB_MINMALLOCPP_FIXED_BYTES=67108864
+                     -DSTXLIB_XML_BOUNDED_ONLY=OFF)
+          fi
+          cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake \
+            -DSTXLIB_TESTS=ON "${options[@]}"
           cmake --build build-web
   windows-api-headers:
     needs: coverage
@@ -1394,12 +1427,14 @@ jobs:
           && '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
           {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
           {"entry": "linux-glibc-high-integrity", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-high-integrity-", "suffix": "-high-integrity"},
+          {"entry": "linux-glibc-state-private", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-state-private-", "suffix": "-state-private"},
           {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
           {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
           {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"}]'
           || '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
           {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
           {"entry": "linux-glibc-high-integrity", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-high-integrity-", "suffix": "-high-integrity"},
+          {"entry": "linux-glibc-state-private", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-state-private-", "suffix": "-state-private"},
           {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
           {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
           {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"},

@@ -1,8 +1,8 @@
 # The platforms and STXlib options STXlib's consumers build it for, and the
 # STXlib CI job (.github/workflows) that builds each (tools/check_ci_platforms.py).
 # A line: <repository> <platform|option> <value> <job>.
-# Read with --downstream against gui_forms 70fedb44a and stx 2beb9c2
-# (2026-12-28); read again when a consumer's matrix or options change.
+# Read with --downstream against gui_forms 9edc730df and stx 1e6051c0d
+# (2026-12-29); read again when a consumer's matrix or options change.
 
 # gui_forms: native.yml (native-platform.yml per platform), release.yml, web.yml.
 gui_forms platform linux-x64 linux-glibc
@@ -28,6 +28,12 @@ gui_forms option STXLIB_MATH_DISPATCH=OFF linux-glibc
 gui_forms option STXLIB_CRC32C_DISPATCH=OFF linux-glibc
 gui_forms option STXLIB_XML_BOUNDED_ONLY=ON linux-glibc
 gui_forms option STXLIB_ALLOCATOR=stx_minmallocpp linux-glibc
+# gui_forms' static web build (cmake/WebStatic.cmake): web's static leg.
+gui_forms option STXLIB_EMSCRIPTEN_THREADS=OFF web
+gui_forms option STXLIB_MINMALLOCPP_FIXED_REGION=static web
+gui_forms option STXLIB_XML_BOUNDED_ONLY=OFF web
+# gui_forms' guest (cmake/Guest.cmake): linux-glibc's state-private leg.
+gui_forms option STXLIB_STATE_PRIVATE=ON linux-glibc
 
 # stx: stx-packages.yml, stx-skia.yml, stx-vorbis.yml, codec-differential.yml,
 # stx-windows-arm64.yml.
