@@ -14,12 +14,17 @@
 // the load configuration's SecurityCookie field points the loader at this
 // variable, and Windows replaces the default with a random value at load).
 // __security_init_cookie keeps a value the loader has already chosen and
-// otherwise derives one from the performance counter, the system time,
-// the process and thread identities and a stack address, mixed by the
-// SplitMix64 finalizer (Steele, Lea and Flood, "Fast splittable
-// pseudorandom number generators", 2014). The top 16 bits are kept clear,
-// as the conventional value's are, so that a cookie never looks like a
-// canonical address (a hardening convention, not a requirement).
+// otherwise draws one from the system's random source (BCryptGenRandom with
+// the system-preferred generator, the source STXlib's fill_entropy uses;
+// bcrypt.dll is an import of the image, loaded before its entry point
+// runs, so nothing is loaded under the loader lock). Nothing the program
+// or another process can know or guess goes into it: no time, counter,
+// process or thread identity, or address. When the source refuses, the
+// process ends at once (__fastfail, FAST_FAIL_FATAL_APP_EXIT): a program
+// never runs with a cookie that was not drawn. The top 16 bits are kept
+// clear, as the conventional value's are, so that a cookie never looks
+// like a canonical address (a hardening convention, not a requirement); a
+// draw that lands on the conventional value or 0 is drawn again.
 //
 // A mismatch ends the process at once with __fastfail
 // (FAST_FAIL_STACK_COOKIE_CHECK_FAILURE, winnt.h; Learn "__fastfail"):
@@ -30,17 +35,26 @@
 
 #include <stdint.h>
 
+#include <bcrypt.h>
+
 namespace {
 
 constexpr uint64_t default_security_cookie = 0x00002B992DDFA232ULL;
 constexpr uint64_t security_cookie_mask = 0x0000FFFFFFFFFFFFULL;
 
-uint64_t mix_seed(const uint64_t value) noexcept {
-    uint64_t mixed = value + 0x9E3779B97F4A7C15ULL;
-    mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBULL;
-    mixed = mixed ^ (mixed >> 31);
-    return mixed;
+// A cookie from the system's random source, masked, never the conventional
+// value or 0; the process ends when the source refuses.
+__attribute__((no_stack_protector)) uint64_t drawn_cookie() noexcept {
+    constexpr int attempts = 4;
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+        uint64_t drawn = 0;
+        const NTSTATUS status = BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&drawn), sizeof drawn,
+                                                BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        if (status < 0) break;
+        const uint64_t cookie = drawn & security_cookie_mask;
+        if (cookie != default_security_cookie && cookie != 0) return cookie;
+    }
+    __fastfail(FAST_FAIL_FATAL_APP_EXIT);
 }
 
 }  // namespace
@@ -55,23 +69,7 @@ __attribute__((no_stack_protector)) void __cdecl __security_init_cookie(void) {
         __security_cookie_complement = ~__security_cookie;
         return;
     }
-    LARGE_INTEGER counter{};
-    static_cast<void>(QueryPerformanceCounter(&counter));
-    FILETIME system_time{};
-    GetSystemTimePreciseAsFileTime(&system_time);
-    const uint64_t time_value = (static_cast<uint64_t>(system_time.dwHighDateTime) << 32) | system_time.dwLowDateTime;
-    const uint64_t identities = (static_cast<uint64_t>(GetCurrentProcessId()) << 32) | GetCurrentThreadId();
-    int stack_marker = 0;
-    const uint64_t stack_address = reinterpret_cast<uint64_t>(&stack_marker);
-
-    uint64_t cookie = mix_seed(static_cast<uint64_t>(counter.QuadPart));
-    cookie = mix_seed(cookie ^ time_value);
-    cookie = mix_seed(cookie ^ identities);
-    cookie = mix_seed(cookie ^ stack_address);
-    cookie = cookie & security_cookie_mask;
-    if (cookie == default_security_cookie || cookie == 0) {
-        cookie = default_security_cookie ^ 0x0000174A00000001ULL;
-    }
+    const uint64_t cookie = drawn_cookie();
     __security_cookie = cookie;
     __security_cookie_complement = ~cookie;
 }
