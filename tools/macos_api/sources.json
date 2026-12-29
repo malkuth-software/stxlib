@@ -3,7 +3,8 @@
   "first_party": ["stxlib/", "gui_forms/", "stx/", "stx_", "stxmac/", "devkit/", "pocket_reference/", "harness/"],
   "sources": [
     {"name": "stxlib", "path": "~/Developer/stxlib", "revision": "189f8fb413ef6eda0a996dbdbedb6d41922338a9",
-     "roots": ["src", "include", "runtime"], "exclude": ["src/hosted/windows/", "src/hosted/macos/api/"]},
+     "roots": ["src", "include", "runtime", "tests", "fuzz", "bench", "tools/math", "tools/audio_probe"],
+     "exclude": ["src/hosted/windows/", "src/hosted/macos/api/"]},
     {"name": "gui_forms", "path": "~/Developer/gui_forms", "revision": "ee9a1c9a93c11dee273cc64a397d9a5a8bc96299",
      "roots": ["src", "include", "demo", "examples"], "exclude": []},
     {"name": "stx", "path": "~/Developer/stx", "revision": "c0c38ba79f70f4c0661fc7f49f2f42d72cffda8d",

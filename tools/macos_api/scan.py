@@ -252,6 +252,28 @@ def scan(sources: dict, architectures: list | None = None) -> tuple[set, set]:
     return headers, names - excluded_tokens
 
 
+# A source file a CMake script names: a relative path ending in a compiled extension, its directories
+# literal up to the first variable (`tests/${name}.cpp` lies in tests/).
+CMAKE_SOURCE = re.compile(r'(?<![\w/{}$.-])([A-Za-z_][\w-]*/[\w/${}.+-]*\.(?:c|cc|cpp|cxx|m|mm|S|s))\b')
+
+
+def compiled_outside_roots(scripts: list, roots: list, exclusions: list) -> list:
+    """The sources CMake scripts compile that a source's roots do not reach: the class of
+    a test or tool the macOS build compiles whose names were never scanned, so the
+    generated declarations lack them (tests/stream_lock_tests.cpp's flockfile). An
+    excluded path is excluded on purpose (another system's directory)."""
+    reached = [root.rstrip('/') + '/' for root in roots] + list(exclusions)
+    missed = set()
+    for text in scripts:
+        for line in text.splitlines():
+            for match in CMAKE_SOURCE.finditer(line.split('#', 1)[0]):
+                path = match.group(1)
+                literal = path.split('${', 1)[0]
+                if not any(literal.startswith(prefix) for prefix in reached):
+                    missed.add(path)
+    return sorted(missed)
+
+
 def pin_architectures() -> list:
     return json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))['architectures']
 
