@@ -4,19 +4,38 @@
 // no overflow of a pointer) is checked by ESBMC on every access; the
 // assertions below add the stated bounds.
 //
-// Not yet run. Intended command (the pinned ESBMC of
-// notes planning/VERIFICATION_PROGRAMME.md, from the repository root):
+// Command (ESBMC 8.6, from the repository root):
 //
-//   esbmc proofs/esbmc/platform_rest.cpp --std c++20 -I src -I include \
-//     --function <harness> --unwind <bound + 2> --unwinding-assertions
+//   esbmc proofs/esbmc/platform_rest.cpp --std c++20 -I proofs/esbmc/model \
+//     -I include -I src -I $(clang -print-resource-dir)/include \
+//     --function <harness> <bounds>
 //
-// with <bound> the harness's array size below (pe: 256; stack line: 64;
-// command line: 8), except harness_quote, whose backslash loop runs up to
-// 2 * 8 + 1 times (a run of backslashes before a quote doubles, plus one):
-// --unwind 19 for it. --unwinding-assertions makes a bound that is too
-// small fail the run rather than pass it (M5, 2026-11-15: at --unwind 10
-// the quote run failed on that unwinding assertion, command_line.hpp line
-// 194, the harness's defect, not the code's).
+// with <bounds>, each the least that passes (one less fails its
+// unwinding assertion):
+//   harness_pe_image   --unwind 257 --unwindset 21:9,22:6,23:65
+//                      (257: the harness's 256-byte fill and the export
+//                      name scan; loop 21, find_section's name compare, 8
+//                      bytes; loop 22, its section loop, which leaves a
+//                      256-byte view after 5 entries of 40 bytes; loop 23,
+//                      nearest_export's names, at most 256 / 4. The loop
+//                      numbers are ESBMC's, from --show-loops; under one
+//                      uniform --unwind 258 the run did not finish its
+//                      symbolic execution in 30 minutes.)
+//   harness_stack_line --unwind 66 --unwindset 25:21,26:21,27:17,28:17,29:17,30:9
+//                      (put_decimal's 20 digits, put_hex's 16, put_name's 8)
+//   harness_split      --unwind 9
+//   harness_quote      --unwind 16
+// -DBROKEN_CLAIM gives each harness a false claim (an export is never
+// found; the line has no space; a one-byte line has no argument; the
+// quoting bound one tighter), which must fail: each shows its harness's
+// deepest path is reached.
+// ESBMC 8.6's unwinding assertions are on by default (8.6 has no
+// --unwinding-assertions option and refuses it; only
+// --no-unwinding-assertions turns them off, and no run here passes it), so
+// a bound too small fails the run rather than passing it.
+// proofs/esbmc/model/bit is the loop-free <bit> (proofs/esbmc/
+// stx_minmallocpp.cpp says why); Clang's resource include gives ESBMC the
+// stdarg.h it lacks on macOS. Results: proofs/REPORT.md.
 //
 // Scope: images of at most 256 bytes with every byte nondeterministic (the
 // exhaustive test, tests/platform_rest_exhaustive.cpp, covers a 4 KiB image
@@ -27,7 +46,7 @@
 // `--32 -D__wasm32__` added (wasm32's 32-bit usize and uptr; types.hpp
 // admits 32-bit pointers only under __wasm32__, and the cores here have no
 // other __wasm32__ branch). ESBMC's --32 and -D options are as its --help
-// lists them; unconfirmed at the pinned ESBMC (VERIFICATION_PROGRAMME).
+// lists them; ESBMC 8.6 takes both.
 
 #include "core/command_line.hpp"
 #include "core/pe_image.hpp"
@@ -90,6 +109,10 @@ void harness_pe_image() {
         __ESBMC_assert(found.rva <= target, "the export is at or below the target");
         __ESBMC_assert(found.name_rva < count && count - found.name_rva > found.name_count,
                        "the export's name and its NUL lie in the view");
+#if defined(BROKEN_CLAIM)
+        // False if an export is ever found: shows the deepest path is reachable.
+        __ESBMC_assert(false, "no image has an export");
+#endif
     }
 }
 
@@ -124,6 +147,9 @@ void harness_stack_line() {
     for (usize index = 0; index + 1 < written; ++index) {
         const unsigned char byte = static_cast<unsigned char>(output[index]);
         __ESBMC_assert(byte >= 0x20 && byte != 0x7f, "no control byte but the newline");
+#if defined(BROKEN_CLAIM)
+        __ESBMC_assert(byte != 0x20, "false: the line has no space");
+#endif
     }
 }
 
@@ -143,6 +169,9 @@ void harness_split() {
         View<char>(line, line_count), MutableView<char>(text, text_room), MutableView<usize>(starts, start_room));
     __ESBMC_assert(counts.text_bytes <= line_count + counts.argument_count, "text bound");
     __ESBMC_assert(counts.argument_count <= line_count / 2 + 1, "argument bound");
+#if defined(BROKEN_CLAIM)
+    __ESBMC_assert(counts.argument_count <= line_count / 2, "false: a one-byte line has no argument");
+#endif
     if (text_room < counts.text_bytes || start_room < counts.argument_count) return;
     for (usize argument = 0; argument < counts.argument_count; ++argument) {
         __ESBMC_assert(starts[argument] < counts.text_bytes, "a start lies in the text");
@@ -161,4 +190,7 @@ void harness_quote() {
     const usize room = nondet_count(2 * line_bound + 2);
     const usize needed = cl::quote_windows_argument(View<char>(argument, count), MutableView<char>(output, room));
     __ESBMC_assert(needed <= 2 * count + 2, "quoting bound");
+#if defined(BROKEN_CLAIM)
+    __ESBMC_assert(needed <= 2 * count + 1, "false: the bound one tighter");
+#endif
 }

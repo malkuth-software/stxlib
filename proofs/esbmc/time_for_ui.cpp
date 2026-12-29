@@ -2,11 +2,23 @@
 // and rounding to integers (include/stxlib/rounding.hpp; M2 C6). Both are
 // pure, constant-time and loop-free, so no unwinding bound is needed.
 //
-// Not yet run. Intended command (the pinned ESBMC of
-// notes planning/VERIFICATION_PROGRAMME.md, from the repository root):
+// Command (ESBMC 8.6, from the repository root):
 //
-//   esbmc proofs/esbmc/time_for_ui.cpp --std c++20 -I include \
+//   esbmc proofs/esbmc/time_for_ui.cpp --std c++20 -I proofs/esbmc/model \
+//     -I include -I src -I $(clang -print-resource-dir)/include \
 //     --floatbv --function <harness>
+//
+// No loop is reached, so no bound is given and nothing is cut.
+// -DBROKEN_CLAIM gives each harness a false claim (now never on a tick;
+// every rule rounds down; a subnormal float rounded as its double), which
+// must fail.
+// ESBMC 8.6's unwinding assertions are on by default (8.6 has no
+// --unwinding-assertions option and refuses it; only
+// --no-unwinding-assertions turns them off, and no run here passes it), so
+// a bound too small fails the run rather than passing it.
+// proofs/esbmc/model/bit is the loop-free <bit> (proofs/esbmc/
+// stx_minmallocpp.cpp says why); Clang's resource include gives ESBMC the
+// stdarg.h it lacks on macOS. Results: proofs/REPORT.md.
 //
 // --floatbv makes the double harnesses bit-precise (SMT floating-point
 // theory). The rounding harnesses state the result against arithmetic on
@@ -66,6 +78,9 @@ void harness_pace() {
     __ESBMC_assert(k >= 0, "periods are not negative");
     if (span <= static_cast<__int128>(stxlib::i64_max)) {
         __ESBMC_assert(k * period <= span && span < (k + 1) * period, "elapsed_periods is the floor");
+#if defined(BROKEN_CLAIM)
+        __ESBMC_assert(k * period < span, "false: now never falls on a tick");
+#endif
     }
     const __int128 tick = static_cast<__int128>(origin) + (k + 1) * period;
     if (span <= static_cast<__int128>(stxlib::i64_max) && tick <= static_cast<__int128>(stxlib::i64_max)) {
@@ -122,6 +137,9 @@ void harness_round_double() {
     __ESBMC_assert(value >= -4503599627370496LL && value <= 4503599627370496LL, "a small value rounds near it");
     const double r = static_cast<double>(value);
     __ESBMC_assert(r - 1.0 < y && y < r + 1.0, "within one");
+#if defined(BROKEN_CLAIM)
+    __ESBMC_assert(r <= y, "false: every rule rounds down");
+#endif
     switch (rule) {
     case Rounding::toward_zero:
         __ESBMC_assert(y >= 0.0 ? (r <= y && y < r + 1.0) : (r - 1.0 < y && y <= r), "toward zero");
@@ -152,6 +170,12 @@ void harness_round_float() {
     const Rounding rule = nondet_rule();
     const IntegerRounding got = stxlib::round_to_i64(x, rule);
     const bool subnormal = x != 0.0f && x > -1.17549435e-38f && x < 1.17549435e-38f;
+#if !defined(BROKEN_CLAIM)
     const double widened = subnormal ? 0.0 : static_cast<double>(x);
+#else
+    // Wrong: a subnormal float rounds as zero, not as its double value.
+    static_cast<void>(subnormal);
+    const double widened = static_cast<double>(x);
+#endif
     __ESBMC_assert(got == stxlib::round_to_i64(widened, rule), "float agrees with double");
 }
