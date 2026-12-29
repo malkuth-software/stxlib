@@ -734,6 +734,14 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     // The locks go first, so the owner's hook can take what the run held
     // (it finds it torn) instead of waiting on itself.
     break_locks(slot);
+    // The abandon notice is closed before the owner's hook: one the
+    // supervisor is telling now ends first, and none starts after.
+    u8 untold = 0;
+    if (!slot.abandoned_word.compare_exchange_strong(untold, 2, std::memory_order_acq_rel)) {
+        while (slot.abandoned_word.load(std::memory_order_acquire) == 1) {
+            managed_backend::sleep_for(Duration::milliseconds(1));
+        }
+    }
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
     close_ledger(slot);
     // A run that returned keeps the blocks it handed out alive: its arena
@@ -931,6 +939,17 @@ void send_preempt(Slot& slot) noexcept {
     slot.signalling.fetch_sub(1, std::memory_order_seq_cst);
 }
 
+// The owner's abandon notice (ManagedThread::set_abandoned), once, from the
+// supervisor, for a run let go before its root: unless the root's reclaim
+// closed it first (finish).
+void tell_abandoned(Slot& slot, const ManagedThreadState state) noexcept {
+    if (slot.abandoned == nullptr) return;
+    u8 untold = 0;
+    if (!slot.abandoned_word.compare_exchange_strong(untold, 1, std::memory_order_acq_rel)) return;
+    slot.abandoned(slot.context, state);
+    slot.abandoned_word.store(2, std::memory_order_release);
+}
+
 void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
     if (slot.phase.load(std::memory_order_acquire) != static_cast<u32>(Phase::live)) return;
     const ManagedThreadState state = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
@@ -965,6 +984,13 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
         // interrupted (its return then takes the root).
         send_preempt(slot);
         slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
+    }
+    // The ends decided without the root (a crash on the run's own thread, or
+    // the bounded abandon above) are told to the owner here.
+    const ManagedThreadState settled = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
+    if (settled == ManagedThreadState::crashed_abandoned || settled == ManagedThreadState::abandoned_unsafe ||
+        settled == ManagedThreadState::unkillable_abandoned) {
+        tell_abandoned(slot, settled);
     }
     // A reclaimed run's last steps; the supervisor never waits, so a slot
     // another taker holds is looked at again at the next look.
@@ -1116,6 +1142,8 @@ void reset_slot(Slot& slot) noexcept {
     slot.entry = nullptr;
     slot.context = nullptr;
     slot.reclaimed = nullptr;
+    slot.abandoned = nullptr;
+    slot.abandoned_word.store(0, std::memory_order_relaxed);
     slot.budget = ManagedThreadBudget{};
     std::atomic<i64>* const times[] = {&slot.started_ns, &slot.heartbeat_ns, &slot.condemned_ns, &slot.finished_ns,
                                        &slot.cpu_ns, &slot.crash_code};
@@ -1301,6 +1329,7 @@ ManagedThread& ManagedThread::operator=(ManagedThread&& other) noexcept {
     slot_ = other.slot_;
     generation_ = other.generation_;
     reclaimed_ = other.reclaimed_;
+    abandoned_ = other.abandoned_;
     other.slot_ = no_slot;
     return *this;
 }
@@ -1338,6 +1367,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     slot.entry = entry;
     slot.context = context;
     slot.reclaimed = reclaimed_;
+    slot.abandoned = abandoned_;
     slot.budget = budget;
     // Release: a taker whose claim reads these holders (free_finished)
     // reads this run's reset fields, never the last run's.

@@ -344,7 +344,7 @@ public:
     ManagedThread(const ManagedThread&) = delete;
     ManagedThread& operator=(const ManagedThread&) = delete;
     ManagedThread(ManagedThread&& other) noexcept
-        : slot_(other.slot_), generation_(other.generation_), reclaimed_(other.reclaimed_) {
+        : slot_(other.slot_), generation_(other.generation_), reclaimed_(other.reclaimed_), abandoned_(other.abandoned_) {
         other.slot_ = no_slot;
     }
     ManagedThread& operator=(ManagedThread&& other) noexcept;
@@ -371,6 +371,18 @@ public:
     // allocates is the process heap's. Set before start.
     using Reclaimed = void (*)(void* context, ManagedThreadState state) noexcept;
     void set_reclaimed(Reclaimed reclaimed) noexcept { reclaimed_ = reclaimed; }
+
+    // Runs once when the run is let go without reaching its root first:
+    // crashed_abandoned, abandoned_unsafe or unkillable_abandoned, with the
+    // context and that state. It is told by the supervisor (a thread of the
+    // process, never the run's or a signal handler's), at the look that
+    // decides the state or, for a crash, the look after it, so an owner
+    // learns of every end whether or not the run reaches its root. A run
+    // that reaches its root later still runs `reclaimed` after it (never
+    // before, and never while it runs). It must not block; everything it
+    // allocates is the process heap's. Set before start.
+    using Abandoned = void (*)(void* context, ManagedThreadState state) noexcept;
+    void set_abandoned(Abandoned abandoned) noexcept { abandoned_ = abandoned; }
 
     // Takes the run back: its stop signal is requested, the condemn is
     // raised in the run's poll words at once (so content built with the
@@ -462,6 +474,7 @@ private:
     u32 slot_{no_slot};
     u32 generation_{0};
     Reclaimed reclaimed_{nullptr};
+    Abandoned abandoned_{nullptr};
 };
 
 // Allocations made on a ManagedThread while one is open come from the
