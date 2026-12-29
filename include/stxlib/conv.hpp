@@ -110,7 +110,9 @@ struct MeshMap final {
 };
 
 // u = (h0 x + h1 y + h2) / w, v = (h3 x + h4 y + h5) / w, w = h6 x + h7 y + h8, required
-// positive on the destination region.
+// positive on the destination region's pixel squares (to half a pixel beyond its corner pixel
+// centres, where canon integrates). Canon also refuses a map whose w there varies by more than
+// 32 times (its least below 1/32 of its largest): the horizon may come no closer than that.
 struct ProjectiveMap final {
     double h[9]{1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
 };
