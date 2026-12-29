@@ -21,6 +21,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 
@@ -355,38 +356,121 @@ void supervisor_outlives_stuck_runs() {
     }
 }
 
-// The heartbeat budget and the beats against it. The budget is 40 beat
-// intervals, so a sleep that overruns by most of the budget (a web
-// worker's sleep has overrun 5 ms by 45) still beats in time; the beats
-// last longer than the budget, so only they keep the run alive that long;
-// the missed beat is the park after them, which never ends.
+// The heartbeat budget and the beats against it. The claims are read from
+// what the slot recorded, not from how long anything took, so a loaded
+// host (a thread not run for longer than the budget) cannot fail them:
+//   - beating keeps the run alive: the slot's last heartbeat, the time it
+//     records at each beat, passes the time the run's content began (which
+//     it records itself, after the slot's own first heartbeat) by twice
+//     the budget while the run is still running, so the run outlived the
+//     budget on its beats;
+//   - a missed heartbeat kills: released, the run parks at a safe point
+//     that never beats, and is killed there for heartbeat_missed.
+// A round in which the run was condemned while still beating, after its
+// last heartbeat had moved on from the content's beginning, lost a beat to the host
+// (only a thread not run for a whole budget does), so it says nothing and
+// is run again. A heartbeat that is not recorded never moves the last
+// heartbeat on, so every round fails. The control, a run that never
+// beats, shows the reading: its last heartbeat stays before its content's
+// beginning, and it
+// is killed for heartbeat_missed. The only waits on time are
+// reclaim_limit's, 25 budgets long.
 constexpr Duration beat_budget = Duration::milliseconds(200);
 constexpr Duration beat_interval = Duration::milliseconds(5);
-constexpr int beat_count = 50;
+constexpr Duration beats_alive = Duration::milliseconds(400);
+constexpr int beat_rounds = 4;
 
-void beats_then_stops(const StopSignal& stop, void* const context) noexcept {
+struct Beats final {
+    std::atomic<int> reached{0};
+    std::atomic<int> release{0};
+    std::atomic<int> parked{0};
+    std::atomic<int> beats{0};
+    // When the content began (IntervalTime nanoseconds).
+    std::atomic<stxlib::i64> began{0};
+};
+
+// Beats until released, then parks without beating.
+void beats_until_released(const StopSignal& stop, void* const context) noexcept {
     static_cast<void>(stop);
-    Spin& spin = *static_cast<Spin*>(context);
-    for (int beat = 0; beat < beat_count; ++beat) {
+    Beats& run = *static_cast<Beats*>(context);
+    run.began.store(IntervalTime::now().count_nanoseconds(), std::memory_order_relaxed);
+    run.reached.store(1, std::memory_order_release);
+    while (run.release.load(std::memory_order_acquire) == 0) {
         ManagedThread::heartbeat();
+        run.beats.fetch_add(1, std::memory_order_relaxed);
         stxlib::sleep_for(beat_interval);
     }
-    spin.reached.store(1, std::memory_order_release);
+    run.parked.store(1, std::memory_order_release);
     park_at_safe_point();
+}
+
+// The control's run: never beats.
+void never_beats(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Beats& run = *static_cast<Beats*>(context);
+    run.began.store(IntervalTime::now().count_nanoseconds(), std::memory_order_relaxed);
+    run.reached.store(1, std::memory_order_release);
+    run.parked.store(1, std::memory_order_release);
+    park_at_safe_point();
+}
+
+enum class BeatRound { kept_alive_then_killed, lost_a_beat, failed };
+
+BeatRound beat_round() {
+    Beats run;
+    ManagedThread thread;
+    ManagedThreadBudget budget{};
+    budget.heartbeat = beat_budget;
+    if (!thread.start(&beats_until_released, &run, budget).succeeded()) return BeatRound::failed;
+    if (!wait_flag(run.reached)) return BeatRound::failed;
+    const IntervalTime began = IntervalTime::from_nanoseconds(run.began.load(std::memory_order_relaxed));
+    // Waits until the recorded heartbeat is twice the budget past the
+    // content's beginning, or the run is condemned.
+    bool alive_past_budget = false;
+    const IntervalTime waited = IntervalTime::now();
+    while (!(reclaim_limit < IntervalTime::now().since(waited))) {
+        const ManagedThreadDiagnostics seen = thread.diagnostics();
+        if (seen.state != ManagedThreadState::running) break;
+        if (began < seen.last_heartbeat && beats_alive < seen.last_heartbeat.since(began)) {
+            alive_past_budget = true;
+            break;
+        }
+        stxlib::sleep_for(Duration::milliseconds(5));
+    }
+    run.release.store(1, std::memory_order_release);
+    if (!wait_reclaimed(thread)) return BeatRound::failed;
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    if (seen.state != ManagedThreadState::killed || seen.reason != ManagedThreadReason::heartbeat_missed) {
+        return BeatRound::failed;
+    }
+    if (alive_past_budget && run.parked.load(std::memory_order_acquire) == 1) {
+        return BeatRound::kept_alive_then_killed;
+    }
+    // Condemned while beating: a lost beat only if beats were recorded.
+    if (began < seen.last_heartbeat && run.beats.load(std::memory_order_relaxed) > 0) {
+        return BeatRound::lost_a_beat;
+    }
+    return BeatRound::failed;
 }
 
 // A missed heartbeat condemns, and the run, parked at a safe point, is
 // killed; the beats before it kept the run alive past the budget.
 void missed_heartbeat_is_killed() {
-    Spin spin;
+    BeatRound result = BeatRound::lost_a_beat;
+    for (int round = 0; round < beat_rounds && result == BeatRound::lost_a_beat; ++round) result = beat_round();
+    CHECK(result == BeatRound::kept_alive_then_killed);
+
+    Beats control;
     ManagedThread thread;
     ManagedThreadBudget budget{};
     budget.heartbeat = beat_budget;
-    CHECK(thread.start(&beats_then_stops, &spin, budget).succeeded());
+    CHECK(thread.start(&never_beats, &control, budget).succeeded());
     CHECK(wait_reclaimed(thread));
-    CHECK(spin.reached.load() == 1);
-    CHECK(thread.state() == ManagedThreadState::killed);
-    CHECK(thread.diagnostics().reason == ManagedThreadReason::heartbeat_missed);
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(control.parked.load(std::memory_order_acquire) == 1);
+    CHECK(seen.state == ManagedThreadState::killed);
+    CHECK(seen.reason == ManagedThreadReason::heartbeat_missed);
+    CHECK(seen.last_heartbeat <= IntervalTime::from_nanoseconds(control.began.load(std::memory_order_relaxed)));
 }
 
 #if !defined(__EMSCRIPTEN__)
@@ -782,6 +866,14 @@ void call_overrun_is_reported() {
 } // namespace
 
 int main() {
+    if (!stxlib_tests::threads_available) {
+        // No ManagedThread can run, so the instantiation refuses
+        // (managed_thread_emscripten.cpp, reserve).
+        CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).failed());
+        CHECK(!ManagedThread::on_managed_thread());
+        static_cast<void>(stxlib_tests::skipped_without_threads("managed_thread: every run"));
+        return stxlib_tests::finish("managed_thread");
+    }
     CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).succeeded());
     CHECK(!ManagedThread::on_managed_thread());
     // First: the range is wholly free only before any run.

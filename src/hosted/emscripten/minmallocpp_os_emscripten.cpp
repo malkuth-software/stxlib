@@ -20,6 +20,10 @@
 // first range in it that holds an aligned run of its size, before it moves
 // the break; the pieces before and after that run stay in the list.
 // Nothing is given back to the host, since linear memory cannot shrink.
+// In a program that links stxlib_state the break is malloc_emscripten.cpp's
+// and this is its one user (malloc is stx_minmallocpp's there); a program
+// that links the allocator alone (its direct tests) keeps Emscripten's
+// sbrk and dlmalloc beside it, which this file allows for below.
 //
 // os.hpp promises that committed pages read as zero. Memory above the
 // break has never been written: linear memory grows zeroed (memory.grow),
@@ -49,12 +53,25 @@
 // caller to move the break: it then starts a new segment) took since,
 // rounded up to the alignment; that part goes to the free list.
 //
-// The free list holds free_capacity ranges. Merging keeps it short (each
-// range lies between two used ones), and a range that finds it full is
-// left out of it: memory lost, never memory given twice. A lock of its own
-// (a flag, waited on with yield) guards the list and the break; it is
-// taken around no other lock's call, and nothing inside it calls back into
-// the allocator.
+// The free list has no capacity to run out of: each free range keeps its
+// own record (FreeNode) in its first granule, so the list holds as many
+// ranges as there are, and no range is ever left out of it. Every range
+// begins and ends on a granule (alignof(max_align_t), 8 bytes on wasm32:
+// the alignment Emscripten's sbrk keeps the break at, system/lib/libc/
+// sbrk.c, SBRK_ALIGNMENT): reservations and releases are rounded up to whole
+// granules, and alignments below one granule are raised to it, so every
+// piece left over is at least one granule and holds its record. (Until
+// 2026-12-27 the list was an array of 256 ranges, and a range that found it
+// full was left out: memory lost for the program's life, which the fft
+// tests on fixed memory ran into.) A record is plain memory of the range:
+// when the range stops being one (taken, or merged into the range before
+// it) its granule is zeroed, so a range never written reads zero outside
+// its own record, and a run taken from it reads zero whole. The list is
+// kept sorted by address and merged with its neighbours; a reservation
+// takes the first range that holds an aligned run (first fit). A lock of
+// its own (a flag, waited on with yield) guards the list and the break; it
+// is taken around no other lock's call, and nothing inside it calls back
+// into the allocator.
 //
 // Committing changes nothing and cannot fail: the range is already
 // readable and writable, and it reads as zero because the reservation was
@@ -86,6 +103,7 @@
 #include "state/stx_minmallocpp/os.hpp"
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -95,22 +113,30 @@ namespace stxlib::stx_minmallocpp::os {
 
 namespace {
 
-// A run of linear memory taken from sbrk and not in use: [begin, end);
-// `written` when any byte of it may be nonzero (above).
-struct FreeRange final {
-    uptr begin{0};
+// The unit every range begins, ends and is sized in (above).
+inline constexpr usize granule = alignof(std::max_align_t);
+static_assert((granule & (granule - 1)) == 0 && granule >= 2, "the granule is a power of two, at least 2");
+
+// A free range's record, kept in the range's own first granule: where the
+// range ends, the next range's start (0 for none), and whether any byte of
+// the range may be nonzero (`written`; above). Stored as two words, the
+// flag in the end's low bit (an end is on a granule, so that bit is free).
+struct FreeNode final {
     uptr end{0};
+    uptr next{0};
     bool written{false};
 };
+struct StoredNode final {
+    uptr end_and_written{0};
+    uptr next{0};
+};
+static_assert(sizeof(StoredNode) <= granule, "a free range's record fits in its first granule");
 
-inline constexpr usize free_capacity = 256;
-
-// The free list, sorted by begin, no two ranges touching, and its lock;
-// and what reserve has done (reserve_counts).
+// The free list's first range (0 for none), and what reserve has done
+// (reserve_counts).
 struct Space final {
     std::atomic<bool> locked{false};
-    FreeRange ranges[free_capacity]{};
-    usize count{0};
+    uptr head{0};
     ReserveCounts counts{};
 };
 
@@ -134,40 +160,79 @@ public:
     return (value + mask) & ~mask;
 }
 
-void remove_range(const usize index) noexcept {
-    for (usize next = index + 1; next < space.count; ++next) space.ranges[next - 1] = space.ranges[next];
-    space.count = space.count - 1;
+[[nodiscard]] FreeNode read_node(const uptr at) noexcept {
+    StoredNode stored{};
+    std::memcpy(&stored, reinterpret_cast<const void*>(at), sizeof(StoredNode));
+    const FreeNode node{.end = stored.end_and_written & ~static_cast<uptr>(1), .next = stored.next,
+                        .written = (stored.end_and_written & 1U) != 0};
+    return node;
+}
+
+void write_node(const uptr at, const FreeNode& node) noexcept {
+    const StoredNode stored{.end_and_written = node.end | (node.written ? 1U : 0U), .next = node.next};
+    std::memcpy(reinterpret_cast<void*>(at), &stored, sizeof(StoredNode));
+}
+
+// The granule a record was in, zero again once it is no range's record.
+void clear_node(const uptr at) noexcept { std::memset(reinterpret_cast<void*>(at), 0, granule); }
+
+// Links the range at `at` after `previous` (0: as the list's first).
+void link_after(const uptr previous, const uptr at) noexcept {
+    if (previous == 0) {
+        space.head = at;
+        return;
+    }
+    FreeNode before = read_node(previous);
+    before.next = at;
+    write_node(previous, before);
 }
 
 // Puts [begin, end) in the free list, merged with the ranges it touches
-// (written when either is); left out when the list is full and it touches
-// none. Under the lock.
+// (written when either is). Both ends on granules (above); a piece that is
+// not (none is, by construction) is counted as unrecorded. Under the lock.
 void give_range(const uptr begin, const uptr end, const bool written) noexcept {
     if (begin >= end) return;
-    usize index = 0;
-    while (index < space.count && space.ranges[index].begin < begin) index = index + 1;
-    const bool joins_before = index > 0 && space.ranges[index - 1].end == begin;
-    const bool joins_after = index < space.count && space.ranges[index].begin == end;
-    if (joins_before && joins_after) {
-        space.ranges[index - 1].end = space.ranges[index].end;
-        space.ranges[index - 1].written = space.ranges[index - 1].written || written || space.ranges[index].written;
-        remove_range(index);
+    if ((begin & (granule - 1)) != 0 || (end & (granule - 1)) != 0) {
+        space.counts.unrecorded_bytes = space.counts.unrecorded_bytes + static_cast<usize>(end - begin);
         return;
     }
+    uptr previous = 0;
+    uptr next = space.head;
+    while (next != 0 && next < begin) {
+        previous = next;
+        next = read_node(next).next;
+    }
+    const FreeNode before = previous != 0 ? read_node(previous) : FreeNode{};
+    const FreeNode after = next != 0 ? read_node(next) : FreeNode{};
+    const bool joins_before = previous != 0 && before.end == begin;
+    const bool joins_after = next != 0 && next == end;
+    space.counts.listed_bytes = space.counts.listed_bytes + static_cast<usize>(end - begin);
     if (joins_before) {
-        space.ranges[index - 1].end = end;
-        space.ranges[index - 1].written = space.ranges[index - 1].written || written;
+        FreeNode merged = before;
+        merged.written = before.written || written;
+        if (joins_after) {
+            merged.end = after.end;
+            merged.next = after.next;
+            if (after.written) merged.written = true;
+            clear_node(next);
+            space.counts.listed_ranges = space.counts.listed_ranges - 1;
+        } else {
+            merged.end = end;
+        }
+        write_node(previous, merged);
         return;
     }
+    FreeNode made{.end = end, .next = next, .written = written};
     if (joins_after) {
-        space.ranges[index].begin = begin;
-        space.ranges[index].written = space.ranges[index].written || written;
-        return;
+        made.end = after.end;
+        made.next = after.next;
+        if (after.written) made.written = true;
+        clear_node(next);
+    } else {
+        space.counts.listed_ranges = space.counts.listed_ranges + 1;
     }
-    if (space.count == free_capacity) return;
-    for (usize slot = space.count; slot > index; --slot) space.ranges[slot] = space.ranges[slot - 1];
-    space.ranges[index] = FreeRange{.begin = begin, .end = end, .written = written};
-    space.count = space.count + 1;
+    write_node(begin, made);
+    link_after(previous, begin);
 }
 
 // A run of linear memory placed for a reservation: its start (0 for none)
@@ -180,14 +245,32 @@ struct Placed final {
 // An aligned run of `bytes` from the free list, the rest of its range left
 // there; start 0 when no range holds one. Under the lock.
 [[nodiscard]] Placed take_listed(const usize bytes, const usize alignment) noexcept {
-    for (usize index = 0; index < space.count; ++index) {
-        const FreeRange range = space.ranges[index];
-        const uptr start = aligned_at_or_after(range.begin, alignment);
-        if (start == 0 || start > range.end || range.end - start < bytes) continue;
-        remove_range(index);
-        give_range(range.begin, start, range.written);
-        give_range(start + bytes, range.end, range.written);
-        return Placed{.start = start, .written = range.written};
+    uptr previous = 0;
+    uptr at = space.head;
+    while (at != 0) {
+        const FreeNode range = read_node(at);
+        const uptr start = aligned_at_or_after(at, alignment);
+        if (start == 0 || start > range.end || range.end - start < bytes) {
+            previous = at;
+            at = range.next;
+            continue;
+        }
+        // Unlinked and its record cleared before the pieces either side go
+        // back (with records of their own).
+        if (previous == 0) {
+            space.head = range.next;
+        } else {
+            FreeNode before = read_node(previous);
+            before.next = range.next;
+            write_node(previous, before);
+        }
+        clear_node(at);
+        space.counts.listed_ranges = space.counts.listed_ranges - 1;
+        space.counts.listed_bytes = space.counts.listed_bytes - static_cast<usize>(range.end - at);
+        const bool written = range.written;
+        give_range(at, start, written);
+        give_range(start + bytes, range.end, written);
+        return Placed{.start = start, .written = written};
     }
     return Placed{};
 }
@@ -201,7 +284,9 @@ struct Taken final {
 
 // Moves the break by `grow`.
 [[nodiscard]] Taken take_break(const usize grow) noexcept {
-    if (grow > static_cast<usize>(INTPTR_MAX)) return Taken{};
+    // sbrk rounds an increment up to its alignment, the granule: asked in
+    // granules, the range it moves past is exactly [begin, begin + grow).
+    if (grow > static_cast<usize>(INTPTR_MAX) || (grow & (granule - 1)) != 0) return Taken{};
     void* const taken = ::sbrk(static_cast<intptr_t>(grow));
     if (taken == reinterpret_cast<void*>(-1)) return Taken{};
     const uptr begin = reinterpret_cast<uptr>(taken);
@@ -262,8 +347,11 @@ struct Taken final {
 
 } // namespace
 
-void* reserve(const usize bytes, const usize alignment) noexcept {
-    if (bytes == 0 || bytes > usize_max - alignment) return nullptr;
+void* reserve(const usize asked, const usize asked_alignment) noexcept {
+    // Whole granules, aligned to one at least (above).
+    const usize alignment = asked_alignment > granule ? asked_alignment : granule;
+    if (asked == 0 || asked > usize_max - alignment - granule) return nullptr;
+    const usize bytes = (asked + granule - 1) & ~(granule - 1);
     Placed placed{};
     {
         const SpaceLock scope;
@@ -288,7 +376,13 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
 
 ReserveCounts reserve_counts() noexcept {
     const SpaceLock scope;
-    const ReserveCounts result = space.counts;
+    ReserveCounts result = space.counts;
+    for (uptr at = space.head; at != 0;) {
+        const FreeNode range = read_node(at);
+        const usize bytes = static_cast<usize>(range.end - at);
+        if (bytes > result.largest_listed) result.largest_listed = bytes;
+        at = range.next;
+    }
     return result;
 }
 
@@ -302,9 +396,11 @@ void decommit(void* const address, const usize bytes) noexcept { std::memset(add
 
 // A block's start is its reservation's here (reserve), so there is
 // nothing for the host to show; the range goes to the free list.
-bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+bool release(void* const address, const usize asked, const usize alignment) noexcept {
     static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
+    // As reserve rounded it: whole granules.
+    const usize bytes = (asked + granule - 1) & ~(granule - 1);
     const SpaceLock scope;
     give_range(begin, begin + bytes, true);
     return true;

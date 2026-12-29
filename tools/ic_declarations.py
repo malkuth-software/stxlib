@@ -1685,9 +1685,13 @@ def open_obligation(identifier: str, kind: str, statement: str, evidence: str) -
 
 
 def outputs_of(project: Project, declarations: list[Declaration],
-               stale_deductions: list[str] | None = None) -> dict[str, str]:
+               stale_deductions: list[str] | None = None, accepted_drops: tuple[str, ...] = (),
+               level_drops: list[str] | None = None, stale_models: list[str] | None = None) -> dict[str, str]:
     """Every generated file's path and text. A file a deduction was proved against an older text of is
-    added to stale_deductions, when given (see deduced())."""
+    added to stale_deductions, and a recorded model check run against an older text to stale_models,
+    when given (see deduced()); an obligation whose level fell to none
+    against the file as it stands, and that accepted_drops does not name, is added to level_drops
+    (see guarded_levels())."""
     outputs: dict[str, str] = {}
     by_header: dict[str, list[Declaration]] = {}
     declaration: Declaration
@@ -1703,8 +1707,10 @@ def outputs_of(project: Project, declarations: list[Declaration],
                 raise DeclarationError(declaration.path + ': the checks path is another output')
             outputs[declaration.checks.path] = checks_text(project, declaration)
         outputs[project.blocks + '/' + declaration.identifier + '.blocks.json'] = blocks_text(project, declaration)
-        outputs[project.obligations + '/' + declaration.identifier + '.obligations.json'] = \
-            deduced(project, declaration, obligations_text(project, declaration), stale_deductions)
+        obligations_path: str = project.obligations + '/' + declaration.identifier + '.obligations.json'
+        outputs[obligations_path] = guarded_levels(
+            project, obligations_path, deduced(project, declaration, obligations_text(project, declaration),
+                                               stale_deductions, stale_models), accepted_drops, level_drops)
     outputs[project.manifest_column] = column_text(project, declarations)
     engine_files: dict[str, str]
     summaries: list[EngineSummary]
@@ -1723,7 +1729,7 @@ def outputs_of(project: Project, declarations: list[Declaration],
 
 
 def deduced(project: Project, declaration: Declaration, text: str,
-            stale_deductions: list[str] | None = None) -> str:
+            stale_deductions: list[str] | None = None, stale_models: list[str] | None = None) -> str:
     """The obligations with the deductions merged: an obligation the deducer (tools/ic_deduce.py, the IC
     study's phase IC4) discharged against this declaration's text and the named sources' current text is
     recorded as discharged, with its level, tool, premises and the hashes it was proved against; any other
@@ -1731,7 +1737,10 @@ def deduced(project: Project, declaration: Declaration, text: str,
     obligation then says why (not_deduced: proved against an older text, run ic_deduce first) and the
     files are added to stale_deductions, when given, so a regeneration run in the wrong order is told.
     A recorded model-checker run (the project's model_checks, written by tools/ic_record_run.py) discharges
-    the same way, and only when every one of its runs ended as it was expected to."""
+    the same way, and only when every one of its runs ended as it was expected to. A model check whose
+    hashes no longer match is not the deducer's to renew: ic_deduce generate cannot clear it, only a new
+    run of the model recorded by tools/ic_record_run.py can. Its obligation says so, and the check goes to
+    stale_models ('<id>: <files>'), when given, never to stale_deductions."""
     loaded_deductions: object = {}
     if project.deductions and (project.root / project.deductions).is_file():
         loaded_deductions = json.loads((project.root / project.deductions).read_text(encoding='utf-8'))
@@ -1746,8 +1755,10 @@ def deduced(project: Project, declaration: Declaration, text: str,
     for record in records:
         if isinstance(record, dict) and isinstance(record.get('id'), str):
             by_id[str(record['id'])] = record
+    models: set[str] = set()
     for record in model_check_records(project):
         by_id[str(record['id'])] = record
+        models.add(str(record['id']))
     if not by_id and not loaded_deductions:
         return text
     reasons: dict[str, str] = {}
@@ -1768,10 +1779,11 @@ def deduced(project: Project, declaration: Declaration, text: str,
             item['not_deduced'] = reasons[str(item.get('id'))]
         if found is None:
             continue
+        model: bool = str(item.get('id')) in models
         if found.get('declaration_sha256') != declaration_hash:
-            item['not_deduced'] = older_text_reason([declaration.path], {declaration.path: found.get('declaration_sha256')})
-            if stale_deductions is not None and declaration.path not in stale_deductions:
-                stale_deductions.append(declaration.path)
+            declared: dict[object, object] = {declaration.path: found.get('declaration_sha256')}
+            item['not_deduced'] = older_text_reason([declaration.path], declared, model)
+            note_stale(str(item.get('id')), [declaration.path], model, stale_deductions, stale_models)
             continue
         item.pop('not_deduced', None)
         hashes: object = found.get('sources', {})
@@ -1779,11 +1791,8 @@ def deduced(project: Project, declaration: Declaration, text: str,
             continue
         older: list[str] = stale_sources(project.root, hashes)
         if older:
-            item['not_deduced'] = older_text_reason(older, hashes)
-            name: str
-            for name in older:
-                if stale_deductions is not None and name not in stale_deductions:
-                    stale_deductions.append(name)
+            item['not_deduced'] = older_text_reason(older, hashes, model)
+            note_stale(str(item.get('id')), older, model, stale_deductions, stale_models)
             continue
         item['status'] = 'discharged'
         item['level'] = found.get('level', 'deduced')
@@ -1793,6 +1802,54 @@ def deduced(project: Project, declaration: Declaration, text: str,
         item['proved_against'] = hashes
         if 'runs' in found:
             item['runs'] = found['runs']
+    result: str = json.dumps(document, indent=2) + '\n'
+    return result
+
+
+def guarded_levels(project: Project, path: str, text: str, accepted: tuple[str, ...],
+                   drops: list[str] | None) -> str:
+    """The obligations with every fall of level kept in sight. An obligation the file as it stands
+    (project.root / path) records at a level (deduced, model-checked, ...) that the new text leaves at
+    none has fallen: a regeneration may not drop a discharge in silence. Unless accepted names it, the
+    fall is added to drops (the run refuses to write, and check fails); accepted or not, the obligation
+    records the level it had reached as dropped_from, which later regenerations keep until it is at a
+    level again, so the fall stays in the file and its diff. Returns text unchanged when nothing fell."""
+    prior_file: Path = project.root / path
+    if not prior_file.is_file():
+        return text
+    try:
+        prior: object = json.loads(prior_file.read_text(encoding='utf-8'))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return text
+    prior_items: dict[str, dict[str, object]] = {}
+    listed: object = prior.get('obligations', []) if isinstance(prior, dict) else []
+    entry: object
+    for entry in listed if isinstance(listed, list) else []:
+        if isinstance(entry, dict) and isinstance(entry.get('id'), str):
+            prior_items[str(entry['id'])] = entry
+    document: dict[str, object] = json.loads(text)
+    items: object = document.get('obligations', [])
+    assert isinstance(items, list)
+    changed: bool = False
+    item: object
+    for item in items:
+        assert isinstance(item, dict)
+        old: dict[str, object] | None = prior_items.get(str(item.get('id')))
+        if old is None or str(item.get('level', 'none')) != 'none':
+            continue
+        carried: object = old.get('dropped_from')
+        reached: str = carried if isinstance(carried, str) else ''
+        old_level: str = str(old.get('level', 'none'))
+        if old_level != 'none':
+            reached = old_level
+            if str(item['id']) not in accepted and drops is not None:
+                why: str = ': ' + str(item['not_deduced']) if item.get('not_deduced') else ''
+                drops.append(str(item['id']) + ' (' + path + '): ' + old_level + ' -> none' + why)
+        if reached:
+            item['dropped_from'] = reached
+            changed = True
+    if not changed:
+        return text
     result: str = json.dumps(document, indent=2) + '\n'
     return result
 
@@ -1824,12 +1881,32 @@ def model_check_records(project: Project) -> list[dict[str, object]]:
     return found
 
 
-def older_text_reason(names: list[str], hashes: dict[object, object]) -> str:
-    """Why an obligation a deduction discharged is open again: the deduction was proved against an older
-    text of the named files (hashes as recorded, shortened)."""
+def older_text_reason(names: list[str], hashes: dict[object, object], model: bool = False) -> str:
+    """Why an obligation a deduction or a recorded model check discharged is open again: it was proved
+    against an older text of the named files (hashes as recorded, shortened). A deduction is renewed by
+    ic_deduce; a model check only by running the model again and recording the run."""
     proved: list[str] = [name + ' (hash ' + str(hashes.get(name, ''))[:12] + '...)' for name in names]
-    reason: str = 'deduction proved against an older source: ' + ', '.join(proved) + '; run ic_deduce first'
+    if model:
+        reason: str = ('model check run against an older source: ' + ', '.join(proved) +
+                       '; run the model again and record it (tools/ic_record_run.py)')
+        return reason
+    reason = 'deduction proved against an older source: ' + ', '.join(proved) + '; run ic_deduce first'
     return reason
+
+
+def note_stale(identity: str, names: list[str], model: bool, stale_deductions: list[str] | None,
+               stale_models: list[str] | None) -> None:
+    """Adds a stale record to the list that names what renews it: the files to stale_deductions, a model
+    check (its id and files) to stale_models."""
+    if model:
+        entry: str = identity + ': ' + ', '.join(names)
+        if stale_models is not None and entry not in stale_models:
+            stale_models.append(entry)
+        return
+    name: str
+    for name in names:
+        if stale_deductions is not None and name not in stale_deductions:
+            stale_deductions.append(name)
 
 
 def stale_sources(root: Path, hashes: dict[object, object]) -> list[str]:
@@ -3663,7 +3740,7 @@ def loaded(project: Project) -> tuple[list[Declaration], list[str]]:
     return declarations, errors
 
 
-def run(command: str, config: Path, root: Path) -> int:
+def run(command: str, config: Path, root: Path, accepted_drops: tuple[str, ...] = ()) -> int:
     try:
         project: Project = load_project(config, root)
     except (DeclarationError, OSError) as error:
@@ -3676,12 +3753,18 @@ def run(command: str, config: Path, root: Path) -> int:
     outputs: dict[str, str] = {}
     unused: list[str] = []
     stale_deductions: list[str] = []
+    stale_models: list[str] = []
+    level_drops: list[str] = []
     if not errors:
         try:
-            outputs = outputs_of(project, declarations, stale_deductions)
+            outputs = outputs_of(project, declarations, stale_deductions, accepted_drops, level_drops, stale_models)
             unused = unused_predicates(project, declarations, outputs)
         except (DeclarationError, OSError) as error:
             errors.append(str(error))
+    # A discharge a regeneration drops is an error unless stated (guarded_levels): nothing is written.
+    for message in level_drops:
+        errors.append('level dropped: ' + message + '; name it in --accept-level-drop to record the fall '
+                      '(dropped_from), or bring the obligation back to its level first')
     message: str
     for message in errors:
         print('ERROR ' + message)
@@ -3717,6 +3800,10 @@ def run(command: str, config: Path, root: Path) -> int:
     if stale_deductions:
         print('WARNING deductions proved against an older text of ' + ', '.join(sorted(stale_deductions)) +
               '; their obligations stay open: run ic_deduce generate, then this tool', file=sys.stderr)
+    entry: str
+    for entry in sorted(stale_models):
+        print('WARNING model check run against an older text: ' + entry + '; its obligations stay open: run '
+              'the model again and record it (tools/ic_record_run.py), then this tool', file=sys.stderr)
     if stale or unused:
         print('SUMMARY ' + str(len(stale)) + ' stale, ' + str(len(unused)) + ' unused')
         return 1
@@ -3730,8 +3817,13 @@ def main(arguments: list[str]) -> int:
     parser.add_argument('command', choices=('generate', 'check', 'list'))
     parser.add_argument('--config', required=True, type=Path, help='the project file (docs/ic_declarations.md)')
     parser.add_argument('--root', type=Path, default=Path('.'), help='the repository root (default: .)')
+    parser.add_argument('--accept-level-drop', action='append', default=[], metavar='ID',
+                        help='an obligation id (or a comma-separated list) whose fall from its level to none '
+                             'is stated; it is recorded as dropped_from instead of refused')
     options: argparse.Namespace = parser.parse_args(arguments)
-    status: int = run(options.command, options.config, options.root.resolve())
+    accepted: tuple[str, ...] = tuple(name.strip() for given in options.accept_level_drop
+                                      for name in given.split(',') if name.strip())
+    status: int = run(options.command, options.config, options.root.resolve(), accepted)
     return status
 
 

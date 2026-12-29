@@ -25,6 +25,7 @@
 #include "core/checked.hpp"
 #include "stxlib/thread_pool.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <bit>
 #include <cstdint>
@@ -227,6 +228,7 @@ stxlib::AtomicPool make_pool(const stxlib::u32 thread_count) {
 }
 
 void pool() {
+    if (stxlib_tests::skipped_without_threads("float_reduce: pool")) return;
     const usize large = 601 * 4096 + 123;
     const std::vector<double> left = mixed_terms(0xabcdef, large);
     const std::vector<double> right = mixed_terms(0xfedcba, large);
@@ -274,8 +276,14 @@ void reduce_on_worker(void* const argument) noexcept {
 }
 
 void pool_refusals() {
-    stxlib::AtomicPool workers = make_pool(2);
     const std::vector<double> terms = mixed_terms(5, 16);
+    // An empty pool refuses with the pool's own record.
+    stxlib::AtomicPool empty;
+    const stxlib::View<double> view(terms.data(), terms.size());
+    const stxlib::OperationResult<double> refused = fr::pooled_sum(empty, view);
+    CHECK(!refused.succeeded());
+    if (stxlib_tests::skipped_without_threads("float_reduce: pool_refusals: on a worker")) return;
+    stxlib::AtomicPool workers = make_pool(2);
     WorkerCall call{&workers, terms.data(), false, stxlib::ErrorKind::invalid_argument};
     const stxlib::PoolTask task{&reduce_on_worker, &call};
     const stxlib::PoolTask tasks[1] = {task};
@@ -283,11 +291,6 @@ void pool_refusals() {
     CHECK(workers.wait().succeeded());
     CHECK(call.refused);
     CHECK(call.kind == stxlib::ErrorKind::invalid_argument);
-    // An empty pool refuses with the pool's own record.
-    stxlib::AtomicPool empty;
-    const stxlib::View<double> view(terms.data(), terms.size());
-    const stxlib::OperationResult<double> refused = fr::pooled_sum(empty, view);
-    CHECK(!refused.succeeded());
 }
 
 } // namespace

@@ -44,6 +44,7 @@
 // under the lock at the moment the unit goes idle.
 
 #include "state/stx_minmallocpp/page.hpp"
+#include "stxlib/fixed_region.hpp"
 
 #include <new>
 
@@ -55,7 +56,9 @@ struct Heap;
 
 // A cell's value: not ours; a standard region occupying exactly this cell
 // (1 GiB; 32-bit: 16 MiB);
-// or cell_huge_first + the index of the huge mapping that covers it.
+// or, where addresses are wide, cell_huge_first + the index of the huge
+// mapping that covers it; on wasm32, cell_huge_first when one or more huge
+// mappings start in the cell, which Structure::huge_starts lists.
 inline constexpr u32 cell_none = 0;
 inline constexpr u32 cell_region = 1;
 inline constexpr u32 cell_huge_first = 2;
@@ -106,7 +109,8 @@ struct RegionHeader final {
     u64 unit_committed[(region_units + word_bits - 1) / word_bits]{};
     // Committed units with no slice allocated.
     u32 idle_units{0};
-    // This region's index in Structure::region_bases.
+    // This region's slot in Structure::region_bases (a released region's
+    // slot is 0 there until add_region fills it again).
     u32 index{0};
 };
 
@@ -208,13 +212,31 @@ inline constexpr usize huge_capacity = 4096;
 
 // One block with a mapping to itself. `block` is the block's address while
 // it is live and 0 otherwise; a release takes it with a compare-exchange,
-// so a second release is refused. A mapping starts on a region boundary
-// and its directory cells name its record. Where addresses are wide it
-// reserves whole regions, address space that costs nothing until
-// committed; on wasm32, where every reserved byte is linear memory, it
-// reserves only its own pages (reserved_bytes, region.cpp
-// huge_reservation), and the rest of its last cell is never another
-// mapping's or region's, since those start on a region boundary too.
+// so a second release is refused.
+//
+// Where addresses are wide a mapping starts on a region boundary, reserves
+// whole regions (address space that costs nothing until committed), and
+// its directory cells name its record.
+//
+// On wasm32, where every reserved byte is linear memory, a mapping reserves
+// only its own pages, aligned as its block asks (at least a host page), so
+// it starts anywhere in a cell and shares cells with other mappings; a
+// region still has its cell alone. Until 2026-12-27 it started on a region
+// boundary too, and the rest of its last 16 MiB cell could be no other
+// mapping's or region's: the fft tests on fixed memory (2905257a's count)
+// had 340 MiB free in 9 ranges and still went to the break, each range
+// holding no 16 MiB-aligned run of the size asked. Now the cell where a
+// mapping starts lists its record in huge_starts (its directory cell reads
+// cell_huge_first while the list is not empty), and a release, usable_size
+// or resize finds the record by its start's cell, in at most
+// huge_starts_per_cell steps. The bound: a block is huge on wasm32 only
+// above huge_threshold (4 MiB) or aligned above it (8 MiB at least;
+// layout.hpp, singleton_admits), and mappings do not overlap, so a 16 MiB
+// cell holds at most 4 starts of the first kind and 2 of the second.
+inline constexpr usize huge_starts_per_cell = 8;
+static_assert(wide_addresses || (region_bytes / huge_threshold) + (region_bytes / (2 * huge_threshold)) <= huge_starts_per_cell,
+              "a wasm32 cell's huge starts fit its list");
+inline constexpr usize huge_start_cells = wide_addresses ? 1 : directory_cells;
 struct HugeRecord final {
     std::atomic<uptr> block{0};
     usize reserved_bytes{0};
@@ -275,6 +297,13 @@ struct Structure final {
     usize huge_made{0};
     u16 free_huge_records[huge_capacity]{};
     usize free_huge_count{0};
+
+    // wasm32: per directory cell, the records (index + 1; 0 for an empty
+    // slot) of the huge mappings that start in it (above). Written under
+    // the lock, with release; read without it, with acquire, through
+    // std::atomic_ref as the directory is. One unused cell where addresses
+    // are wide.
+    u32 huge_starts[huge_start_cells][huge_starts_per_cell]{};
 };
 
 extern constinit Structure structure;
@@ -328,10 +357,35 @@ void shorten_run(uptr base, usize slice, usize count, usize keep) noexcept;
 // by trim.
 void decommit_idle_units() noexcept;
 
-// A block of `bytes` in a mapping of its own, aligned to a region (1 GiB;
-// 32-bit: 64 MiB); null when the host refuses or the records are all in
-// use. Takes the lock.
-[[nodiscard]] void* allocate_huge(usize bytes) noexcept;
+// Gives back every wholly empty region (its data one free run: no page,
+// singleton or abandoned page in it): out of the free-run index, its idle
+// units uncounted, its directory cell cleared, its slot in region_bases
+// left 0 for add_region to fill, and its reservation released, so its
+// address space (and, in a fixed region, its commit) returns to the host
+// and a huge mapping or a new region can use it. Returns how many went.
+// The structure lock is held; called only by reclaim_after_refusal (heap.hpp)
+// after the heap's trim, so a refusal for want of address space (a huge
+// mapping on wasm32, where 16 MiB regions are never otherwise given back)
+// finds the room the regions held. Proportional to the number of regions.
+// Every loop over region_bases skips a 0 slot.
+[[nodiscard]] usize release_empty_regions() noexcept;
+// The test's control (tests/stx_minmallocpp_fixed_region_tests.cpp, R9):
+// off, release_empty_regions gives nothing back. On by default.
+void set_empty_region_release(bool on) noexcept;
+
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+// The walk behind stxlib::fixed_region_census (include/stxlib/
+// fixed_region.hpp): every region's pages by class, free runs, idle units
+// and committed tables, and the huge mappings. Takes the lock.
+void region_census(FixedRegionCensus& census) noexcept;
+#endif
+
+// A block of `bytes` in a mapping of its own, aligned to `alignment` (a
+// power of two up to alignment_limit): on a region boundary (1 GiB) where
+// addresses are wide; on wasm32 at the alignment or a host page, whichever
+// is larger. Null when the host refuses, the records are all in use, or
+// (wasm32) the cell's start list is full. Takes the lock.
+[[nodiscard]] void* allocate_huge(usize bytes, usize alignment) noexcept;
 
 // Releases the huge block that directory cell value `cell` names, if
 // `address` is its start and it is live; false otherwise. Takes the lock.

@@ -82,6 +82,19 @@
 #include <algorithm>
 #include <vector>
 
+#if defined(__EMSCRIPTEN__)
+#if defined(STXLIB_WEB_OWN_MALLOC)
+#include "stxlib/web_memory.hpp"
+#else
+#include <cstdint>
+#include <malloc.h>
+#include <unistd.h>
+#endif
+#if defined(STXLIB_TESTS_MINMALLOCPP_OS_COUNTS)
+#include "state/stx_minmallocpp/os.hpp"
+#endif
+#endif
+
 namespace {
 
 using stxlib::MutableView;
@@ -100,6 +113,71 @@ using stxlib::fft::detail::Engines;
 using stxlib::fft::detail::PlanAccess;
 using stxlib::simd::Level;
 using stxlib::simd::Path;
+
+// The memory count on the web (a report, never a check): after each case
+// this shard ran, one line with linear memory's size and the break (the
+// most the allocator has taken), and, where malloc is STXlib's
+// (STXLIB_WEB_OWN_MALLOC: every allocation is stx_minmallocpp's), what it
+// holds, its free list (ranges, bytes, and bytes no range could record)
+// and what it has reserved; elsewhere Emscripten malloc's footprint
+// (mallinfo: arena taken from sbrk, in use). On other hosts nothing. Read
+// on the fixed-memory web tree to see where memory goes over a shard: the
+// held bytes and the break should stay flat across cases that free what
+// they made.
+void memory_count(const unsigned long long index) {
+#if defined(__EMSCRIPTEN__)
+    constexpr double mib = 1024.0 * 1024.0;
+#if defined(STXLIB_WEB_OWN_MALLOC)
+    const stxlib::WebMemoryUsage usage = stxlib::web_memory_usage();
+    usize unrecorded = 0;
+#if defined(STXLIB_TESTS_MINMALLOCPP_OS_COUNTS)
+    unrecorded = stxlib::stx_minmallocpp::os::reserve_counts().unrecorded_bytes;
+#endif
+    std::printf("memory after case %llu: linear %.1f MiB, break %.1f MiB; held %.1f MiB; free list %zu ranges "
+                "%.1f MiB, unrecorded %zu bytes; reserved %.1f MiB in %zu\n",
+                index, static_cast<double>(usage.linear_bytes) / mib, static_cast<double>(usage.break_address) / mib,
+                static_cast<double>(usage.held_bytes) / mib, usage.listed_ranges,
+                static_cast<double>(usage.listed_bytes) / mib, unrecorded,
+                static_cast<double>(usage.reserved_bytes) / mib, usage.reservations);
+#else
+    const double memory = static_cast<double>(__builtin_wasm_memory_size(0)) * 65536.0 / mib;
+    const double top = static_cast<double>(reinterpret_cast<std::uintptr_t>(::sbrk(0))) / mib;
+    const struct mallinfo info = mallinfo();
+    std::printf("memory after case %llu: linear %.1f MiB, break %.1f MiB; malloc arena %.1f MiB, in use %.1f MiB\n",
+                index, memory, top, static_cast<double>(info.arena) / mib, static_cast<double>(info.uordblks) / mib);
+#endif
+#else
+    static_cast<void>(index);
+#endif
+}
+
+// stxlib_tests::next_case, with the memory count of the case before it
+// when this shard ran that one (and of the last case at the end:
+// counted_cases_end).
+struct CaseCount final {
+    unsigned long long reached{0};
+    bool previous_ran{false};
+};
+
+CaseCount& case_count() {
+    static CaseCount count{};
+    return count;
+}
+
+bool counted_case() {
+    CaseCount& count = case_count();
+    if (count.previous_ran) memory_count(count.reached - 1);
+    const bool mine = stxlib_tests::next_case();
+    count.previous_ran = mine;
+    count.reached = count.reached + 1;
+    return mine;
+}
+
+void counted_cases_end() {
+    CaseCount& count = case_count();
+    if (count.previous_ran) memory_count(count.reached - 1);
+    count.previous_ran = false;
+}
 
 constexpr long double pi_long = 3.141592653589793238462643383279502884L;
 constexpr double epsilon64 = DBL_EPSILON;
@@ -359,7 +437,7 @@ void note(const Mode mode, const bool single, const double epsilons) {
 
 void against_direct_sum(const Mode mode, const usize smallest) {
     for (usize n = smallest; n <= 4096; n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         const std::vector<double> x = random_signal(n, n + 17);
         const std::vector<WideComplex> table = twiddles(n);
         std::vector<ReferenceBin> want(bins_of(mode, n));
@@ -392,7 +470,7 @@ void against_direct_sum(const Mode mode, const usize smallest) {
 
 void large_bins(const Mode mode) {
     for (usize n = usize{1} << 17; n <= (usize{1} << 18); n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         const std::vector<double> x = random_signal(n, n + 3);
         const std::vector<WideComplex> table = twiddles(n);
         Plan64 plan = plan64(n, mode);
@@ -460,7 +538,7 @@ void large_bins(const Mode mode) {
 
 void round_trip_and_parseval(const Mode mode, const usize smallest) {
     for (usize n = smallest; n <= (usize{1} << 20); n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         const std::vector<double> x = random_signal(n, 3 * n + 1);
         const Wide signal_energy = signal_energy_of(x);
         const double bound = log2_of(n) + 2.0;
@@ -571,7 +649,7 @@ void tiers_agree(const Mode mode, const usize smallest) {
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
         for (usize n = smallest; n <= (usize{1} << 18); n <<= 1) {
-            if (!stxlib_tests::next_case()) continue;
+            if (!counted_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = plan64_at(n, mode, Level::scalar);
             Plan64 tier = plan64_at(n, mode, level);
@@ -882,7 +960,7 @@ void dit_engine_choice() {
 void dit_against_direct_sum() {
     const Level selected = stxlib::simd::selected_level();
     for (usize n = 16; n <= 4096; n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         const std::vector<double> x = random_signal(n, n + 17);
         const std::vector<WideComplex> table = twiddles(n);
         std::vector<ReferenceBin> want(bins_of(Mode::plain, n));
@@ -930,7 +1008,7 @@ void dit_round_trip_and_parseval() {
     const Engines dit_then_dif{.forward = Engine::dit, .inverse = Engine::dif};
     const Engines dif_then_dit{.forward = Engine::dif, .inverse = Engine::dit};
     for (usize n = 16; n <= (usize{1} << 20); n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         const std::vector<double> x = random_signal(n, 3 * n + 1);
         const Wide signal_energy = signal_energy_of(x);
         const double bound = log2_of(n) + 2.0;
@@ -977,7 +1055,7 @@ void classic_tiers_agree(const Engine engine) {
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
         for (usize n = first; n <= (usize{1} << 18); n <<= 1) {
-            if (!stxlib_tests::next_case()) continue;
+            if (!counted_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = engine_plan64(n, Level::scalar, engines);
             Plan64 tier = engine_plan64(n, level, engines);
@@ -1052,7 +1130,7 @@ template <typename Plan>
 void plan_bytes_match_make() {
     const Mode modes[]{Mode::plain, Mode::shifted};
     for (usize n = 2; n <= (usize{1} << 18); n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         for (const Mode mode : modes) {
             if (mode == Mode::plain && n < 4) continue;
             const OperationResult<usize> wide_bytes = Plan64::bytes(n, mode);
@@ -1079,7 +1157,7 @@ void plan_bytes_match_make() {
     layouts[2].granule = 0;
     layouts[3].straight_line = false;
     for (usize n = 2; n <= (usize{1} << 14); n <<= 1) {
-        if (!stxlib_tests::next_case()) continue;
+        if (!counted_case()) continue;
         for (const Mode mode : modes) {
             if (mode == Mode::plain && n < 4) continue;
             for (const Engines engines : engine_choices) {
@@ -1101,7 +1179,7 @@ void plan_bytes_match_make() {
     }
 
     // The small sizes and the refusals below are one case.
-    if (!stxlib_tests::next_case()) return;
+    if (!counted_case()) return;
     // The shifted walk's small sizes (walk_plan.cpp): N = 2 and 4 hold no
     // block (no table, rows or workspace), N = 8 its terminal row and row
     // strip only, and bytes counts exactly that.
@@ -1152,11 +1230,11 @@ int main(const int argc, char** const argv) {
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), LDBL_MANT_DIG);
-    if (stxlib_tests::next_case()) refusals();
-    if (stxlib_tests::next_case()) spectrum_in_reals();
-    if (stxlib_tests::next_case()) exact_cases();
-    if (stxlib_tests::next_case()) subnormal_rule();
-    if (stxlib_tests::next_case()) make_runs_the_selected_level();
+    if (counted_case()) refusals();
+    if (counted_case()) spectrum_in_reals();
+    if (counted_case()) exact_cases();
+    if (counted_case()) subnormal_rule();
+    if (counted_case()) make_runs_the_selected_level();
     against_direct_sum(Mode::plain, 4);
     against_direct_sum(Mode::shifted, 2);
     large_bins(Mode::plain);
@@ -1165,7 +1243,7 @@ int main(const int argc, char** const argv) {
     round_trip_and_parseval(Mode::shifted, 2);
     tiers_agree(Mode::plain, 4);
     tiers_agree(Mode::shifted, 2);
-    if (stxlib_tests::next_case()) dit_engine_choice();
+    if (counted_case()) dit_engine_choice();
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
     classic_tiers_agree(Engine::dif);
@@ -1174,6 +1252,7 @@ int main(const int argc, char** const argv) {
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",
                 record.plain64, record.shifted64, record.plain32, record.shifted32);
+    counted_cases_end();
     stxlib_tests::case_report("stx_fft");
     return stxlib_tests::finish("stx_fft");
 }

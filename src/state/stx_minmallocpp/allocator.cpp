@@ -37,8 +37,7 @@ namespace {
 
 // Every allocate the common path does not take: a bad argument, a size of
 // zero, an alignment above a block's own, a size above the classes.
-[[gnu::noinline]] void* allocate_general(Heap& heap, const usize size, const usize alignment) noexcept {
-    if (!ic::admits_allocate(size, alignment)) return nullptr;
+[[gnu::noinline]] void* allocate_general_once(Heap& heap, const usize size, const usize alignment) noexcept {
     const usize request = size == 0 ? 1 : size;
     if (alignment <= class_alignment_limit) {
         // The class of the size rounded up to the alignment has a block
@@ -46,7 +45,7 @@ namespace {
         // block is aligned with no further step.
         const usize unit = alignment < block_alignment ? block_alignment : alignment;
         const usize rounded = round_up(request, unit);
-        if (rounded <= largest_class_bytes) {
+        if (rounded <= class_served_limit) {
             void* const block = allocate_class_with(heap, class_of(rounded));
             return block;
         }
@@ -59,17 +58,59 @@ namespace {
     // allocate_singleton make the same test themselves.
     if (os::process_ending()) return nullptr;
     if (!ensure_started()) return nullptr;
-    // A mapping starts on a region boundary (1 GiB; 64 MiB on wasm32),
-    // which meets every alignment allocate accepts.
-    void* const mapped = allocate_huge(request);
+    // A mapping starts on a region boundary where addresses are wide (1
+    // GiB, which meets every alignment allocate accepts), and at its own
+    // alignment on wasm32 (region.hpp, "huge mappings").
+    void* const mapped = allocate_huge(request, alignment);
     return mapped;
+}
+
+// Whether allocate_general_once serves the request from a class (whose
+// refill retries a refusal itself).
+[[nodiscard]] bool served_by_class(const usize size, const usize alignment) noexcept {
+    if (alignment > class_alignment_limit) return false;
+    const usize request = size == 0 ? 1 : size;
+    const usize unit = alignment < block_alignment ? block_alignment : alignment;
+    const bool result = round_up(request, unit) <= class_served_limit;
+    return result;
+}
+
+// allocate_general_once, and for a page of one block or a huge mapping once
+// more after a refusal, with what the heap and the regions held unused
+// given back (heap.hpp, reclaim_after_refusal).
+[[gnu::noinline]] void* allocate_general(Heap& heap, const usize size, const usize alignment) noexcept {
+    if (!ic::admits_allocate(size, alignment)) return nullptr;
+    void* const block = allocate_general_once(heap, size, alignment);
+    if (block != nullptr || served_by_class(size, alignment) || os::process_ending() || !ensure_started()) {
+        return block;
+    }
+    reclaim_after_refusal();
+    void* retried = allocate_general_once(*current_heap, size, alignment);
+    // On wasm32 a block up to singleton_limit is a page of one block, which
+    // needs one free run inside a region; when the regions' free runs are
+    // all shorter (units released here and there, the zone's regions all
+    // made), the commit the trim gave back cannot be used there. The same
+    // block as a mapping of its own may still fit the block's address space
+    // outside the regions (the slack beside the zone, a released region's
+    // room), so it is asked for there before the refusal stands. Where
+    // addresses are wide a page of one block is never larger than
+    // huge_threshold and every larger block is a mapping already.
+    if constexpr (!wide_addresses) {
+        const usize request = size == 0 ? 1 : size;
+        if (retried == nullptr && singleton_admits(request, alignment) && request > class_served_limit &&
+            alignment <= alignment_limit) {
+            retried = allocate_huge(request, alignment);
+        }
+    }
+    if (retried == nullptr) note_refused_request(size);
+    return retried;
 }
 
 // allocate's common path. Class sizes are multiples of 16, so the class of
 // the size itself is the class of the size rounded up to 16. Forced inline:
 // it is the body of both allocate and allocate_with.
 [[gnu::always_inline]] inline void* allocate_common(Heap& heap, const usize size, const usize alignment) noexcept {
-    if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
+    if (alignment <= block_alignment && size != 0 && size <= class_served_limit && std::has_single_bit(alignment)) {
         const usize class_index = class_of(size);
         ClassEntry& entry = heap.entries[class_index];
         TableWord<u64>& cell = *entry.word;
@@ -293,7 +334,7 @@ Release release(void* const address) noexcept {
 
 SizedBlock allocate_at_least(const usize size, const usize alignment) noexcept {
     Heap& heap = *current_heap;
-    if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
+    if (alignment <= block_alignment && size != 0 && size <= class_served_limit && std::has_single_bit(alignment)) {
         const usize class_index = class_of(size);
         ClassEntry& entry = heap.entries[class_index];
         TableWord<u64>& cell = *entry.word;

@@ -95,6 +95,15 @@ inline constexpr usize page_blocks_limit = page_words * word_bits; // 4,096
 inline constexpr usize class_count = 56;
 inline constexpr usize linear_classes = 8;
 inline constexpr usize largest_class_bytes = static_cast<usize>(1) << 19; // 512 KiB
+// The largest block a size class serves. Where addresses are wide, every
+// class. On wasm32 only the small and medium classes (up to 64 KiB, pages
+// of 64 KiB and 512 KiB): a large class's page is 64 slices, 4 MiB, a
+// quarter of a region, committed whole for the first block, so the twelve
+// large classes (80 KiB to 512 KiB) held up to 48 MiB of a 64 MiB block
+// for a few live blocks, and a refill needed a free run of 4 MiB in
+// regions that had none. A larger block there is a page of one block,
+// rounded to its slices (64 KiB).
+inline constexpr usize class_served_limit = wide_addresses ? largest_class_bytes : static_cast<usize>(64) * 1024;
 
 // PageMeta::class_index of a page that holds one block of its own size.
 inline constexpr usize singleton_class = class_count;

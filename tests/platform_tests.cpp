@@ -15,6 +15,7 @@
 #include "stxlib/web.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -71,8 +72,9 @@ void capabilities_report() {
     // The Emscripten family (core/capabilities.cpp has the reasons). Run
     // under Node by ctest: no fixed pool there, and a process is isolated.
     CHECK(stxlib::capability_supported(stxlib::Capability::web_storage));
-    CHECK(stxlib::capability_supported(stxlib::Capability::shared_memory));
-    CHECK(stxlib::capability_supported(stxlib::Capability::threads));
+    // Shared memory and threads only where the build has them (threads_available.hpp).
+    CHECK(stxlib::capability_supported(stxlib::Capability::shared_memory) == stxlib_tests::threads_available);
+    CHECK(stxlib::capability_supported(stxlib::Capability::threads) == stxlib_tests::threads_available);
     CHECK(stxlib::capability_supported(stxlib::Capability::cross_origin_isolated));
     CHECK(!stxlib::capability_supported(stxlib::Capability::fixed_thread_pool));
     CHECK(stxlib::capability_supported(stxlib::Capability::exit_tasks)); // test builds link EXIT_RUNTIME
@@ -402,6 +404,7 @@ void churn() {
 }
 
 void concurrent_use() {
+    if (stxlib_tests::skipped_without_threads("platform: concurrent_use")) return;
     std::vector<std::thread> threads;
     for (int index = 0; index < 4; ++index) threads.emplace_back(churn);
     for (std::thread& thread : threads) thread.join();

@@ -117,6 +117,7 @@ jobs:
           --job "linux-glibc (tsan-2)"
           --job "census"
           --job "web"
+          --job "web-one-thread"
           --job "windows-api-headers"
           --job "linux-musl"
           --job "linux-aarch64"
@@ -613,6 +614,60 @@ jobs:
           em++ --version | head -1
           cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DSTXLIB_TESTS=ON
           cmake --build build-web
+  web-one-thread:
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
+    # The web job's build with STXLIB_EMSCRIPTEN_THREADS=OFF: one thread, no
+    # SharedArrayBuffer, the memory fixed at link time
+    # (cmake/StxlibWebMemory.cmake), as GUI.Forms' static web pages are
+    # built. Its tests run under Node: with no job of its own, 451 of 659
+    # one-thread tests ran in Emscripten's default memory and aborted at
+    # their first growth, unseen (2026-12-27). The same runner and emsdk as
+    # the web job.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ''
+      CMAKE_CXX_COMPILER_LAUNCHER: ''
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the pinned emsdk release
+        id: emsdk
+        run: |
+          version=$(sed -n 's/^set(STXLIB_EMSDK_VERSION "\([0-9.]*\)".*$/\1/p' cmake/emscripten.cmake)
+          test -n "$version" || { echo "::error::cmake/emscripten.cmake names no STXLIB_EMSDK_VERSION"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.emsdk.outputs.version }}
+      - name: Install Ninja and emsdk
+        env:
+          EMSDK_DIR: ${{ runner.temp }}/emsdk
+          VERSION: ${{ steps.emsdk.outputs.version }}
+        run: |
+          command -v ninja > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build; }
+          if ! grep -qs "\"$VERSION" "$EMSDK_DIR/upstream/emscripten/emscripten-version.txt"; then
+            test -d "$EMSDK_DIR/.git" || git clone --quiet https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
+            git -C "$EMSDK_DIR" fetch --quiet --tags origin
+            git -C "$EMSDK_DIR" checkout --quiet "$VERSION"
+            (cd "$EMSDK_DIR" && ./emsdk install "$VERSION" && ./emsdk activate "$VERSION")
+          fi
+      - name: Build for the web, one thread
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null
+          em++ --version | head -1
+          cmake -S . -B build-web-off -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DSTXLIB_TESTS=ON -DSTXLIB_EMSCRIPTEN_THREADS=OFF
+          cmake --build build-web-off
+      - name: Test under Node
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null
+          python3 -I tools/ci_ctest.py build-web-off web
   windows-api-headers:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}

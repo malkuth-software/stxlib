@@ -222,7 +222,7 @@ It reads `r.block` with acquire, and it proceeds only if that equals `a`. `reser
 
 - **`w > reserved`.** It returns 0 with no write.
 - **`w > c`.** It calls `commit([a+c, a+w))`.
-  - The range is inside `[a, a+reserved)`, which is this mapping's alone: it starts on a region boundary, and no other mapping or region shares its cells.
+  - The range is inside `[a, a+reserved)`, which is this mapping's alone: the host reserved it for this mapping only (where addresses are wide it also starts on a region boundary and shares no cell; on wasm32 it may share its cells with other mappings, never with a region, and its record is found by its start, region.hpp "huge mappings").
   - On false (A1) the range is as it was, and it returns 0 with nothing changed.
   - On true, `[a, a+w)` is committed, so I11 holds. Bytes `[0, c)` are untouched by A1.
 - **`w < c`.** It calls `decommit([a+w, a+c))`. A1 touches no byte below `w`. If the host refuses, the tail stays committed, inside the reservation, so only memory is spent.

@@ -5,7 +5,9 @@ discharges an obligation only while its declaration and source hashes are
 current; a source named `path#name` is hashed as the definitions the model
 copies, not as the whole file; the steps are read from the model's own
 copies lines, and a change to the model's comments never lifts the refusal
-of a changed step. Works on a temporary project; never touches proofs/ic."""
+of a changed step; a regeneration that leaves a discharged obligation at
+level none is refused unless the fall is stated, and a stated fall stays
+recorded. Works on a temporary project; never touches proofs/ic."""
 from __future__ import annotations
 
 import hashlib
@@ -128,6 +130,51 @@ def main() -> int:
                'a step changed with its model\'s code is recorded')
         marked = 'class STXLIB_CAPABILITY("lock") Marked final {\n    int word{0};\n};\n'
         expect(len(ic.cxx_definitions(marked, 'Marked')) == 1, 'a type with an attribute macro is found')
+
+        # The class: a regeneration never drops a discharge in silence (guarded_levels). An obligation the
+        # file records at a level that the new text leaves at none is refused unless stated, and a stated
+        # fall stays in the file (dropped_from) until the obligation is at a level again.
+        (root / 'proofs').mkdir(exist_ok=True)
+        where = 'proofs/x.obligations.json'
+
+        def document(levels: dict[str, str], dropped: dict[str, str] | None = None) -> str:
+            items = []
+            for name, level in levels.items():
+                item = {'id': name, 'status': 'open' if level == 'none' else 'discharged', 'level': level}
+                if dropped and name in dropped:
+                    item['dropped_from'] = dropped[name]
+                items.append(item)
+            return json.dumps({'obligations': items}, indent=2) + '\n'
+
+        (root / where).write_text(document({'x.a': 'model-checked', 'x.b': 'deduced', 'x.c': 'none'}),
+                                  encoding='utf-8')
+        fallen = document({'x.a': 'none', 'x.b': 'deduced', 'x.c': 'none'})
+        drops: list[str] = []
+        refused = json.loads(ic.guarded_levels(project, where, fallen, (), drops))
+        expect(len(drops) == 1 and drops[0].startswith('x.a (') and 'model-checked -> none' in drops[0],
+               'a fall to none is refused unless stated: ' + str(drops))
+        drops = []
+        stated = ic.guarded_levels(project, where, fallen, ('x.a',), drops)
+        recorded = {item['id']: item.get('dropped_from') for item in json.loads(stated)['obligations']}
+        expect(drops == [] and recorded == {'x.a': 'model-checked', 'x.b': None, 'x.c': None},
+               'a stated fall is recorded as dropped_from: ' + str(recorded))
+        expect(refused['obligations'][0].get('dropped_from') == 'model-checked', 'the refused text names it too')
+        (root / where).write_text(stated, encoding='utf-8')
+        drops = []
+        again = ic.guarded_levels(project, where, fallen, (), drops)
+        expect(drops == [] and again == stated, 'a recorded fall is kept, not refused again: ' + str(drops))
+        drops = []
+        back = ic.guarded_levels(project, where, document({'x.a': 'model-checked', 'x.b': 'deduced', 'x.c': 'none'}),
+                                 (), drops)
+        expect(drops == [] and all('dropped_from' not in item for item in json.loads(back)['obligations']),
+               'back at its level, the fall is no longer recorded')
+        # The control: a regeneration that keeps every level is written as given, nothing refused.
+        (root / where).write_text(document({'x.a': 'model-checked', 'x.b': 'deduced', 'x.c': 'none'}),
+                                  encoding='utf-8')
+        drops = []
+        kept = document({'x.a': 'deduced', 'x.b': 'deduced', 'x.c': 'none'})
+        expect(ic.guarded_levels(project, where, kept, (), drops) == kept and drops == [],
+               'a change between levels, or none to none, is no fall')
     if failures:
         return 1
     print('ic_model_checks_tests: passed')

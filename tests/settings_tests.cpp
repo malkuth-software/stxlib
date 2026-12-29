@@ -32,6 +32,7 @@
 #include "stxlib/path.hpp"
 #include "stxlib/settings.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/threads.hpp"
 
 #include "shard.hpp"
 #include "test_support.hpp"
@@ -640,6 +641,16 @@ void file_lock() {
 }
 
 constexpr int race_rounds = 25;
+// A busy save (the other child held the lock past lock_timeout_milliseconds)
+// is retried until this long has passed since the child began; the parent
+// waits 120 s for each child.
+constexpr Duration race_limit = Duration::seconds(90);
+// After each save the child pauses longer than FileLock's 10 ms retry, so
+// the other child's next try finds the lock free. Without the pause, on a
+// loaded host, one child took the lock back at once after every save while
+// the other's tries all fell inside the holds, until its retries ran out.
+// The saves still race: each loads and merges what the other saved since.
+constexpr Duration race_pause = Duration::milliseconds(25);
 
 // The child's part of the race: opens the store in `directory` and saves
 // its own key `key` race_rounds times, retrying a busy save.
@@ -655,15 +666,18 @@ int race_child(const char* const directory, const char* const key) {
     OperationResult<Store> opened = Store::open_in(*root.value(), schema);
     if (opened.failed()) return 5;
     Store store = static_cast<OperationResult<Store>&&>(opened).take_value();
+    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
     for (int round = 1; round <= race_rounds; ++round) {
         if (store.set_integer(view_of(key), round).failed()) return 6;
         bool done = false;
-        for (int attempt = 0; attempt < 50 && !done; ++attempt) {
+        while (!done && !(race_limit < stxlib::IntervalTime::now().since(began))) {
             const OperationResult<SaveOutcome> outcome = store.save();
             done = outcome.succeeded();
+            if (!done && kind_of(outcome) != ErrorKind::limit_exceeded) return 9;
         }
         if (!done) return 7;
         if (store.conflict_count() != 0) return 8;
+        stxlib::sleep_for(race_pause);
     }
     return 0;
 }

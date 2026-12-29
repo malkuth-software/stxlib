@@ -109,7 +109,6 @@
 #include "stxlib/shared.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/stack_trace.hpp"
-#include "stxlib/std_allocator.hpp"
 #include "stxlib/stop_token.hpp"
 #include "stxlib/surface.hpp"
 #include "stxlib/syntax.hpp"
@@ -135,6 +134,7 @@
 #include "stxlib/voting.hpp"
 #include "stxlib/wake.hpp"
 #include "stxlib/web.hpp"
+#include "stxlib/web_memory.hpp"
 #include "stxlib/xml.hpp"
 
 namespace stxlib::detail {
@@ -317,7 +317,6 @@ using ::stxlib::ShadowSummary;
 using ::stxlib::Shared;
 using ::stxlib::SharedFromThis;
 using ::stxlib::SmallestFirst;
-using ::stxlib::StdAllocator;
 using ::stxlib::StopCallback;
 using ::stxlib::StopFunction;
 using ::stxlib::StopSignal;
@@ -869,10 +868,21 @@ namespace xml = ::stxlib::xml;
 using ::stxlib::yield_thread;
 using ::stxlib::yield_thread_t;
 #if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+using ::stxlib::FixedRegionCensus;
+using ::stxlib::FixedRegionUsage;
+using ::stxlib::fixed_region_census;
+using ::stxlib::fixed_region_census_t;
 using ::stxlib::fixed_region_span_bytes;
 using ::stxlib::fixed_region_span_bytes_t;
+using ::stxlib::fixed_region_usage;
+using ::stxlib::fixed_region_usage_t;
 using ::stxlib::give_fixed_region;
 using ::stxlib::give_fixed_region_t;
+#endif
+#if defined(STXLIB_WEB_OWN_MALLOC)
+using ::stxlib::WebMemoryUsage;
+using ::stxlib::web_memory_usage;
+using ::stxlib::web_memory_usage_t;
 #endif
 
 #endif // STXLIB_PREFER_HPP_DECLARED

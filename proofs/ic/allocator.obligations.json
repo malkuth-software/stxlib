@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -140,113 +140,52 @@
         "src/state/stx_minmallocpp: page\\.summary\\s*=[^=] => S"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8",
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7",
         "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579",
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "5695c1ddb08a413047d4dead1e1d133c62a9f7d9a42f754be3b27a3c80d61d6e"
       }
     },
     {
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, the ownership protocol (release_remote, collect, abandon, claim, free_released) loses no release, frees a page exactly once when its last block comes back, never reaches an integrity stop, and has no data race on the owner's plain fields.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
-        "the model's steps are the code's (each names the line of heap.cpp or page.hpp it copies)",
-        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
-        "GenMC explores every execution RC11 allows for the model's bounded loops"
+        "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
+        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c: three scenarios pass, two broken variants fail.",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c, a step-for-step model of the protocol with each operation's memory order, in three scenarios (abandon racing two releases; collect racing two releases, the store-buffering case; abandon with a block kept live), and two deliberately broken variants that must fail (a relaxed remote test in collect; no announcement).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
-      },
-      "runs": [
-        {
-          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=3 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELAXED_TEST proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_NO_ANNOUNCE proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        }
-      ]
+      "not_deduced": "model check run against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...); run the model again and record it (tools/ic_record_run.py)",
+      "dropped_from": "model-checked"
     },
     {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, resizing a page of one block in place while other threads release a neighbouring page, allocate, trim and read the block's size keeps every slice in exactly one run, never gives one slice to two blocks, never decommits a unit a grown block uses, and has no data race.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
-        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies)",
-        "the structure lock is an acquire on taking and a release on letting go, modelled as a mutex",
-        "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
-        "GenMC explores every execution RC11 allows for the model's bounded loops"
+        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies; a change there changes the model)",
+        "the structure lock is an acquire on taking and a release on letting go (page.hpp, LockScope), modelled as a mutex",
+        "a region of 4 slices in 2 units, a grower, a neighbour that releases and allocates, a trimmer and a reader show every ordering of those operations on one run's neighbours"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c: two scenarios pass, one broken variant fails (the two race variants, which GenMC reports as races and not as a named assertion, are run by hand: the model's header).",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c, a step-for-step model of resize_singleton, extend_run and shorten_run against free_page, take_run with make_page, decommit_idle_units and locate_live's reads, in two scenarios (grow then shrink; grow by two slices), and a deliberately broken variant that must fail (the grown slices not counted in their units); two more, run by hand since GenMC reports them as races rather than as an assertion, must report a race (the run extended without the lock; block_bytes written as a plain field).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
-      },
-      "runs": [
-        {
-          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_growth.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_UNCOUNTED_GROW proofs/genmc/stx_minmallocpp_growth.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        }
-      ]
+      "not_deduced": "model check run against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...), src/state/stx_minmallocpp/region.cpp (hash 22d87064052f...), src/state/stx_minmallocpp/allocator.cpp (hash 00d1826f66ea...); run the model again and record it (tools/ic_record_run.py)",
+      "dropped_from": "model-checked"
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
@@ -268,7 +207,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -289,7 +228,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = plan.words >= word_bits ? u64_max : (static_cast<u64>(1) << plan.words) - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -312,7 +251,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -334,7 +273,7 @@
         "src/state/stx_minmallocpp/heap.cpp: free_cells[word].store(free_bits, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -355,7 +294,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = 0;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -378,7 +317,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -404,7 +343,7 @@
         "src/state/stx_minmallocpp/heap.hpp: cell.store(word & (word - 1), std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "5695c1ddb08a413047d4dead1e1d133c62a9f7d9a42f754be3b27a3c80d61d6e"
       }
     },
     {
@@ -426,7 +365,7 @@
         "src/state/stx_minmallocpp/heap.hpp: cell.store(word & (word - 1), std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "5695c1ddb08a413047d4dead1e1d133c62a9f7d9a42f754be3b27a3c80d61d6e"
       }
     },
     {
@@ -455,7 +394,7 @@
         "src/state/stx_minmallocpp/heap.hpp: page.live = page.live + 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "5695c1ddb08a413047d4dead1e1d133c62a9f7d9a42f754be3b27a3c80d61d6e"
       }
     },
     {
@@ -483,7 +422,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: free_cell.store(known | bit, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -505,7 +444,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -537,7 +476,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -566,7 +505,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if ((before & bit) != 0) return Release::refused;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -596,7 +535,7 @@
         "src/state/stx_minmallocpp/heap.cpp: const u64 before = remote_cell.fetch_or(bit);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -704,7 +643,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = page.summary & (page.summary - 1);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -729,7 +668,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -766,11 +705,11 @@
         "locate_live"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
-        "src/state/stx_minmallocpp/region.hpp": "55f7f9a37287bed1dbc6367f3230bb416f855754136aab78c13dae40014caa1c",
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8",
+        "src/state/stx_minmallocpp/region.hpp": "9d3c303b40d8e87b171cb7bb54695ec479424d2eebcad33f8661c592a4b84b94",
         "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579",
-        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/region.cpp": "c078068a8974ab9d63e698e0351383e647e45ae93c08d4451ffa9c3a0cafcb06",
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     },
     {
@@ -797,7 +736,7 @@
         "src/state/stx_minmallocpp/heap.hpp: page.live = page.live + 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "5695c1ddb08a413047d4dead1e1d133c62a9f7d9a42f754be3b27a3c80d61d6e"
       }
     },
     {
@@ -828,7 +767,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "f172ca894e8dcdb0ec91e7a9fccbc71eca29b45dd6b5941064e5adb2640546d8"
       }
     },
     {
@@ -888,7 +827,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "699483a624b84dd44e702f8bd3480c33c4b189d7d6234948ed42d09b9d0233a7"
       }
     }
   ]

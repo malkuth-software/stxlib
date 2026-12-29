@@ -60,6 +60,7 @@
 #include "forced_level.hpp"
 #include "shard.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cfloat>
 #include <cmath>
@@ -521,6 +522,7 @@ void threads_share(const Plan& plan, const usize n, const char* const what) {
 }
 
 void threads_share_one_plan() {
+    if (stxlib_tests::skipped_without_threads("fft_walk: threads_share_one_plan")) return;
     for (const usize n : {usize{64}, usize{4096}}) {
         OperationResult<Plan64> made = Plan64::make(n, Mode::plain);
         CHECK(made.succeeded());

@@ -15,6 +15,29 @@ constinit Structure structure{};
 
 namespace {
 
+// Every region's idle units together (os.hpp, idle_unit_bytes): changed
+// with each RegionHeader::idle_units, under the structure lock; read
+// without it.
+constinit std::atomic<usize> idle_unit_total{0};
+
+// The size of the most recent request refused for want of memory (os.hpp,
+// refused_request_bytes): written on a refusal only, read without a lock.
+constinit std::atomic<usize> refused_last{0};
+
+// Whether release_empty_regions gives regions back (region.hpp,
+// set_empty_region_release): on, but for the test's control.
+constinit std::atomic<bool> empty_region_release{true};
+
+void add_idle_units(RegionHeader& header, const u32 count) noexcept {
+    header.idle_units = header.idle_units + count;
+    static_cast<void>(idle_unit_total.fetch_add(count, std::memory_order_relaxed));
+}
+
+void take_idle_units(RegionHeader& header, const u32 count) noexcept {
+    header.idle_units = header.idle_units - count;
+    static_cast<void>(idle_unit_total.fetch_sub(count, std::memory_order_relaxed));
+}
+
 // ---- the run tables of one region --------------------------------------------------
 
 // Plain integers, created where the host maps them (page.hpp, "The host
@@ -229,16 +252,21 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
         if (!commit_units(base, unit, range_end - unit)) return false;
         for (usize committed = unit; committed < range_end; ++committed) {
             set_unit_committed(header, committed, true);
-            header.idle_units = header.idle_units + 1;
+            add_idle_units(header, 1);
         }
         unit = range_end;
     }
     for (usize used_unit = first_unit; used_unit <= last_unit; ++used_unit) {
-        if (header.unit_used[used_unit] == 0) header.idle_units = header.idle_units - 1;
+        if (header.unit_used[used_unit] == 0) take_idle_units(header, 1);
         const usize used = static_cast<usize>(header.unit_used[used_unit]) + slices_in_unit(first, end, used_unit);
         STX_MINMALLOCPP_CHECK(used <= unit_slices);
         header.unit_used[used_unit] = static_cast<u8>(used);
     }
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+    // Idle units taken back into use need no commit: the block's peak in
+    // use is brought up to date here.
+    os::fixed_region_note_use();
+#endif
     return true;
 }
 
@@ -248,7 +276,11 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
 // directory and files its data as one free run. One reservation (several
 // host calls inside os::reserve) and one commit.
 [[nodiscard]] bool add_region() noexcept {
-    if (structure.region_count == region_capacity) return false;
+    // The slot: the first one a released region left (release_empty_regions),
+    // else the next.
+    usize slot = 0;
+    while (slot < structure.region_count && structure.region_bases[slot] != 0) slot = slot + 1;
+    if (slot == region_capacity) return false;
     void* const reserved = os::reserve(region_bytes, region_bytes);
     if (reserved == nullptr) return false;
     const uptr base = reinterpret_cast<uptr>(reserved);
@@ -266,9 +298,9 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
     begin_table_lifetimes<u32>(base + run_next_slice * slice_bytes, region_slices);
     begin_table_lifetimes<u32>(base + run_previous_slice * slice_bytes, region_slices);
     begin_table_lifetimes<PageMeta>(base + page_meta_slice * slice_bytes, region_slices);
-    header.index = static_cast<u32>(structure.region_count);
-    structure.region_bases[structure.region_count] = base;
-    structure.region_count = structure.region_count + 1;
+    header.index = static_cast<u32>(slot);
+    structure.region_bases[slot] = base;
+    if (slot == structure.region_count) structure.region_count = structure.region_count + 1;
     insert_run(base, first_data_slice, region_slices - first_data_slice);
     set_directory_cell(static_cast<usize>(base >> region_shift), cell_region);
     return true;
@@ -329,7 +361,7 @@ void give_run(const uptr base, const usize slice, const usize count) noexcept {
         bool drop = false;
         if (used == 0) {
             if (header.idle_units < idle_unit_limit) {
-                header.idle_units = header.idle_units + 1;
+                add_idle_units(header, 1);
             } else {
                 drop = true;
             }
@@ -383,6 +415,7 @@ void shorten_run(const uptr base, const usize slice, const usize count, const us
 void decommit_idle_units() noexcept {
     for (usize region = 0; region < structure.region_count; ++region) {
         const uptr base = structure.region_bases[region];
+        if (base == 0) continue; // a slot a released region left
         RegionHeader& header = header_of(base);
         if (header.idle_units == 0) continue;
         for (usize unit = first_data_slice / unit_slices; unit < region_units; ++unit) {
@@ -390,9 +423,98 @@ void decommit_idle_units() noexcept {
             os::decommit(reinterpret_cast<void*>(base + unit * unit_bytes), unit_bytes);
             set_unit_committed(header, unit, false);
         }
-        header.idle_units = 0;
+        take_idle_units(header, header.idle_units);
     }
 }
+
+usize release_empty_regions() noexcept {
+    if (!empty_region_release.load(std::memory_order_relaxed)) return 0;
+    usize released = 0;
+    const usize data_slices = region_slices - first_data_slice;
+    for (usize region = 0; region < structure.region_count; ++region) {
+        const uptr base = structure.region_bases[region];
+        if (base == 0) continue;
+        // Wholly empty: its data is one free run, so no page, singleton or
+        // abandoned page lies in it, and no live block can name it.
+        if (run_lengths(base)[first_data_slice] != data_slices) continue;
+        remove_run(base, first_data_slice, data_slices);
+        RegionHeader& header = header_of(base);
+        if (header.idle_units != 0) take_idle_units(header, header.idle_units);
+        set_directory_cell(static_cast<usize>(base >> region_shift), cell_none);
+        structure.region_bases[region] = 0;
+        release_reservation(reinterpret_cast<void*>(base), region_bytes, region_bytes);
+        released = released + 1;
+    }
+    // The high-water mark comes down past the slots left at its top.
+    while (structure.region_count != 0 && structure.region_bases[structure.region_count - 1] == 0) {
+        structure.region_count = structure.region_count - 1;
+    }
+    return released;
+}
+
+void set_empty_region_release(const bool on) noexcept { empty_region_release.store(on, std::memory_order_relaxed); }
+
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+static_assert(FixedRegionCensus::classes == class_count + 1, "the census has a row per class and one for singletons");
+
+void region_census(FixedRegionCensus& census) noexcept {
+    census = FixedRegionCensus{};
+    for (usize index = 0; index < class_count; ++index) census.class_block_bytes[index] = class_table.shapes[index].block_bytes;
+    // The free and remote words a committed unit's slices have (commit_units).
+    constexpr usize unit_words_bytes = 2 * unit_slices * page_words * sizeof(u64);
+    const LockScope scope(structure.lock);
+    for (usize region = 0; region < structure.region_count; ++region) {
+        const uptr base = structure.region_bases[region];
+        if (base == 0) continue;
+        census.regions = census.regions + 1;
+        const RegionHeader& header = header_of(base);
+        usize committed_units = 0;
+        for (usize unit = first_data_slice / unit_slices; unit < region_units; ++unit) {
+            if (unit_committed(header, unit)) committed_units = committed_units + 1;
+        }
+        census.region_table_bytes = census.region_table_bytes + eager_meta_slices * slice_bytes +
+                                    committed_units * unit_words_bytes;
+        census.idle_bytes = census.idle_bytes + static_cast<usize>(header.idle_units) * unit_bytes;
+        const TableWord<u32>* const heads = slice_heads(base);
+        const PageMeta* const metas = page_metas(base);
+        const u16* const lengths = run_lengths(base);
+        usize slice = first_data_slice;
+        while (slice < region_slices) {
+            const u32 head = heads[slice].load(std::memory_order_relaxed);
+            if (head == static_cast<u32>(slice + 1)) {
+                const PageMeta& page = metas[slice];
+                const usize row = page.class_index < class_count ? page.class_index : class_count;
+                const usize bytes = static_cast<usize>(page.slices) * slice_bytes;
+                // The live count is the owner's: read relaxed, as usable_size
+                // reads block_bytes.
+                const std::atomic_ref<u32> live(const_cast<u32&>(page.live));
+                const usize block = static_cast<usize>(block_bytes_of(page));
+                census.class_page_bytes[row] = census.class_page_bytes[row] + bytes;
+                census.class_live_bytes[row] =
+                    census.class_live_bytes[row] + static_cast<usize>(live.load(std::memory_order_relaxed)) * block;
+                census.class_pages[row] = census.class_pages[row] + 1;
+                slice = slice + (page.slices == 0 ? 1 : page.slices);
+            } else if (lengths[slice] != 0) {
+                const usize run = static_cast<usize>(lengths[slice]) * slice_bytes;
+                census.free_run_bytes = census.free_run_bytes + run;
+                if (run > census.longest_free_run) census.longest_free_run = run;
+                slice = slice + lengths[slice];
+            } else {
+                slice = slice + 1;
+            }
+        }
+    }
+    for (usize index = 0; index < structure.huge_made; ++index) {
+        const usize bytes = structure.huge[index].block.load(std::memory_order_relaxed) == 0
+                                ? 0
+                                : structure.huge[index].committed_bytes.load(std::memory_order_relaxed);
+        if (bytes == 0) continue;
+        if (census.mappings < FixedRegionCensus::mappings_listed) census.mapping_bytes[census.mappings] = bytes;
+        census.mappings = census.mappings + 1;
+        census.mapping_total = census.mapping_total + bytes;
+    }
+}
+#endif
 
 // ---- reservations --------------------------------------------------------------------
 
@@ -434,23 +556,92 @@ void give_huge_record(const usize index) noexcept {
     return committed;
 }
 
-// The directory cells a huge mapping of `reserved` bytes touches; its last
-// cell is partly its own on wasm32.
-[[nodiscard]] constexpr usize huge_cells(const usize reserved) noexcept {
-    if constexpr (wide_addresses) return reserved >> region_shift;
-    return round_up(reserved, region_bytes) >> region_shift;
+// The directory cells a huge mapping of `reserved` bytes covers (wide
+// addresses only: on wasm32 only the cell of its start is recorded). Each
+// family uses only its own of these helpers, hence maybe_unused.
+[[maybe_unused]] [[nodiscard]] constexpr usize huge_cells(const usize reserved) noexcept { return reserved >> region_shift; }
+
+// The alignment a huge mapping's reservation asks (region.hpp, "huge
+// mappings").
+[[nodiscard]] usize huge_alignment(const usize alignment) noexcept {
+    if constexpr (wide_addresses) return region_bytes;
+    return alignment > structure.os_page ? alignment : structure.os_page;
+}
+
+[[nodiscard]] u32 huge_start_slot(const usize cell, const usize slot) noexcept {
+    const std::atomic_ref<u32> value(structure.huge_starts[cell][slot]);
+    const u32 result = value.load(std::memory_order_acquire);
+    return result;
+}
+
+void set_huge_start_slot(const usize cell, const usize slot, const u32 value) noexcept {
+    const std::atomic_ref<u32> place(structure.huge_starts[cell][slot]);
+    place.store(value, std::memory_order_release);
+}
+
+// wasm32: lists record `index` in its start's cell, and marks the cell.
+// False when the list is full (region.hpp says why it cannot be). Takes
+// the lock.
+[[maybe_unused]] [[nodiscard]] bool list_huge_start(const uptr address, const usize index) noexcept {
+    const usize cell = static_cast<usize>(address >> region_shift);
+    const LockScope scope(structure.lock);
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        if (huge_start_slot(cell, slot) != 0) continue;
+        set_huge_start_slot(cell, slot, static_cast<u32>(index) + 1);
+        set_directory_cell(cell, cell_huge_first);
+        return true;
+    }
+    return false;
+}
+
+// wasm32: takes record `index` out of its start's cell's list, and unmarks
+// the cell when the list is empty. Takes the lock.
+[[maybe_unused]] void unlist_huge_start(const uptr address, const usize index) noexcept {
+    const usize cell = static_cast<usize>(address >> region_shift);
+    const LockScope scope(structure.lock);
+    bool others = false;
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        const u32 value = huge_start_slot(cell, slot);
+        if (value == static_cast<u32>(index) + 1) {
+            set_huge_start_slot(cell, slot, 0);
+        } else if (value != 0) {
+            others = true;
+        }
+    }
+    if (!others) set_directory_cell(cell, cell_none);
+}
+
+// The record of the live huge block that starts at `address`, which
+// directory cell value `cell` names; huge_capacity when there is none.
+// Takes no lock. Where addresses are wide the cell names the record; on
+// wasm32 the start's cell lists it.
+[[nodiscard]] usize huge_record_of(const u32 cell, const uptr address) noexcept {
+    if (address == 0 || cell < cell_huge_first) return huge_capacity;
+    if constexpr (wide_addresses) {
+        const usize index = static_cast<usize>(cell - cell_huge_first);
+        return index < huge_capacity ? index : huge_capacity;
+    }
+    const usize start_cell = static_cast<usize>(address >> region_shift);
+    for (usize slot = 0; slot < huge_starts_per_cell; ++slot) {
+        const u32 value = huge_start_slot(start_cell, slot);
+        if (value == 0 || value > huge_capacity) continue;
+        const usize index = static_cast<usize>(value - 1);
+        if (structure.huge[index].block.load(std::memory_order_acquire) == address) return index;
+    }
+    return huge_capacity;
 }
 
 } // namespace
 
-void* allocate_huge(const usize bytes) noexcept {
+void* allocate_huge(const usize bytes, const usize alignment) noexcept {
     // The record first, so that the host calls are made outside the lock
     // and only when the mapping can be recorded.
     const usize index = take_huge_record();
     if (index == huge_capacity) return nullptr;
     const usize committed = round_up(bytes, structure.os_page);
     const usize reserved = huge_reservation(committed);
-    void* const block = os::reserve(reserved, region_bytes);
+    const usize placed_at = huge_alignment(alignment);
+    void* const block = os::reserve(reserved, placed_at);
     if (block == nullptr) {
         give_huge_record(index);
         return nullptr;
@@ -458,7 +649,7 @@ void* allocate_huge(const usize bytes) noexcept {
     const uptr address = reinterpret_cast<uptr>(block);
     const bool below_limit = (address >> address_bits) == 0 && ((address + reserved - 1) >> address_bits) == 0;
     if (!below_limit || !os::commit(block, committed)) {
-        release_reservation(block, reserved, region_bytes);
+        release_reservation(block, reserved, placed_at);
         give_huge_record(index);
         return nullptr;
     }
@@ -466,36 +657,49 @@ void* allocate_huge(const usize bytes) noexcept {
     record.reserved_bytes = reserved;
     record.committed_bytes.store(committed, std::memory_order_relaxed);
     record.block.store(address);
-    const usize first_cell = static_cast<usize>(address >> region_shift);
-    const usize cells = huge_cells(reserved);
-    for (usize cell = 0; cell < cells; ++cell) {
-        set_directory_cell(first_cell + cell, cell_huge_first + static_cast<u32>(index));
+    if constexpr (wide_addresses) {
+        const usize first_cell = static_cast<usize>(address >> region_shift);
+        const usize cells = huge_cells(reserved);
+        for (usize cell = 0; cell < cells; ++cell) {
+            set_directory_cell(first_cell + cell, cell_huge_first + static_cast<u32>(index));
+        }
+    } else if (!list_huge_start(address, index)) {
+        record.block.store(0);
+        release_reservation(block, reserved, placed_at);
+        give_huge_record(index);
+        return nullptr;
     }
     return block;
 }
 
 bool release_huge(const u32 cell, const uptr address) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
+    const usize index = huge_record_of(cell, address);
     if (index >= huge_capacity) return false;
     HugeRecord& record = structure.huge[index];
     // Taking the address out of the record is the release: a second one, or
     // a release of any other address in the mapping, finds no match.
     uptr expected = address;
-    if (address == 0 || !record.block.compare_exchange_strong(expected, 0)) return false;
+    if (!record.block.compare_exchange_strong(expected, 0)) return false;
     const usize reserved = record.reserved_bytes;
-    const usize first_cell = static_cast<usize>(address >> region_shift);
-    const usize cells = huge_cells(reserved);
-    for (usize cell_index = 0; cell_index < cells; ++cell_index) {
-        set_directory_cell(first_cell + cell_index, cell_none);
+    if constexpr (wide_addresses) {
+        const usize first_cell = static_cast<usize>(address >> region_shift);
+        const usize cells = huge_cells(reserved);
+        for (usize cell_index = 0; cell_index < cells; ++cell_index) {
+            set_directory_cell(first_cell + cell_index, cell_none);
+        }
+    } else {
+        unlist_huge_start(address, index);
     }
-    release_reservation(reinterpret_cast<void*>(address), reserved, region_bytes);
+    // The wasm32 host layers take a range back whatever its alignment
+    // (os.hpp, release); the wide hosts get their region alignment.
+    release_reservation(reinterpret_cast<void*>(address), reserved, huge_alignment(1));
     give_huge_record(index);
     return true;
 }
 
 usize huge_usable_size(const u32 cell, const uptr address) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
-    if (index >= huge_capacity || address == 0) return 0;
+    const usize index = huge_record_of(cell, address);
+    if (index >= huge_capacity) return 0;
     const HugeRecord& record = structure.huge[index];
     if (record.block.load(std::memory_order_acquire) != address) return 0;
     const usize bytes = record.committed_bytes.load(std::memory_order_relaxed);
@@ -503,8 +707,8 @@ usize huge_usable_size(const u32 cell, const uptr address) noexcept {
 }
 
 usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcept {
-    const usize index = static_cast<usize>(cell - cell_huge_first);
-    if (index >= huge_capacity || address == 0) return 0;
+    const usize index = huge_record_of(cell, address);
+    if (index >= huge_capacity) return 0;
     HugeRecord& record = structure.huge[index];
     if (record.block.load(std::memory_order_acquire) != address) return 0;
     const usize wanted = round_up(bytes, structure.os_page);
@@ -524,6 +728,7 @@ usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcep
 
 #if defined(STXLIB_STATE_PRIVATE)
 void release_regions_locked() noexcept {
+    idle_unit_total.store(0, std::memory_order_relaxed);
     for (usize index = 0; index < structure.region_count; ++index) {
         const uptr base = structure.region_bases[index];
         if (base != 0) release_reservation(reinterpret_cast<void*>(base), region_bytes, region_bytes);
@@ -532,11 +737,26 @@ void release_regions_locked() noexcept {
         HugeRecord& record = structure.huge[index];
         const uptr block = record.block.load(std::memory_order_relaxed);
         if (block != 0 && record.reserved_bytes != 0) {
-            release_reservation(reinterpret_cast<void*>(block), record.reserved_bytes, region_bytes);
+            release_reservation(reinterpret_cast<void*>(block), record.reserved_bytes, huge_alignment(1));
         }
     }
     for (usize cell = 0; cell < directory_cells; ++cell) directory[cell] = 0;
+    for (usize cell = 0; cell < huge_start_cells; ++cell) {
+        for (usize slot = 0; slot < huge_starts_per_cell; ++slot) structure.huge_starts[cell][slot] = 0;
+    }
 }
 #endif
+
+usize idle_unit_bytes() noexcept {
+    const usize result = idle_unit_total.load(std::memory_order_relaxed) * unit_bytes;
+    return result;
+}
+
+void note_refused_request(const usize bytes) noexcept { refused_last.store(bytes, std::memory_order_relaxed); }
+
+usize refused_request_bytes() noexcept {
+    const usize result = refused_last.load(std::memory_order_relaxed);
+    return result;
+}
 
 } // namespace stxlib::stx_minmallocpp

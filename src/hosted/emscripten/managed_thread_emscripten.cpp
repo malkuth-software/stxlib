@@ -119,6 +119,16 @@ void* start_routine(void* const argument) {
 } // namespace
 
 void* reserve(const u64 bytes, const u64 alignment, ForeignCode& failure) noexcept {
+#if !defined(__EMSCRIPTEN_PTHREADS__)
+    // One thread (STXLIB_EMSCRIPTEN_THREADS OFF): no ManagedThread can run,
+    // so their range is never taken. The instantiation refuses, and with it
+    // every start; a fixed linear memory (ALLOW_MEMORY_GROWTH=0) keeps the
+    // room for the program.
+    static_cast<void>(bytes);
+    static_cast<void>(alignment);
+    failure = ForeignCode::of(ForeignFamily::posix_errno, ENOSYS);
+    return nullptr;
+#else
     void* const taken = ::sbrk(static_cast<intptr_t>(bytes + alignment));
     if (taken == reinterpret_cast<void*>(-1)) {
         failure = ForeignCode::of(ForeignFamily::posix_errno, errno);
@@ -127,6 +137,7 @@ void* reserve(const u64 bytes, const u64 alignment, ForeignCode& failure) noexce
     const uptr start = reinterpret_cast<uptr>(taken);
     const uptr aligned = (start + static_cast<uptr>(alignment) - 1) & ~(static_cast<uptr>(alignment) - 1);
     return reinterpret_cast<void*>(aligned);
+#endif
 }
 
 bool commit(void* const address, const u64 bytes) noexcept {

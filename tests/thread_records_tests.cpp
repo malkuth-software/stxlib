@@ -14,6 +14,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <cstdio>
@@ -114,6 +115,7 @@ void register_counted_types() {
 
 // A record is created once per thread and initialized once.
 void first_access_creates_once() {
+    if (stxlib_tests::skipped_without_threads("thread_records: first_access_creates_once")) return;
     std::thread worker([] {
         CHECK(stxlib::existing_thread_record(first_slot) == nullptr);
         OperationResult<void*> once = stxlib::thread_record(first_slot);
@@ -131,6 +133,7 @@ void first_access_creates_once() {
 // type is released first, each once; a release callback sees the slots
 // still waiting their turn and not those let go.
 void release_order_at_exit() {
+    if (stxlib_tests::skipped_without_threads("thread_records: release_order_at_exit")) return;
     first_counts.initialized.store(0);
     first_counts.released.store(0);
     release_order_count.store(0);
@@ -157,6 +160,7 @@ void reentrant_initialize(void*, void*) noexcept {
 }
 
 void reentry_from_initialize_refused() {
+    if (stxlib_tests::skipped_without_threads("thread_records: reentry_from_initialize_refused")) return;
     ThreadRecordType type{};
     type.size = 16;
     type.alignment = 8;
@@ -173,6 +177,7 @@ void reentry_from_initialize_refused() {
 // end_thread_records releases now; afterwards the thread gets disposed, and
 // STXlib itself stays usable.
 void end_thread_records_releases_now() {
+    if (stxlib_tests::skipped_without_threads("thread_records: end_thread_records_releases_now")) return;
     first_counts.released.store(0);
     std::thread worker([] {
         CHECK(stxlib::thread_record(first_slot).succeeded());
@@ -199,6 +204,7 @@ void take_first_record(const stxlib::StopSignal&, void*) noexcept {
 }
 
 void stxlib_thread_ends_records() {
+    if (stxlib_tests::skipped_without_threads("thread_records: stxlib_thread_ends_records")) return;
     first_counts.released.store(0);
     OperationResult<stxlib::Thread> started = stxlib::Thread::start(take_first_record, nullptr);
     CHECK(started.succeeded());
@@ -247,6 +253,7 @@ struct AsksAtExit final {
 thread_local AsksAtExit asks_at_exit;
 
 void thread_local_destructor_order() {
+    if (stxlib_tests::skipped_without_threads("thread_records: thread_local_destructor_order")) return;
     first_counts.initialized.store(0);
     first_counts.released.store(0);
     std::thread worker([] {
@@ -290,6 +297,7 @@ void later_destructor(void*) {
 }
 
 void later_key_destructor_sees_reserve() {
+    if (stxlib_tests::skipped_without_threads("thread_records: later_key_destructor_sees_reserve")) return;
     CHECK(stxlib::thread_record(first_slot).succeeded()); // STXlib's key exists before ours
     CHECK(::pthread_key_create(&later_key, later_destructor) == 0);
     std::thread worker([] {

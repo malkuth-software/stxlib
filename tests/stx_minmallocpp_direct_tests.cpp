@@ -22,6 +22,10 @@
 //   - exhaustion and bad arguments as null; trim; mappings reserved and
 //     released on several threads at once, never refused while the host
 //     has room;
+//   - on fixed memory (the one-thread web build: linear memory that never
+//     grows), growth up to the memory's capacity and then a clean refusal:
+//     null, the live blocks unchanged, and never while the break still has
+//     room for any reservation the request could ask;
 //   - capacity out and growth in place (allocate_at_least,
 //     resize_in_place): their fixed rules on each kind of block, their
 //     refusals, and long random sequences of allocations, resizes and
@@ -39,17 +43,21 @@
 #include "state/stx_minmallocpp/region.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cstddef>
 #include <functional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if defined(__EMSCRIPTEN__)
+#include <emscripten/heap.h>
 #include <unistd.h>
 #endif
 
@@ -341,6 +349,7 @@ void release_batch(const Batch& batch, ReleaseTally& tally) {
 }
 
 void released_by_another_thread() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: released_by_another_thread")) return;
     // This thread allocates; another, which has no heap of its own,
     // releases. The pages that had filled were abandoned: the releases
     // leave them so, list each when its first block comes back, and free
@@ -365,6 +374,7 @@ void released_by_another_thread() {
 }
 
 void thread_exits_holding_blocks() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: thread_exits_holding_blocks")) return;
     // A thread allocates and exits; its pages are abandoned with every
     // block live. This thread releases them all, which claims the pages.
     Batch batch{};
@@ -392,6 +402,7 @@ void allocate_and_release_half(Batch& batch, const usize size, const usize count
 }
 
 void thread_exits_leaving_part_used_pages() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: thread_exits_leaving_part_used_pages")) return;
     // The pages the worker leaves have free blocks: they go on the class's
     // abandoned list, and this thread's allocations of that class adopt
     // them.
@@ -451,6 +462,7 @@ void ring_member(Slot& in, Slot& out, RingTally& tally, const usize rounds, cons
 }
 
 void blocks_round_a_ring() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: blocks_round_a_ring")) return;
     constexpr usize members = 4;
     constexpr usize rounds = 50000;
     Slot slots[members]{};
@@ -604,15 +616,70 @@ struct GrowthTally final {
     std::atomic<usize> single_shrunk{0};
     std::atomic<usize> huge_grown{0};
     std::atomic<usize> huge_shrunk{0};
+    std::atomic<usize> capacity_refused{0};
     std::atomic<int> first_line{0};
 };
+
+// Fixed memory: the program's memory cannot grow past its size now (a
+// one-thread web build, ALLOW_MEMORY_GROWTH=0: cmake/StxlibWebMemory.cmake).
+// There, past the memory's capacity, a request is refused; with growth, the
+// host grows and a request the test makes is never refused.
+[[nodiscard]] bool memory_fixed() noexcept {
+#if defined(__EMSCRIPTEN__)
+    const usize now = static_cast<usize>(__builtin_wasm_memory_size(0)) * 65536;
+    return emscripten_get_heap_max() <= now;
+#else
+    return false;
+#endif
+}
+
+// The bytes the break can still move by: memory no reservation has taken,
+// in one run. The break never moves back (minmallocpp_os_emscripten.cpp),
+// so this only falls, whatever other threads do.
+[[nodiscard]] usize room_above_break() noexcept {
+#if defined(__EMSCRIPTEN__)
+    const usize top = static_cast<usize>(reinterpret_cast<std::uintptr_t>(::sbrk(0)));
+    const usize limit = emscripten_get_heap_max();
+    return limit > top ? limit - top : 0;
+#else
+    return stxlib::usize_max;
+#endif
+}
+
+// Whether a refusal of `size` at `alignment`, with `room` left above the
+// break after it, is the fixed memory's capacity: only on fixed memory, and
+// only when the break could not have held any reservation the request asks
+// for, which is at most the request, a region of rounding and a region of
+// alignment (alignment_limit is region_bytes) past a region the break's own
+// alignment can waste. A refusal with more room is early: a defect.
+[[nodiscard]] bool refusal_is_capacity(const usize size, const usize alignment, const usize room,
+                                       const bool fixed) noexcept {
+    using stxlib::stx_minmallocpp::region_bytes;
+    if (!fixed) return false;
+    const usize slack = 3 * region_bytes + (alignment > region_bytes ? alignment : 0);
+    if (size > stxlib::usize_max - slack) return true;
+    return room < size + slack;
+}
+
+// A null from allocate_at_least(size, alignment): counted as the capacity
+// when it is one, else a failure, printed with `what`.
+void judge_refusal(GrowthTally& tally, const char* const what, const usize size, const usize alignment, const int line) {
+    const usize room = room_above_break();
+    if (refusal_is_capacity(size, alignment, room, memory_fixed())) {
+        static_cast<void>(tally.capacity_refused.fetch_add(1));
+        return;
+    }
+    std::printf("%s: allocate_at_least(%zu, %zu) gave null with %zu bytes above the break\n", what, size, alignment, room);
+    if (tally.failures.fetch_add(1) == 0) tally.first_line.store(line);
+}
 
 // Counts a failure and keeps the line of the first, for the report.
 void report(const char* const name, const GrowthTally& tally) {
     std::printf("%s: in-class resizes %zu; pages of one block grown %zu, refused %zu, shrunk %zu; mappings grown %zu, "
-                "shrunk %zu\n",
+                "shrunk %zu; allocations refused at the fixed memory's capacity %zu\n",
                 name, tally.class_kept.load(), tally.single_grown.load(), tally.single_refused.load(),
-                tally.single_shrunk.load(), tally.huge_grown.load(), tally.huge_shrunk.load());
+                tally.single_shrunk.load(), tally.huge_grown.load(), tally.huge_shrunk.load(),
+                tally.capacity_refused.load());
 }
 
 void fail_at(GrowthTally& tally, const int line) {
@@ -699,19 +766,19 @@ void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot*
             const usize alignment = draw.below(4) != 0 ? 16 : static_cast<usize>(1) << (4 + draw.below(18));
             const SizedBlock made = allocate_at_least(size, alignment);
             unsigned char* const block = static_cast<unsigned char*>(made.address);
-            if (block == nullptr || made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
-                if (block == nullptr) {
-                    std::printf("growth step: allocate_at_least(%zu, %zu) gave null\n", size, alignment);
-                } else {
-                    static const char* const kinds[] = {"in_class", "single", "huge"};
-                    const char* const broke = made.bytes < size                   ? "short"
-                                              : made.bytes != usable_size(block) ? "usable size differs"
-                                                                                 : "misaligned";
-                    std::printf("growth step: allocate_at_least(%zu, %zu) %s: %zu bytes, usable %zu, kind %s, address mod 2^21 %zu\n",
-                                size, alignment, broke, made.bytes, usable_size(block),
-                                kinds[static_cast<unsigned>(kind_of(block))],
-                                static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) & ((static_cast<usize>(1) << 21) - 1)));
-                }
+            if (block == nullptr) {
+                judge_refusal(tally, "growth step", size, alignment, __LINE__);
+                continue;
+            }
+            if (made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
+                static const char* const kinds[] = {"in_class", "single", "huge"};
+                const char* const broke = made.bytes < size                   ? "short"
+                                          : made.bytes != usable_size(block) ? "usable size differs"
+                                                                             : "misaligned";
+                std::printf("growth step: allocate_at_least(%zu, %zu) %s: %zu bytes, usable %zu, kind %s, address mod 2^21 %zu\n",
+                            size, alignment, broke, made.bytes, usable_size(block),
+                            kinds[static_cast<unsigned>(kind_of(block))],
+                            static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) & ((static_cast<usize>(1) << 21) - 1)));
                 fail(tally);
                 continue;
             }
@@ -796,16 +863,16 @@ void force_mapping_growth(GrowthTally& tally) {
     using stxlib::stx_minmallocpp::slice_bytes;
     const SizedBlock made = allocate_at_least(static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes);
     unsigned char* const block = static_cast<unsigned char*>(made.address);
-    if (block == nullptr || kind_of(block) != BlockKind::huge) {
+    if (block == nullptr) {
+        judge_refusal(tally, "force_mapping_growth", static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes, __LINE__);
+        return;
+    }
+    if (kind_of(block) != BlockKind::huge) {
         static const char* const kinds[] = {"in_class", "single", "huge"};
-        if (block == nullptr) {
-            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave null\n");
-        } else {
-            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave a block of kind %s, %zu bytes\n",
-                        kinds[static_cast<unsigned>(kind_of(block))], made.bytes);
-        }
+        std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave a block of kind %s, %zu bytes\n",
+                    kinds[static_cast<unsigned>(kind_of(block))], made.bytes);
         fail(tally);
-        if (block != nullptr) static_cast<void>(release(block));
+        static_cast<void>(release(block));
         return;
     }
     mark(block, 0, made.bytes);
@@ -828,7 +895,11 @@ void force_single_growth(GrowthTally& tally) {
     using stxlib::stx_minmallocpp::slice_bytes;
     const SizedBlock made = allocate_at_least(600000, 16);
     unsigned char* const block = static_cast<unsigned char*>(made.address);
-    if (block == nullptr || kind_of(block) != BlockKind::single) {
+    if (block == nullptr) {
+        judge_refusal(tally, "force_single_growth", 600000, 16, __LINE__);
+        return;
+    }
+    if (kind_of(block) != BlockKind::single) {
         fail(tally);
         if (block != nullptr) static_cast<void>(release(block));
         return;
@@ -875,6 +946,7 @@ void growth_sequences() {
 // through the marks here: a block another thread's block overlaps has its
 // bytes changed.
 void growth_across_threads() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: growth_across_threads")) return;
     constexpr usize members = 4;
     GrowthTally tally{};
     Slot slots[members]{};
@@ -903,8 +975,9 @@ void growth_across_threads() {
 // a bounded number of tries running out) shows here as a null. Every
 // request is a mapping on every target, and a small one: aligned above
 // huge_threshold, which no page of one block takes (layout.hpp,
-// singleton_admits), with a size of a few slices. A mapping still starts
-// on a region boundary, so the reservations compete for the same aligned
+// singleton_admits), with a size of a few slices. A mapping starts on a
+// region boundary where addresses are wide, and at its own alignment (8 or
+// 16 MiB here) on wasm32, so the reservations compete for the same aligned
 // addresses as large ones do, while on wasm32, where each reservation is
 // zeroed whole, the zeroing stays a few slices. Each thread holds at most
 // two, so the host's memory is never what runs out, and the sizes and
@@ -942,6 +1015,7 @@ void map_among_others(const usize seed, const usize rounds, MappingTraffic& traf
 }
 
 void mapping_traffic_never_refused() {
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp: mapping_traffic_never_refused")) return;
     constexpr usize members = 6;
     constexpr usize rounds = stxlib::stx_minmallocpp::wide_addresses ? 200 : 50;
     static_assert(4 * stxlib::stx_minmallocpp::huge_threshold <= stxlib::stx_minmallocpp::alignment_limit,
@@ -953,6 +1027,43 @@ void mapping_traffic_never_refused() {
     for (std::thread& thread : threads) thread.join();
     CHECK(traffic.nulls.load() == 0);
     CHECK(traffic.not_huge.load() == 0);
+}
+
+// The fixed memory's contract, and the judge the growth sequences use. The
+// negative control: a refusal while the break has room for the request is
+// early, on fixed memory as with growth, so the sequences fail on one; and
+// with growth no refusal is ever the capacity. On fixed memory, a request
+// past all the room left is refused cleanly: null, a block made before it
+// keeps its bytes and is released as before, and a request that fits is
+// still met afterwards.
+void fixed_memory_refuses_cleanly() {
+    using stxlib::stx_minmallocpp::region_bytes;
+    using stxlib::stx_minmallocpp::slice_bytes;
+    const usize room = room_above_break();
+    CHECK(!refusal_is_capacity(slice_bytes, 16, 4 * region_bytes + slice_bytes, true));
+    CHECK(!refusal_is_capacity(slice_bytes, 16, 0, false));
+    CHECK(refusal_is_capacity(slice_bytes, 16, region_bytes, true));
+    if (!memory_fixed()) return;
+    // Run first, while the memory is mostly unreserved: the judge calls a
+    // refusal of a slice now early.
+    CHECK(room >= 4 * region_bytes + slice_bytes);
+    CHECK(!refusal_is_capacity(slice_bytes, 16, room, true));
+    const SizedBlock kept = allocate_at_least(4 * slice_bytes, 16);
+    unsigned char* const before = static_cast<unsigned char*>(kept.address);
+    CHECK(before != nullptr);
+    if (before == nullptr) return;
+    mark(before, 0, kept.bytes);
+    const usize past = room_above_break() + region_bytes;
+    const SizedBlock refused = allocate_at_least(past, 16);
+    CHECK(refused.address == nullptr);
+    if (refused.address != nullptr) static_cast<void>(release(refused.address));
+    CHECK(refusal_is_capacity(past, 16, room_above_break(), true));
+    CHECK(marked(before, kept.bytes));
+    CHECK(usable_size(before) == kept.bytes);
+    void* const after = allocate(slice_bytes, 16);
+    CHECK(after != nullptr);
+    if (after != nullptr) CHECK(release(after) == Release::released);
+    CHECK(release(before) == Release::released);
 }
 
 void trim_then_use() {
@@ -1000,7 +1111,20 @@ void reservations_zeroed_once() {
     const std::uintptr_t top = reinterpret_cast<std::uintptr_t>(::sbrk(0));
     void* const first = allocate(bytes, 16);
     CHECK(first != nullptr);
-    if (first == nullptr) return;
+    if (first == nullptr) {
+        // Where the room went: the regions (never given back), what reserve
+        // has done, and the free list's ranges.
+        const os::ReserveCounts now = os::reserve_counts();
+        const std::uintptr_t break_now = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+        std::printf("reservations_zeroed_once: %zu bytes refused; regions %zu (%zu bytes); reservations %zu "
+                    "(%zu bytes, largest %zu); free list %zu ranges, %zu bytes, largest %zu; unrecorded %zu; "
+                    "break %zu, room above it %zu\n",
+                    bytes, stxlib::stx_minmallocpp::structure.region_count,
+                    stxlib::stx_minmallocpp::structure.region_count * region_bytes, now.reservations,
+                    now.reserved_bytes, now.largest_reservation, now.listed_ranges, now.listed_bytes,
+                    now.largest_listed, now.unrecorded_bytes, static_cast<usize>(break_now), room_above_break());
+        return;
+    }
     const os::ReserveCounts fresh = os::reserve_counts();
     CHECK(fresh.reservations == before.reservations + 1);
     if (reinterpret_cast<std::uintptr_t>(first) >= top) {
@@ -1028,9 +1152,264 @@ void reservations_zeroed_once() {
 }
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// The free list's class: a released range is never lost for good, however
+// many ranges the list holds at once, so a pattern of releases that leaves
+// more separate ranges than any fixed capacity, repeated, keeps linear
+// memory flat. Each round reserves `runs` ranges of 64 KiB, releases every
+// other one (`runs` / 2 separate ranges, each between two still held), then
+// the rest. After the first round every later one is met from the list.
+//
+// The negative control replays the same rounds on a model of the list as it
+// was until 2026-12-27 (an array of 256 ranges, a range that finds it full
+// left out) and on the same model with no capacity: the capped model's
+// break moves on every round, which the check below would fail; the
+// uncapped one's stays, which shows the model replays the pattern right.
+struct ModelList final {
+    std::vector<std::pair<usize, usize>> ranges{};
+    usize capacity{0};
+    usize top{0};
+
+    usize take(const usize bytes) {
+        for (usize index = 0; index < ranges.size(); ++index) {
+            const usize begin = ranges[index].first;
+            const usize end = ranges[index].second;
+            if (end - begin < bytes) continue;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+            if (end - begin > bytes) give(begin + bytes, end);
+            return begin;
+        }
+        const usize at = top;
+        top = top + bytes;
+        return at;
+    }
+
+    void give(const usize begin, const usize end) {
+        usize index = 0;
+        while (index < ranges.size() && ranges[index].first < begin) index = index + 1;
+        const bool before = index > 0 && ranges[index - 1].second == begin;
+        const bool after = index < ranges.size() && ranges[index].first == end;
+        if (before && after) {
+            ranges[index - 1].second = ranges[index].second;
+            ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(index));
+        } else if (before) {
+            ranges[index - 1].second = end;
+        } else if (after) {
+            ranges[index].first = begin;
+        } else if (ranges.size() < capacity) {
+            ranges.insert(ranges.begin() + static_cast<std::ptrdiff_t>(index), std::pair<usize, usize>{begin, end});
+        }
+    }
+};
+
+constexpr usize churn_runs = 600;
+constexpr usize churn_bytes = static_cast<usize>(64) * 1024;
+constexpr usize churn_rounds = 4;
+
+// The model's break after each round.
+[[nodiscard]] std::vector<usize> model_rounds(const usize capacity) {
+    ModelList list{};
+    list.capacity = capacity;
+    std::vector<usize> tops{};
+    std::vector<usize> held(churn_runs);
+    for (usize round = 0; round < churn_rounds; ++round) {
+        for (usize run = 0; run < churn_runs; ++run) held[run] = list.take(churn_bytes);
+        for (usize run = 1; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        for (usize run = 0; run < churn_runs; run += 2) list.give(held[run], held[run] + churn_bytes);
+        tops.push_back(list.top);
+    }
+    return tops;
+}
+
+void free_list_never_loses_ranges() {
+    namespace os = stxlib::stx_minmallocpp::os;
+    // The negative control first: the old capacity leaks on this pattern.
+    const std::vector<usize> capped = model_rounds(256);
+    const std::vector<usize> uncapped = model_rounds(churn_runs * 2);
+    CHECK(capped.back() > capped.front());
+    CHECK(uncapped.back() == uncapped.front());
+
+    // The real list. The vector is made first, so that nothing else moves
+    // the break while the rounds run (Emscripten's malloc takes from it too).
+    std::vector<void*> held(churn_runs, nullptr);
+    const os::ReserveCounts start = os::reserve_counts();
+    std::vector<std::uintptr_t> tops(churn_rounds, 0);
+    bool all_made = true;
+    for (usize round = 0; round < churn_rounds; ++round) {
+        for (usize run = 0; run < churn_runs; ++run) {
+            held[run] = os::reserve(churn_bytes, 16);
+            if (held[run] == nullptr) all_made = false;
+        }
+        for (usize run = 1; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) static_cast<void>(os::release(held[run], churn_bytes, 16));
+        }
+        for (usize run = 0; run < churn_runs; run += 2) {
+            if (held[run] != nullptr) static_cast<void>(os::release(held[run], churn_bytes, 16));
+        }
+        tops[round] = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    }
+    const os::ReserveCounts end = os::reserve_counts();
+    CHECK(all_made);
+    // After the first round the break never moves: every range came back.
+    CHECK(tops.back() == tops.front());
+    CHECK(end.unrecorded_bytes == start.unrecorded_bytes);
+    // Merged again: the rounds leave no more ranges than they found, plus
+    // the one their memory became.
+    CHECK(end.listed_ranges <= start.listed_ranges + 1);
+    if (tops.back() != tops.front()) {
+        std::printf("free list: the break moved by %zu bytes after the first round\n",
+                    static_cast<usize>(tops.back() - tops.front()));
+    }
+}
+
+// The class of aligned reservations stranding memory (2905257a's count: the
+// fft tests' break climbed to the 512 MiB ceiling with 340 MiB free, each
+// free range holding no run at the 16 MiB alignment every mapping then
+// asked): large mappings of varying sizes at alignments above a slice, made
+// and released in a sliding window over many rounds, keep the break within
+// the peak of live bytes and a fixed slack (two regions). The pattern is
+// the same in the models below and in the allocator.
+//
+// Negative controls, on a model of the list: one that always takes an
+// aligned reservation from the break fails the bound, and so does one that
+// takes from the list but aligns every mapping to a region (wasm32's
+// mappings until 2026-12-27); the first-fit list at each mapping's own
+// alignment, as the host layer and region.cpp now do it, passes.
+constexpr usize aligned_rounds = 240;
+constexpr usize aligned_window = 3;
+constexpr usize aligned_slack = 2 * stxlib::stx_minmallocpp::region_bytes;
+
+struct AlignedRequest final {
+    usize bytes{0};
+    usize alignment{0};
+};
+
+// Round `round`'s request: above huge_threshold (4 MiB on wasm32) and up to
+// about 26 MiB, in whole 64 KiB pages, at 128 KiB to 1 MiB, so that every
+// one is a mapping of its own (layout.hpp, singleton_admits).
+[[nodiscard]] std::vector<AlignedRequest> aligned_requests() {
+    std::vector<AlignedRequest> requests{};
+    unsigned long long seed = 12345;
+    constexpr usize mib = static_cast<usize>(1) << 20;
+    constexpr usize alignments[4] = {128 * 1024, 256 * 1024, mib, 128 * 1024};
+    for (usize round = 0; round < aligned_rounds; ++round) {
+        seed = (seed * 1103515245ULL + 12345ULL) & 0x7fffffffULL;
+        const usize raw = 4 * mib + 65536 + static_cast<usize>((seed >> 8) % (22 * mib));
+        const usize bytes = (raw + 65535) & ~static_cast<usize>(65535);
+        requests.push_back(AlignedRequest{.bytes = bytes, .alignment = alignments[(seed >> 4) % 4]});
+    }
+    return requests;
+}
+
+enum class AlignedModel : unsigned char { first_fit, region_aligned, break_only };
+
+struct AlignedOutcome final {
+    usize grown{0};
+    usize peak{0};
+};
+
+// An aligned run of `bytes` from the model: the first range that holds
+// one, else the break (and only the break for break_only).
+[[nodiscard]] usize model_take(ModelList& list, const AlignedModel model, const usize bytes, const usize alignment) {
+    if (model != AlignedModel::break_only) {
+        for (usize index = 0; index < list.ranges.size(); ++index) {
+            const usize begin = list.ranges[index].first;
+            const usize end = list.ranges[index].second;
+            const usize start = (begin + alignment - 1) & ~(alignment - 1);
+            if (start + bytes > end) continue;
+            list.ranges.erase(list.ranges.begin() + static_cast<std::ptrdiff_t>(index));
+            if (start > begin) list.give(begin, start);
+            if (start + bytes < end) list.give(start + bytes, end);
+            return start;
+        }
+    }
+    const usize start = (list.top + alignment - 1) & ~(alignment - 1);
+    if (start > list.top) list.give(list.top, start);
+    list.top = start + bytes;
+    return start;
+}
+
+// The pattern on a model of the host's list: the break's growth and the
+// peak of live bytes.
+[[nodiscard]] AlignedOutcome model_aligned(const AlignedModel model) {
+    ModelList list{};
+    list.capacity = ~static_cast<usize>(0);
+    const usize base = static_cast<usize>(32) * 1024 * 1024 + 5 * 65536;
+    list.top = base;
+    std::vector<std::pair<usize, usize>> live{};
+    AlignedOutcome outcome{};
+    for (const AlignedRequest request : aligned_requests()) {
+        const usize alignment =
+            model == AlignedModel::region_aligned ? stxlib::stx_minmallocpp::region_bytes : request.alignment;
+        live.emplace_back(model_take(list, model, request.bytes, alignment), request.bytes);
+        usize held = 0;
+        for (const std::pair<usize, usize>& block : live) held = held + block.second;
+        if (held > outcome.peak) outcome.peak = held;
+        if (live.size() > aligned_window) {
+            list.give(live.front().first, live.front().first + live.front().second);
+            live.erase(live.begin());
+        }
+    }
+    outcome.grown = list.top - base;
+    return outcome;
+}
+
+[[nodiscard]] bool within_aligned_bound(const AlignedOutcome outcome) {
+    const bool result = outcome.grown <= outcome.peak + aligned_slack;
+    return result;
+}
+
+void aligned_reservations_reuse_free_ranges() {
+    using namespace stxlib::stx_minmallocpp;
+    CHECK(within_aligned_bound(model_aligned(AlignedModel::first_fit)));
+    CHECK(!within_aligned_bound(model_aligned(AlignedModel::region_aligned)));
+    CHECK(!within_aligned_bound(model_aligned(AlignedModel::break_only)));
+
+    // The allocator. Everything this keeps is made before the first
+    // measure, so that nothing else moves the break while it runs.
+    const std::vector<AlignedRequest> requests = aligned_requests();
+    std::vector<SizedBlock> live{};
+    live.reserve(aligned_window + 2);
+    const std::uintptr_t start = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    usize peak = 0;
+    usize nulls = 0;
+    usize not_huge = 0;
+    for (const AlignedRequest request : requests) {
+        const SizedBlock made = allocate_at_least(request.bytes, request.alignment);
+        if (made.address == nullptr) {
+            nulls = nulls + 1;
+            continue;
+        }
+        if (kind_of(static_cast<unsigned char*>(made.address)) != BlockKind::huge) not_huge = not_huge + 1;
+        if ((reinterpret_cast<std::uintptr_t>(made.address) & (request.alignment - 1)) != 0) nulls = nulls + 1;
+        live.push_back(made);
+        usize held = 0;
+        for (const SizedBlock& block : live) held = held + block.bytes;
+        if (held > peak) peak = held;
+        if (live.size() > aligned_window) {
+            CHECK(release(live.front().address) == Release::released);
+            live.erase(live.begin());
+        }
+    }
+    const std::uintptr_t end = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    for (const SizedBlock& block : live) CHECK(release(block.address) == Release::released);
+    const AlignedOutcome real{.grown = static_cast<usize>(end - start), .peak = peak};
+    CHECK(nulls == 0);
+    CHECK(not_huge == 0);
+    CHECK(within_aligned_bound(real));
+    if (!within_aligned_bound(real)) {
+        std::printf("aligned reservations: the break grew %zu bytes for a peak of %zu live\n", real.grown, real.peak);
+    }
+}
+#endif
+
 } // namespace
 
 int main() {
+    fixed_memory_refuses_cleanly();
+#if defined(__EMSCRIPTEN__)
+    aligned_reservations_reuse_free_ranges();
+#endif
     round_trips();
     every_class();
     pages_fill_and_drain();
@@ -1049,6 +1428,7 @@ int main() {
     mapping_traffic_never_refused();
 #if defined(__EMSCRIPTEN__)
     reservations_zeroed_once();
+    free_list_never_loses_ranges();
 #endif
     const int status = stxlib_tests::finish("stxlib stx_minmallocpp");
     return status;

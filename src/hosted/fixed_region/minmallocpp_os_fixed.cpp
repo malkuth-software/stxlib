@@ -27,8 +27,18 @@
 // coordinator (2026-11-28 report, decision G1).
 //
 // How memory stays bounded. The block's address space is handed out by
-// reserve as runs from a free list (sorted, merged, as the Emscripten layer
-// keeps its own). Memory is the commit budget: commit counts the 4 KiB
+// reserve as runs of free granules: a second bitmap over the block marks
+// each 4 KiB granule free or taken, so the free ranges are its maximal runs
+// of free bits, always sorted and merged, and there is no list to fill: a
+// released range cannot be lost. (Until 2026-12-27 the ranges were an
+// array of 256, and a release that found it full and touched no neighbour
+// was dropped, its address space gone for the program's life; the
+// Emscripten layer had the same loss, fixed the same day.) Records inside
+// the free ranges, the Emscripten layer's way, are not possible here: in
+// placement 2 a free range is uncommitted address space, and writing a
+// record would fault or take budget. reserve scans the bitmap a word at a
+// time; it runs only when the allocator adds a region, a huge mapping or
+// its heap table. Memory is the commit budget: commit counts the 4 KiB
 // granules of its range not yet committed (a bitmap over
 // the block, since region.cpp commits ranges partly committed already) and
 // refuses, changing nothing, when they would take the committed total past
@@ -78,6 +88,7 @@
 
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+#include "state/stx_minmallocpp/region.hpp"
 #include "stxlib/fixed_region.hpp"
 
 #include <atomic>
@@ -135,15 +146,17 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
 inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
 inline constexpr usize span_bytes = (zone_regions + 1) * region_bytes;
 inline constexpr usize granule_count = span_bytes / granule_bytes;
-// What placement 2 asks the host for. The test build
-// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake target
-// stxlib_stx_minmallocpp_fixed_worst_tests) reserves two regions more and
-// puts the block's start one granule below a region boundary inside it,
-// the address that left a first-fit heap table in the region zone's way
-// (the file comment, "Where a reservation goes").
-#if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2 && defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+// What placement 2 asks the host for, and what placement 0's storage
+// holds. The test build STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake
+// target stxlib_stx_minmallocpp_fixed_worst_tests) takes two regions more
+// and puts the block's start one granule below a region boundary inside
+// them, the address that left a first-fit heap table in the region zone's
+// way (the file comment, "Where a reservation goes"). Placement 1's block
+// is main's, so the test build has no worst address there.
+#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+static_assert(placement != Placement::main_frame, "the worst-address test build places the block itself: placement 0 or 2");
 inline constexpr usize reservation_bytes = span_bytes + 2 * region_bytes;
-#elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2
+#elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT != 1
 inline constexpr usize reservation_bytes = span_bytes;
 #endif
 inline constexpr usize bitmap_words = (granule_count + 63) / 64;
@@ -154,8 +167,6 @@ struct FreeRange final {
     uptr end{0};
 };
 
-inline constexpr usize free_capacity = 256;
-
 struct Block final {
     std::atomic<bool> locked{false};
     bool ready{false};
@@ -165,16 +176,23 @@ struct Block final {
     uptr zone_begin{0};
     uptr zone_end{0};
     usize committed{0};
-    FreeRange ranges[free_capacity]{};
-    usize count{0};
+    // The most the block has held committed at once (fixed_region_usage).
+    usize committed_peak{0};
+    // The most it has held in use at once: committed less the allocator's
+    // idle units (note_in_use).
+    usize in_use_peak{0};
     u64 bitmap[bitmap_words]{};
+    // A bit per granule, set while the granule is free address space (in
+    // no reservation).
+    u64 free_bits[bitmap_words]{};
 };
 
 constinit Block block{};
 
 #if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 0
-// The block itself, in the image's zero-initialised storage.
-alignas(slice_bytes) constinit unsigned char storage[span_bytes]{};
+// The block itself, in the image's zero-initialised storage (with the
+// worst-address test build, the larger storage the block lies inside).
+alignas(slice_bytes) constinit unsigned char storage[reservation_bytes]{};
 #endif
 
 class BlockLock final {
@@ -193,37 +211,73 @@ public:
     return (value + mask) & ~mask;
 }
 
-void remove_range(const usize index) noexcept {
-    for (usize next = index + 1; next < block.count; ++next) block.ranges[next - 1] = block.ranges[next];
-    block.count = block.count - 1;
+// What the block holds in use: committed less the allocator's idle units
+// (os.hpp, idle_unit_bytes), which are committed but serve nothing. The
+// empty pages a heap keeps (one per class at most, a medium page's 512 KiB
+// at the largest) count as in use: telling them apart would cost the
+// allocation path a count. Under the lock.
+[[nodiscard]] usize in_use_now() noexcept {
+    const usize idle = stx_minmallocpp::idle_unit_bytes();
+    const usize result = idle < block.committed ? block.committed - idle : 0;
+    return result;
 }
 
-// Puts [begin, end) in the free list, merged with the ranges it touches;
-// left out when the list is full and it touches none (address space lost,
-// never given twice). Under the lock.
+// Brings the peak in use up to date. Under the lock.
+void note_in_use() noexcept {
+    const usize in_use = in_use_now();
+    if (in_use > block.in_use_peak) block.in_use_peak = in_use;
+}
+
+// Marks granules [first, last) free or taken. Under the lock.
+void mark_free(const usize first, const usize last, const bool free) noexcept {
+    usize granule = first;
+    while (granule < last) {
+        const usize word = granule / 64;
+        const usize low = granule % 64;
+        const usize count = (last - granule) < (64 - low) ? (last - granule) : (64 - low);
+        const u64 bits = count == 64 ? ~u64{0} : ((u64{1} << count) - 1) << low;
+        if (free) {
+            block.free_bits[word] = block.free_bits[word] | bits;
+        } else {
+            block.free_bits[word] = block.free_bits[word] & ~bits;
+        }
+        granule = granule + count;
+    }
+}
+
+// The first granule at or after `from` whose free bit is `free`;
+// granule_count when there is none. Under the lock.
+[[nodiscard]] usize next_with(const usize from, const bool free) noexcept {
+    usize granule = from;
+    while (granule < granule_count) {
+        const usize word = granule / 64;
+        const u64 value = free ? block.free_bits[word] : ~block.free_bits[word];
+        const u64 ahead = value & (~u64{0} << (granule % 64));
+        if (ahead != 0) {
+            const usize found = word * 64 + static_cast<usize>(__builtin_ctzll(ahead));
+            return found < granule_count ? found : granule_count;
+        }
+        granule = (word + 1) * 64;
+    }
+    return granule_count;
+}
+
+// The free range that starts at the first free granule at or after
+// `from`; {0, 0} when there is none. Under the lock.
+[[nodiscard]] FreeRange free_run_from(const usize from) noexcept {
+    const usize first = next_with(from, true);
+    if (first == granule_count) return FreeRange{};
+    const usize last = next_with(first, false);
+    const FreeRange range{.begin = block.begin + first * granule_bytes, .end = block.begin + last * granule_bytes};
+    return range;
+}
+
+// Puts [begin, end) (inside the block, on granules) back as free address
+// space; it merges with what it touches by construction. Under the lock.
 void give_range(const uptr begin, const uptr end) noexcept {
     if (begin >= end) return;
-    usize index = 0;
-    while (index < block.count && block.ranges[index].begin < begin) index = index + 1;
-    const bool joins_before = index > 0 && block.ranges[index - 1].end == begin;
-    const bool joins_after = index < block.count && block.ranges[index].begin == end;
-    if (joins_before && joins_after) {
-        block.ranges[index - 1].end = block.ranges[index].end;
-        remove_range(index);
-        return;
-    }
-    if (joins_before) {
-        block.ranges[index - 1].end = end;
-        return;
-    }
-    if (joins_after) {
-        block.ranges[index].begin = begin;
-        return;
-    }
-    if (block.count == free_capacity) return;
-    for (usize slot = block.count; slot > index; --slot) block.ranges[slot] = block.ranges[slot - 1];
-    block.ranges[index] = FreeRange{.begin = begin, .end = end};
-    block.count = block.count + 1;
+    mark_free(static_cast<usize>((begin - block.begin) / granule_bytes),
+              static_cast<usize>((end - block.begin) / granule_bytes), true);
 }
 
 // Takes [begin, begin + span_bytes) as the block: its bounds, its region
@@ -254,13 +308,14 @@ void set_up_block(const uptr begin) noexcept {
 #endif
     if (reserved == nullptr) return false;
     begin = reinterpret_cast<uptr>(reserved);
-#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
-    // The test's worst case (reservation_bytes): the block begins one
-    // granule below a region boundary, inside the larger reservation.
-    begin = aligned_at_or_after(begin + region_bytes, region_bytes) - granule_bytes;
-#endif
 #else
     return false; // placement 1: give_fixed_region sets the block up
+#endif
+#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+    // The test's worst case (reservation_bytes): the block begins one
+    // granule below a region boundary, inside the larger storage or
+    // reservation.
+    begin = aligned_at_or_after(begin + region_bytes, region_bytes) - granule_bytes;
 #endif
     set_up_block(begin);
     return true;
@@ -329,8 +384,11 @@ void mark_granule(const usize granule, const bool committed) noexcept {
 
 } // namespace
 
-void* reserve(const usize bytes, const usize alignment) noexcept {
-    if (bytes == 0 || alignment == 0 || bytes > usize_max - alignment) return nullptr;
+void* reserve(const usize asked, const usize asked_alignment) noexcept {
+    if (asked == 0 || asked_alignment == 0 || asked > usize_max - asked_alignment - granule_bytes) return nullptr;
+    // Whole granules, at a granule at least (the free bitmap's unit).
+    const usize bytes = (asked + granule_bytes - 1) & ~(granule_bytes - 1);
+    const usize alignment = asked_alignment > granule_bytes ? asked_alignment : granule_bytes;
     uptr start = 0;
     {
         const BlockLock scope;
@@ -339,14 +397,16 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
         // the first fit anywhere.
         const bool small = alignment < region_bytes && bytes < region_bytes;
         for (usize pass = small ? 0 : 1; pass < 2 && start == 0; ++pass) {
-            for (usize index = 0; index < block.count; ++index) {
-                const FreeRange range = block.ranges[index];
+            usize from = 0;
+            while (from < granule_count) {
+                const FreeRange range = free_run_from(from);
+                if (range.end == 0) break;
+                from = static_cast<usize>((range.end - block.begin) / granule_bytes);
                 const uptr found = pass == 0 ? fit_outside_zone(range, bytes, alignment)
                                              : fit_in(range, range.begin, bytes, alignment);
                 if (found == 0) continue;
-                remove_range(index);
-                give_range(range.begin, found);
-                give_range(found + bytes, range.end);
+                const usize first = static_cast<usize>((found - block.begin) / granule_bytes);
+                mark_free(first, first + bytes / granule_bytes, false);
                 start = found;
                 break;
             }
@@ -371,6 +431,8 @@ bool commit(void* const address, const usize bytes) noexcept {
     if (fresh != 0 && !host_commit(address, bytes)) return false;
     for (usize granule = first; granule < last; ++granule) mark_granule(granule, true);
     block.committed = block.committed + fresh * granule_bytes;
+    if (block.committed > block.committed_peak) block.committed_peak = block.committed;
+    note_in_use();
     return true;
 }
 
@@ -390,12 +452,15 @@ void decommit(void* const address, const usize bytes) noexcept {
     }
 }
 
-bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+bool release(void* const address, const usize asked, const usize alignment) noexcept {
     static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
+    // As reserve rounded it: whole granules.
+    const usize bytes = (asked + granule_bytes - 1) & ~(granule_bytes - 1);
     {
         const BlockLock scope;
-        if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin)) {
+        if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin) ||
+            (begin - block.begin) % granule_bytes != 0) {
             return false;
         }
     }
@@ -412,6 +477,11 @@ usize fixed_region_committed() noexcept {
 }
 
 usize fixed_region_budget() noexcept { return budget_bytes; }
+
+void fixed_region_note_use() noexcept {
+    const BlockLock scope;
+    note_in_use();
+}
 
 usize fixed_region_span() noexcept { return span_bytes + granule_bytes; }
 
@@ -442,5 +512,24 @@ bool give_fixed_region_t::operator()(void* const memory, const usize bytes) cons
 }
 
 usize fixed_region_span_bytes_t::operator()() const noexcept { return stx_minmallocpp::os::fixed_region_span(); }
+
+FixedRegionUsage fixed_region_usage_t::operator()() const noexcept {
+    FixedRegionUsage usage{};
+    usage.budget = stx_minmallocpp::os::budget_bytes;
+    usage.span = stx_minmallocpp::os::fixed_region_span();
+    {
+        const stx_minmallocpp::os::BlockLock scope;
+        usage.committed = stx_minmallocpp::os::block.committed;
+        usage.committed_peak = stx_minmallocpp::os::block.committed_peak;
+        usage.in_use = stx_minmallocpp::os::in_use_now();
+        usage.in_use_peak = stx_minmallocpp::os::block.in_use_peak;
+    }
+    usage.refused_last = stx_minmallocpp::refused_request_bytes();
+    return usage;
+}
+
+void fixed_region_census_t::operator()(FixedRegionCensus& census) const noexcept {
+    stx_minmallocpp::region_census(census);
+}
 
 } // namespace stxlib

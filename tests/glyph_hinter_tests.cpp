@@ -88,6 +88,7 @@
 #include "algorithms/glyphs/hinter.hpp"
 #include "algorithms/glyphs/turn_lattice.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -1960,6 +1961,7 @@ void draw_on_thread(const stxlib::StopSignal& stop, void* const context) noexcep
 }
 
 void shared_typeface() {
+    if (stxlib_tests::skipped_without_threads("glyph_hinter: shared_typeface")) return;
     Opened opened{};
     open_letters(opened);
     if (!opened.ready) return;

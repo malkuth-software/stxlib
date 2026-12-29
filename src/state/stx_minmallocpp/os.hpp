@@ -129,12 +129,21 @@ void release_thread_exit() noexcept;
 // What reserve has done since the program began (minmallocpp_os_emscripten.cpp):
 // every reservation is linear memory for the page's life, so these are its
 // census. A reservation is zeroed only when its range may have been written.
+// The free list now: its ranges and their bytes (memory reserved once and
+// released, held for the next reservation), and the bytes no range could
+// record (none by construction: every piece is whole granules); and the
+// free list's largest range, found by a walk of the list (a diagnostic's,
+// not a hot path's).
 struct ReserveCounts final {
     usize reservations{0};
     usize reserved_bytes{0};
     usize largest_reservation{0};
     usize zeroed_reservations{0};
     usize zeroed_bytes{0};
+    usize listed_ranges{0};
+    usize listed_bytes{0};
+    usize unrecorded_bytes{0};
+    usize largest_listed{0};
 };
 [[nodiscard]] ReserveCounts reserve_counts() noexcept;
 #endif
@@ -153,6 +162,10 @@ struct ReserveCounts final {
 // Main placement: the block, given once before the first allocation; false
 // in any other placement, when given twice or when too small.
 [[nodiscard]] bool give_fixed_region_block(void* memory, usize bytes) noexcept;
+// The allocator took an idle unit back into use without a commit
+// (region.cpp, commit_run): the block's peak in use (fixed_region_usage) is
+// brought up to date, as commit does.
+void fixed_region_note_use() noexcept;
 #endif
 
 } // namespace stxlib::stx_minmallocpp::os
@@ -163,5 +176,21 @@ namespace stxlib::stx_minmallocpp {
 // thread armed or null (os::arm_thread_exit). Abandons the thread's pages
 // and frees its heap slot.
 void thread_ending(void* context) noexcept;
+
+// The bytes of every region's idle units: committed, with no slice in use
+// (region.hpp, "Commit units"). A relaxed read of one counter, which
+// region.cpp keeps beside each region's own count under the structure
+// lock; the fixed-region backend subtracts it from what it has committed
+// for the block's in-use figure.
+[[nodiscard]] usize idle_unit_bytes() noexcept;
+
+// The size of the most recent request the allocator refused for want of
+// memory, after its trim and retry (heap.hpp, reclaim_after_refusal); 0
+// before any. refill and allocate_general (allocator.cpp) note it, a class
+// refill as the class's block size; region.cpp keeps it, one relaxed word,
+// so with several threads it is the latest of theirs. The fixed-region
+// backend reports it (stxlib/fixed_region.hpp, FixedRegionUsage).
+void note_refused_request(usize bytes) noexcept;
+[[nodiscard]] usize refused_request_bytes() noexcept;
 
 } // namespace stxlib::stx_minmallocpp
