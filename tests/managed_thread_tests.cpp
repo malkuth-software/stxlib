@@ -6,8 +6,10 @@
 // read, a condition wait: killed there), content at its heartbeat or stop
 // point (killed there), content that faults (abandoned, its locks broken),
 // content that holds a lock when it is condemned, content whose
-// allocations and handles must all come back, and every run condemned at
-// once while the supervisor keeps working. Tested, not proved: the
+// allocations and handles must all come back, every run condemned at
+// once while the supervisor keeps working, owners on several threads
+// starting below capacity while others' runs end, and condemns racing a
+// run's own end (no wake after the run released its pipe). Tested, not proved: the
 // handshakes they lean on are GenMC's (proofs/genmc/stxlib_managed_thread.c).
 //
 // A wasm trap ends the whole page, so the crash case is not run on the web;
@@ -20,6 +22,7 @@
 #include "stxlib/pipes.hpp"
 #include "stxlib/threads.hpp"
 
+#include "fault_plan.hpp"
 #include "test_support.hpp"
 #include "threads_available.hpp"
 
@@ -243,6 +246,201 @@ void starts_below_capacity_never_refused() {
         CHECK(threads[index].reclaimed());
     }
 }
+
+// The class: starts from several owners at once, below capacity, while
+// other owners' runs are ending, are never refused. Found only downstream
+// (5fb055f1, 9da4964d): one in 60 runs of gui_forms_tests'
+// gui_forms_sub_surface_tests on Windows arm64 was refused, a slot freed
+// between take_slot and slot_leaving counted as neither and a finished
+// run's last blocks counted as held. starts_below_capacity_never_refused
+// starts from one owner, back to back, so no start there meets another
+// owner's run as it ends. Here owner_count owners (at most half the
+// slots, so fewer than slot_count runs ever count) each start, end and
+// await runs on their own threads; half the rounds end by a condemn at a
+// safe point, half by a return that keeps a thread-local block. Negative
+// control: with every slot held, the same owners' starts are all refused
+// and counted, so the count sees a refusal from an owner's thread.
+// Threads: this case needs them (the owners are Threads).
+constexpr stxlib::u32 most_owners = 4;
+constexpr int owner_rounds = 64;
+
+struct Owner final {
+    int rounds{owner_rounds};
+    std::atomic<int> started{0};
+    std::atomic<int> refused{0};
+};
+
+void own_runs(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Owner& owner = *static_cast<Owner*>(context);
+    for (int round = 0; round < owner.rounds; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        const bool condemned = round % 2 == 1;
+        const ManagedThread::Entry entry = condemned ? &sleeps_forever : &keeps_a_thread_block;
+        if (thread.start(entry, &spin, ManagedThreadBudget{}).failed()) {
+            owner.refused.fetch_add(1, std::memory_order_acq_rel);
+            continue;
+        }
+        owner.started.fetch_add(1, std::memory_order_acq_rel);
+        if (condemned) {
+            static_cast<void>(wait_flag(spin.reached));
+            thread.condemn();
+        }
+        thread.await_end();
+    }
+}
+
+// Runs `rounds` rounds on each of `count` owners at once; true when every
+// owner's thread started and was joined.
+bool run_owners(Owner* const owners, const stxlib::u32 count, const int rounds) {
+    stxlib::Thread threads[most_owners];
+    bool all = true;
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        owners[index].rounds = rounds;
+        stxlib::OperationResult<stxlib::Thread> made = stxlib::Thread::start(&own_runs, &owners[index]);
+        if (made.failed()) {
+            all = false;
+            continue;
+        }
+        threads[index] = static_cast<stxlib::OperationResult<stxlib::Thread>&&>(made).take_value();
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        if (threads[index].join() != stxlib::JoinResult::joined) all = false;
+    }
+    return all;
+}
+
+void concurrent_owners_never_refused() {
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    stxlib::u32 owner_count = count / 2 < most_owners ? count / 2 : most_owners;
+    if (owner_count == 0) owner_count = 1;
+    {
+        Owner owners[most_owners];
+        CHECK(run_owners(owners, owner_count, owner_rounds));
+        for (stxlib::u32 index = 0; index < owner_count; ++index) {
+            CHECK(owners[index].refused.load(std::memory_order_acquire) == 0);
+            CHECK(owners[index].started.load(std::memory_order_acquire) == owner_rounds);
+        }
+    }
+    // The control: every slot held, so each owner's one start is refused.
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread held[stxlib::maximum_managed_thread_slots];
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(held[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
+    }
+    {
+        Owner owners[most_owners];
+        CHECK(run_owners(owners, owner_count, 1));
+        for (stxlib::u32 index = 0; index < owner_count; ++index) {
+            CHECK(owners[index].refused.load(std::memory_order_acquire) == 1);
+        }
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) held[index].condemn();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        held[index].await_end();
+        CHECK(held[index].reclaimed());
+    }
+}
+
+#if !defined(__EMSCRIPTEN__)
+// The class: a signal or write to a descriptor or handle after its owner
+// closed it (and the host may have given the number to someone else).
+// Found downstream of its own design once (2403dff6, the SIGPIPE seen
+// under ctest -j8; GUI.Forms' content runs condemn ManagedThreads as they
+// end): a condemner read a slot's wake pipe open and wrote to it after the
+// run's finish had closed both ends, so the write went to whatever the
+// number named by then. Here condemns race runs that are ending on their
+// own (a short nap at a safe point, then a return), while a churner on
+// another thread makes pipes, writes one byte and reads back what the pipe
+// holds: a wake written to a reused number is a stray byte in one of the
+// churner's pipes, and a write to a reused write end whose reader is
+// closed is a SIGPIPE, which ends this program unless the process ignores
+// it. On Windows a stray SetEvent never reaches a pipe, so there the case
+// checks only that every run ends. Negative control: a pipe given a stray
+// byte before the churner's own is reported by the same check.
+// Threads: this case needs them (the churner is a Thread).
+constexpr int wake_race_rounds = 400;
+constexpr stxlib::Byte churn_mark = 0x5a;
+
+// Writes the mark into the pair and reads back what the pipe holds; true
+// when it held exactly the mark.
+bool pipe_holds_only_the_mark(stxlib::PipePair& pair) {
+    const stxlib::Byte mark[1] = {churn_mark};
+    if (pair.writer.write_all(stxlib::View<stxlib::Byte>(mark, 1)).failed()) return false;
+    stxlib::Byte seen[16]{};
+    stxlib::OperationResult<stxlib::PipeRead> read =
+        pair.reader.read(stxlib::MutableView<stxlib::Byte>(seen, sizeof seen));
+    if (read.failed()) return false;
+    const stxlib::usize* const count = (*read.value()).byte_count();
+    const bool only = count != nullptr && *count == 1 && seen[0] == churn_mark;
+    return only;
+}
+
+struct PipeChurn final {
+    std::atomic<int> stop{0};
+    std::atomic<int> pipes{0};
+    std::atomic<int> strays{0};
+};
+
+void churn_pipes(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    PipeChurn& churn = *static_cast<PipeChurn*>(context);
+    while (churn.stop.load(std::memory_order_acquire) == 0) {
+        stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+        if (made.failed()) {
+            stxlib::sleep_for(Duration::microseconds(100));
+            continue;
+        }
+        stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+        // Open long enough for a late wake to land.
+        stxlib::sleep_for(Duration::microseconds(50));
+        if (!pipe_holds_only_the_mark(pair)) churn.strays.fetch_add(1, std::memory_order_acq_rel);
+        churn.pipes.fetch_add(1, std::memory_order_acq_rel);
+    }
+}
+
+void naps_then_returns(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    (*static_cast<Spin*>(context)).reached.store(1, std::memory_order_release);
+    stxlib::sleep_for(Duration::microseconds(300));
+}
+
+void condemn_wake_never_outlives_its_pipe() {
+    // The control: a stray byte ahead of the mark is seen.
+    {
+        stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+        CHECK(made.succeeded());
+        if (made.failed()) return;
+        stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+        const stxlib::Byte stray[1] = {0x01};
+        CHECK(pair.writer.write_all(stxlib::View<stxlib::Byte>(stray, 1)).succeeded());
+        CHECK(!pipe_holds_only_the_mark(pair));
+    }
+    PipeChurn churn;
+    stxlib::OperationResult<stxlib::Thread> made = stxlib::Thread::start(&churn_pipes, &churn);
+    CHECK(made.succeeded());
+    if (made.failed()) return;
+    stxlib::Thread churner = static_cast<stxlib::OperationResult<stxlib::Thread>&&>(made).take_value();
+    for (int round = 0; round < wake_race_rounds; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        const bool started = thread.start(&naps_then_returns, &spin, ManagedThreadBudget{}).succeeded();
+        CHECK(started);
+        if (!started) continue;
+        CHECK(wait_flag(spin.reached));
+        // Condemns spread over the nap and its end.
+        stxlib::sleep_for(Duration::microseconds(static_cast<stxlib::i64>((round % 8) * 50)));
+        thread.condemn();
+        thread.await_end();
+        CHECK(thread.reclaimed());
+    }
+    churn.stop.store(1, std::memory_order_release);
+    CHECK(churner.join() == stxlib::JoinResult::joined);
+    CHECK(churn.pipes.load(std::memory_order_acquire) > 0);
+    CHECK(churn.strays.load(std::memory_order_acquire) == 0);
+}
+#endif
 
 // A run's thread whose thread_local destructor blocks until the test lets
 // it go: the content holding its own thread's end. Only the thread that
@@ -851,6 +1049,114 @@ void allocations_reclaim_to_zero() {
     }
 }
 
+// The class: a host refusal of a ManagedThread's pages (the test build's
+// fault plan, tests/fault_plan.hpp). Downstream relies on the kind:
+// GUI.Forms' start_managed_run (gui_forms a89a935b9) tells "the system
+// refused the memory" from "every slot is held" by out_of_memory against
+// limit_exceeded, and no STXlib case could make the host refuse. Two
+// sites:
+// - a start's own commits (a slot's control pages at its first build, its
+//   stack every time): each refused in turn, a refused start is
+//   out_of_memory, never another kind, and leaves its slot free, so the
+//   whole range still fills afterwards;
+// - the run's arena growing: a refused commit is a null block for the
+//   content, and the run goes on; the same allocation unrefused succeeds.
+// Negative controls: the first start's first commit is refused (the seam
+// is on the path: refused() counts it), and each refused allocation is
+// followed by the same one unrefused, which succeeds. Not built without
+// STXLIB_FAULT_INJECTION.
+#if defined(STXLIB_FAULT_INJECTION)
+using stxlib::state::FaultSite;
+using stxlib_tests::FaultScope;
+
+// The plan shows in the layout key (bit 30), and a module whose key lacks
+// it is refused this state: the negative control of the install check's
+// probe (tests/install_consume/consumer/main.cpp), which must find the bit
+// clear in every installed state.
+void fault_plan_shows_in_the_layout_key() {
+    CHECK((stxlib::state::layout_key & stxlib::state::layout_fault_plan) != 0);
+    CHECK(stxlib::state::process_state(stxlib::state::layout_key) != nullptr);
+    CHECK(stxlib::state::process_state(stxlib::state::layout_key & ~stxlib::state::layout_fault_plan) == nullptr);
+}
+
+void refused_pages_are_out_of_memory() {
+    for (stxlib::u32 passes = 0; passes < 4; ++passes) {
+        Spin spin;
+        ManagedThread thread;
+        FaultScope scope(FaultSite::page_commit, passes, 1);
+        const stxlib::OperationStatus started = thread.start(&returns, &spin, ManagedThreadBudget{});
+        const stxlib::u64 refused = scope.refused();
+        scope.off();
+        if (passes == 0) CHECK(refused == 1 && started.failed());
+        if (started.failed()) {
+            CHECK(refused == 1);
+            CHECK((*started.error()).kind() == stxlib::ErrorKind::out_of_memory);
+            continue;
+        }
+        thread.await_end();
+        CHECK(thread.reclaimed());
+    }
+    // No refusal kept a slot.
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(threads[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) threads[index].condemn();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        threads[index].await_end();
+        CHECK(threads[index].reclaimed());
+    }
+}
+
+// Past the arena's first commit step (managed_slot.hpp, arena_commit_step),
+// so the block needs a commit of its own.
+constexpr stxlib::usize arena_probe_bytes = (static_cast<stxlib::usize>(3) << 20) / 2;
+
+struct ArenaProbe final {
+    std::atomic<int> reached{0};
+    std::atomic<int> step{0};
+    std::atomic<int> refused_null{0};
+    std::atomic<int> later_served{0};
+    std::atomic<int> done{0};
+};
+
+void allocates_on_cue(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    ArenaProbe& probe = *static_cast<ArenaProbe*>(context);
+    probe.reached.store(1, std::memory_order_release);
+    while (probe.step.load(std::memory_order_acquire) == 0) stxlib::sleep_for(Duration::milliseconds(1));
+    void* const first = stxlib::memory::allocate(arena_probe_bytes, 16);
+    probe.refused_null.store(first == nullptr ? 1 : 2, std::memory_order_release);
+    stxlib::memory::release(first);
+    while (probe.step.load(std::memory_order_acquire) == 1) stxlib::sleep_for(Duration::milliseconds(1));
+    void* const second = stxlib::memory::allocate(arena_probe_bytes, 16);
+    probe.later_served.store(second != nullptr ? 1 : 2, std::memory_order_release);
+    stxlib::memory::release(second);
+    probe.done.store(1, std::memory_order_release);
+}
+
+void refused_arena_growth_is_a_null_block() {
+    ArenaProbe probe;
+    ManagedThread thread;
+    CHECK(thread.start(&allocates_on_cue, &probe, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(probe.reached));
+    {
+        FaultScope scope(FaultSite::page_commit, 0, 1);
+        probe.step.store(1, std::memory_order_release);
+        CHECK(wait_flag(probe.refused_null));
+        CHECK(scope.refused() == 1);
+    }
+    CHECK(probe.refused_null.load(std::memory_order_acquire) == 1);
+    probe.step.store(2, std::memory_order_release);
+    CHECK(wait_flag(probe.done));
+    CHECK(probe.later_served.load(std::memory_order_acquire) == 1);
+    thread.await_end();
+    CHECK(thread.state() == ManagedThreadState::ended);
+}
+#endif
+
 struct HandedOut final {
     unsigned char* block{nullptr};
 };
@@ -929,6 +1235,17 @@ int main() {
     safe_points_kill();
     return_is_ended_and_slots_reuse();
     starts_below_capacity_never_refused();
+    concurrent_owners_never_refused();
+#if defined(STXLIB_FAULT_INJECTION)
+    fault_plan_shows_in_the_layout_key();
+    refused_pages_are_out_of_memory();
+    refused_arena_growth_is_a_null_block();
+#else
+    std::printf("managed_thread: the fault cases are not built (STXLIB_FAULT_INJECTION off)\n");
+#endif
+#if !defined(__EMSCRIPTEN__)
+    condemn_wake_never_outlives_its_pipe();
+#endif
     blocked_thread_end_never_stalls_reapers();
     supervisor_outlives_stuck_runs();
     missed_heartbeat_is_killed();

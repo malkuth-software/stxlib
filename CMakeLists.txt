@@ -156,6 +156,29 @@ stxlib_switch(STXLIB_ALLOCATION_TAGS "Tag and check memory::allocate blocks")
 # Lock checks (include/stxlib/threads.hpp, owner decision D11): recursive
 # locking and foreign unlocks of a Mutex fail fast.
 stxlib_switch(STXLIB_LOCK_CHECKS "Trap recursive locking and foreign unlocks")
+# The test build's fault plan (src/state/state.hpp, FaultPlan;
+# src/core/fault_plan.hpp): host refusals a test asks for, at the
+# boundary's own call sites, the same on every host. Set for every STXlib
+# target at once (the state's layout key carries it, bit 30). It cannot
+# ship: STXlib's libraries are installed only by a project that adds STXlib
+# as a subproject (stx's cmake/Stxlib.cmake, tests/install_consume), and a
+# subproject is refused the plan, even with STXLIB_TESTS on; STXlib's own
+# tree installs no library. tests/install_consume checks both: the
+# installed state's key has bit 30 clear, and a package configured with
+# the plan is refused.
+set(stxlib_fault_injection_default OFF)
+if(STXLIB_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(stxlib_fault_injection_default ON)
+endif()
+option(STXLIB_FAULT_INJECTION "Build the test fault plan into STXlib (its own test tree only)"
+       ${stxlib_fault_injection_default})
+if(STXLIB_FAULT_INJECTION AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    message(FATAL_ERROR "STXLIB_FAULT_INJECTION is for STXlib's own test tree only: a project that adds STXlib "
+                        "as a subproject installs its libraries, and the fault plan must never ship")
+endif()
+if(STXLIB_FAULT_INJECTION)
+    add_compile_definitions(STXLIB_FAULT_INJECTION)
+endif()
 
 # The generator expression that turns a switch on for this configuration.
 function(stxlib_switch_condition name out)
@@ -1939,6 +1962,15 @@ if(STXLIB_TESTS)
     if(TARGET stxlib_managed_thread_tests)
         set_tests_properties(stxlib_managed_thread_tests PROPERTIES SKIP_RETURN_CODE 77)
     endif()
+    # The tests that arm the fault plan (tests/fault_plan.hpp) read the
+    # state's layout through state.hpp, whose key carries the build type
+    # (STXLIB_SHADOW) as stxlib_state has it.
+    foreach(fault_test IN ITEMS managed_thread)
+        if(TARGET stxlib_${fault_test}_tests)
+            target_include_directories(stxlib_${fault_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_definitions(stxlib_${fault_test}_tests PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+        endif()
+    endforeach()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -3583,12 +3615,14 @@ if(STXLIB_TESTS)
     # Emscripten, where a program is one module.
     if(NOT stxlib_web_tests)
         add_library(stxlib_allocator_two_module_library SHARED tests/allocator_two_module_library.cpp)
-        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary)
+        # Each module also links its own copy of stxlib::algorithms, so the
+        # SIMD selection is checked as one across them (one_simd_selection).
+        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary stxlib::algorithms)
         target_compile_definitions(stxlib_allocator_two_module_library PRIVATE STXLIB_ALLOCATOR_TWO_MODULE_BUILDING)
         target_compile_options(stxlib_allocator_two_module_library PRIVATE ${stxlib_test_warnings})
         set_target_properties(stxlib_allocator_two_module_library PROPERTIES CXX_VISIBILITY_PRESET hidden)
         add_executable(stxlib_allocator_two_module_tests tests/allocator_two_module_tests.cpp)
-        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary
+        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary stxlib::algorithms
                               stxlib_allocator_two_module_library)
         target_compile_options(stxlib_allocator_two_module_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_allocator_two_module_tests COMMAND stxlib_allocator_two_module_tests)
@@ -4172,6 +4206,22 @@ if(STXLIB_TESTS)
         else()
             message(STATUS "STXlib: stxlib_no_exception_symbols not registered (it needs nm and a Ninja or Makefile generator)")
         endif()
+        # Every public header family is named by a test of its own
+        # (tools/check_header_tests.py; shrink-only allowance
+        # tools/header_tests_allowance.txt), and the check's own tests.
+        stxlib_python_test(NAME stxlib_header_tests WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_header_tests.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --allowance tools/header_tests_allowance.txt)
+        stxlib_python_test(NAME stxlib_header_tests_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_header_tests_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
+        # Every platform and STXlib option a consumer builds has an STXlib CI job
+        # that builds it (tools/ci_platforms.txt against .github/workflows), and
+        # the check's own tests on scratch trees.
+        stxlib_python_test(NAME stxlib_ci_platforms WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ci_platforms.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --list tools/ci_platforms.txt)
+        stxlib_python_test(NAME stxlib_ci_platforms_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ci_platforms_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
         # The export directive check's own tests (objects built in memory, every host).
         stxlib_python_test(NAME stxlib_export_directives_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py

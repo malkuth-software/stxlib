@@ -854,6 +854,30 @@ void log_special_values(const std::vector<LogKernel>& kernels) {
                 "log10(float): log10(10^n) is not exactly n");
         power_float *= 10.0f;
     }
+    // The negative decades, as a log scale asks for them (gui_forms_tests'
+    // math_seat_tests, log10(1e-3) == -3): 1 / 10^n is the nearest value to
+    // 10^-n (one correctly rounded division of an exact power), within
+    // 2^-53 relative of it, so its true logarithm is within 0.22 ulp of -n
+    // and any result within log_ulp_limit of the truth is -n. Negative
+    // control: log10 as log(x) / log(10), two roundings, misses at least
+    // one of these decades (log(1e-3) / log(10) is -2.9999999999999996), so
+    // the check tells an exact decade from a near one.
+    power = 10.0;
+    int twice_rounded_misses = 0;
+    for (int n = 1; n <= 22; ++n) {
+        const double decade = 1.0 / power;
+        require(unflushed::log10(decade) == -static_cast<double>(n),
+                "log10(double): log10(1 / 10^n) is not exactly -n");
+        if (unflushed::log(decade) / unflushed::log(10.0) != -static_cast<double>(n)) twice_rounded_misses += 1;
+        power *= 10.0;
+    }
+    require(twice_rounded_misses > 0, "log10(double): the decade check cannot tell log(x) / log(10) from log10");
+    power_float = 10.0f;
+    for (int n = 1; n <= 10; ++n) {
+        require(unflushed::log10(1.0f / power_float) == -static_cast<float>(n),
+                "log10(float): log10(1 / 10^n) is not exactly -n");
+        power_float *= 10.0f;
+    }
 }
 
 // Inputs: random bit patterns over every exponent, [0.5, 2], 1 +- 1e-3 and

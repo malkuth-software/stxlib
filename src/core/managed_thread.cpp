@@ -14,6 +14,7 @@
 
 #include "stxlib/managed_thread.hpp"
 
+#include "core/fault_plan.hpp"
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
@@ -1169,7 +1170,7 @@ Slot* take_free(Registry& known, bool& pages_refused) noexcept {
         // this read.
         if (!slot_built(known, index)) {
             void* const control = slot_address(known, index, 0);
-            if (!managed_backend::commit(control, page_rounded(sizeof(Slot)))) {
+            if (!faults::commit_pages(control, page_rounded(sizeof(Slot)))) {
                 generation.store(seen + 2, std::memory_order_release);
                 pages_refused = true;
                 return nullptr;
@@ -1178,7 +1179,7 @@ Slot* take_free(Registry& known, bool& pages_refused) noexcept {
             (*made).index = index;
             known.built[index].store(1, std::memory_order_release);
         }
-        if (!managed_backend::commit(slot_address(known, index, control_bytes), stack_bytes)) {
+        if (!faults::commit_pages(slot_address(known, index, control_bytes), stack_bytes)) {
             generation.store(taken + 1, std::memory_order_release);
             pages_refused = true;
             return nullptr;

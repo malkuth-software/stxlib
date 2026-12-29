@@ -1,4 +1,5 @@
-// Tests of the gates (include/stxlib/gate.hpp) and the recent-failure list
+// Tests of the gates (include/stxlib/gate.hpp; the callback targets they
+// call, include/stxlib/callback.hpp) and the recent-failure list
 // (shadow.hpp): each standard exception's classification, the consumer's
 // classifier, foreign text, the pass-through of results, and the
 // result-returning gates for plain targets (call_as_result). Tested, not

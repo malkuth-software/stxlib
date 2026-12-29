@@ -1,5 +1,7 @@
 // Tests of the owned vocabulary's containers and owners: Vector, Optional,
-// Unique, Shared, Weak and SharedFromThis (owner, D15 before 1.0).
+// Unique, Shared, Weak and SharedFromThis (owner, D15 before 1.0), with
+// InlineVector (include/stxlib/inline_vector.hpp) and Optional::clone's
+// FallibleCopy (include/stxlib/fallible_copy.hpp).
 //
 // What is exhaustive here, and over which domain (proofs/REPORT.md):
 // - grown_capacity: every 8-bit (current, wanted, element size) that meets

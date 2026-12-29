@@ -43,6 +43,7 @@ extern "C" {
 @interface NSArray<__covariant ObjectType> : NSObject <NSCopying, NSMutableCopying, NSSecureCoding, NSFastEnumeration>
 @property (readonly, atomic) NSUInteger count;
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (ObjectType)objectAtIndex:(NSUInteger)arg0;
 @end
 #endif
 #if defined(__OBJC__)
@@ -51,6 +52,7 @@ extern "C" {
 @property (readonly, nonatomic) ObjectType firstObject;
 - (NSArray<ObjectType> *)arrayByAddingObjectsFromArray:(NSArray<ObjectType> * __strong)arg0;
 - (BOOL)containsObject:(ObjectType __strong)arg0;
+- (void)enumerateObjectsUsingBlock:(void (^ __strong)(ObjectType __strong, NSUInteger, BOOL *))arg0;
 - (ObjectType)objectAtIndexedSubscript:(NSUInteger)arg0;
 @end
 #endif

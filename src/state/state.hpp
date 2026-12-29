@@ -133,7 +133,15 @@ inline constexpr usize shadow_records_kept = shadow_record_capacity;
 inline constexpr u32 layout_build_type = 0;
 inline constexpr usize shadow_records_kept = 1;
 #endif
-inline constexpr u32 layout_key = layout_version | layout_build_type;
+// The test build's fault plan (FaultPlan, below; CMakeLists.txt,
+// STXLIB_FAULT_INJECTION) adds a field to ProcessState, so the key carries
+// it too: a module with the plan never reads a state without it.
+#if defined(STXLIB_FAULT_INJECTION)
+inline constexpr u32 layout_fault_plan = static_cast<u32>(1) << 30;
+#else
+inline constexpr u32 layout_fault_plan = 0;
+#endif
+inline constexpr u32 layout_key = layout_version | layout_build_type | layout_fault_plan;
 
 // ProcessState::simd_selection and simd_path_selection before any request or
 // selection.
@@ -394,6 +402,28 @@ enum class ReporterPhase : i32 {
 // broken_mutex_mark).
 inline constexpr u64 last_issued_identity = (static_cast<u64>(1) << 63) - 1;
 
+#if defined(STXLIB_FAULT_INJECTION)
+// The test build's fault plan: host refusals a test asks for, at the call
+// sites that ask the host (core/fault_plan.hpp). Compiled only where
+// STXLIB_FAULT_INJECTION is defined (the test builds; CMakeLists.txt), so a
+// release build has no field, no check and no cost. Process-wide, so a
+// refusal armed in one module is met in every module and on every thread.
+// For each site: the next `passes` calls go to the host, then the next
+// `refusals` calls are refused, each counted in `refused`; with refusals 0
+// the plan is off for the site.
+enum class FaultSite : u8 {
+    // A page commit for a ManagedThread slot or its arena.
+    page_commit = 0,
+};
+inline constexpr usize fault_site_count = 1;
+
+struct FaultPlan final {
+    std::atomic<u32> passes[fault_site_count]{};
+    std::atomic<u32> refusals[fault_site_count]{};
+    std::atomic<u64> refused[fault_site_count]{};
+};
+#endif
+
 struct ProcessState final {
     u32 layout{layout_key};
     // Publishes `reporter`: written while installing, read after an acquire
@@ -521,6 +551,10 @@ struct ProcessState final {
     // written only by tasks on that queue. Unused elsewhere.
     std::atomic<void*> audio_listener_queue{nullptr};
     void* audio_listening[audio_listener_capacity]{};
+#if defined(STXLIB_FAULT_INJECTION)
+    // The test build's fault plan (FaultPlan, above).
+    FaultPlan faults{};
+#endif
 };
 
 // What memory::release did with an address (allocator.cpp).
@@ -676,6 +710,30 @@ inline u64 issue_current_identity() noexcept {
 inline void note_current_stack() noexcept {
     note_thread_stack(layout_key);
 }
+
+#if defined(STXLIB_FAULT_INJECTION)
+// Whether the fault plan refuses this call at `site` (FaultPlan): false
+// while the site is off or still passing calls through; true for each of
+// the armed refusals, which it counts. Takes no lock and calls nothing
+// that can wait or exit early.
+inline bool fault_refused(const FaultSite site) noexcept {
+    FaultPlan& plan = current_process().faults;
+    const usize index = static_cast<usize>(site);
+    u32 refusals = plan.refusals[index].load(std::memory_order_acquire);
+    if (refusals == 0) return false;
+    u32 passes = plan.passes[index].load(std::memory_order_acquire);
+    while (passes != 0) {
+        if (plan.passes[index].compare_exchange_weak(passes, passes - 1, std::memory_order_acq_rel)) return false;
+    }
+    while (refusals != 0) {
+        if (plan.refusals[index].compare_exchange_weak(refusals, refusals - 1, std::memory_order_acq_rel)) {
+            plan.refused[index].fetch_add(1, std::memory_order_acq_rel);
+            return true;
+        }
+    }
+    return false;
+}
+#endif
 
 inline const AllocatorCalls& current_allocator() noexcept {
     const AllocatorCalls* const calls = allocator(layout_key);

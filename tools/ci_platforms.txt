@@ -1,0 +1,46 @@
+# The platforms and STXlib options STXlib's consumers build it for, and the
+# STXlib CI job (.github/workflows) that builds each (tools/check_ci_platforms.py).
+# A line: <repository> <platform|option> <value> <job>.
+# Read with --downstream against gui_forms 9edc730df and stx 1e6051c0d
+# (2026-12-29); read again when a consumer's matrix or options change.
+
+# gui_forms: native.yml (native-platform.yml per platform), release.yml, web.yml.
+gui_forms platform linux-x64 linux-glibc
+gui_forms platform ubuntu-24.04 linux-glibc
+gui_forms platform linux-arm64 linux-aarch64
+gui_forms platform ubuntu-24.04-arm linux-aarch64
+gui_forms platform macos-arm64 macos
+gui_forms platform macos-arm64 macos-cross
+gui_forms platform macos-15 macos
+gui_forms platform windows-x64 windows
+gui_forms platform windows-2022 windows
+gui_forms platform windows-arm64 windows-arm64
+gui_forms platform windows-11-arm windows-arm64
+gui_forms platform freebsd-arm64 freebsd
+gui_forms platform freebsd-x64 freebsd
+gui_forms platform web web
+# gui_forms' stx package (cmake/Stx.cmake): the state static on every platform.
+gui_forms option STXLIB_STATE_SHARED=OFF linux-glibc
+gui_forms option STXLIB_STATE_SHARED=OFF macos-cross
+gui_forms option STXLIB_STATE_SHARED=OFF freebsd
+# gui_forms' high-integrity tree (cmake/HighIntegrity.cmake).
+gui_forms option STXLIB_MATH_DISPATCH=OFF linux-glibc
+gui_forms option STXLIB_CRC32C_DISPATCH=OFF linux-glibc
+gui_forms option STXLIB_XML_BOUNDED_ONLY=ON linux-glibc
+gui_forms option STXLIB_ALLOCATOR=stx_minmallocpp linux-glibc
+# gui_forms' static web build (cmake/WebStatic.cmake): web's static leg.
+gui_forms option STXLIB_EMSCRIPTEN_THREADS=OFF web
+gui_forms option STXLIB_MINMALLOCPP_FIXED_REGION=static web
+gui_forms option STXLIB_XML_BOUNDED_ONLY=OFF web
+# gui_forms' guest (cmake/Guest.cmake): linux-glibc's state-private leg.
+gui_forms option STXLIB_STATE_PRIVATE=ON linux-glibc
+
+# stx: stx-packages.yml, stx-skia.yml, stx-vorbis.yml, codec-differential.yml,
+# stx-windows-arm64.yml.
+stx platform ubuntu-24.04 linux-glibc
+stx platform ubuntu-24.04-arm linux-aarch64
+stx platform macos-15 macos
+stx platform windows-2022 windows
+stx platform windows-11-arm windows-arm64
+# stx's own STXlib package (cmake/stxlib-package; stx-vorbis.yml builds it static).
+stx option STXLIB_STATE_SHARED=OFF linux-glibc

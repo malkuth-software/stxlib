@@ -23,6 +23,7 @@ extern "C" {
 #endif
 #if defined(__OBJC__)
 @interface UTType : NSObject <NSCopying, NSSecureCoding>
+@property (readonly, atomic, getter=isDeclared) BOOL declared;
 @property (readonly, atomic, getter=isDynamic) BOOL dynamic;
 @property (readonly, atomic) NSString *identifier;
 @property (readonly, atomic) NSString *localizedDescription;

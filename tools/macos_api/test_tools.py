@@ -3413,6 +3413,27 @@ class ScanTests(unittest.TestCase):
             self.assertNotIn('reached_indirectly', scan.scan({'sources': [source]})[1])
             self.assertIn('reached_indirectly', scan.scan({'sources': [dict(source, every_file=True)]})[1])
 
+    def test_every_source_stxlib_compiles_is_scanned(self):
+        # The class: a test, fuzz target, bench or tool STXlib's CMake compiles for macOS whose
+        # directory is no scan root, so its system names never reach the generated declarations
+        # (tests/stream_lock_tests.cpp's flockfile and funlockfile, macos-cross 2026-12-29).
+        repository = HERE.parents[1]
+        sources = json.loads((HERE / 'sources.json').read_text(encoding='utf-8'))
+        stxlib = next(source for source in sources['sources'] if source['name'] == 'stxlib')
+        scripts = [(repository / 'CMakeLists.txt').read_text(encoding='utf-8')]
+        scripts += [path.read_text(encoding='utf-8') for path in sorted((repository / 'cmake').glob('*.cmake'))]
+        self.assertEqual(scan.compiled_outside_roots(scripts, stxlib['roots'], stxlib.get('exclude', [])), [])
+        # Negative controls: a directory no root reaches is named, through a variable too; a root
+        # names a directory, not a prefix of a name; a comment compiles nothing; an excluded
+        # directory is excluded on purpose.
+        script = ('add_executable(a extra/one.cpp)\nadd_executable(b tests/${name}.cpp)\n'
+                  'add_executable(c srcx/two.mm) # src/fine.cpp\n# extra/commented.cpp\n'
+                  'add_library(d src/hosted/windows/w.cpp)\n')
+        self.assertEqual(scan.compiled_outside_roots([script], ['src', 'tests/'], ['src/hosted/windows/']),
+                         ['extra/one.cpp', 'srcx/two.mm'])
+        self.assertEqual(scan.compiled_outside_roots([script], ['src'], []),
+                         ['extra/one.cpp', 'srcx/two.mm', 'tests/${name}.cpp'])
+
     def test_sanitizer_roots_are_what_the_build_compiles_less_other_systems(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder, 'llvm')

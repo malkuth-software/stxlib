@@ -6,6 +6,7 @@
 // placement new and reached through storage_as. Nothing else of the
 // ManagedThread converts an integer to a pointer.
 
+#include "core/fault_plan.hpp"
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
@@ -123,7 +124,7 @@ bool cover(Arena& arena, const u64 end) noexcept {
     if (end > arena.bytes) return false;
     u64 target = round_up(end, arena_commit_step);
     if (target > arena.bytes) target = arena.bytes;
-    if (!managed_backend::commit(void_at(arena.base + committed), target - committed)) return false;
+    if (!faults::commit_pages(void_at(arena.base + committed), target - committed)) return false;
     arena.committed.store(target, std::memory_order_release);
     return true;
 }

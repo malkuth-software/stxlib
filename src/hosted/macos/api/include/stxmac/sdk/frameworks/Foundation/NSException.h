@@ -41,6 +41,7 @@ extern "C" {
 @property (readonly, copy, atomic) NSExceptionName name;
 @property (readonly, copy, atomic) NSString *reason;
 @property (readonly, copy, atomic) NSDictionary *userInfo;
++ (NSException *)exceptionWithName:(NSExceptionName __strong)arg0 reason:(NSString * __strong)arg1 userInfo:(NSDictionary * __strong)arg2;
 - (instancetype)initWithName:(NSExceptionName __strong)arg0 reason:(NSString * __strong)arg1 userInfo:(NSDictionary * __strong)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (void)raise;
 @end
