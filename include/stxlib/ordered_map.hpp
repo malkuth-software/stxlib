@@ -148,9 +148,12 @@ public:
         : index_(static_cast<Index&&>(other.index_)), values_(static_cast<HashSlotValues<Value>&&>(other.values_)) {}
     OrderedSlotMap& operator=(OrderedSlotMap&& other) noexcept {
         if (this == &other) return *this;
+        // The source is taken first: it may live in one of this map's
+        // values, which the clear below ends, and nothing reads it after.
+        OrderedSlotMap taken(static_cast<OrderedSlotMap&&>(other));
         clear();
-        index_ = static_cast<Index&&>(other.index_);
-        values_.take(other.values_);
+        index_ = static_cast<Index&&>(taken.index_);
+        values_.take(taken.values_);
         return *this;
     }
     OrderedSlotMap(const OrderedSlotMap&) = delete;

@@ -20,11 +20,21 @@
 // 20,000 further insertions and erasures; iteration by slot visits each
 // entry once; clear, move and destruction end every value.
 //
+// Move assignment from a map that lives inside one of the target's own
+// values (`map = move((*map.find(key)).children)`), for all four typed
+// maps (HashMap, HashTextMap, OrderedMap, OrderedTextMap): the target ends
+// up with the source's entries, each value is ended once, and the map
+// works afterwards. Each case first checks that the source is a member
+// of a value found through the target, so a case that never aliased
+// cannot pass for one that did. Under AddressSanitizer the clear-first order is a use
+// after free here; in any build, its values are read after their end.
+//
 // The table's own invariants, chosen collisions and refused storage are
 // tests/stx_hash/linear_table_test.cpp's.
 
 #include "core/checked.hpp"
 #include "stxlib/hash_map.hpp"
+#include "stxlib/ordered_map.hpp"
 #include "stxlib/text.hpp"
 
 #include "test_support.hpp"
@@ -335,6 +345,73 @@ void typed_maps() {
     CHECK(Counted::made == Counted::ended);
 }
 
+// A value that holds a map of its own kind, counting its lives.
+template <template <typename> class MapOf>
+struct Nested final {
+    explicit Nested(const u64 tag_value) : tag(tag_value) { made += 1; }
+    Nested(const Nested&) = delete;
+    Nested& operator=(const Nested&) = delete;
+    ~Nested() { ended += 1; }
+
+    MapOf<Nested> children;
+    u64 tag;
+    static inline usize made = 0;
+    static inline usize ended = 0;
+};
+
+struct IntegerKeys final {
+    [[nodiscard]] u64 key(const u64 number) const { return number; }
+};
+
+struct TextKeys final {
+    std::string texts[10]{"k0", "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "k9"};
+    [[nodiscard]] stxlib::TextView key(const u64 number) const { return view_of(texts[number]); }
+};
+
+template <template <typename> class MapOf, typename Keys>
+void nested_source_move() {
+    using Node = Nested<MapOf>;
+    const Keys keys{};
+    Node::made = 0;
+    Node::ended = 0;
+    {
+        MapOf<Node> map;
+        CHECK(map.insert(keys.key(1), u64{10}).inserted);
+        CHECK(map.insert(keys.key(2), u64{20}).inserted);
+        Node* const holder = map.find(keys.key(1));
+        CHECK(holder != nullptr);
+        CHECK((*(*holder).children.insert(keys.key(7), u64{70}).value).tag == 70);
+        CHECK((*(*holder).children.insert(keys.key(8), u64{80}).value).tag == 80);
+        MapOf<Node>& source = (*holder).children;
+        // The case aliases: the source is a member of a value the target
+        // holds, found through the target.
+        CHECK(&source == &(*map.find(keys.key(1))).children);
+        CHECK(Node::made == 4 && Node::ended == 0);
+        map = static_cast<MapOf<Node>&&>(source);
+        // The two values the target had are ended, once each; the source's
+        // two are the target's now, where they were.
+        CHECK(Node::ended == 2);
+        CHECK(map.count() == 2);
+        CHECK(map.find(keys.key(1)) == nullptr && map.find(keys.key(2)) == nullptr);
+        const Node* const seven = map.find(keys.key(7));
+        const Node* const eight = map.find(keys.key(8));
+        CHECK(seven != nullptr && (*seven).tag == 70);
+        CHECK(eight != nullptr && (*eight).tag == 80);
+        // The map works afterwards.
+        CHECK(map.insert(keys.key(9), u64{90}).inserted);
+        CHECK(map.erase(keys.key(7)) && map.count() == 2);
+        CHECK(Node::made - Node::ended == 2);
+    }
+    CHECK(Node::made == Node::ended);
+}
+
+void nested_source_moves() {
+    nested_source_move<stxlib::HashMap, IntegerKeys>();
+    nested_source_move<stxlib::HashTextMap, TextKeys>();
+    nested_source_move<stxlib::OrderedMap, IntegerKeys>();
+    nested_source_move<stxlib::OrderedTextMap, TextKeys>();
+}
+
 } // namespace
 
 int main() {
@@ -342,5 +419,6 @@ int main() {
     text_run();
     text_edges();
     typed_maps();
+    nested_source_moves();
     return stxlib_tests::finish("hash_map");
 }
