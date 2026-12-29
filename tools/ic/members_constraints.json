@@ -282,7 +282,7 @@
     {
       "type": "stxlib::FileLock",
       "member": "acquire",
-      "constraints": "Fails limit_exceeded (busy: another holder kept the lock past timeout), unchanged; not_found (the lock file's directory is missing), unchanged; permission_denied, unchanged; out_of_memory (the host name cannot be built), unchanged. Thread: any. Returns FileLock in held, owned by the caller.",
+      "constraints": "Fails limit_exceeded (busy: another holder kept the lock, or another waiter its gate, past timeout), unchanged; not_found (the directory of the lock file and its gate is missing), unchanged; permission_denied, unchanged; out_of_memory (the host name cannot be built), unchanged. Thread: any. Returns FileLock in held, owned by the caller.",
       "declaration": "include/stxlib/file_lock.ic.toml"
     },
     {

@@ -128,7 +128,7 @@ inline constexpr exp_t exp{};
 // NaN, +infinity gives +infinity, NaN gives NaN; a subnormal x is read as
 // zero of its sign and so gives -infinity, a negative one included. No
 // result is subnormal. log(1) = +0, log2(2^k) = k and log10(10^n) = n (for the exactly
-// representable powers) are exact.
+// representable powers) are exact, and so is log10(1 / 10^n) = -n for the same n.
 struct log_t final {
     [[nodiscard]] double operator()(double x) const noexcept;
     [[nodiscard]] float operator()(float x) const noexcept;

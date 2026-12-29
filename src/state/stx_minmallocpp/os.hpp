@@ -18,7 +18,7 @@
 // SwitchToThread, GetModuleHandleW, GetProcAddress, ntdll's
 // RtlDllShutdownInProgress and abort; on Emscripten, sbrk in place of
 // mmap, mprotect and munmap (minmallocpp_os_emscripten.cpp gives the
-// reasons). None can unwind.
+// reasons), and emscripten_get_heap_max. None can unwind.
 // mmap, mprotect, munmap and sched_yield are in neither list of
 // cancellation points (POSIX.1-2024, XSH 2.9.5.2, read 2026-11-15); sysconf
 // and the three pthread key calls were not looked up there (unconfirmed).
@@ -63,11 +63,58 @@ namespace stxlib::stx_minmallocpp::os {
 // caller relies on the contents of a range it decommitted.
 void decommit(void* address, usize bytes) noexcept;
 
+// The bytes every reservation comes from, where that is memory of a size
+// fixed for the program's life, for the allocator to plan its book arena
+// by (layout.hpp, "The book arena"): the one-thread web build's linear
+// memory, which cannot grow; the fixed block's span. 0 where memory can
+// grow (the threaded web build) or reservations are address space (POSIX
+// hosts, Windows): there no arena is set aside, and a program does not
+// start heavier by the books of regions it may never make.
+[[nodiscard]] usize fixed_memory_bytes() noexcept;
+
 // Releases a whole reservation made by reserve(bytes, alignment), given
 // by the address reserve returned. False, with nothing released, when the
 // host shows that the address is not one: the allocator's own state is
 // then contradicted (region.cpp, release_reservation).
 [[nodiscard]] bool release(void* address, usize bytes, usize alignment) noexcept;
+
+// Address space for a growable block (include/stxlib/growable_block.hpp):
+// `bytes`, a multiple of the page size, at a page boundary, as reserve
+// gives it. A growable block is reserved for its largest size and then
+// committed and decommitted a chunk at a time (commit, decommit), so its
+// address never moves; release(address, bytes, page_bytes()) gives it
+// back. The fixed-region backend keeps growable blocks in an area of their
+// own, outside the region zone, so the heap's regions can neither take nor
+// fragment it (minmallocpp_os_fixed.cpp, "The growable area"); every other
+// backend takes it as any other reservation.
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+[[nodiscard]] void* reserve_growable(usize bytes) noexcept;
+#else
+[[nodiscard]] inline void* reserve_growable(const usize bytes) noexcept {
+    void* const result = reserve(bytes, page_bytes());
+    return result;
+}
+#endif
+
+// Extends the reservation [address, address + bytes), made by reserve or
+// reserve_growable, by `more` bytes in place (both multiples of the page
+// size): true when [address + bytes, address + bytes + more) is now part of
+// it, reserved and, where reservation is memory, committed; false, with
+// nothing changed, when it cannot grow where it lies. Only Emscripten's
+// linear memory extends (a reservation at the break, or one followed by a
+// free run of the layer's list): there a reservation is memory, so a block
+// is reserved small and grows; on hosts with address space a block is
+// reserved for its largest size at once and never extends.
+#if defined(__EMSCRIPTEN__) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+[[nodiscard]] bool extend(void* address, usize bytes, usize more) noexcept;
+#else
+[[nodiscard]] inline bool extend(void* const address, const usize bytes, const usize more) noexcept {
+    static_cast<void>(address);
+    static_cast<void>(bytes);
+    static_cast<void>(more);
+    return false;
+}
+#endif
 
 // Lets another thread run; used only while waiting for a lock.
 void yield() noexcept;
@@ -129,12 +176,21 @@ void release_thread_exit() noexcept;
 // What reserve has done since the program began (minmallocpp_os_emscripten.cpp):
 // every reservation is linear memory for the page's life, so these are its
 // census. A reservation is zeroed only when its range may have been written.
+// The free list now: its ranges and their bytes (memory reserved once and
+// released, held for the next reservation), and the bytes no range could
+// record (none by construction: every piece is whole granules); and the
+// free list's largest range, found by a walk of the list (a diagnostic's,
+// not a hot path's).
 struct ReserveCounts final {
     usize reservations{0};
     usize reserved_bytes{0};
     usize largest_reservation{0};
     usize zeroed_reservations{0};
     usize zeroed_bytes{0};
+    usize listed_ranges{0};
+    usize listed_bytes{0};
+    usize unrecorded_bytes{0};
+    usize largest_listed{0};
 };
 [[nodiscard]] ReserveCounts reserve_counts() noexcept;
 #endif
@@ -148,11 +204,19 @@ struct ReserveCounts final {
 // STXLIB_MINMALLOCPP_FIXED_BYTES): commit refuses past it.
 [[nodiscard]] usize fixed_region_committed() noexcept;
 [[nodiscard]] usize fixed_region_budget() noexcept;
+// The size of the growable area (the build's
+// STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES, whole granules; 0 when the
+// build gives none, and growable blocks then share the heap's space).
+[[nodiscard]] usize fixed_region_growable_area() noexcept;
 // The bytes a block given by main must hold (main placement only).
 [[nodiscard]] usize fixed_region_span() noexcept;
 // Main placement: the block, given once before the first allocation; false
 // in any other placement, when given twice or when too small.
 [[nodiscard]] bool give_fixed_region_block(void* memory, usize bytes) noexcept;
+// The allocator took an idle unit back into use without a commit
+// (region.cpp, commit_run): the block's peak in use (fixed_region_usage) is
+// brought up to date, as commit does.
+void fixed_region_note_use() noexcept;
 #endif
 
 } // namespace stxlib::stx_minmallocpp::os
@@ -163,5 +227,21 @@ namespace stxlib::stx_minmallocpp {
 // thread armed or null (os::arm_thread_exit). Abandons the thread's pages
 // and frees its heap slot.
 void thread_ending(void* context) noexcept;
+
+// The bytes of every region's idle units: committed, with no slice in use
+// (region.hpp, "Commit units"). A relaxed read of one counter, which
+// region.cpp keeps beside each region's own count under the structure
+// lock; the fixed-region backend subtracts it from what it has committed
+// for the block's in-use figure.
+[[nodiscard]] usize idle_unit_bytes() noexcept;
+
+// The size of the most recent request the allocator refused for want of
+// memory, after its trim and retry (heap.hpp, reclaim_after_refusal); 0
+// before any. refill and allocate_general (allocator.cpp) note it, a class
+// refill as the class's block size; region.cpp keeps it, one relaxed word,
+// so with several threads it is the latest of theirs. The fixed-region
+// backend reports it (stxlib/fixed_region.hpp, FixedRegionUsage).
+void note_refused_request(usize bytes) noexcept;
+[[nodiscard]] usize refused_request_bytes() noexcept;
 
 } // namespace stxlib::stx_minmallocpp

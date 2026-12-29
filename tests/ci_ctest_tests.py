@@ -42,7 +42,8 @@ def timeouts(tool) -> None:
     check(tool.timeout_for('asan') > 60, 'C1 asan')
     check(tool.timeout_for('tsan') >= tool.timeout_for('asan'), 'C1 tsan')
     check(tool.timeout_for('msan') > 60, 'C1 msan')
-    check(set(tool.MULTIPLIERS) == {'plain', 'debug', 'asan', 'tsan', 'msan'}, 'C1 kinds')
+    check(tool.timeout_for('web') > 60, 'C1 web')
+    check(set(tool.MULTIPLIERS) == {'plain', 'debug', 'asan', 'tsan', 'msan', 'web'}, 'C1 kinds')
 
 
 def commands(tool) -> None:

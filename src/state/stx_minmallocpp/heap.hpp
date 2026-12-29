@@ -128,9 +128,9 @@ extern constinit thread_local Heap* current_heap;
 
 // resize_in_place (allocator.hpp) for a page of one block whose block is
 // live and the caller's: the page whose first slice is `head` in the
-// region at `base`. Requires 1 <= bytes <= largest_request. Takes the
+// region at `base`, whose book is `book`. Requires 1 <= bytes <= largest_request. Takes the
 // structure lock when the page's length changes.
-[[nodiscard]] usize resize_singleton(PageMeta& page, uptr base, usize head, usize bytes) noexcept;
+[[nodiscard]] usize resize_singleton(PageMeta& page, uptr base, uptr book, usize head, usize bytes) noexcept;
 
 // False until the first slow path has read the host's page size and
 // reserved the heap table, and for ever if the page size is not usable.
@@ -154,6 +154,17 @@ void trim_heap(Heap& heap) noexcept;
 
 // The same for the orphan heap, under its lock: for a thread without a heap.
 void trim_orphan() noexcept;
+
+// After the host refused memory (a commit past a fixed region's budget, or
+// the host's own refusal): trims the calling thread's heap, or the orphan
+// heap for a thread without one, so the empty pages it holds and every
+// region's idle units (region.hpp, "Commit units": up to idle_unit_limit
+// committed and unused per region, half of a wasm32 region) are returned
+// to the host before the allocation is refused. The slow paths that end in
+// a refusal (refill; allocate_general in allocator.cpp) call it and try
+// once more. Proportional to the pages owned and the number of regions, on
+// a refusal only.
+void reclaim_after_refusal() noexcept;
 
 // Abandons every page of the heap and frees its slot. The thread's exit.
 void retire_heap(Heap& heap) noexcept;

@@ -9,16 +9,19 @@
 // DESIGN.md (notes); this header states the numbers.
 //
 // Address space. Memory is reserved from the host in regions of 1 GiB,
-// aligned to 1 GiB, and cut into slices of 64 KiB. A region's first 288
-// slices hold its metadata (page.hpp gives the table); the rest are data.
-// Data is committed in units of 1 MiB (16 slices). A directory with one
-// cell per GiB of a 48-bit address space says which GiBs are ours.
+// aligned to 1 GiB, and cut into slices of 64 KiB, every one of them data.
+// A region's metadata is not in it: it is in the region's book (below;
+// page.hpp gives the book's tables), a reservation of its own that is
+// never given back, so that a region that falls wholly idle can be
+// (region.hpp, "Retiring a region"). Data is committed in units of 1 MiB
+// (16 slices). A directory with one cell per GiB of a 48-bit address space
+// says which GiBs are ours and names each region's book.
 //
 // 32-bit addresses (wasm32, the one 32-bit target types.hpp admits). The
 // whole address space is at most 4 GiB, and 2 GiB under Emscripten's
 // default MAXIMUM_MEMORY, so 1 GiB regions would leave room for one region
 // and no mapping. There a region is 16 MiB, aligned to 16 MiB: 256 slices,
-// the first 16 of them metadata (page.hpp), 240 data. A reserved byte is a
+// all of them data, with a book of 320 KiB (below). A reserved byte is a
 // byte of linear memory, which never shrinks (os.hpp; the Emscripten layer
 // takes it from the break), so the region is kept small: a region few
 // blocks use costs 16 MiB, not 64 (measured 2026-12-26: a GUI.Forms page
@@ -64,6 +67,13 @@ namespace stxlib::stx_minmallocpp {
 inline constexpr bool wide_addresses = sizeof(uptr) == 8;
 static_assert(sizeof(uptr) == 8 || sizeof(uptr) == 4, "stx_minmallocpp: addresses of 32 or 64 bits");
 
+// `value` rounded up to a multiple of `alignment`, a power of two, for the
+// constants below (round_up, further down, is the same for run-time values).
+[[nodiscard]] consteval usize round_up_constant(const usize value, const usize alignment) {
+    const usize result = (value + alignment - 1) & ~(alignment - 1);
+    return result;
+}
+
 inline constexpr usize slice_shift = 16;
 inline constexpr usize slice_bytes = static_cast<usize>(1) << slice_shift;
 inline constexpr usize region_shift = wide_addresses ? 30 : 24;
@@ -82,6 +92,10 @@ inline constexpr usize address_bits = wide_addresses ? 48 : 31;
 static_assert(address_bits < sizeof(uptr) * 8, "stx_minmallocpp: an address shifted by address_bits is defined");
 inline constexpr usize directory_cells = static_cast<usize>(1) << (address_bits - region_shift);
 
+// Regions alive at once: 1 TiB of them (32-bit: the directory's 128 cells
+// bound it first).
+inline constexpr usize region_capacity = 1024;
+
 // ---- blocks and pages ----------------------------------------------------------
 
 // Every block is aligned to at least this, and no block is smaller.
@@ -95,6 +109,15 @@ inline constexpr usize page_blocks_limit = page_words * word_bits; // 4,096
 inline constexpr usize class_count = 56;
 inline constexpr usize linear_classes = 8;
 inline constexpr usize largest_class_bytes = static_cast<usize>(1) << 19; // 512 KiB
+// The largest block a size class serves. Where addresses are wide, every
+// class. On wasm32 only the small and medium classes (up to 64 KiB, pages
+// of 64 KiB and 512 KiB): a large class's page is 64 slices, 4 MiB, a
+// quarter of a region, committed whole for the first block, so the twelve
+// large classes (80 KiB to 512 KiB) held up to 48 MiB of a 64 MiB block
+// for a few live blocks, and a refill needed a free run of 4 MiB in
+// regions that had none. A larger block there is a page of one block,
+// rounded to its slices (64 KiB).
+inline constexpr usize class_served_limit = wide_addresses ? largest_class_bytes : static_cast<usize>(64) * 1024;
 
 // PageMeta::class_index of a page that holds one block of its own size.
 inline constexpr usize singleton_class = class_count;
@@ -135,6 +158,86 @@ inline constexpr usize singleton_limit = wide_addresses ? huge_threshold : stati
 // The largest request considered; anything above is refused before any
 // arithmetic, so no rounding below can wrap.
 inline constexpr usize largest_request = usize_max >> 1;
+
+// ---- books ----------------------------------------------------------------------
+
+// A region's book: its metadata, in a reservation of its own (page.hpp
+// says what each table holds). One book per region slot (region.hpp),
+// made when the slot first holds a region and kept for the program's life:
+// a region added in the slot again, at whatever address, uses the same
+// book. Byte offsets in the book, each table one entry per slice of the
+// region:
+//
+//                   64-bit (slices)   32-bit (bytes)
+//   page metas      0..15             0 (16 KiB)
+//   header          16                16 KiB
+//   slice heads     17                17 KiB
+//   run lengths     18                18 KiB
+//   run nexts       19                19 KiB
+//   run previouses  20                20 KiB
+//   free words      21..148           64 KiB (128 KiB)
+//   remote words    149..276          192 KiB (128 KiB)
+//   end             277 (17.3 MiB)    320 KiB
+//
+// The page metas come first and the book is aligned to their table's size
+// (and to at least a slice), so a PageMeta's address, masked, is its
+// book's (page.hpp, place_of). The small tables are aligned to a slice
+// where addresses are wide (a host page may be that large) and to 1 KiB on
+// wasm32, where the tables before the free words share one slice. The
+// first book_eager_bytes are committed when a region is added; the free
+// and remote words a unit at a time, as its data is (region.cpp).
+inline constexpr usize page_meta_bytes = 64;
+inline constexpr usize book_small_alignment = wide_addresses ? slice_bytes : 1024;
+inline constexpr usize book_header_bytes = book_small_alignment;
+inline constexpr usize book_metas_offset = 0;
+inline constexpr usize book_metas_bytes = region_slices * page_meta_bytes;
+inline constexpr usize book_header_offset = round_up_constant(book_metas_bytes, book_small_alignment);
+inline constexpr usize book_heads_offset = book_header_offset + book_header_bytes;
+inline constexpr usize book_lengths_offset = book_heads_offset + round_up_constant(region_slices * 4, book_small_alignment);
+inline constexpr usize book_nexts_offset = book_lengths_offset + round_up_constant(region_slices * 2, book_small_alignment);
+inline constexpr usize book_previouses_offset = book_nexts_offset + round_up_constant(region_slices * 4, book_small_alignment);
+inline constexpr usize book_eager_bytes =
+    round_up_constant(book_previouses_offset + round_up_constant(region_slices * 4, book_small_alignment), slice_bytes);
+inline constexpr usize book_words_bytes = region_slices * page_words * 8;
+inline constexpr usize book_free_offset = book_eager_bytes;
+inline constexpr usize book_remote_offset = book_free_offset + book_words_bytes;
+inline constexpr usize book_bytes = book_remote_offset + book_words_bytes;
+inline constexpr usize book_alignment = book_metas_bytes > slice_bytes ? book_metas_bytes : slice_bytes;
+// A book's room in the arena (below): its bytes rounded up to its alignment.
+inline constexpr usize book_stride = round_up_constant(book_bytes, book_alignment);
+
+static_assert(std::has_single_bit(book_alignment), "a book is aligned to a power of two");
+static_assert(book_free_offset % slice_bytes == 0 && book_remote_offset % slice_bytes == 0 && book_bytes % slice_bytes == 0,
+              "the free and remote words start and end on slices");
+// The pinned layouts (the table above).
+static_assert(!wide_addresses || (book_header_offset == 16 * slice_bytes && book_eager_bytes == 21 * slice_bytes &&
+                                  book_remote_offset == 149 * slice_bytes && book_bytes == 277 * slice_bytes &&
+                                  book_stride == 288 * slice_bytes),
+              "the 64-bit book layout");
+static_assert(wide_addresses || (book_header_offset == 16 * 1024 && book_eager_bytes == slice_bytes &&
+                                 book_remote_offset == 3 * slice_bytes && book_bytes == 5 * slice_bytes &&
+                                 book_stride == book_bytes),
+              "the 32-bit book layout");
+
+// The book arena. Where memory is fixed (os.hpp, fixed_memory_bytes: the
+// one-thread web build's linear memory, the fixed block), the books come
+// from one reservation made when the allocator starts, with a book for
+// every region the memory can hold at once, so no book is an island among
+// the regions and mappings, as a book reserved on its own would be there.
+// Elsewhere (memory that can grow, or address space) the size is 0, there
+// is no arena, and each book is reserved when its slot is first used.
+[[nodiscard]] constexpr usize book_arena_books(const usize limit) noexcept {
+    usize books = limit / region_bytes;
+    if (books > region_capacity) books = region_capacity;
+    if (books > directory_cells) books = directory_cells;
+    const usize result = books == 0 ? 1 : books;
+    return result;
+}
+
+[[nodiscard]] constexpr usize book_arena_bytes(const usize limit) noexcept {
+    const usize result = limit == 0 ? 0 : book_arena_books(limit) * book_stride;
+    return result;
+}
 
 // ---- size classes ---------------------------------------------------------------
 

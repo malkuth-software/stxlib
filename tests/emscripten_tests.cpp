@@ -33,6 +33,7 @@
 #include "stxlib/web.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <string>
 #include <vector>
@@ -135,7 +136,10 @@ void thread_facts() {
     // Node: no fixed pool (it starts workers on demand), and a process.
     CHECK(stxlib::thread_pool_limit() == 0);
     CHECK(!stxlib::capability_supported(stxlib::Capability::fixed_thread_pool));
-    CHECK(stxlib::capability_supported(stxlib::Capability::shared_memory));
+    // Shared memory and threads only where the build has them; Node is
+    // isolated either way.
+    CHECK(stxlib::capability_supported(stxlib::Capability::shared_memory) == stxlib_tests::threads_available);
+    CHECK(stxlib::capability_supported(stxlib::Capability::threads) == stxlib_tests::threads_available);
     CHECK(stxlib::capability_supported(stxlib::Capability::cross_origin_isolated));
     CHECK(stxlib::processor_count() >= 1);
     // No name for main's thread under PROXY_TO_PTHREAD: as on Windows.
@@ -313,6 +317,7 @@ void storage_from_thread(const stxlib::StopSignal& stop, void* const context) no
 // a page that persists IndexedDB volumes must not block its main thread
 // on the persisting thread (web.hpp).
 void storage_waits_from_thread() {
+    if (stxlib_tests::skipped_without_threads("emscripten: storage_waits_from_thread")) return;
     StorageReport report{};
     OperationResult<stxlib::Thread> started = stxlib::Thread::start(storage_from_thread, &report);
     CHECK(started.succeeded());
@@ -346,27 +351,35 @@ void wake_channel() {
     CHECK(channel.drain());
     CHECK(!channel.drain());
 
-    const IntervalTime before = IntervalTime::now();
-    OperationResult<WakeWait> quiet = channel.wait(stxlib::View<stxlib::i64>(), Duration::milliseconds(30));
-    CHECK(quiet.succeeded() && (*quiet.value()).is_timed_out());
-    CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(30));
-
     // A page has no host handles to wait on.
     const stxlib::i64 handles[1] = {0};
+    // thread-needs: none refused before any wait
     OperationResult<WakeWait> with_handle = channel.wait(stxlib::View<stxlib::i64>(handles), Duration::nanoseconds(0));
     CHECK(kind_of(with_handle) == ErrorKind::unsupported);
 
-    OperationResult<stxlib::Thread> started = stxlib::Thread::start(wake_later, &channel);
-    CHECK(started.succeeded());
-    if (started.failed()) return;
-    stxlib::Thread waker = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
-    OperationResult<WakeWait> woken = channel.wait(stxlib::View<stxlib::i64>(), Duration::seconds(30));
-    static_cast<void>(waker.join());
-    CHECK(woken.succeeded() && (*woken.value()).is_woken());
-    CHECK(channel.drain());
+    // A quiet channel times out, no earlier than its deadline: a wait on
+    // Emscripten's futex, which a build without threads does not have.
+    if (!stxlib_tests::skipped_without_threads("emscripten: wake_channel: quiet")) {
+        const IntervalTime before = IntervalTime::now();
+        OperationResult<WakeWait> quiet = channel.wait(stxlib::View<stxlib::i64>(), Duration::milliseconds(30));
+        CHECK(quiet.succeeded() && (*quiet.value()).is_timed_out());
+        CHECK(IntervalTime::now().since(before) >= Duration::milliseconds(30));
+    }
+
+    if (!stxlib_tests::skipped_without_threads("emscripten: wake_channel: woken from a thread")) {
+        OperationResult<stxlib::Thread> started = stxlib::Thread::start(wake_later, &channel);
+        CHECK(started.succeeded());
+        if (started.failed()) return;
+        stxlib::Thread waker = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
+        OperationResult<WakeWait> woken = channel.wait(stxlib::View<stxlib::i64>(), Duration::seconds(30));
+        static_cast<void>(waker.join());
+        CHECK(woken.succeeded() && (*woken.value()).is_woken());
+        CHECK(channel.drain());
+    }
 
     WakeChannel moved = static_cast<WakeChannel&&>(channel);
     CHECK(!channel.is_open() && moved.is_open());
+    // thread-needs: none a closed channel refuses before any wait
     OperationResult<WakeWait> closed = channel.wait(stxlib::View<stxlib::i64>(), Duration::nanoseconds(0));
     CHECK(kind_of(closed) == ErrorKind::disposed);
 }

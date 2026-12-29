@@ -1,14 +1,22 @@
 // ESBMC harnesses: stx_minmallocpp's arithmetic (src/state/stx_minmallocpp/
 // layout.hpp, page.hpp, region.hpp). Each property is also checked
 // exhaustively by tests/stx_minmallocpp_tests.cpp; these state it for the
-// solver, over the whole domain, with no loop to unwind.
+// solver, over the whole domain.
 //
 // Command (ESBMC 8.6, from the repository root; Clang's resource
 // include gives ESBMC the stdarg.h it lacks on macOS):
 //
-//   esbmc proofs/esbmc/stx_minmallocpp.cpp --std c++20 -I include -I src \
-//     -I $(clang -print-resource-dir)/include -DSTXLIB_PROOF_ESBMC \
-//     --function <harness> --unwind 70 --no-unwinding-assertions
+//   esbmc proofs/esbmc/stx_minmallocpp.cpp --std c++20 -I proofs/esbmc/model \
+//     -I include -I src -I $(clang -print-resource-dir)/include \
+//     -DSTXLIB_PROOF_ESBMC --function <harness> --unwind 57
+//
+// Every loop has a constant bound, the largest the class table's 56 turns
+// (layout.hpp make_class_table), so --unwind 57 unrolls each completely and
+// ESBMC's unwinding assertions (on by default) prove it; --unwind 56 fails
+// one. Never pass --no-unwinding-assertions: a cut would assume its paths
+// away. proofs/esbmc/model/bit replaces ESBMC's <bit>, whose counting loop
+// has no bound the solver sees for a symbolic argument, with loop-free
+// functions that proofs/esbmc/bit_model.cpp proves equal to the standard's.
 //
 // ESBMC's atomics model lacks std::atomic_ref and is_always_lock_free:
 // the shim below supplies atomic_ref (single-threaded, which these
@@ -73,7 +81,9 @@ void harness_block_index() {
 // Run lists: the list of a length starts at or below it.
 void harness_run_list_floor() {
     const usize length = static_cast<usize>(__VERIFIER_nondet_ulonglong());
-    __ESBMC_assume(length >= 1 && length < region_slices);
+    // Every slice is data (the books, layout.hpp), so a run is up to the
+    // whole region: a wholly idle region's run is listed too.
+    __ESBMC_assume(length >= 1 && length <= region_slices);
     const RunList list = run_list_of(length);
     __ESBMC_assert(list.first < run_first_levels && list.second < run_second_levels, "a list");
     __ESBMC_assert(run_list_floor(list) <= length, "the list's smallest length is at or below");

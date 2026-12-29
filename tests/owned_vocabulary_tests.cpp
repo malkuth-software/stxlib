@@ -1,5 +1,7 @@
 // Tests of the owned vocabulary's containers and owners: Vector, Optional,
-// Unique, Shared, Weak and SharedFromThis (owner, D15 before 1.0).
+// Unique, Shared, Weak and SharedFromThis (owner, D15 before 1.0), with
+// InlineVector (include/stxlib/inline_vector.hpp) and Optional::clone's
+// FallibleCopy (include/stxlib/fallible_copy.hpp).
 //
 // What is exhaustive here, and over which domain (proofs/REPORT.md):
 // - grown_capacity: every 8-bit (current, wanted, element size) that meets
@@ -21,6 +23,7 @@
 #include "stxlib/detail/poison.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -1502,6 +1505,7 @@ struct Churn final {
 };
 
 void shared_threads() {
+    if (stxlib_tests::skipped_without_threads("owned_vocabulary: shared_threads")) return;
     int destructions = 0;
     {
         stxlib::OperationResult<stxlib::Shared<Counted>> made = stxlib::Shared<Counted>::make(&destructions);

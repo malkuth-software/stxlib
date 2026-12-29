@@ -62,6 +62,19 @@
 // a run started from any module arms the one key.
 // Layout 22 (2026-12-25) gives the process state the SIMD path selection
 // (simd_path_selection; include/stxlib/simd.hpp, Path), beside the level's.
+// Layout 23 (2026-12-27) holds the abandoned children in a block from
+// STXlib's allocator (abandoned_children, abandoned_child_room) in place
+// of a 256-entry table that dropped a child when full, and removes
+// abandoned_children_lost: no child is ever dropped.
+// Layout 24 (2026-12-28) moves each stx_minmallocpp region's metadata out of
+// the region into a book of its own (src/state/stx_minmallocpp/layout.hpp),
+// makes a directory cell pointer-sized so a region's names its book, and
+// stamps each slice head with its region's cell, so a wholly idle region
+// can be given back (region.hpp, "Retiring a region"). The allocator's
+// structure is in stxlib_state, so every module must agree on it.
+// Layout 25 (2026-12-29) gives AllocatorCalls the growable blocks' address
+// space (include/stxlib/growable_block.hpp): reserve, commit, decommit,
+// extend and release, and the usage the state counts for every module.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -115,7 +128,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 22;
+inline constexpr u32 layout_version = 25;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -129,7 +142,15 @@ inline constexpr usize shadow_records_kept = shadow_record_capacity;
 inline constexpr u32 layout_build_type = 0;
 inline constexpr usize shadow_records_kept = 1;
 #endif
-inline constexpr u32 layout_key = layout_version | layout_build_type;
+// The test build's fault plan (FaultPlan, below; CMakeLists.txt,
+// STXLIB_FAULT_INJECTION) adds a field to ProcessState, so the key carries
+// it too: a module with the plan never reads a state without it.
+#if defined(STXLIB_FAULT_INJECTION)
+inline constexpr u32 layout_fault_plan = static_cast<u32>(1) << 30;
+#else
+inline constexpr u32 layout_fault_plan = 0;
+#endif
+inline constexpr u32 layout_key = layout_version | layout_build_type | layout_fault_plan;
 
 // ProcessState::simd_selection and simd_path_selection before any request or
 // selection.
@@ -361,7 +382,6 @@ inline constexpr usize exit_task_capacity = 32;
 // active (events_posix.cpp checks sizeof(struct sigaction) against it).
 inline constexpr usize saved_signal_action_bytes = 256;
 inline constexpr usize watched_signal_count = 5;
-inline constexpr usize abandoned_child_capacity = 256;
 // The backends CoreAudio's listener queue serves at once
 // (audio_coreaudio_macos.cpp).
 inline constexpr usize audio_listener_capacity = 64;
@@ -390,6 +410,28 @@ enum class ReporterPhase : i32 {
 // owner word uses it to mark a holder that crashed (core/managed_runtime.hpp,
 // broken_mutex_mark).
 inline constexpr u64 last_issued_identity = (static_cast<u64>(1) << 63) - 1;
+
+#if defined(STXLIB_FAULT_INJECTION)
+// The test build's fault plan: host refusals a test asks for, at the call
+// sites that ask the host (core/fault_plan.hpp). Compiled only where
+// STXLIB_FAULT_INJECTION is defined (the test builds; CMakeLists.txt), so a
+// release build has no field, no check and no cost. Process-wide, so a
+// refusal armed in one module is met in every module and on every thread.
+// For each site: the next `passes` calls go to the host, then the next
+// `refusals` calls are refused, each counted in `refused`; with refusals 0
+// the plan is off for the site.
+enum class FaultSite : u8 {
+    // A page commit for a ManagedThread slot or its arena.
+    page_commit = 0,
+};
+inline constexpr usize fault_site_count = 1;
+
+struct FaultPlan final {
+    std::atomic<u32> passes[fault_site_count]{};
+    std::atomic<u32> refusals[fault_site_count]{};
+    std::atomic<u64> refused[fault_site_count]{};
+};
+#endif
 
 struct ProcessState final {
     u32 layout{layout_key};
@@ -440,14 +482,16 @@ struct ProcessState final {
     std::atomic<u64> temporary_serial{0};
 
     // Child processes (children_posix.cpp): children destroyed before being
-    // waited for, reaped without blocking by later starts and waits. A fixed
-    // table (stx_auxlib's list grew on the heap); when it is full and a
-    // reaping pass frees nothing, the child is left to the process's end and
-    // counted in abandoned_children_lost.
+    // waited for, reaped without blocking by later starts and waits. The
+    // list is a block from STXlib's allocator (memory::allocate_at_least)
+    // with room for abandoned_child_room children, grown by doubling and
+    // kept for the process's life; it has no capacity of its own. When it
+    // cannot grow, the abandoning thread waits for that child itself, so a
+    // child is never dropped and never left a zombie.
     SpinLock children_lock{};
-    i64 abandoned_children[abandoned_child_capacity]{};
+    i64* abandoned_children{nullptr};
     usize abandoned_child_count{0};
-    u64 abandoned_children_lost{0};
+    usize abandoned_child_room{0};
     // Threads (issue_thread_identity): the last thread identity issued;
     // identities are never reused, and the issuer refuses past
     // last_issued_identity.
@@ -516,6 +560,10 @@ struct ProcessState final {
     // written only by tasks on that queue. Unused elsewhere.
     std::atomic<void*> audio_listener_queue{nullptr};
     void* audio_listening[audio_listener_capacity]{};
+#if defined(STXLIB_FAULT_INJECTION)
+    // The test build's fault plan (FaultPlan, above).
+    FaultPlan faults{};
+#endif
 };
 
 // What memory::release did with an address (allocator.cpp).
@@ -542,6 +590,15 @@ struct SizedBlock final {
     usize bytes;
 };
 
+// What the growable blocks of the process hold (include/stxlib/
+// growable_block.hpp, growable_usage): counted by stxlib_state, so one
+// count serves every module.
+struct SpaceUsage final {
+    usize blocks{0};
+    usize reserved_bytes{0};
+    usize committed_bytes{0};
+};
+
 struct AllocatorCalls final {
     void* (*allocate)(usize size, usize alignment) noexcept;
     ReleaseOutcome (*release)(void* address) noexcept;
@@ -552,6 +609,21 @@ struct AllocatorCalls final {
     // after, at least `size`, or 0 with nothing changed (stx_minmallocpp's
     // allocator.hpp states when). The host backend always gives 0.
     usize (*resize_in_place)(void* address, usize size) noexcept;
+    // The growable blocks' address space (include/stxlib/growable_block.hpp;
+    // stx_minmallocpp's os.hpp, reserve_growable and extend; the host
+    // backend's hosted/space_backend.hpp). space_unit is the commit
+    // granularity, a power of two; every size and address below is a
+    // multiple of it. reserve_space gives null when refused; commit_space
+    // false, with nothing changed; extend_space false when the reservation
+    // cannot grow where it lies. release_space takes the reservation's size
+    // and the bytes still committed in it. Each call keeps SpaceUsage.
+    usize (*space_unit)() noexcept;
+    void* (*reserve_space)(usize bytes) noexcept;
+    bool (*commit_space)(void* address, usize bytes) noexcept;
+    void (*decommit_space)(void* address, usize bytes) noexcept;
+    bool (*extend_space)(void* address, usize bytes, usize more) noexcept;
+    void (*release_space)(void* address, usize bytes, usize committed) noexcept;
+    SpaceUsage (*space_usage)() noexcept;
     u8 backend;
     bool tags_checked;
 };
@@ -671,6 +743,30 @@ inline u64 issue_current_identity() noexcept {
 inline void note_current_stack() noexcept {
     note_thread_stack(layout_key);
 }
+
+#if defined(STXLIB_FAULT_INJECTION)
+// Whether the fault plan refuses this call at `site` (FaultPlan): false
+// while the site is off or still passing calls through; true for each of
+// the armed refusals, which it counts. Takes no lock and calls nothing
+// that can wait or exit early.
+inline bool fault_refused(const FaultSite site) noexcept {
+    FaultPlan& plan = current_process().faults;
+    const usize index = static_cast<usize>(site);
+    u32 refusals = plan.refusals[index].load(std::memory_order_acquire);
+    if (refusals == 0) return false;
+    u32 passes = plan.passes[index].load(std::memory_order_acquire);
+    while (passes != 0) {
+        if (plan.passes[index].compare_exchange_weak(passes, passes - 1, std::memory_order_acq_rel)) return false;
+    }
+    while (refusals != 0) {
+        if (plan.refusals[index].compare_exchange_weak(refusals, refusals - 1, std::memory_order_acq_rel)) {
+            plan.refused[index].fetch_add(1, std::memory_order_acq_rel);
+            return true;
+        }
+    }
+    return false;
+}
+#endif
 
 inline const AllocatorCalls& current_allocator() noexcept {
     const AllocatorCalls* const calls = allocator(layout_key);

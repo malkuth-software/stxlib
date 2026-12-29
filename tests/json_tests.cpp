@@ -1,4 +1,5 @@
-// Tests of JSON reading and writing (include/stxlib/json.hpp): the value
+// Tests of JSON reading and writing (include/stxlib/json.hpp, with its
+// limits, errors and scans from include/stxlib/json_tape.hpp): the value
 // kinds, numbers and their integer rule, string escapes and surrogates,
 // refusals (malformed text, repeated names, unpaired surrogates, limits),
 // queries, and the writer (escaping, base64, copying, the byte limit, the

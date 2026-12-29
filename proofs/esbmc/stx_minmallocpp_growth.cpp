@@ -1,9 +1,10 @@
 // ESBMC harnesses: stx_minmallocpp's growth in place and capacity out
 // (allocator.hpp, resize_in_place and allocate_at_least).
 //
-// A bounded check, not the proof: the proof is
-// proofs/stx_minmallocpp_growth_proof.md (by hand; the owner, 2026-12-15:
-// a guarantee inside limits does not count).
+// The runs' invariants are proved for any number of operations, by
+// induction (below), beside the proof by hand,
+// proofs/stx_minmallocpp_growth_proof.md (the owner, 2026-12-15: a
+// guarantee inside limits does not count).
 //
 // harness_runs: a page of one block grows by taking the free slices
 // directly after it and shrinks by giving its tail back (region.cpp,
@@ -27,11 +28,23 @@
 // only slices no run owned (no overlap with any live block), and a refused
 // extend changes nothing (the owners, the free runs, the tags at every
 // run's ends and the used counts are as they were).
+// The fourth operation is trim's retirement and the re-add that follows it
+// (region.cpp retire_idle_regions, retire_region, add_region): when slice
+// 0's tag is the region's length (the one test the code makes), the
+// region is retired, which asserts that the test means no slice is taken
+// and no unit used, then that the index names no run of it and its two
+// end tags are 0 (the book a re-add in the slot starts from); while
+// retired nothing is taken; the next fourth operation adds a region in the
+// slot again, from that book, and the invariants hold from there. The
+// retired state is part of the invariants (R: no run in the index, end
+// tags 0, nothing taken), so the inductive step starts retired or not.
+// -DBROKEN_RETIRE_LISTED leaves the run in the index and fails "a retired
+// region's run is out of the index".
 // remove_run's own entry check (the run is in its list with that length)
 // is asserted as membership of the set.
 //
 // The domain: a region of `slices` data slices (8) in units of 2 (the code:
-// 16,096 slices in units of 16; no step depends on the numbers except
+// 16,384 slices in units of 16, every one data; no step depends on the numbers except
 // through the tags, so 8 slices, 2-slice units and 3 taken runs show every
 // arrangement of neighbours: free or taken before, after, both, neither,
 // at either end of the region), up to `bound_steps` operations (6).
@@ -47,12 +60,33 @@
 //
 // Run (ESBMC 8.6, from the repository root; Clang's resource include gives
 // ESBMC the stdarg.h it lacks on macOS):
-//   esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I include -I src \
-//     -I $(clang -print-resource-dir)/include -DSTXLIB_PROOF_ESBMC \
-//     --function harness_runs --unwind 12 --no-unwinding-assertions
-//   (and --function harness_capacity --unwind 70)
-//   (every loop's bound is a constant at or below the unwind, so no
-//   unwinding assertion can fail.)
+//   esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model \
+//     -I include -I src -I $(clang -print-resource-dir)/include \
+//     -DSTXLIB_PROOF_ESBMC --function harness_runs_step --unwind 57
+//   (and --function harness_runs --unwind 57 -DGROWTH_STEPS=0, the new
+//   region, and --function harness_capacity --unwind 57)
+//   Every loop has a constant bound, the largest the class table's 56
+//   turns, so --unwind 57 unrolls each completely, and ESBMC's unwinding
+//   assertions (on by default) prove it; --unwind 56 fails one. Never pass
+//   --no-unwinding-assertions. proofs/esbmc/model/bit is the loop-free <bit>
+//   (proofs/esbmc/stx_minmallocpp.cpp says why).
+//
+// The runs' guarantee is by induction: harness_runs with GROWTH_STEPS=0
+// checks a new region, and harness_runs_step one operation from any region
+// the invariants allow, so they hold after any number of operations.
+// harness_runs with steps is the bounded sequence from a new region,
+// kept for its broken variants' traces; it is not needed for the result.
+// The broken variants, each failing on its own invariant's message:
+//   -DBROKEN_EXTEND_TAG (the grown run's new last tag not cleared) fails
+//     harness_runs_step on "I3: a taken run's end tags are 0";
+//   -DBROKEN_SHORTEN_TAG (the kept run's last tag left at a stale length)
+//     fails harness_runs_step on "I3: a taken run's end tags are 0";
+//   -DBROKEN_RETIRE_LISTED (the retired run left in the index) fails
+//     harness_runs_step on "a retired region's run is out of the index";
+//   -DBROKEN_NEW_REGION (a new region's run one slice short) fails
+//     harness_runs -DGROWTH_STEPS=0 on "I2: no free run starts where this
+//     one ends" (slice 7 is in no run; "I1: one run per slice" is the next
+//     claim it breaks).
 
 #include "esbmc_atomic_ref.hpp"
 #include "state/stx_minmallocpp/region.hpp"
@@ -77,6 +111,8 @@ constexpr unsigned run_limit = 3;
 constexpr unsigned bound_steps = GROWTH_STEPS;
 
 struct Region final {
+    // Retired by trim (retire_region), until a re-add in its slot.
+    bool retired;
     uint16_t lengths[slices];
     // The set of free runs: the length of the free run starting at each
     // slice, 0 where none starts (the TLSF lists, unordered).
@@ -90,6 +126,23 @@ struct Region final {
 };
 
 Region region;
+
+// The invariants are asserted after every step and, for the inductive
+// step (harness_runs_step), assumed of its nondeterministic start: one
+// statement of them, either way. A macro, so that each site's message is
+// the literal ESBMC's __ESBMC_assert reports: a failed claim names its
+// own invariant (a function taking the message as an argument made ESBMC
+// report every claim as `condition::0`).
+bool assuming = false;
+
+#define CLAIM(condition, message)               \
+    do {                                        \
+        if (assuming) {                         \
+            __ESBMC_assume(condition);          \
+        } else {                                \
+            __ESBMC_assert(condition, message); \
+        }                                       \
+    } while (false)
 
 // ---- region.cpp's steps, restated over the model ------------------------------------
 
@@ -186,46 +239,99 @@ bool extend_run(const unsigned slice, const unsigned count, const unsigned extra
 
 // shorten_run
 void shorten_run(const unsigned slice, const unsigned count, const unsigned keep) {
-#if !defined(BROKEN_SHORTEN_TAG)
     region.lengths[slice + keep - 1] = 0;
-#endif
     give_run(slice + keep, count - keep);
+#if defined(BROKEN_SHORTEN_TAG)
+    // The kept run's last tag left at a stale length once the tail is
+    // given back: in bounds (1 fits at any slice), so no index check
+    // stops it, and only I3 ("a taken run's end tags are 0") sees it. Left
+    // uncleared before the give instead, the stale tag makes the tail's
+    // coalesce read past the region first (an array bound, not an
+    // invariant).
+    region.lengths[slice + keep - 1] = 1;
+#endif
+}
+
+// retire_region: the run out of the index, the end tags cleared.
+void retire_region() {
+    __ESBMC_assert(region.lengths[0] == slices, "retire_region's entry check");
+#if !defined(BROKEN_RETIRE_LISTED)
+    remove_run(0, slices);
+#endif
+    region.lengths[0] = 0;
+    region.lengths[slices - 1] = 0;
+    region.retired = true;
+}
+
+// What a retirement leaves: no taken slice, no used unit, no run of the
+// region in the index, and end tags a re-add can start from.
+void check_retired() {
+    for (unsigned slice = 0; slice < slices; ++slice) {
+        __ESBMC_assert(region.owner[slice] == 0, "a wholly idle region has no taken slice");
+        __ESBMC_assert(region.listed[slice] == 0, "a retired region's run is out of the index");
+    }
+    for (unsigned at = 0; at < units; ++at) __ESBMC_assert(region.used[at] == 0, "and no used unit");
+    __ESBMC_assert(region.lengths[0] == 0 && region.lengths[slices - 1] == 0, "its end tags are 0");
 }
 
 // ---- the invariants -------------------------------------------------------------
 
 void check_invariants() {
+    // Every slice's owner is a run in use, and every run in use lies in
+    // the region.
+    for (unsigned slice = 0; slice < slices; ++slice) {
+        CLAIM(region.owner[slice] <= run_limit, "an owner is a run");
+        CLAIM(region.owner[slice] == 0 || region.count[region.owner[slice]] != 0, "an owner is a run in use");
+    }
+    for (unsigned run = 1; run <= run_limit; ++run) {
+        CLAIM(region.count[run] == 0 || (region.start[run] < slices && region.count[run] <= slices - region.start[run]),
+              "a run in use lies in the region");
+    }
+    for (unsigned slice = 0; slice < slices; ++slice) CLAIM(region.listed[slice] <= slices, "a listed length fits");
+    // R: a retired region has no run in the index, end tags 0 (the book a
+    // re-add starts from), and nothing taken or used; I1 to I4 are of a
+    // live region.
+    if (region.retired) {
+        for (unsigned slice = 0; slice < slices; ++slice) {
+            CLAIM(region.listed[slice] == 0, "R: a retired region's run is out of the index");
+            CLAIM(region.owner[slice] == 0, "R: nothing is taken while retired");
+        }
+        for (unsigned run = 1; run <= run_limit; ++run) CLAIM(region.count[run] == 0, "R: no run in use while retired");
+        for (unsigned at = 0; at < units; ++at) CLAIM(region.used[at] == 0, "R: no used unit while retired");
+        CLAIM(region.lengths[0] == 0 && region.lengths[slices - 1] == 0, "R: a retired region's end tags are 0");
+        return;
+    }
     unsigned free_marks[slices];
     for (unsigned slice = 0; slice < slices; ++slice) free_marks[slice] = 0;
     for (unsigned slice = 0; slice < slices; ++slice) {
         const unsigned length = region.listed[slice];
         if (length == 0) continue;
-        __ESBMC_assert(slice + length <= slices, "a free run lies in the region");
-        __ESBMC_assert(region.lengths[slice] == length && region.lengths[slice + length - 1] == length,
+        CLAIM(slice + length <= slices, "a free run lies in the region");
+        CLAIM(region.lengths[slice] == length && region.lengths[slice + length - 1] == length,
                        "I2: a free run is tagged at both ends");
-        __ESBMC_assert(slice == 0 || region.owner[slice - 1] != 0, "I2: no free run ends where this one starts");
-        __ESBMC_assert(slice + length == slices || region.owner[slice + length] != 0,
+        CLAIM(slice == 0 || region.owner[slice - 1] != 0, "I2: no free run ends where this one starts");
+        CLAIM(slice + length == slices || region.owner[slice + length] != 0,
                        "I2: no free run starts where this one ends");
         for (unsigned at = slice; at < slice + length; ++at) free_marks[at] = free_marks[at] + 1;
     }
     for (unsigned slice = 0; slice < slices; ++slice) {
         const bool taken = region.owner[slice] != 0;
-        __ESBMC_assert(taken ? free_marks[slice] == 0 : free_marks[slice] == 1, "I1: one run per slice");
+        CLAIM(taken ? free_marks[slice] == 0 : free_marks[slice] == 1, "I1: one run per slice");
     }
     for (unsigned run = 1; run <= run_limit; ++run) {
         if (region.count[run] == 0) continue;
         const unsigned first = region.start[run];
         const unsigned last = first + region.count[run] - 1;
-        __ESBMC_assert(region.lengths[first] == 0 && region.lengths[last] == 0, "I3: a taken run's end tags are 0");
+        CLAIM(region.lengths[first] == 0 && region.lengths[last] == 0, "I3: a taken run's end tags are 0");
         for (unsigned slice = 0; slice < slices; ++slice) {
             const bool inside = slice >= first && slice <= last;
-            __ESBMC_assert(inside == (region.owner[slice] == run), "a taken run owns exactly its slices");
+            CLAIM(inside == (region.owner[slice] == run), "a taken run owns exactly its slices");
         }
     }
     for (unsigned at = 0; at < units; ++at) {
         unsigned taken = 0;
         for (unsigned slice = at * unit; slice < at * unit + unit; ++slice) taken += region.owner[slice] != 0 ? 1U : 0U;
-        __ESBMC_assert(region.used[at] == taken, "I4: a unit's used count");
+        CLAIM(region.used[at] == taken, "I4: a unit's used count");
     }
 }
 
@@ -269,6 +375,68 @@ bool same(const Seen& before, const Seen& after) {
     return result;
 }
 
+// One operation on a nondeterministic run: take, free, extend or
+// shorten, or (operation 3) retire the region or add it again.
+void step() {
+    const unsigned run = 1 + __VERIFIER_nondet_uint() % run_limit;
+    const unsigned operation = __VERIFIER_nondet_uint() % 4;
+    if (operation == 3) {
+        if (region.retired) {
+            // add_region in the slot, from the book retirement left.
+            region.retired = false;
+            insert_run(0, slices);
+        } else if (region.lengths[0] == slices) {
+            retire_region();
+            check_retired();
+        }
+    } else if (region.retired) {
+        // Nothing is taken from a retired region.
+        return;
+    } else if (region.count[run] == 0) {
+        if (operation != 0) return;
+        const unsigned count = 1 + __VERIFIER_nondet_uint() % slices;
+        unsigned largest = 0;
+        for (unsigned slice = 0; slice < slices; ++slice) largest = region.listed[slice] > largest ? region.listed[slice] : largest;
+        if (largest < count) return;
+        static_cast<void>(take_run(run, count));
+    } else if (operation == 0) {
+        // free_page: the slice heads go, then give_run.
+        const unsigned first = region.start[run];
+        const unsigned count = region.count[run];
+        for (unsigned slice = first; slice < first + count; ++slice) region.owner[slice] = 0;
+        region.count[run] = 0;
+        give_run(first, count);
+    } else if (operation == 1) {
+        const unsigned first = region.start[run];
+        const unsigned count = region.count[run];
+        const unsigned extra = 1 + __VERIFIER_nondet_uint() % slices;
+        Seen before{};
+        see(before);
+        const bool grown = extend_run(first, count, extra);
+        if (grown) {
+            for (unsigned slice = first + count; slice < first + count + extra; ++slice) {
+                __ESBMC_assert(region.owner[slice] == 0, "a grown run takes only slices no run owned");
+                region.owner[slice] = run;
+            }
+            region.count[run] = count + extra;
+        } else {
+            Seen after{};
+            see(after);
+            __ESBMC_assert(same(before, after), "a refused extend changes nothing");
+        }
+        __ESBMC_assert(region.start[run] == first, "the run keeps its start");
+    } else if (operation == 2) {
+        const unsigned first = region.start[run];
+        const unsigned count = region.count[run];
+        if (count < 2) return;
+        const unsigned keep = 1 + __VERIFIER_nondet_uint() % (count - 1);
+        for (unsigned slice = first + keep; slice < first + count; ++slice) region.owner[slice] = 0;
+        region.count[run] = keep;
+        shorten_run(first, count, keep);
+        __ESBMC_assert(region.start[run] == first, "the run keeps its start");
+    }
+}
+
 } // namespace
 
 void harness_runs() {
@@ -282,57 +450,44 @@ void harness_runs() {
         region.start[run] = 0;
         region.count[run] = 0;
     }
+    region.retired = false;
     // A new region: its data is one free run (add_region).
+#if !defined(BROKEN_NEW_REGION)
     insert_run(0, slices);
+#else
+    insert_run(0, slices - 1);
+#endif
     check_invariants();
-    for (unsigned step = 0; step < bound_steps; ++step) {
-        const unsigned run = 1 + __VERIFIER_nondet_uint() % run_limit;
-        const unsigned operation = __VERIFIER_nondet_uint() % 4;
-        if (region.count[run] == 0) {
-            if (operation != 0) continue;
-            const unsigned count = 1 + __VERIFIER_nondet_uint() % slices;
-            unsigned largest = 0;
-            for (unsigned slice = 0; slice < slices; ++slice) largest = region.listed[slice] > largest ? region.listed[slice] : largest;
-            if (largest < count) continue;
-            static_cast<void>(take_run(run, count));
-        } else if (operation == 0) {
-            // free_page: the slice heads go, then give_run.
-            const unsigned first = region.start[run];
-            const unsigned count = region.count[run];
-            for (unsigned slice = first; slice < first + count; ++slice) region.owner[slice] = 0;
-            region.count[run] = 0;
-            give_run(first, count);
-        } else if (operation == 1) {
-            const unsigned first = region.start[run];
-            const unsigned count = region.count[run];
-            const unsigned extra = 1 + __VERIFIER_nondet_uint() % slices;
-            Seen before{};
-            see(before);
-            const bool grown = extend_run(first, count, extra);
-            if (grown) {
-                for (unsigned slice = first + count; slice < first + count + extra; ++slice) {
-                    __ESBMC_assert(region.owner[slice] == 0, "a grown run takes only slices no run owned");
-                    region.owner[slice] = run;
-                }
-                region.count[run] = count + extra;
-            } else {
-                Seen after{};
-                see(after);
-                __ESBMC_assert(same(before, after), "a refused extend changes nothing");
-            }
-            __ESBMC_assert(region.start[run] == first, "the run keeps its start");
-        } else if (operation == 2) {
-            const unsigned first = region.start[run];
-            const unsigned count = region.count[run];
-            if (count < 2) continue;
-            const unsigned keep = 1 + __VERIFIER_nondet_uint() % (count - 1);
-            for (unsigned slice = first + keep; slice < first + count; ++slice) region.owner[slice] = 0;
-            region.count[run] = keep;
-            shorten_run(first, count, keep);
-            __ESBMC_assert(region.start[run] == first, "the run keeps its start");
-        }
+    for (unsigned count = 0; count < bound_steps; ++count) {
+        step();
         check_invariants();
     }
+}
+
+// The inductive step: any region the invariants allow (retired or not;
+// any tags, lists, owners and used counts that meet I1 to I4, or R when
+// retired; up to run_limit taken runs) and one operation from it. With harness_runs' check of a new region
+// (-DGROWTH_STEPS=0 checks only that), the invariants hold after any
+// number of operations, not only bound_steps of them.
+void harness_runs_step() {
+    region.retired = __VERIFIER_nondet_bool();
+    for (unsigned slice = 0; slice < slices; ++slice) {
+        region.lengths[slice] = static_cast<uint16_t>(__VERIFIER_nondet_uint());
+        region.listed[slice] = __VERIFIER_nondet_uint();
+        region.owner[slice] = __VERIFIER_nondet_uint();
+    }
+    for (unsigned at = 0; at < units; ++at) region.used[at] = __VERIFIER_nondet_uint();
+    region.start[0] = 0;
+    region.count[0] = 0;
+    for (unsigned run = 1; run <= run_limit; ++run) {
+        region.start[run] = __VERIFIER_nondet_uint();
+        region.count[run] = __VERIFIER_nondet_uint();
+    }
+    assuming = true;
+    check_invariants();
+    assuming = false;
+    step();
+    check_invariants();
 }
 
 void harness_capacity() {

@@ -19,6 +19,7 @@
 #include "stxlib/children.hpp"
 
 #include "stxlib/detail/cancellation.hpp"
+#include "stxlib/memory.hpp"
 
 #include "core/growable.hpp"
 #include "core/host_failure.hpp"
@@ -29,6 +30,7 @@
 
 #include <cerrno>
 #include <csignal>
+#include <cstring>
 #include <ctime>
 
 #include <fcntl.h>
@@ -136,17 +138,70 @@ void reap_abandoned() noexcept {
     process.abandoned_child_count = kept;
 }
 
-// Lists a running child for later reaping.
+// Waits for `child` on this thread, for when it cannot be listed: a child
+// is never dropped (left a zombie for the process's life).
+void reap_now(const i64 child) noexcept {
+    const detail::CancellationHold no_cancel; // waitpid is a cancellation point (audit E, 4.2)
+    int status = 0;
+    pid_t reaped = -1;
+    do {
+        // stxc-wait: peer the abandoned child, which ends by its own run; no stop reaches it by design, since abandon() never drops a child (2026-12-27) and comes here only when the list cannot grow
+        reaped = ::waitpid(child_pid(child), &status, 0);
+    } while (reaped < 0 && errno == EINTR);
+}
+
+// The room the abandoned list grows to from `room`; 0 when it cannot.
+usize grown_room(const usize room) noexcept {
+    if (room < 16) return 16;
+    if (room > usize_max / 2 / sizeof(i64)) return 0;
+    const usize result = room * 2;
+    return result;
+}
+
+// Lists a running child for later reaping. The list grows in STXlib's
+// allocator, never under the lock; when it cannot grow, this thread waits
+// for the child (reap_now), so no child is ever dropped.
 void abandon(const i64 child) noexcept {
     reap_abandoned();
     state::ProcessState& process = state::current_process();
-    const spin::Guard lock(process.children_lock);
-    if (process.abandoned_child_count == state::abandoned_child_capacity) {
-        process.abandoned_children_lost = process.abandoned_children_lost + 1;
-        return;
+    for (;;) {
+        usize wanted = 0;
+        {
+            const spin::Guard lock(process.children_lock);
+            if (process.abandoned_child_count < process.abandoned_child_room) {
+                process.abandoned_children[process.abandoned_child_count] = child;
+                process.abandoned_child_count = process.abandoned_child_count + 1;
+                return;
+            }
+            wanted = grown_room(process.abandoned_child_room);
+        }
+        if (wanted == 0) {
+            reap_now(child);
+            return;
+        }
+        const memory::SizedBlock block = memory::allocate_at_least(wanted * sizeof(i64), alignof(i64));
+        if (block.address == nullptr) {
+            reap_now(child);
+            return;
+        }
+        i64* const grown = static_cast<i64*>(block.address);
+        const usize grown_count = block.bytes / sizeof(i64);
+        // Another thread may have grown the list meanwhile: the larger
+        // block is kept, and the other released after the lock.
+        i64* unused = grown;
+        {
+            const spin::Guard lock(process.children_lock);
+            if (grown_count > process.abandoned_child_room) {
+                if (process.abandoned_child_count != 0) {
+                    std::memcpy(grown, process.abandoned_children, process.abandoned_child_count * sizeof(i64));
+                }
+                unused = process.abandoned_children;
+                process.abandoned_children = grown;
+                process.abandoned_child_room = grown_count;
+            }
+        }
+        memory::release(unused);
     }
-    process.abandoned_children[process.abandoned_child_count] = child;
-    process.abandoned_child_count = process.abandoned_child_count + 1;
 }
 
 // Owns a posix_spawn_file_actions_t and a posix_spawnattr_t for one start.

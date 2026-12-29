@@ -7,6 +7,7 @@
 #include "stxlib/boundary.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -217,6 +218,7 @@ struct StaleCaller final {
 // is a race, so it is tried many times; a stranded slot never recovers, so
 // one stranding fails the attach that follows.
 void stale_enter_does_not_strand_a_self_revocation() {
+    if (stxlib_tests::skipped_without_threads("trampoline: stale_enter_does_not_strand_a_self_revocation")) return;
     stxlib::OperationResult<stxlib::Trampolines<SelfRevoker>> made =
         stxlib::Trampolines<SelfRevoker>::create("stxlib.tests.trampoline", 1);
     CHECK(made.succeeded());
@@ -370,6 +372,7 @@ struct RevokeRun final {
 };
 
 void revoke_waits_for_a_running_invocation() {
+    if (stxlib_tests::skipped_without_threads("trampoline: revoke_waits_for_a_running_invocation")) return;
     stxlib::OperationResult<stxlib::Trampolines<Blocker>> made =
         stxlib::Trampolines<Blocker>::create("stxlib.tests.trampoline", 1);
     stxlib::Trampolines<Blocker> table =

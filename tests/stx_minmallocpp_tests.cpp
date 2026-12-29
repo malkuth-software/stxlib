@@ -114,26 +114,30 @@ void run_lists_partition_the_lengths() {
 void layout_adds_up() {
     if constexpr (wide_addresses) {
         CHECK(region_bytes == static_cast<usize>(1) << 30);
-        CHECK(first_data_slice * slice_bytes == 18 * unit_bytes);
-        CHECK(region_slices - first_data_slice == 16096);
+        CHECK(book_bytes == 277 * slice_bytes && book_eager_bytes == 21 * slice_bytes);
+        CHECK(book_alignment == unit_bytes && book_stride == 18 * unit_bytes);
         CHECK(huge_threshold / slice_bytes == 512);
         CHECK(directory_cells == static_cast<usize>(1) << 18);
     } else {
         // wasm32 (layout.hpp, 32-bit addresses).
         CHECK(region_bytes == static_cast<usize>(1) << 24);
-        CHECK(first_data_slice * slice_bytes == unit_bytes);
-        CHECK(region_slices - first_data_slice == 240);
+        CHECK(book_bytes == 5 * slice_bytes && book_eager_bytes == slice_bytes);
+        CHECK(book_alignment == slice_bytes && book_stride == book_bytes);
         CHECK(huge_threshold / slice_bytes == 64);
         CHECK(singleton_limit / slice_bytes == 224);
         CHECK(directory_cells == 128);
     }
-    // At both widths: the run names hold a slice index, the highest
-    // address considered is a defined shift, and a page of one block at the
-    // largest size and alignment fits a new region (region.hpp).
+    // At both widths: every slice is data, the run names hold a slice
+    // index, a slice head holds a cell and a slice index, the highest
+    // address considered is a defined shift, a page of one block at the
+    // largest size and alignment fits a new region (region.hpp), and a
+    // whole region's run is a list's smallest length (its retirement test).
     CHECK((static_cast<usize>(1) << run_slice_bits) == region_slices);
+    CHECK(head_of_code(head_code(region_bytes * 3, region_slices - 1)) == region_slices - 1);
+    CHECK(head_code_names(head_code(region_bytes * 3, 0), 3) && !head_code_names(0, 3));
     CHECK(address_bits < sizeof(stxlib::uptr) * 8);
-    CHECK(fitting_floor(2 * (huge_threshold >> slice_shift) - 1) <=
-          run_list_floor(run_list_of(region_slices - first_data_slice)));
+    CHECK(fitting_floor(2 * (huge_threshold >> slice_shift) - 1) <= run_list_floor(run_list_of(region_slices)));
+    CHECK(run_list_floor(run_list_of(region_slices)) == region_slices);
     CHECK(class_table.shapes[0].capacity == page_blocks_limit);
     CHECK(class_table.shapes[class_count - 1].capacity == 8);
 }

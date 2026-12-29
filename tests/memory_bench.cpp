@@ -21,6 +21,8 @@
 
 #include "stxlib/memory.hpp"
 
+#include "threads_available.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -238,6 +240,8 @@ int main(const int argument_count, const char* const* const arguments) {
     row("lifo 256 x 10000", batch(stxlib_calls, 256, 10000, 100, true), batch(host_calls, 256, 10000, 100, true));
     row("churn 4096 slots", churn(stxlib_calls, 4096, 2000000), churn(host_calls, 4096, 2000000));
     row("churn 100000 slots", churn(stxlib_calls, 100000, 2000000), churn(host_calls, 100000, 2000000));
-    row("handoff 64 x 1024", handoff(stxlib_calls, 64, 1024, 1000), handoff(host_calls, 64, 1024, 1000));
+    if (!stxlib_tests::skipped_without_threads("memory_bench: handoff")) {
+        row("handoff 64 x 1024", handoff(stxlib_calls, 64, 1024, 1000), handoff(host_calls, 64, 1024, 1000));
+    }
     return 0;
 }

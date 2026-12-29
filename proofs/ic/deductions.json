@@ -1909,9 +1909,9 @@
     {
       "id": "stxlib.filelock.release.moves",
       "declaration": "include/stxlib/file_lock.ic.toml",
-      "declaration_sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb",
+      "declaration_sha256": "d68ddb4f1ff5929b47dc77d5789767050cc36ae77dde5db4a8f6174e62a0300e",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1936,7 +1936,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1957,7 +1957,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1991,7 +1991,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2012,7 +2012,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2030,7 +2030,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2051,7 +2051,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2069,8 +2069,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2091,8 +2091,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2113,8 +2113,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2135,8 +2135,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2157,8 +2157,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2179,8 +2179,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2201,8 +2201,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2223,8 +2223,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2245,8 +2245,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2272,8 +2272,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2294,8 +2294,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2316,8 +2316,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2338,8 +2338,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2360,8 +2360,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2382,8 +2382,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2404,8 +2404,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2426,8 +2426,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2448,8 +2448,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2470,8 +2470,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2492,7 +2492,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3184,7 +3184,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
-        "src/state/allocator.cpp": "e5a5f6dcf9900852d35c1cb434e4eb92cd9ad85d25d78a779f02ca9fd992a41a"
+        "src/state/allocator.cpp": "998a081265269c57d1ff51f0bd251931958d543c31648f6d6f9bde08893784a6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3194,8 +3194,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:339",
-        "guard at src/state/allocator.cpp:389"
+        "guard at src/state/allocator.cpp:341",
+        "guard at src/state/allocator.cpp:391"
       ]
     },
     {
@@ -3203,7 +3203,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
-        "src/state/allocator.cpp": "e5a5f6dcf9900852d35c1cb434e4eb92cd9ad85d25d78a779f02ca9fd992a41a"
+        "src/state/allocator.cpp": "998a081265269c57d1ff51f0bd251931958d543c31648f6d6f9bde08893784a6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3213,8 +3213,8 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:339",
-        "guard at src/state/allocator.cpp:389"
+        "guard at src/state/allocator.cpp:341",
+        "guard at src/state/allocator.cpp:391"
       ]
     },
     {
@@ -3222,7 +3222,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
-        "src/state/allocator.cpp": "e5a5f6dcf9900852d35c1cb434e4eb92cd9ad85d25d78a779f02ca9fd992a41a"
+        "src/state/allocator.cpp": "998a081265269c57d1ff51f0bd251931958d543c31648f6d6f9bde08893784a6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3232,7 +3232,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:407"
+        "guard at src/state/allocator.cpp:409"
       ]
     },
     {
@@ -3240,7 +3240,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
-        "src/state/allocator.cpp": "e5a5f6dcf9900852d35c1cb434e4eb92cd9ad85d25d78a779f02ca9fd992a41a"
+        "src/state/allocator.cpp": "998a081265269c57d1ff51f0bd251931958d543c31648f6d6f9bde08893784a6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3250,7 +3250,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:407"
+        "guard at src/state/allocator.cpp:409"
       ]
     },
     {
@@ -10648,9 +10648,9 @@
     {
       "id": "stxlib.stx_minmallocpp.allocate.requires.allocate",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10660,15 +10660,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/state/stx_minmallocpp/allocator.cpp:41"
+        "guard at src/state/stx_minmallocpp/allocator.cpp:82"
       ]
     },
     {
       "id": "stxlib.stx_minmallocpp.allocate.refusal.allocate",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10678,15 +10678,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/state/stx_minmallocpp/allocator.cpp:41"
+        "guard at src/state/stx_minmallocpp/allocator.cpp:82"
       ]
     },
     {
       "id": "stxlib.stx_minmallocpp.allocate_at_least.requires.allocate",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10696,15 +10696,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/state/stx_minmallocpp/allocator.cpp:41"
+        "guard at src/state/stx_minmallocpp/allocator.cpp:82"
       ]
     },
     {
       "id": "stxlib.stx_minmallocpp.allocate_at_least.refusal.allocate",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10714,15 +10714,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/state/stx_minmallocpp/allocator.cpp:41"
+        "guard at src/state/stx_minmallocpp/allocator.cpp:82"
       ]
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10738,9 +10738,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_made_free",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10756,9 +10756,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_made_free",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10774,9 +10774,9 @@
     {
       "id": "stxlib.stx_minmallocpp.bit_made_full",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10792,9 +10792,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_made_full",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10810,9 +10810,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_made_full",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10828,9 +10828,9 @@
     {
       "id": "stxlib.stx_minmallocpp.bit_take",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "9c65ff4454b8884df7b89ffc096841cf365c854b2ad548696f298c4fd4a35b07"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10846,9 +10846,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_take",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "9c65ff4454b8884df7b89ffc096841cf365c854b2ad548696f298c4fd4a35b07"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10864,9 +10864,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_take",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "9c65ff4454b8884df7b89ffc096841cf365c854b2ad548696f298c4fd4a35b07"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10882,9 +10882,9 @@
     {
       "id": "stxlib.stx_minmallocpp.bit_release",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10900,9 +10900,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_release",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10918,9 +10918,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_release",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10936,9 +10936,9 @@
     {
       "id": "stxlib.stx_minmallocpp.bit_remote",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10954,9 +10954,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_remote",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10972,9 +10972,9 @@
     {
       "id": "stxlib.stx_minmallocpp.bit_collect",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10990,9 +10990,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_collect",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11008,9 +11008,9 @@
     {
       "id": "stxlib.stx_minmallocpp.count_collect",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11026,9 +11026,9 @@
     {
       "id": "stxlib.stx_minmallocpp.summary_scan",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11044,9 +11044,9 @@
     {
       "id": "stxlib.stx_minmallocpp.page_freed",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11062,38 +11062,38 @@
     {
       "id": "stxlib.stx_minmallocpp.refusal_reads_nothing",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
-        "src/state/stx_minmallocpp/region.hpp": "55f7f9a37287bed1dbc6367f3230bb416f855754136aab78c13dae40014caa1c",
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579",
-        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238",
+        "src/state/stx_minmallocpp/region.hpp": "e4ad8e0a8de2db30510e1215155e253d9376e328eb3bff1f20e1f20fb81780ac",
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04",
+        "src/state/stx_minmallocpp/region.cpp": "8f82a0e5c776e96ae69781de3f84b2434a5a054c5e6276c9b234053be4ecdf9c",
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "method": "source structure: on every path to a refusal, no pointer is formed from address, value or a value computed from them, nor dereferenced; each call they reach is read the same way",
       "premises": [
-        "the region's metadata (slice heads, page records, free and remote words: the slices below first_data_slice) and the directory are not the block or its neighbours (layout.hpp, page.hpp)",
+        "the region's metadata (slice heads, page records, free and remote words: the region's book, a reservation of its own, never given back) and the directory are not the block or its neighbours (layout.hpp, page.hpp)",
         "the metadata accessors (slice_heads, page_metas, free_words, remote_words, directory, locate_live) return pointers outside the block and its neighbours",
         "a member function of an atomic or of metadata takes the value, not memory at it",
         "a statement after a function's last refusal is on no refused path of that function"
       ],
       "steps": [
-        "release (src/state/stx_minmallocpp/allocator.cpp:289): 1 refusal(s), statements read up to the last",
-        "release_with (src/state/stx_minmallocpp/allocator.cpp:279): 1 refusal(s), statements read up to the last",
-        "release_common (src/state/stx_minmallocpp/allocator.cpp:164): 6 refusal(s), statements read up to the last",
-        "release_general (src/state/stx_minmallocpp/allocator.cpp:92): 7 refusal(s), statements read up to the last",
-        "release_huge (src/state/stx_minmallocpp/region.cpp:477): 2 refusal(s), statements read up to the last",
+        "release (src/state/stx_minmallocpp/allocator.cpp:341): 1 refusal(s), statements read up to the last",
+        "release_with (src/state/stx_minmallocpp/allocator.cpp:331): 1 refusal(s), statements read up to the last",
+        "release_common (src/state/stx_minmallocpp/allocator.cpp:209): 6 refusal(s), statements read up to the last",
+        "release_general (src/state/stx_minmallocpp/allocator.cpp:133): 7 refusal(s), statements read up to the last",
+        "release_huge (src/state/stx_minmallocpp/region.cpp:783): 2 refusal(s), statements read up to the last",
         "files read: src/state/stx_minmallocpp/allocator.cpp, src/state/stx_minmallocpp/region.hpp, src/state/stx_minmallocpp/page.hpp, src/state/stx_minmallocpp/region.cpp, src/state/stx_minmallocpp/heap.cpp"
       ]
     },
     {
       "id": "stxlib.stx_minmallocpp.page_count_take",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/heap.hpp": "9c65ff4454b8884df7b89ffc096841cf365c854b2ad548696f298c4fd4a35b07"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11112,9 +11112,9 @@
     {
       "id": "stxlib.stx_minmallocpp.page_count_release",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11134,9 +11134,9 @@
     {
       "id": "stxlib.stx_minmallocpp.page_count_collect",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11155,9 +11155,9 @@
     {
       "id": "stxlib.stx_minmallocpp.page_count_made",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11176,12 +11176,12 @@
     {
       "id": "stxlib.stx_minmallocpp.page_protocol",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255",
       "sources": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579",
-        "src/state/stx_minmallocpp/heap.hpp": "8070448c904c8357377760e4e1bd5e5a644e2dcad88a9dadea67f49267edb923"
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238",
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254",
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04",
+        "src/state/stx_minmallocpp/heap.hpp": "9c65ff4454b8884df7b89ffc096841cf365c854b2ad548696f298c4fd4a35b07"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -11309,6 +11309,11 @@
     },
     {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
+      "why": "stated in words only (no given and shows)"
+    },
+    {
+      "id": "stxlib.stx_minmallocpp.runs_across_retirement",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
       "why": "stated in words only (no given and shows)"
     }

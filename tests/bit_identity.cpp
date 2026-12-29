@@ -22,6 +22,7 @@
 #include "exact_scale.hpp"
 #include "forced_level.hpp"
 #include "function_object_pointer.hpp"
+#include "threads_available.hpp"
 #include "core/float_exact.hpp"
 #include "core/float_reduce.hpp"
 
@@ -620,7 +621,13 @@ int reduce_items() {
     print("reduce.ordered.float", floats);
 
     // The pool gives the serial chunked bits at 3 threads; a disagreement
-    // is a failure on this host, whatever the frozen values say.
+    // is a failure on this host, whatever the frozen values say. A build
+    // without threads has no pool: the item is skipped, and said so for
+    // tools/compare_bit_identity.py.
+    if (!stxlib_tests::threads_available) {
+        std::printf("# skipped: threads off: reduce.pooled\n");
+        return 0;
+    }
     stxlib::OperationResult<stxlib::AtomicPool> created = stxlib::AtomicPool::create(3);
     if (!created.succeeded()) {
         std::printf("# reduce.pooled: no pool\n");

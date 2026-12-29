@@ -14,6 +14,7 @@
 
 #include "stxlib/managed_thread.hpp"
 
+#include "core/fault_plan.hpp"
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
@@ -905,8 +906,14 @@ void check_budgets(Slot& slot, const i64 now) noexcept {
         condemn_slot(slot, ManagedThreadReason::deadline);
         return;
     }
+    // The heartbeat budget runs from the run's start on its own thread
+    // (run_slot stamps heartbeat_ns, then registers poll_words), never from
+    // start()'s call: a host thread slow to begin (a Web Worker under load,
+    // over 200 ms) has not missed a beat. poll_words is read first (seq_cst,
+    // as stored), so the stamp read after it is run_slot's or later.
     const i64 heartbeat = budget.heartbeat.count_nanoseconds();
-    if (heartbeat > 0 && now - slot.heartbeat_ns.load(std::memory_order_relaxed) > heartbeat) {
+    if (heartbeat <= 0 || slot.poll_words.load(std::memory_order_seq_cst) == nullptr) return;
+    if (now - slot.heartbeat_ns.load(std::memory_order_relaxed) > heartbeat) {
         condemn_slot(slot, ManagedThreadReason::heartbeat_missed);
     }
 }
@@ -1163,7 +1170,7 @@ Slot* take_free(Registry& known, bool& pages_refused) noexcept {
         // this read.
         if (!slot_built(known, index)) {
             void* const control = slot_address(known, index, 0);
-            if (!managed_backend::commit(control, page_rounded(sizeof(Slot)))) {
+            if (!faults::commit_pages(control, page_rounded(sizeof(Slot)))) {
                 generation.store(seen + 2, std::memory_order_release);
                 pages_refused = true;
                 return nullptr;
@@ -1172,7 +1179,7 @@ Slot* take_free(Registry& known, bool& pages_refused) noexcept {
             (*made).index = index;
             known.built[index].store(1, std::memory_order_release);
         }
-        if (!managed_backend::commit(slot_address(known, index, control_bytes), stack_bytes)) {
+        if (!faults::commit_pages(slot_address(known, index, control_bytes), stack_bytes)) {
             generation.store(taken + 1, std::memory_order_release);
             pages_refused = true;
             return nullptr;

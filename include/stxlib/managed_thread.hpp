@@ -249,7 +249,9 @@ struct ManagedThreadBudget final {
     // The run is condemned once this much time passed since its start.
     Duration deadline{};
     // The run is condemned once this much time passed since its last
-    // heartbeat (ManagedThread::heartbeat) or its start.
+    // heartbeat (ManagedThread::heartbeat) or its start on its own thread
+    // (the time the host takes to begin that thread is not counted; the
+    // deadline counts it).
     Duration heartbeat{};
     // The budget a ManagedCallBudget scope without its own takes.
     Duration call{};

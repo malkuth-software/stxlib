@@ -222,6 +222,8 @@ extern int __srget(FILE *);
 #define __sferror(p) ( ( ( p ) -> _flags & 0x0040 ) != 0 )
 #define __sclearerr(p) ( ( void ) ( ( p ) -> _flags &= ~ ( 0x0040 | 0x0020 ) ) )
 #define __sfileno(p) ( ( p ) -> _file )
+extern void flockfile(FILE *);
+extern void funlockfile(FILE *);
 extern char *tempnam(const char *, const char *);
 #ifdef __cplusplus
 }

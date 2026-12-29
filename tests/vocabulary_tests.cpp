@@ -1,5 +1,6 @@
 // Tests of the owned vocabulary: views, text, buffers, identities, handles,
-// results and the error record. Tested, not proved (proofs/REPORT.md).
+// results and the error record (identities: include/stxlib/identity.hpp;
+// handles: include/stxlib/handle.hpp). Tested, not proved (proofs/REPORT.md).
 
 #include "stxlib/boundary.hpp"
 

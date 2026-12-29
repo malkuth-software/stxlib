@@ -71,6 +71,7 @@
 #include "stxlib/glyph_mask.hpp"
 #include "stxlib/glyph_shape.hpp"
 #include "stxlib/glyph_store.hpp"
+#include "stxlib/growable_block.hpp"
 #include "stxlib/handle.hpp"
 #include "stxlib/hash.hpp"
 #include "stxlib/hash_map.hpp"
@@ -109,7 +110,6 @@
 #include "stxlib/shared.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/stack_trace.hpp"
-#include "stxlib/std_allocator.hpp"
 #include "stxlib/stop_token.hpp"
 #include "stxlib/surface.hpp"
 #include "stxlib/syntax.hpp"
@@ -135,6 +135,7 @@
 #include "stxlib/voting.hpp"
 #include "stxlib/wake.hpp"
 #include "stxlib/web.hpp"
+#include "stxlib/web_memory.hpp"
 #include "stxlib/xml.hpp"
 
 namespace stxlib::detail {
@@ -211,6 +212,8 @@ using ::stxlib::ForeignLockScope;
 using ::stxlib::FrozenMap;
 using ::stxlib::FrozenTextMap;
 using ::stxlib::GateFrame;
+using ::stxlib::GrowableBlock;
+using ::stxlib::GrowableUsage;
 using ::stxlib::HashIndex;
 using ::stxlib::HashInserted;
 using ::stxlib::HashInsertion;
@@ -317,7 +320,6 @@ using ::stxlib::ShadowSummary;
 using ::stxlib::Shared;
 using ::stxlib::SharedFromThis;
 using ::stxlib::SmallestFirst;
-using ::stxlib::StdAllocator;
 using ::stxlib::StopCallback;
 using ::stxlib::StopFunction;
 using ::stxlib::StopSignal;
@@ -516,6 +518,8 @@ using ::stxlib::format_iso8601_t;
 using ::stxlib::function_identity;
 using ::stxlib::function_identity_t;
 namespace glyphs = ::stxlib::glyphs;
+using ::stxlib::growable_usage;
+using ::stxlib::growable_usage_t;
 namespace hash = ::stxlib::hash;
 using ::stxlib::hold_module_release;
 using ::stxlib::hold_module_release_t;
@@ -869,10 +873,21 @@ namespace xml = ::stxlib::xml;
 using ::stxlib::yield_thread;
 using ::stxlib::yield_thread_t;
 #if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+using ::stxlib::FixedRegionCensus;
+using ::stxlib::FixedRegionUsage;
+using ::stxlib::fixed_region_census;
+using ::stxlib::fixed_region_census_t;
 using ::stxlib::fixed_region_span_bytes;
 using ::stxlib::fixed_region_span_bytes_t;
+using ::stxlib::fixed_region_usage;
+using ::stxlib::fixed_region_usage_t;
 using ::stxlib::give_fixed_region;
 using ::stxlib::give_fixed_region_t;
+#endif
+#if defined(STXLIB_WEB_OWN_MALLOC)
+using ::stxlib::WebMemoryUsage;
+using ::stxlib::web_memory_usage;
+using ::stxlib::web_memory_usage_t;
 #endif
 
 #endif // STXLIB_PREFER_HPP_DECLARED

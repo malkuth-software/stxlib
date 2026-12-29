@@ -53,6 +53,7 @@ find_package(Threads REQUIRED)
 # toolchain file that loads it.
 include(CheckCXXSourceCompiles)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibPythonTests.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibWebMemory.cmake")
 if(WIN32)
     set(STXLIB_HOST_FAMILY windows)
 elseif(APPLE)
@@ -155,6 +156,29 @@ stxlib_switch(STXLIB_ALLOCATION_TAGS "Tag and check memory::allocate blocks")
 # Lock checks (include/stxlib/threads.hpp, owner decision D11): recursive
 # locking and foreign unlocks of a Mutex fail fast.
 stxlib_switch(STXLIB_LOCK_CHECKS "Trap recursive locking and foreign unlocks")
+# The test build's fault plan (src/state/state.hpp, FaultPlan;
+# src/core/fault_plan.hpp): host refusals a test asks for, at the
+# boundary's own call sites, the same on every host. Set for every STXlib
+# target at once (the state's layout key carries it, bit 30). It cannot
+# ship: STXlib's libraries are installed only by a project that adds STXlib
+# as a subproject (stx's cmake/Stxlib.cmake, tests/install_consume), and a
+# subproject is refused the plan, even with STXLIB_TESTS on; STXlib's own
+# tree installs no library. tests/install_consume checks both: the
+# installed state's key has bit 30 clear, and a package configured with
+# the plan is refused.
+set(stxlib_fault_injection_default OFF)
+if(STXLIB_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(stxlib_fault_injection_default ON)
+endif()
+option(STXLIB_FAULT_INJECTION "Build the test fault plan into STXlib (its own test tree only)"
+       ${stxlib_fault_injection_default})
+if(STXLIB_FAULT_INJECTION AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    message(FATAL_ERROR "STXLIB_FAULT_INJECTION is for STXlib's own test tree only: a project that adds STXlib "
+                        "as a subproject installs its libraries, and the fault plan must never ship")
+endif()
+if(STXLIB_FAULT_INJECTION)
+    add_compile_definitions(STXLIB_FAULT_INJECTION)
+endif()
 
 # The generator expression that turns a switch on for this configuration.
 function(stxlib_switch_condition name out)
@@ -284,6 +308,16 @@ stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 # consumer, so optional.hpp has no exception-dependent branch), and only
 # while STXLIB_EXCEPTIONS is ON (below).
 set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp src/core/optional_copy.cpp)
+# The C++ runtime's replaceable allocation functions, built with exceptions
+# in every configuration, STXLIB_EXCEPTIONS OFF included: the standard has
+# the throwing forms of operator new throw std::bad_alloc and the nothrow
+# forms catch it from a new-handler ([new.delete.single]), whatever the
+# program's own code does. Windows builds them so in the C++ runtime's own
+# targets (src/hosted/windows/msvc_runtime, new_delete.cpp's parts); the
+# web's parts are stxlib_state's (new_delete_emscripten.cpp, below). This
+# list is that class, and nothing else may join it: the exception flag
+# check allows it by name, as stxlib_no_exception_symbols allows its objects.
+set(STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES)
 
 set(stxlib_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 # The thread-safety gate (STXC F1; include/stxlib/thread_safety.hpp): under
@@ -516,11 +550,12 @@ endif()
 # The C mimalloc that was a third backend is gone (the owner, 2026-11-15;
 # notes decisions/2026-11-15-gui-forms-priority.md).
 # Emscripten: stx_minmallocpp is the default there too, with 16 MiB regions
-# for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp) and its
-# address space taken from Emscripten's dlmalloc
-# (src/hosted/emscripten/minmallocpp_os_emscripten.cpp); host (Emscripten's
-# malloc, dlmalloc, src/settings.js MALLOC at emscripten 6.0.13) is
-# admitted.
+# for 32-bit addresses (src/state/stx_minmallocpp/layout.hpp), its address
+# space taken from the break (src/hosted/emscripten/
+# minmallocpp_os_emscripten.cpp), and malloc, Emscripten's runtime's heap
+# and operator new its own (malloc_emscripten.cpp, MALLOC=none); host
+# (Emscripten's malloc, dlmalloc, src/settings.js MALLOC at emscripten
+# 6.0.13) is admitted.
 if(stxlib_sanitized)
     set(stxlib_allocator_default host)
 else()
@@ -556,11 +591,21 @@ endif()
 set(STXLIB_MINMALLOCPP_FIXED_REGION OFF CACHE STRING "stx_minmallocpp fixed-region backend: OFF, static, main or reserved")
 set_property(CACHE STXLIB_MINMALLOCPP_FIXED_REGION PROPERTY STRINGS OFF static main reserved)
 set(STXLIB_MINMALLOCPP_FIXED_BYTES 268435456 CACHE STRING "The fixed region's size in bytes (a multiple of 4096)")
+# The fixed region's growable area (minmallocpp_os_fixed.cpp, "The growable
+# area"; include/stxlib/growable_block.hpp): address space of its own for
+# growable blocks, after the heap's, so the heap cannot fragment it. Its
+# commits count against STXLIB_MINMALLOCPP_FIXED_BYTES. 0: none, and
+# growable blocks share the heap's address space.
+set(STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES 0 CACHE STRING
+    "The fixed region's growable area in bytes (a multiple of 4096; 0 for none)")
 if(NOT STXLIB_MINMALLOCPP_FIXED_REGION MATCHES "^(OFF|static|main|reserved)$")
     message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION must be OFF, static, main or reserved")
 endif()
 if(NOT STXLIB_MINMALLOCPP_FIXED_BYTES MATCHES "^[0-9]+$")
     message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_BYTES must be a decimal byte count")
+endif()
+if(NOT STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES must be a decimal byte count")
 endif()
 set(stxlib_fixed_region_definitions)
 if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
@@ -578,7 +623,8 @@ if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
     endif()
     set(stxlib_fixed_region_definitions STXLIB_MINMALLOCPP_FIXED_REGION=1
         STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_fixed_region_placement}
-        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL)
+        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL
+        STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=${STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES}ULL)
     message(STATUS "STXlib allocator: fixed region, ${STXLIB_MINMALLOCPP_FIXED_REGION}, ${STXLIB_MINMALLOCPP_FIXED_BYTES} bytes")
 endif()
 if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
@@ -587,6 +633,7 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
     # Its host layer is the one file per family under src/hosted.
     set(STXLIB_STATE_SOURCES
         src/state/state.cpp
+        src/state/space_usage.cpp
         src/state/stx_minmallocpp/state_calls.cpp
         src/state/stx_minmallocpp/allocator.cpp
         src/state/stx_minmallocpp/heap.cpp
@@ -604,8 +651,47 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
     elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/minmallocpp_os_emscripten.cpp)
     endif()
+    # Emscripten: the C heap, Emscripten's runtime's heap, the break and
+    # operator new and delete are stx_minmallocpp's (malloc_emscripten.cpp,
+    # new_delete_emscripten.cpp; our allocator inside the membrane, the
+    # owner 2026-12-15), and every program linking stxlib_state links with
+    # MALLOC=none (below), so no web program has a second heap. The new and
+    # delete file once per function, each its own archive member, as on
+    # Windows (src/hosted/windows/msvc_runtime/CMakeLists.txt).
+    set(stxlib_web_own_malloc OFF)
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_web_own_malloc ON)
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/malloc_emscripten.cpp)
+        set(stxlib_web_new_delete_parts)
+        foreach(part RANGE 19)
+            set(part_source "${CMAKE_CURRENT_BINARY_DIR}/web_new_delete_part_${part}.cpp")
+            set(part_text "#define STXLIB_NEW_DELETE_PART ${part}\n#include \"${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/emscripten/new_delete_emscripten.cpp\"\n")
+            if(EXISTS "${part_source}")
+                file(READ "${part_source}" part_old)
+            else()
+                set(part_old "")
+            endif()
+            if(NOT part_old STREQUAL part_text)
+                file(WRITE "${part_source}" "${part_text}")
+            endif()
+            list(APPEND stxlib_web_new_delete_parts "${part_source}")
+        endforeach()
+        # The C++ runtime's allocation functions: exceptions in every
+        # configuration (STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES, above), as
+        # Windows builds its new_delete.cpp parts.
+        set_source_files_properties(${stxlib_web_new_delete_parts} PROPERTIES COMPILE_OPTIONS -fexceptions)
+        list(APPEND STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES ${stxlib_web_new_delete_parts})
+        list(APPEND STXLIB_STATE_SOURCES ${stxlib_web_new_delete_parts})
+    endif()
 else()
-    set(STXLIB_STATE_SOURCES src/state/state.cpp src/state/allocator.cpp)
+    # The host backend's growable blocks take their address space from the
+    # host's mapping calls (hosted/space_backend.hpp).
+    set(STXLIB_STATE_SOURCES src/state/state.cpp src/state/allocator.cpp src/state/space_usage.cpp)
+    if(WIN32)
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/windows/space_windows.cpp)
+    else()
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/posix/space_posix.cpp)
+    endif()
 endif()
 # The thread-exit hook that releases each thread's block (layout 10; notes
 # planning/stages/E-thread-records.md) lives with the state it releases,
@@ -839,6 +925,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/exception_shadow.cpp
     src/core/fail_fast.cpp
     src/core/files.cpp
+    src/core/growable_block.cpp
     src/core/images.cpp
     src/core/io.cpp
     src/core/io_blocking.cpp
@@ -974,6 +1061,7 @@ endif()
 # (threads.hpp, thread_pool_limit); the one count of Web Workers the
 # browser makes at start (src/settings.js, PTHREAD_POOL_SIZE).
 set(STXLIB_EMSCRIPTEN_POOL_SIZE 8 CACHE STRING "Emscripten pthread pool size (Web Workers made at start)")
+option(STXLIB_EMSCRIPTEN_THREADS "Emscripten: threads as Web Workers over shared memory (-pthread); OFF builds for one thread" ON)
 if(NOT STXLIB_EMSCRIPTEN_POOL_SIZE MATCHES "^[0-9]+$")
     message(FATAL_ERROR "STXLIB_EMSCRIPTEN_POOL_SIZE must be a decimal count")
 endif()
@@ -1282,18 +1370,43 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # A program linking these settings itself must use the same values
     # (the pool's size is reported from STXLIB_EMSCRIPTEN_POOL_SIZE).
     target_compile_definitions(stxlib_boundary PRIVATE
-        STXLIB_EMSCRIPTEN_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}
+        STXLIB_EMSCRIPTEN_POOL_SIZE=$<IF:$<BOOL:${STXLIB_EMSCRIPTEN_THREADS}>,${STXLIB_EMSCRIPTEN_POOL_SIZE},0>
         $<$<BOOL:${STXLIB_EMSCRIPTEN_EXIT_RUNTIME}>:STXLIB_EMSCRIPTEN_EXIT_RUNTIME>
         $<$<STREQUAL:${STXLIB_EMSCRIPTEN_FILESYSTEM},wasmfs>:STXLIB_EMSCRIPTEN_WASMFS>)
-    target_compile_options(stxlib_boundary PUBLIC -pthread)
-    target_link_options(stxlib_boundary INTERFACE
-        -pthread
-        "SHELL:-s PTHREAD_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}"
-        "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
-        "SHELL:-s ABORTING_MALLOC=0"
-        "SHELL:-s ALLOW_MEMORY_GROWTH=1"
-        "SHELL:-s FORCE_FILESYSTEM=1"
-        "SHELL:-s STACK_SIZE=4194304")
+    # STXLIB_EMSCRIPTEN_THREADS OFF: one thread, the page's (a module that
+    # needs no SharedArrayBuffer, so no cross-origin isolation). Nothing is
+    # compiled or linked with -pthread: the toolchain file adds it to every
+    # translation unit and link only with the option on (cmake/
+    # emscripten.cmake), and Threads::Threads must carry none (checked
+    # below). There is no pool, Thread::start refuses (Emscripten's
+    # pthread_create stub answers ENOTSUP), and the memory is the program's
+    # own, sized when it is linked: it calls stxlib_web_fixed_memory
+    # (cmake/StxlibWebMemory.cmake), as STXlib's tests do below.
+    # stxlib_web_threads_off checks every target of such a build.
+    if(NOT STXLIB_EMSCRIPTEN_THREADS)
+        foreach(property IN ITEMS INTERFACE_COMPILE_OPTIONS INTERFACE_LINK_OPTIONS INTERFACE_LINK_LIBRARIES)
+            get_target_property(threads_value Threads::Threads ${property})
+            if(threads_value AND threads_value MATCHES "pthread")
+                message(FATAL_ERROR "STXLIB_EMSCRIPTEN_THREADS is OFF, but Threads::Threads carries '${threads_value}' (${property}): every target linking it would be a threaded module")
+            endif()
+        endforeach()
+        if(CMAKE_CXX_FLAGS MATCHES "-pthread" OR CMAKE_C_FLAGS MATCHES "-pthread" OR CMAKE_EXE_LINKER_FLAGS MATCHES "-pthread")
+            message(FATAL_ERROR "STXLIB_EMSCRIPTEN_THREADS is OFF, but the cached compiler or linker flags hold -pthread: configure a fresh build directory with -DSTXLIB_EMSCRIPTEN_THREADS=OFF given at the first configure")
+        endif()
+    endif()
+    if(STXLIB_EMSCRIPTEN_THREADS)
+        target_compile_options(stxlib_boundary PUBLIC -pthread)
+        target_link_options(stxlib_boundary INTERFACE
+            -pthread
+            "SHELL:-s PTHREAD_POOL_SIZE=${STXLIB_EMSCRIPTEN_POOL_SIZE}"
+            "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
+            "SHELL:-s ABORTING_MALLOC=0"
+            "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+            "SHELL:-s FORCE_FILESYSTEM=1"
+            "SHELL:-s STACK_SIZE=4194304")
+    else()
+        target_link_options(stxlib_boundary INTERFACE "SHELL:-s FORCE_FILESYSTEM=1")
+    endif()
     if(STXLIB_TESTS)
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s STACK_OVERFLOW_CHECK=2")
     endif()
@@ -1305,7 +1418,17 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     if(STXLIB_EMSCRIPTEN_EXIT_RUNTIME)
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s EXIT_RUNTIME=1")
     endif()
-    target_compile_options(stxlib_state PUBLIC -pthread)
+    if(STXLIB_EMSCRIPTEN_THREADS)
+        target_compile_options(stxlib_state PUBLIC -pthread)
+    endif()
+endif()
+# The web's one heap (malloc_emscripten.cpp, above): Emscripten's libmalloc
+# is left out of every program that links stxlib_state, threads on or off,
+# and STXLIB_WEB_OWN_MALLOC tells a consumer that malloc is STXlib's (the
+# census in include/stxlib/web_memory.hpp; GUI.Forms' gfMemory).
+if(stxlib_web_own_malloc)
+    target_link_options(stxlib_state INTERFACE "SHELL:-s MALLOC=none")
+    target_compile_definitions(stxlib_state PUBLIC STXLIB_WEB_OWN_MALLOC)
 endif()
 # musl and FreeBSD carry the dl* functions in libc (FreeBSD: lib/libc/gen/
 # dlfcn.c:65-149 at fb9033d2876d, the stubs rtld-elf replaces), and macOS in
@@ -1795,6 +1918,27 @@ if(STXLIB_TESTS)
     if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         set(stxlib_web_tests ON)
         add_link_options("SHELL:-s EXIT_RUNTIME=1")
+        # One thread: every test is linked as a one-thread program is, with
+        # its memory fixed at link time (cmake/StxlibWebMemory.cmake), and
+        # an allocation past it refused, as with threads on. 512 MiB: no
+        # census of the tests' peaks exists yet, and with threads on they
+        # grow as they need; this is above the largest one-thread program's
+        # 320 MiB (GUI.Forms' page) and well inside wasm32's 4 GiB, and it
+        # costs a test nothing it does not touch (linear memory reads as
+        # zero until written). A test that needs more aborts in
+        # abortOnCannotGrowMemory's place with out_of_memory, by name.
+        if(NOT STXLIB_EMSCRIPTEN_THREADS)
+            set(STXLIB_WEB_TEST_MEMORY_BYTES 536870912 CACHE STRING
+                "Emscripten, threads off: each test's fixed linear memory in bytes (a multiple of 65536)")
+            set(stxlib_web_test_region)
+            if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "static")
+                set(stxlib_web_test_region FIXED_REGION_BYTES ${STXLIB_MINMALLOCPP_FIXED_BYTES})
+            endif()
+            stxlib_web_fixed_memory_options(stxlib_web_test_memory
+                LINEAR_BYTES ${STXLIB_WEB_TEST_MEMORY_BYTES} STACK_BYTES 4194304 EXHAUSTION refuse
+                ${stxlib_web_test_region})
+            add_link_options(${stxlib_web_test_memory})
+        endif()
         string(JOIN "|" stxlib_emulator_text ${CMAKE_CROSSCOMPILING_EMULATOR})
     endif()
     # A test whose parts write tallies into the build tree for its collect
@@ -1812,13 +1956,11 @@ if(STXLIB_TESTS)
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
                                atomic_word stop_token locks casts trivial_relocation unique_callback math_header
-                               batch_queue)
-    # ThreadSanitizer's runtime defines the global operator new, which
-    # std_allocator_tests replaces to count; the two do not link together.
+                               batch_queue growable_block)
     # managed_thread_tests jumps out of signal handlers (siglongjmp past the
     # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
-        list(APPEND stxlib_boundary_tests std_allocator managed_thread)
+        list(APPEND stxlib_boundary_tests managed_thread)
     endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
@@ -1833,6 +1975,21 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::boundary)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+    endforeach()
+    # managed_thread_tests ends with 77 when the host lost a beat in every
+    # heartbeat round (tests/managed_thread_tests.cpp, missed_heartbeat_is_killed):
+    # nothing was shown, so it is a skip in the summary, not a pass.
+    if(TARGET stxlib_managed_thread_tests)
+        set_tests_properties(stxlib_managed_thread_tests PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    # The tests that arm the fault plan (tests/fault_plan.hpp) read the
+    # state's layout through state.hpp, whose key carries the build type
+    # (STXLIB_SHADOW) as stxlib_state has it.
+    foreach(fault_test IN ITEMS managed_thread)
+        if(TARGET stxlib_${fault_test}_tests)
+            target_include_directories(stxlib_${fault_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_definitions(stxlib_${fault_test}_tests PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+        endif()
     endforeach()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
@@ -1876,9 +2033,6 @@ if(STXLIB_TESTS)
 
     if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
-        if(TARGET stxlib_std_allocator_tests)
-            target_compile_definitions(stxlib_std_allocator_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
-        endif()
     endif()
 
     # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte
@@ -2031,50 +2185,73 @@ if(STXLIB_TESTS)
     endif()
 
     # The fixed-region backend (STXC G1) in every configuration: the
-    # allocator's sources with the backend, one host reservation at
-    # start-up and a 64 MiB budget, and the test that fills it.
+    # allocator's sources with the backend, a 64 MiB budget, and the test
+    # that fills it. Natively the block is one host reservation at start-up
+    # (placement 2); on Emscripten it is static storage in the image
+    # (placement 0, the one the web's pages run on, reserved having no host
+    # reservation there), with wasm32's own geometry: the POSIX layer's page
+    # size, yield, stop and thread-exit hook, as stxlib_state takes them
+    # with the fixed region.
+    set(stxlib_stx_minmallocpp_fixed_placement 2)
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_stx_minmallocpp_fixed_placement 0)
+    endif()
+    set(stxlib_stx_minmallocpp_fixed_sources
+        src/state/stx_minmallocpp/allocator.cpp
+        src/state/stx_minmallocpp/heap.cpp
+        src/state/stx_minmallocpp/region.cpp
+        src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+    if(WIN32)
+        list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
+    else()
+        list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
+    endif()
+    add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+        ${stxlib_stx_minmallocpp_fixed_sources})
+    target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
+    target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
+    target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+        STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=16777216ULL)
+    target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
+        $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
+    # The same test with the block placed at the host address that broke
+    # it on linux-musl (CI 46323266735): one granule below a region
+    # boundary (minmallocpp_os_fixed.cpp, STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS),
+    # so the run does not depend on where the host's mmap lands.
+    add_executable(stxlib_stx_minmallocpp_fixed_worst_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+        ${stxlib_stx_minmallocpp_fixed_sources})
+    target_include_directories(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_compile_features(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE cxx_std_20)
+    target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
+    target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+        STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=16777216ULL
+        STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+    target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
+        $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)
+    # Emscripten, threads on: these programs link no STXlib target, and
+    # their block (80 MiB, or 112 MiB with the worst address's two extra
+    # regions) lies in the image, past the 16 MiB a threaded module
+    # starts with, so each sets its memory, fixed, as one-thread tests
+    # take it (above; with threads off they take that one already).
+    # FIXED_REGION_BYTES 96 MiB: the size whose span (whole regions plus
+    # one) is the larger block's 112 MiB.
+    if(stxlib_web_tests AND STXLIB_EMSCRIPTEN_THREADS)
+        foreach(fixed_test IN ITEMS stxlib_stx_minmallocpp_fixed_region_tests stxlib_stx_minmallocpp_fixed_worst_tests)
+            stxlib_web_fixed_memory(${fixed_test} PRIVATE LINEAR_BYTES 268435456 STACK_BYTES 4194304
+                EXHAUSTION refuse FIXED_REGION_BYTES 100663296)
+        endforeach()
+    endif()
+    # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml), natively:
+    # no munmap or VirtualFree, and the one mmap or VirtualAlloc is the
+    # block's reservation, so nothing maps memory after start-up.
     if(NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
-        set(stxlib_stx_minmallocpp_fixed_sources
-            src/state/stx_minmallocpp/allocator.cpp
-            src/state/stx_minmallocpp/heap.cpp
-            src/state/stx_minmallocpp/region.cpp
-            src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
-        if(WIN32)
-            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
-        else()
-            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
-        endif()
-        add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
-            ${stxlib_stx_minmallocpp_fixed_sources})
-        target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
-        target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
-        target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
-            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
-            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
-        target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
-            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
-        # The same test with the block placed at the host address that broke
-        # it on linux-musl (CI 46323266735): one granule below a region
-        # boundary (minmallocpp_os_fixed.cpp, STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS),
-        # so the run does not depend on where the host's mmap lands.
-        add_executable(stxlib_stx_minmallocpp_fixed_worst_tests tests/stx_minmallocpp_fixed_region_tests.cpp
-            ${stxlib_stx_minmallocpp_fixed_sources})
-        target_include_directories(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        target_compile_features(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE cxx_std_20)
-        target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
-        target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
-            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
-            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
-        target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
-            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)
-        # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml): no
-        # munmap or VirtualFree, and the one mmap or VirtualAlloc is the
-        # block's reservation, so nothing maps memory after start-up.
         add_library(stxlib_stx_minmallocpp_fixed_checked OBJECT ${stxlib_stx_minmallocpp_fixed_sources})
         target_include_directories(stxlib_stx_minmallocpp_fixed_checked PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -2104,7 +2281,9 @@ if(STXLIB_TESTS)
     # memory and thread settings stxlib_boundary gives every program: memory
     # that grows, malloc (and so the allocator's reservations) null rather
     # than an abort when it cannot, and the fixed pool of workers.
-    if(stxlib_web_tests)
+    # With threads off they take the one-thread memory every test takes
+    # (stxlib_web_fixed_memory, above).
+    if(stxlib_web_tests AND STXLIB_EMSCRIPTEN_THREADS)
         set(stxlib_stx_minmallocpp_web_links
             "SHELL:-s ALLOW_MEMORY_GROWTH=1"
             "SHELL:-s ABORTING_MALLOC=0"
@@ -2113,6 +2292,31 @@ if(STXLIB_TESTS)
         target_link_options(stxlib_stx_minmallocpp_direct_tests PRIVATE ${stxlib_stx_minmallocpp_web_links})
         target_link_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_stx_minmallocpp_web_links})
         target_link_options(stxlib_stx_minmallocpp_interleave PRIVATE ${stxlib_stx_minmallocpp_web_links})
+    endif()
+    # The web's one heap (src/hosted/emscripten/malloc_emscripten.cpp): every
+    # allocation entry lands in stx_minmallocpp (tests/web_own_malloc_tests.cpp),
+    # and the program's link map names no member of Emscripten's libmalloc,
+    # read beside the map of a probe linked with dlmalloc, its negative
+    # control (tests/web_own_malloc_link_tests.py).
+    if(stxlib_web_tests AND stxlib_web_own_malloc)
+        add_executable(stxlib_web_own_malloc_tests tests/web_own_malloc_tests.cpp)
+        target_include_directories(stxlib_web_own_malloc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_web_own_malloc_tests PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_web_own_malloc_tests PRIVATE stxlib::boundary)
+        target_link_options(stxlib_web_own_malloc_tests PRIVATE
+            "LINKER:--Map=${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_own_malloc_tests.map")
+        add_test(NAME stxlib_web_own_malloc_tests COMMAND stxlib_web_own_malloc_tests)
+        add_executable(stxlib_web_dlmalloc_probe tests/web_dlmalloc_probe.cpp)
+        target_compile_options(stxlib_web_dlmalloc_probe PRIVATE ${stxlib_test_warnings})
+        target_link_options(stxlib_web_dlmalloc_probe PRIVATE "SHELL:-s MALLOC=dlmalloc"
+            "LINKER:--Map=${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_dlmalloc_probe.map")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            stxlib_python_test(NAME stxlib_web_own_malloc_link WEIGHT LIGHT
+                COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/web_own_malloc_link_tests.py
+                        ${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_own_malloc_tests.map
+                        ${CMAKE_CURRENT_BINARY_DIR}/stxlib_web_dlmalloc_probe.map)
+        endif()
     endif()
     # The allocator's leaves: every symbol its objects leave undefined is a
     # listed host call or a toolchain helper (tools/check_object_surface.py,
@@ -2230,11 +2434,17 @@ if(STXLIB_TESTS)
     # 2026-12-23), 2 s natively.
     target_include_directories(stxlib_precedence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     stxlib_add_sanitizer_shards(stxlib_precedence_tests 4 4 COMMAND stxlib_precedence_tests)
-    # settings in 3 parts (cases dealt, tests/shard.hpp: each check a case):
-    # 66.6 s natively on the NUC (round 12, 2026-12-23; 32 to 52 s before).
+    # settings in 14 parts, a case each (cases dealt, tests/shard.hpp): in 6
+    # parts of two, part 1 (round_trip and two_stores) took 117.8 s in the
+    # whole set under load and 43-75 s alone (w10b, 2026-12-28), against
+    # ctest's 60 s; every save is durable, two flushes, and a loaded disk
+    # spends seconds on each, so two_stores is three cases and no part holds
+    # two. A case of a second or more prints its time (shard.hpp), so the
+    # next part near its budget names its case.
     if(NOT stxlib_web_tests)
-        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        stxlib_add_sanitizer_shards(stxlib_settings_tests 3 3 COMMAND stxlib_settings_tests)
+        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
+                                                         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        stxlib_add_sanitizer_shards(stxlib_settings_tests 14 14 COMMAND stxlib_settings_tests)
     endif()
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
@@ -3296,6 +3506,13 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_fft_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_fft_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_tests PRIVATE ${stxlib_test_warnings})
+    # The memory count after each case (tests/fft_tests.cpp, memory_count)
+    # reads stx_minmallocpp's free list where the state has its Emscripten
+    # address space.
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten" AND STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp"
+       AND STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        target_compile_definitions(stxlib_fft_tests PRIVATE STXLIB_TESTS_MINMALLOCPP_OS_COUNTS=1)
+    endif()
     # In 5 parts a level (cases dealt, tests/shard.hpp): 79 to 90 s a level
     # on the web tree (NUC, 2026-12-23), 5 to 6 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
@@ -3419,12 +3636,14 @@ if(STXLIB_TESTS)
     # Emscripten, where a program is one module.
     if(NOT stxlib_web_tests)
         add_library(stxlib_allocator_two_module_library SHARED tests/allocator_two_module_library.cpp)
-        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary)
+        # Each module also links its own copy of stxlib::algorithms, so the
+        # SIMD selection is checked as one across them (one_simd_selection).
+        target_link_libraries(stxlib_allocator_two_module_library PRIVATE stxlib::boundary stxlib::algorithms)
         target_compile_definitions(stxlib_allocator_two_module_library PRIVATE STXLIB_ALLOCATOR_TWO_MODULE_BUILDING)
         target_compile_options(stxlib_allocator_two_module_library PRIVATE ${stxlib_test_warnings})
         set_target_properties(stxlib_allocator_two_module_library PROPERTIES CXX_VISIBILITY_PRESET hidden)
         add_executable(stxlib_allocator_two_module_tests tests/allocator_two_module_tests.cpp)
-        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary
+        target_link_libraries(stxlib_allocator_two_module_tests PRIVATE stxlib::boundary stxlib::algorithms
                               stxlib_allocator_two_module_library)
         target_compile_options(stxlib_allocator_two_module_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_allocator_two_module_tests COMMAND stxlib_allocator_two_module_tests)
@@ -3843,6 +4062,11 @@ if(STXLIB_TESTS)
                     src include runtime)
         stxlib_python_test(NAME stxlib_wait_rules_self_test WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # The thread-needs rule's own tests (tools/check_thread_needs.py; the
+        # rule itself runs in a web build without threads, at the end of
+        # this file).
+        stxlib_python_test(NAME stxlib_thread_needs_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_thread_needs_tests.py)
         # The lifetimebound gate (roadmap item 12; tools/check_lifetimebound.py,
         # no baseline): a function that returns a view and takes something it
         # could borrow from marks the borrowed parameter STXLIB_LIFETIMEBOUND,
@@ -3990,6 +4214,11 @@ if(STXLIB_TESTS)
                 list(APPEND stxlib_exception_allowed --allow entries_ --allow frames_macos.cpp --allow frames_elf.cpp
                     --allow guarded.cpp --allow symbols_itanium.cpp)
             endif()
+            if(stxlib_web_own_malloc)
+                # operator new throws bad_alloc, and its nothrow forms catch
+                # it (new_delete_emscripten.cpp).
+                list(APPEND stxlib_exception_allowed --allow web_new_delete_part_)
+            endif()
             stxlib_python_test(NAME stxlib_no_exception_symbols WEIGHT LIGHT
                 COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py
                         --nm ${CMAKE_NM}
@@ -3998,6 +4227,22 @@ if(STXLIB_TESTS)
         else()
             message(STATUS "STXlib: stxlib_no_exception_symbols not registered (it needs nm and a Ninja or Makefile generator)")
         endif()
+        # Every public header family is named by a test of its own
+        # (tools/check_header_tests.py; shrink-only allowance
+        # tools/header_tests_allowance.txt), and the check's own tests.
+        stxlib_python_test(NAME stxlib_header_tests WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_header_tests.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --allowance tools/header_tests_allowance.txt)
+        stxlib_python_test(NAME stxlib_header_tests_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_header_tests_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
+        # Every platform and STXlib option a consumer builds has an STXlib CI job
+        # that builds it (tools/ci_platforms.txt against .github/workflows), and
+        # the check's own tests on scratch trees.
+        stxlib_python_test(NAME stxlib_ci_platforms WEIGHT HEAVY
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ci_platforms.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR} --list tools/ci_platforms.txt)
+        stxlib_python_test(NAME stxlib_ci_platforms_tool WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ci_platforms_tests.py ${CMAKE_CURRENT_SOURCE_DIR})
         # The export directive check's own tests (objects built in memory, every host).
         stxlib_python_test(NAME stxlib_export_directives_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_no_export_directives_tests.py
@@ -4021,6 +4266,47 @@ if(STXLIB_TESTS)
         stxlib_python_test(NAME stxlib_python_test_weights_tool WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_test_weights_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+endif()
+
+# ---- the web without threads --------------------------------------------------
+# With STXLIB_EMSCRIPTEN_THREADS OFF no target may be a threaded module: no
+# compile or link of any target defined in this file holds -pthread (or
+# Emscripten's USE_PTHREADS or SHARED_MEMORY setting), and no program's
+# module defines or imports a shared memory (tools/check_web_threads_off.py,
+# reading build.ninja and each .wasm). A page embeds such a module without
+# cross-origin isolation. The negative control, stxlib_threads_off_probe, is
+# built with -pthread on purpose and must be caught by both readings.
+if(STXLIB_TESTS AND STXLIB_HOST_FAMILY STREQUAL "emscripten" AND NOT STXLIB_EMSCRIPTEN_THREADS)
+    add_executable(stxlib_threads_off_probe tests/threads_off_probe.cpp)
+    target_compile_options(stxlib_threads_off_probe PRIVATE ${stxlib_test_warnings} -pthread)
+    target_link_options(stxlib_threads_off_probe PRIVATE -pthread)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND AND CMAKE_GENERATOR MATCHES "Ninja")
+        get_property(stxlib_threads_off_all DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        set(stxlib_threads_off_arguments "")
+        foreach(stxlib_threads_off_target IN LISTS stxlib_threads_off_all)
+            if(stxlib_threads_off_target STREQUAL "stxlib_threads_off_probe")
+                continue()
+            endif()
+            get_target_property(stxlib_threads_off_type ${stxlib_threads_off_target} TYPE)
+            if(NOT stxlib_threads_off_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|OBJECT_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY)$")
+                continue()
+            endif()
+            list(APPEND stxlib_threads_off_arguments --target ${stxlib_threads_off_target})
+            get_target_property(stxlib_threads_off_excluded ${stxlib_threads_off_target} EXCLUDE_FROM_ALL)
+            if(stxlib_threads_off_type STREQUAL "EXECUTABLE" AND NOT stxlib_threads_off_excluded)
+                list(APPEND stxlib_threads_off_arguments
+                    --wasm "$<TARGET_FILE_DIR:${stxlib_threads_off_target}>/$<TARGET_FILE_BASE_NAME:${stxlib_threads_off_target}>.wasm")
+            endif()
+        endforeach()
+        stxlib_python_test(NAME stxlib_web_threads_off WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_web_threads_off.py
+                    --ninja ${CMAKE_BINARY_DIR}/build.ninja ${stxlib_threads_off_arguments})
+        stxlib_python_test(NAME stxlib_web_threads_off_probe WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_web_threads_off.py --expect-violation
+                    --ninja ${CMAKE_BINARY_DIR}/build.ninja --target stxlib_threads_off_probe
+                    --wasm "$<TARGET_FILE_DIR:stxlib_threads_off_probe>/$<TARGET_FILE_BASE_NAME:stxlib_threads_off_probe>.wasm")
     endif()
 endif()
 
@@ -4080,10 +4366,12 @@ stxlib_check_float_flags()
 # STXlib's own code is built without exceptions (AGENTS.md), checked at
 # configure time: every library target must end its options with
 # -fno-exceptions (the last of -fexceptions and -fno-exceptions wins), and
-# the one source of theirs that may add -fexceptions is the recorder, only
-# while STXLIB_EXCEPTIONS is ON. With it OFF, every target defined here must
-# be built without exceptions, except the probe that shows the object check
-# can see them. stxlib_no_exception_symbols checks the objects themselves.
+# the sources of theirs that may add -fexceptions are the recorder, only
+# while STXLIB_EXCEPTIONS is ON, and the C++ runtime's allocation functions
+# (STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES), in every configuration. With
+# STXLIB_EXCEPTIONS OFF, every target defined here must be built without
+# exceptions, except the probe that shows the object check can see them.
+# stxlib_no_exception_symbols checks the objects themselves.
 function(stxlib_check_exception_flags)
     set(libraries stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio)
     foreach(optional IN ITEMS stxlib_math_avx2_fma)
@@ -4126,7 +4414,8 @@ function(stxlib_check_exception_flags)
             get_target_property(sources ${target} SOURCES)
             foreach(source IN LISTS sources)
                 get_source_file_property(source_options "${source}" COMPILE_OPTIONS)
-                if(source_options AND "-fexceptions" IN_LIST source_options)
+                if(source_options AND "-fexceptions" IN_LIST source_options
+                   AND NOT source IN_LIST STXLIB_CXX_RUNTIME_ALLOCATION_SOURCES)
                     if(NOT STXLIB_EXCEPTIONS OR NOT source IN_LIST STXLIB_EXCEPTION_RECORDER)
                         message(FATAL_ERROR "STXlib exceptions: ${source} in ${target} is built with -fexceptions")
                     endif()
@@ -4308,4 +4597,70 @@ if(STXLIB_MANAGED_SAFEPOINTS)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
+              "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibWebMemory.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)
+
+# ---- the thread-needs rule -------------------------------------------------------
+# With STXLIB_EMSCRIPTEN_THREADS OFF every registered test program that
+# needs threads or a timed wait says so first (tests/threads_available.hpp)
+# and skips with the reason: tools/check_thread_needs.py reads the sources of
+# each program some test runs (ctest's own listing of this build), from main
+# down. Last in this file, after every program is defined. The negative
+# control, stxlib_thread_needs_probe (tests/thread_needs_probe.cpp, built
+# only on request), starts a thread without saying so; its registration
+# names the program without running it, and the check must catch it. Its
+# own tests beside it (tests/check_thread_needs_tests.py, in the gates).
+if(STXLIB_TESTS AND STXLIB_HOST_FAMILY STREQUAL "emscripten" AND NOT STXLIB_EMSCRIPTEN_THREADS)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_executable(stxlib_thread_needs_probe EXCLUDE_FROM_ALL tests/thread_needs_probe.cpp)
+        target_link_libraries(stxlib_thread_needs_probe PRIVATE stxlib::boundary)
+        target_compile_options(stxlib_thread_needs_probe PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_thread_needs_probe_registered
+                 COMMAND ${CMAKE_COMMAND} -E echo $<TARGET_FILE:stxlib_thread_needs_probe>)
+        get_property(stxlib_thread_needs_all DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        set(stxlib_thread_needs_lines "")
+        set(stxlib_thread_needs_probe_line "")
+        foreach(stxlib_thread_needs_target IN LISTS stxlib_thread_needs_all)
+            get_target_property(stxlib_thread_needs_type ${stxlib_thread_needs_target} TYPE)
+            if(NOT stxlib_thread_needs_type STREQUAL "EXECUTABLE")
+                continue()
+            endif()
+            get_target_property(stxlib_thread_needs_sources ${stxlib_thread_needs_target} SOURCES)
+            get_target_property(stxlib_thread_needs_dir ${stxlib_thread_needs_target} SOURCE_DIR)
+            set(stxlib_thread_needs_files "")
+            foreach(stxlib_thread_needs_source IN LISTS stxlib_thread_needs_sources)
+                if(stxlib_thread_needs_source MATCHES "^\\$<")
+                    continue()
+                endif()
+                if(NOT IS_ABSOLUTE "${stxlib_thread_needs_source}")
+                    set(stxlib_thread_needs_source "${stxlib_thread_needs_dir}/${stxlib_thread_needs_source}")
+                endif()
+                string(FIND "${stxlib_thread_needs_source}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/" stxlib_thread_needs_at)
+                if(stxlib_thread_needs_at EQUAL 0)
+                    string(APPEND stxlib_thread_needs_files "${stxlib_thread_needs_source}|")
+                endif()
+            endforeach()
+            if(stxlib_thread_needs_files STREQUAL "")
+                continue()
+            endif()
+            set(stxlib_thread_needs_line
+                "${stxlib_thread_needs_target}\t$<TARGET_FILE:${stxlib_thread_needs_target}>\t${stxlib_thread_needs_files}\n")
+            if(stxlib_thread_needs_target STREQUAL "stxlib_thread_needs_probe")
+                set(stxlib_thread_needs_probe_line "${stxlib_thread_needs_line}")
+            else()
+                string(APPEND stxlib_thread_needs_lines "${stxlib_thread_needs_line}")
+            endif()
+        endforeach()
+        file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/thread_needs_programs.txt" CONTENT "${stxlib_thread_needs_lines}")
+        file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/thread_needs_probe.txt" CONTENT "${stxlib_thread_needs_probe_line}")
+        stxlib_python_test(NAME stxlib_thread_needs WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_thread_needs.py
+                    --programs ${CMAKE_BINARY_DIR}/thread_needs_programs.txt
+                    --ctest ${CMAKE_CTEST_COMMAND} --build ${CMAKE_BINARY_DIR})
+        stxlib_python_test(NAME stxlib_thread_needs_probe WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_thread_needs.py --expect-violation
+                    --programs ${CMAKE_BINARY_DIR}/thread_needs_probe.txt
+                    --ctest ${CMAKE_CTEST_COMMAND} --build ${CMAKE_BINARY_DIR})
+    endif()
+endif()

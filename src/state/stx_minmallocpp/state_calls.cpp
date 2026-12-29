@@ -10,8 +10,10 @@
 
 #include "state/state.hpp"
 
+#include "state/space_usage.hpp"
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/heap.hpp"
+#include "state/stx_minmallocpp/os.hpp"
 #include "hosted/thread_exit_backend.hpp"
 
 namespace stxlib::state {
@@ -41,12 +43,62 @@ SizedBlock allocate_sized(const usize size, const usize alignment) noexcept {
     return result;
 }
 
+// The growable blocks' address space, over the allocator's own host layer
+// (os.hpp): the same reservations and commits its regions are made of, so
+// the fixed-region backend counts them against its one budget.
+// The host's page, and never less than the fixed-region backend's 4 KiB
+// granule, which its commits count in.
+usize space_unit() noexcept {
+    const usize page = stx_minmallocpp::os::page_bytes();
+    const usize result = page > 4096 ? page : 4096;
+    return result;
+}
+
+void* reserve_space(const usize bytes) noexcept {
+    void* const result = stx_minmallocpp::os::reserve_growable(bytes);
+    if (result != nullptr) space_usage::reserved(bytes);
+    return result;
+}
+
+bool commit_space(void* const address, const usize bytes) noexcept {
+    const bool result = stx_minmallocpp::os::commit(address, bytes);
+    if (result) space_usage::committed(bytes);
+    return result;
+}
+
+void decommit_space(void* const address, const usize bytes) noexcept {
+    stx_minmallocpp::os::decommit(address, bytes);
+    space_usage::decommitted(bytes);
+}
+
+bool extend_space(void* const address, const usize bytes, const usize more) noexcept {
+    const bool result = stx_minmallocpp::os::extend(address, bytes, more);
+    if (result) space_usage::extended(more);
+    return result;
+}
+
+void release_space(void* const address, const usize bytes, const usize committed) noexcept {
+    // A growable block's reservation is its own (GrowableBlock keeps it), so
+    // the host layer finds it; a refusal would mean the block's state is
+    // contradicted, and the reservation is then kept, which costs address
+    // space and breaks nothing.
+    static_cast<void>(stx_minmallocpp::os::release(address, bytes, space_unit()));
+    space_usage::released(bytes, committed);
+}
+
 constinit const AllocatorCalls calls{
     // The same signature: the allocator's own function, with no step between.
     .allocate = stx_minmallocpp::allocate,
     .release = release_block,
     .allocate_at_least = allocate_sized,
     .resize_in_place = stx_minmallocpp::resize_in_place,
+    .space_unit = space_unit,
+    .reserve_space = reserve_space,
+    .commit_space = commit_space,
+    .decommit_space = decommit_space,
+    .extend_space = extend_space,
+    .release_space = release_space,
+    .space_usage = space_usage::now,
     .backend = backend_value,
     .tags_checked = true,
 };

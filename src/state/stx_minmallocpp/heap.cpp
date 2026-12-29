@@ -174,10 +174,10 @@ struct PagePlan final {
 // block of the page that was here before was released after that page was
 // freed.
 [[nodiscard]] PageMeta& make_page(const RunPlace run, const PagePlan& plan) noexcept {
-    STX_MINMALLOCPP_CHECK(run.slice >= first_data_slice && run.slice + plan.slices <= region_slices);
+    STX_MINMALLOCPP_CHECK(run.slice + plan.slices <= region_slices);
     STX_MINMALLOCPP_CHECK(plan.words >= 1 && plan.words <= page_words && plan.capacity <= plan.words * word_bits);
-    TableWord<u64>* const free_cells = free_words(run.base, run.slice);
-    TableWord<u64>* const remote_cells = remote_words(run.base, run.slice);
+    TableWord<u64>* const free_cells = free_words(run.book, run.slice);
+    TableWord<u64>* const remote_cells = remote_words(run.book, run.slice);
     STX_MINMALLOCPP_STEP();
     for (usize word = 0; word < plan.words; ++word) {
         if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);
@@ -188,7 +188,7 @@ struct PagePlan final {
         }
         free_cells[word].store(free_bits, std::memory_order_relaxed);
     }
-    PageMeta& page = page_metas(run.base)[run.slice];
+    PageMeta& page = page_metas(run.book)[run.slice];
     page.block_bytes = plan.block_bytes;
     page.divide_magic = plan.divide_magic;
     page.capacity = static_cast<u32>(plan.capacity);
@@ -204,11 +204,11 @@ struct PagePlan final {
     page.previous = nullptr;
     STX_MINMALLOCPP_STEP();
     page.state.store(plan.state);
-    TableWord<u32>* const heads = slice_heads(run.base);
+    TableWord<u32>* const heads = slice_heads(run.book);
     STX_MINMALLOCPP_STEP();
-    const u32 head_code = static_cast<u32>(run.slice + 1);
+    const u32 code = head_code(run.base, run.slice);
     for (usize slice = 0; slice < plan.slices; ++slice) {
-        heads[run.slice + slice].store(head_code, std::memory_order_release);
+        heads[run.slice + slice].store(code, std::memory_order_release);
     }
     return page;
 }
@@ -221,7 +221,7 @@ void free_page(PageMeta& page) noexcept {
     STX_MINMALLOCPP_CHECK(owner_of_state(page.state.load()) > owner_abandoned);
     const PagePlace place = place_of(page);
     const usize slices = page.slices;
-    TableWord<u32>* const heads = slice_heads(place.base);
+    TableWord<u32>* const heads = slice_heads(place.book);
     const LockScope scope(structure.lock);
     unlist(page);
     STX_MINMALLOCPP_STEP();
@@ -230,7 +230,7 @@ void free_page(PageMeta& page) noexcept {
     }
     STX_MINMALLOCPP_STEP();
     page.state.store(owner_none);
-    give_run(place.base, place.head, slices);
+    give_run(place.book, place.head, slices);
 }
 
 // ---- claim and abandon -------------------------------------------------------------
@@ -325,7 +325,7 @@ void claim_into(Heap& heap, PageMeta& page) noexcept {
 // page has none. At most 64 steps.
 [[nodiscard]] bool point_at_free_word(ClassEntry& entry, PageMeta& page) noexcept {
     const PagePlace place = place_of(page);
-    TableWord<u64>* const cells = free_words(place.base, place.head);
+    TableWord<u64>* const cells = free_words(place.book, place.head);
     while (page.summary != 0) {
         const usize word = static_cast<usize>(std::countr_zero(page.summary));
         if (cells[word].load(std::memory_order_relaxed) != 0) {
@@ -556,6 +556,9 @@ bool ensure_started() noexcept {
         structure.started.store(start_refused, std::memory_order_release);
         return false;
     }
+    // The book arena first, where the host bounds its reservations
+    // (layout.hpp), so the fixed block places it before anything else.
+    if (structure.book_arena == 0 && !reserve_book_arena()) return false;
     // The table's address space only; each slot is committed when first used.
     void* const table = os::reserve(heap_table_bytes, slice_bytes);
     if (table == nullptr) return false;
@@ -565,15 +568,43 @@ bool ensure_started() noexcept {
     return true;
 }
 
-void* refill(Heap& heap, const usize class_index) noexcept {
-    // Every way on takes a lock (allocator.hpp, "Process end").
-    if (os::process_ending()) return nullptr;
+namespace {
+
+[[nodiscard]] void* refill_once(Heap& heap, const usize class_index) noexcept {
     if (heap.owner == owner_unbound) {
         void* const served = refill_unbound(heap, class_index);
         return served;
     }
     void* const block = refill_owned(heap, class_index);
     return block;
+}
+
+} // namespace
+
+void reclaim_after_refusal() noexcept {
+    Heap& heap = *current_heap;
+    // The trim gives back the heap's empty pages, then retires the regions
+    // left wholly idle and decommits the idle units of the rest
+    // (trim_heap; region.hpp, "Retiring a region").
+    if (heap.owner == owner_unbound) {
+        trim_orphan();
+    } else {
+        trim_heap(heap);
+    }
+}
+
+void* refill(Heap& heap, const usize class_index) noexcept {
+    // Every way on takes a lock (allocator.hpp, "Process end").
+    if (os::process_ending()) return nullptr;
+    void* const block = refill_once(heap, class_index);
+    if (block != nullptr) return block;
+    // Refused (heap.hpp, reclaim_after_refusal): what the heap and the
+    // regions hold unused goes back, and the refill is tried once more,
+    // from the heap the thread has now (refill_once may have bound one).
+    reclaim_after_refusal();
+    void* const retried = refill_once(*current_heap, class_index);
+    if (retried == nullptr) note_refused_request(class_table.shapes[class_index].block_bytes);
+    return retried;
 }
 
 void* allocate_singleton(const usize bytes, const usize alignment) noexcept {
@@ -598,12 +629,12 @@ void* allocate_singleton(const usize bytes, const usize alignment) noexcept {
         .state = abandoned_state(1),
         .blocks_free = false,
     };
-    const PageMeta& page = make_page(run, plan);
-    void* const block = reinterpret_cast<void*>(area_of(place_of(page)));
+    static_cast<void>(make_page(run, plan));
+    void* const block = reinterpret_cast<void*>(run.base + (static_cast<uptr>(run.slice) << slice_shift));
     return block;
 }
 
-usize resize_singleton(PageMeta& page, const uptr base, const usize head, const usize bytes) noexcept {
+usize resize_singleton(PageMeta& page, const uptr base, const uptr book, const usize head, const usize bytes) noexcept {
     const usize have = page.slices;
     const usize slices = round_up(bytes, slice_bytes) >> slice_shift;
     if (slices == have) return have << slice_shift;
@@ -611,19 +642,19 @@ usize resize_singleton(PageMeta& page, const uptr base, const usize head, const 
     // The page's length changes under the structure lock (allocator.hpp,
     // "Process end").
     if (os::process_ending()) return 0;
-    TableWord<u32>* const heads = slice_heads(base);
-    const u32 head_code = static_cast<u32>(head + 1);
+    TableWord<u32>* const heads = slice_heads(book);
+    const u32 code = head_code(base, head);
     const LockScope scope(structure.lock);
     if (slices > have) {
-        if (!extend_run(base, head, have, slices - have)) return 0;
+        if (!extend_run(book, head, have, slices - have)) return 0;
         STX_MINMALLOCPP_STEP();
-        for (usize slice = have; slice < slices; ++slice) heads[head + slice].store(head_code, std::memory_order_release);
+        for (usize slice = have; slice < slices; ++slice) heads[head + slice].store(code, std::memory_order_release);
     } else {
         // Unpublished before they are given back, so no later page there
         // is ever named as this one.
         STX_MINMALLOCPP_STEP();
         for (usize slice = slices; slice < have; ++slice) heads[head + slice].store(0, std::memory_order_release);
-        shorten_run(base, head, have, slices);
+        shorten_run(book, head, have, slices);
     }
     page.slices = static_cast<u32>(slices);
     set_block_bytes(page, static_cast<u64>(slices) << slice_shift);
@@ -695,7 +726,10 @@ void trim_heap(Heap& heap) noexcept {
             free_page(page);
         }
     }
+    // The wholly idle regions go back to the host, then the idle units of
+    // the rest (region.hpp, "Retiring a region").
     const LockScope scope(structure.lock);
+    static_cast<void>(retire_idle_regions());
     decommit_idle_units();
 }
 

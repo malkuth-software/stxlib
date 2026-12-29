@@ -131,7 +131,7 @@ other threads' valid releases asked for.
 | F6 | the current page is full; another owned page is first in the queue | the full page unlinked and abandoned | a block |
 | F7 | none owned; an abandoned page is adopted | up to 4 pops of the abandoned list; a claim; a merge; a link | a block |
 | F8 | none adopted; a fresh page | a run from the index; one page made; a link | a block |
-| F9 | none of the above: the host refused | as F6 and F7 | null |
+| F9 | none of the above: the host refused; the calling thread's heap (or the orphan heap) trimmed, its empty pages freed and every region's idle units decommitted (`reclaim_after_refusal`), and F2 to F8 tried once more | as F6 and F7; the trim | a block, or null |
 
 ### 3.4 `release_remote`
 

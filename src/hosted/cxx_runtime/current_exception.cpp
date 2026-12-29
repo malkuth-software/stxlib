@@ -17,8 +17,9 @@
 // handler after a nested `throw;` is caught. FreeBSD 15.2 Debug still
 // recorded no type (2026-11-15); the gates now take a standard exception's
 // type from its own RTTI (exception_shadow.cpp, finish_record), and this
-// function is left for the other exceptions. type_info::name() is the mangled name under
-// the Itanium ABI; it is demangled by the reader, never here, since
+// function is left for the other exceptions. Both take the ABI's encoded name
+// (encoded_type_name): type_info::name(), the mangled name, under the Itanium
+// ABI; it is demangled by the reader, never here, since
 // __cxa_demangle allocates.
 
 //
@@ -60,11 +61,27 @@ usize current_exception_trace(uptr* const addresses, const usize capacity) noexc
 
 #if defined(_MSC_VER)
 
+#if defined(STXLIB_OWN_MSVC_RUNTIME)
+#include "hosted/windows/msvc_runtime/msvc_abi.hpp"
+#endif
 #if defined(STXLIB_OWN_MSVC_RUNTIME) && !defined(STXLIB_NO_EXCEPTION_RECORDER)
 extern "C" const char* stxlib_msvc_current_exception_type_name();
 #endif
 
 namespace stxlib::host {
+
+// Under the Microsoft ABI type_info::name() is not the decorated name (libc++
+// gives it without its leading '.', vcruntime undecorated); the decorated one
+// is the TypeDescriptor's, which the own runtime's type_info is (msvc_abi.hpp),
+// and vcruntime's raw_name().
+const char* encoded_type_name(const std::type_info& type) noexcept {
+#if defined(STXLIB_OWN_MSVC_RUNTIME)
+    const char* const result = reinterpret_cast<const msvc_runtime::TypeDescriptor*>(&type)->name;
+#else
+    const char* const result = type.raw_name();
+#endif
+    return result;
+}
 
 #if !defined(STXLIB_NO_EXCEPTION_RECORDER)
 #if defined(STXLIB_OWN_MSVC_RUNTIME)
@@ -160,6 +177,11 @@ usize demangle_type_name(const char* const mangled, char* const output, const us
 #include <typeinfo>
 
 namespace stxlib::host {
+
+const char* encoded_type_name(const std::type_info& type) noexcept {
+    const char* const result = type.name();
+    return result;
+}
 
 // Left out of a build without the exception recorder (STXLIB_EXCEPTIONS
 // OFF, CMakeLists.txt), whose objects refer to no part of the exception

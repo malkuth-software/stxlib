@@ -10,6 +10,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <utility>
@@ -64,18 +65,23 @@ AtomicPool create_or_fail(const u32 thread_count) {
 // ---- Ported: creation, the empty pool, moving the owner ------------------------
 
 void creation() {
+    // thread-needs: none refused before any thread starts
     const OperationResult<AtomicPool> rejected = AtomicPool::create(0);
     CHECK(rejected.failed());
     CHECK(refused_with(rejected.status(), PoolFailure::zero_threads));
 
-    const AtomicPool pool = create_or_fail(3);
-    CHECK(pool.thread_count() == 3);
-    CHECK(!pool.is_worker());
-
     // Audit A, C7: the thread count is bounded before any thread starts.
+    // thread-needs: none refused before any thread starts
     const OperationResult<AtomicPool> too_many = AtomicPool::create(stxlib::maximum_pool_threads + 1);
     CHECK(too_many.failed());
     CHECK(refused_with(too_many.status(), PoolFailure::too_many_threads));
+
+    // Every pool starts its threads, so without threads none is made.
+    if constexpr (!stxlib_tests::threads_available) CHECK(AtomicPool::create(1).failed());
+    if (stxlib_tests::skipped_without_threads("thread_pool: creation: a pool of three")) return;
+    const AtomicPool pool = create_or_fail(3);
+    CHECK(pool.thread_count() == 3);
+    CHECK(!pool.is_worker());
 }
 
 void empty_pool() {
@@ -91,6 +97,7 @@ void empty_pool() {
 }
 
 void moving_the_owner() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: moving_the_owner")) return;
     std::atomic<u32> calls{0};
     const std::vector<PoolTask> tasks = counting_tasks(calls, 1000);
     AtomicPool first = create_or_fail(4);
@@ -121,6 +128,7 @@ void moving_the_owner() {
 
 // Validation happens before any task runs.
 void validation() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: validation")) return;
     AtomicPool pool = create_or_fail(2);
     std::atomic<u32> calls{0};
     CHECK(pool.run(View<PoolTask>()).succeeded());
@@ -180,6 +188,7 @@ struct Batch final {
 };
 
 void caller_path() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: caller_path")) return;
     // At most thread_count() * 64 tasks run on the caller, in index order.
     AtomicPool pool = create_or_fail(4);
     AtomicPool& runner = pool;
@@ -203,6 +212,7 @@ void caller_path() {
 }
 
 void worker_path() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: worker_path")) return;
     // Above thread_count() * 64, tasks run on the workers only, each once;
     // counts around the claim sizes (1 to 256 per claim) and the ticket
     // edges.
@@ -218,6 +228,7 @@ void worker_path() {
 }
 
 void asynchronous() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: asynchronous")) return;
     // begin always uses the workers, even for one task.
     AtomicPool pool = create_or_fail(3);
     AtomicPool& runner = pool;
@@ -236,6 +247,7 @@ void asynchronous() {
 // shows the whole order; GUI.Forms' begin_shared crew, which puts the task
 // the others wait for last, depends on it.
 void claim_order() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: claim_order")) return;
     AtomicPool pool = create_or_fail(1);
     AtomicPool& runner = pool;
     const usize counts[] = {1, 2, 5, 64, 300};
@@ -282,6 +294,7 @@ void wait_at_gate(void* const address) noexcept {
 }
 
 void serialization() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: serialization")) return;
     AtomicPool pool = create_or_fail(2);
     Gate gate{};
     const PoolTask gated[] = {PoolTask{wait_at_gate, &gate}};
@@ -335,6 +348,7 @@ void stray_wait(const stxlib::StopSignal&, void* const address) noexcept {
 }
 
 void wait_from_another_thread() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: wait_from_another_thread")) return;
     AtomicPool pool = create_or_fail(2);
     Gate gate{};
     const PoolTask gated[] = {PoolTask{wait_at_gate, &gate}};
@@ -395,6 +409,7 @@ void call_back_into_pool(void* const address) noexcept {
 }
 
 void calls_from_a_worker() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: calls_from_a_worker")) return;
     AtomicPool pool = create_or_fail(3);
     ReentryProbe probe{};
     probe.pool = &pool;
@@ -419,6 +434,7 @@ void calls_from_a_worker() {
 // at most one a worker) must never leave a batch with no worker awake to
 // take it. A lost wake hangs the test; every task runs exactly once.
 void small_batches_on_the_workers() {
+    if (stxlib_tests::skipped_without_threads("thread_pool: small_batches_on_the_workers")) return;
     AtomicPool pool = create_or_fail(4);
     const u32 workers = pool.thread_count();
     for (u32 round = 0; round < 3000; ++round) {

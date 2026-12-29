@@ -10,6 +10,7 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <utility>
@@ -91,6 +92,7 @@ void occupy(const StopSignal&, void* const address) noexcept {
 // ---- UniqueLock ---------------------------------------------------------------------
 
 void unique_lock_states() {
+    if (stxlib_tests::skipped_without_threads("locks: unique_lock_states")) return;
     UniqueLock empty{};
     CHECK(!empty.owns());
     CHECK(empty.mutex() == nullptr);
@@ -209,6 +211,7 @@ void post_values(const StopSignal&, void* const address) noexcept {
 }
 
 void unique_lock_waits() {
+    if (stxlib_tests::skipped_without_threads("locks: unique_lock_waits")) return;
     Mailbox box{};
     {
         UniqueLock lock(box.mutex);
@@ -257,6 +260,7 @@ void hand_over(const StopSignal&, void* const address) noexcept {
 }
 
 void unique_lock_stress() {
+    if (stxlib_tests::skipped_without_threads("locks: unique_lock_stress")) return;
     HandOver shared{};
     {
         std::vector<Thread> threads{};
@@ -275,6 +279,7 @@ void take_nested(RecursiveMutex& mutex, const int depth) {
 }
 
 void recursive_mutex() {
+    if (stxlib_tests::skipped_without_threads("locks: recursive_mutex")) return;
     RecursiveMutex mutex{};
     CHECK(!mutex.held_by_current_thread());
     take_nested(mutex, 5);
@@ -316,6 +321,7 @@ void recursive_counting(const StopSignal&, void* const address) noexcept {
 }
 
 void recursive_stress() {
+    if (stxlib_tests::skipped_without_threads("locks: recursive_stress")) return;
     RecursiveCounter counter{};
     {
         std::vector<Thread> threads{};
@@ -331,6 +337,7 @@ void recursive_stress() {
 // ---- MultiLock ---------------------------------------------------------------------
 
 void multi_lock_holds() {
+    if (stxlib_tests::skipped_without_threads("locks: multi_lock_holds")) return;
     Mutex first{};
     Mutex second{};
     Mutex third{};
@@ -414,6 +421,7 @@ void move_between(const StopSignal&, void* const address) noexcept {
 }
 
 void multi_lock_stress() {
+    if (stxlib_tests::skipped_without_threads("locks: multi_lock_stress")) return;
     Accounts accounts{};
     {
         std::vector<Thread> threads{};

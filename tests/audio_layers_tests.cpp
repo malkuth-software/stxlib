@@ -33,6 +33,7 @@
 
 #include "shard.hpp"
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <cmath>
@@ -194,6 +195,7 @@ void channels_mapped() {
 // ---- FloatRing ----
 
 void ring_two_threads() {
+    if (stxlib_tests::skipped_without_threads("audio_layers: ring_two_threads")) return;
     FloatRing ring;
     CHECK(ring.allocate(61).succeeded()); // rounded up to 64
     CHECK(ring.capacity() == 64);
@@ -347,6 +349,8 @@ void inventory_on_null() {
     CHECK(facts.output_inventory_frames == 960);
     CHECK(facts.output_inventory_ceiling == 4800);
     CHECK(facts.output_latency.count_nanoseconds() == 20000000); // 960 frames at 48 kHz
+    // The null device runs on a thread of its own.
+    if (stxlib_tests::skipped_without_threads("audio_layers: inventory_on_null: started")) return;
     CHECK(stream.start().succeeded());
     CHECK(periods_pass(backend, 20, wait_limit, "inventory_on_null start"));
     CHECK(stream.counters().output_underflows == 0);
@@ -394,6 +398,8 @@ void fixed_blocks() {
         CHECK(opened.succeeded());
         if (opened.failed()) continue;
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
+        // The null device runs on a thread of its own.
+        if (stxlib_tests::skipped_without_threads("audio_layers: fixed_blocks: started")) return;
         CHECK(stream.start().succeeded());
         CHECK(periods_pass(null_of(stream), 400, wait_limit, "fixed_blocks"));
         CHECK(stream.abort().succeeded());
@@ -446,6 +452,8 @@ void duplex_drift() {
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
         NullBackend& backend = null_of(stream);
         CHECK(stream.facts().input_inventory_ceiling == 2 * period);
+        // The null device runs on a thread of its own.
+        if (stxlib_tests::skipped_without_threads("audio_layers: duplex_drift: started")) return;
         CHECK(stream.start().succeeded());
         CHECK(periods_pass(backend, 3000, Duration::seconds(40), "duplex_drift settling"));
         const StreamCounters settled = stream.counters();
@@ -467,6 +475,9 @@ OperationResult<BlockingStream> open_blocking_null(const StreamConfig& config, c
 }
 
 void blocking_streams() {
+    // Every write and read waits on the stream's ring until its timeout, and
+    // the null device runs on a thread of its own.
+    if (stxlib_tests::skipped_without_threads("audio_layers: blocking_streams")) return;
     StreamConfig config{};
     config.rate = 48000;
     config.output_channels = 2;

@@ -65,6 +65,7 @@
 #include "state/stx_minmallocpp/heap.hpp"
 
 #include "shard.hpp"
+#include "threads_available.hpp"
 
 #include <algorithm>
 #include <condition_variable>
@@ -301,19 +302,20 @@ void run_thread(const Scenario& scenario, const int index, Shared& shared) {
     leave_control();
 }
 
-// The addresses of the pages that hold the scenario's blocks, as
-// (region base, head slice), read while the blocks are live.
+// The pages that hold the scenario's blocks, as (the region's book, head
+// slice), read while the blocks are live.
 struct PageSeen final {
-    uptr base{0};
+    uptr book{0};
     usize head{0};
 };
 
 [[nodiscard]] PageSeen page_holding(const void* const block) {
     const uptr value = reinterpret_cast<uptr>(block);
+    const uptr book = book_of_cell(directory_cell(static_cast<usize>(value >> region_shift)));
     const uptr base = region_base_of(value);
     const usize slice = static_cast<usize>(value - base) >> slice_shift;
-    const stxlib::u32 code = slice_heads(base)[slice].load();
-    const PageSeen seen{.base = base, .head = static_cast<usize>(code) - 1};
+    const stxlib::u32 code = slice_heads(book)[slice].load();
+    const PageSeen seen{.book = book, .head = head_of_code(code)};
     return seen;
 }
 
@@ -389,7 +391,7 @@ struct PageSeen final {
     }
     trim();
     for (const PageSeen& seen : pages) {
-        if (slice_heads(seen.base)[seen.head].load() != 0) return 8; // a page was not given back
+        if (slice_heads(seen.book)[seen.head].load() != 0) return 8; // a page was not given back
     }
     // And the allocator still serves the class.
     void* const again = allocate(block_bytes, 16);
@@ -677,6 +679,8 @@ struct SchedulesSeen final {
 
 int main(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1], "--check-shards") == 0) return check_shards();
+    // Every schedule runs its steps on threads.
+    if (stxlib_tests::skipped_without_threads("stx_minmallocpp_interleave: every schedule")) return 0;
     stxlib_tests::Shard shard{};
     if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
         std::fprintf(stderr, "usage: stxlib_stx_minmallocpp_interleave [preemptions] [--shard K/N]\n");

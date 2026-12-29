@@ -77,6 +77,68 @@ runs = [
 ]
 
 [[check]]
+id = "stxlib.stx_minmallocpp.runs_across_retirement"
+declaration = "src/state/stx_minmallocpp/allocator.ic.toml"
+tool = "ESBMC"
+level = "model-checked"
+method = "ESBMC 8.6 over proofs/esbmc/stx_minmallocpp_growth.cpp, by induction (a new region, then one operation from any region the invariants allow, retired or not), every loop unrolled whole with the unwinding assertions on: three runs pass, four broken variants fail on their own invariants' messages. The command runs under sh for Clang's resource include, which gives ESBMC the stdarg.h it lacks on macOS."
+premises = [
+  "the harness's steps are the code's (each names the function of region.cpp it restates)",
+  "8 slices in units of 2 and 3 taken runs show every arrangement of neighbours a step depends on",
+  "the TLSF lists are a set of free runs; take_run may take any free run long enough",
+  "the run tables are changed only under the structure lock, so one operation at a time",
+]
+sources = [
+  "proofs/esbmc/stx_minmallocpp_growth.cpp",
+  "proofs/esbmc/model/bit",
+  "src/state/stx_minmallocpp/region.cpp",
+  "src/state/stx_minmallocpp/region.hpp",
+  "src/state/stx_minmallocpp/layout.hpp",
+]
+passing_text = "VERIFICATION SUCCESSFUL"
+failing_text = "VERIFICATION FAILED"
+runs = [
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs_step"], expect = "pass" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs -DGROWTH_STEPS=0"], expect = "pass" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_capacity"], expect = "pass" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs_step -DBROKEN_EXTEND_TAG"], expect = "fail", failing_text = "I3: a taken run's end tags are 0" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs_step -DBROKEN_SHORTEN_TAG"], expect = "fail", failing_text = "I3: a taken run's end tags are 0" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs_step -DBROKEN_RETIRE_LISTED"], expect = "fail", failing_text = "a retired region's run is out of the index" },
+  { command = ["sh", "-c", "esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs -DGROWTH_STEPS=0 -DBROKEN_NEW_REGION"], expect = "fail", failing_text = ["I2: no free run starts where this one ends", "I1: one run per slice"] },
+]
+
+
+[[check]]
+id = "stxlib.stx_minmallocpp.retirement_weak_memory"
+declaration = "src/state/stx_minmallocpp/allocator.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_retire.c: scenario 1 passes; scenario 2, the hazard the stamp leaves open, fails as it must; two broken variants fail scenario 1."
+premises = [
+  "the model's steps are the code's (each names the function it copies)",
+  "one slice of interest in a wholly idle region shows every ordering of a stale release against retirement and re-add",
+  "os::release is modelled as a flag every reader of the range asserts is clear",
+]
+sources = [
+  "proofs/genmc/stx_minmallocpp_retire.c",
+  "src/state/stx_minmallocpp/allocator.cpp",
+  "src/state/stx_minmallocpp/heap.cpp",
+  "src/state/stx_minmallocpp/region.cpp",
+  "src/state/stx_minmallocpp/region.hpp",
+  "src/state/stx_minmallocpp/page.hpp",
+]
+passing_text = "No errors were detected"
+# As the other GenMC checks: a failed assertion is exit status 42 and
+# "Assertion violation: <the assertion>"; each failing run names its own.
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_retire.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_retire.c"], expect = "fail", failing_text = "Assertion violation: accepted == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_NO_STAMP", "proofs/genmc/stx_minmallocpp_retire.c"], expect = "fail", failing_text = "Assertion violation: accepted == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_TABLES_IN_REGION", "proofs/genmc/stx_minmallocpp_retire.c"], expect = "fail", failing_text = "Assertion violation: !atomic_load_explicit(&given_back[cell], memory_order_acquire)" },
+]
+[[check]]
 id = "stxlib.io.detail.lane.protocol_weak_memory"
 declaration = "src/core/io/lane.ic.toml"
 tool = "GenMC"

@@ -5,7 +5,8 @@
 // writer is refused, never blocked, B2); close with a claim or a grant out
 // (debt_owed); receive backpressure; oversized messages; the peer's end;
 // close from an event; stop; the UI hook; wake; N producers keeping their
-// order; LoopThread; local listeners; reads in rounds (a stream stays open
+// order; LoopThread; slots freed and taken again across threads (the
+// record never touched after its slot is freed); local listeners; reads in rounds (a stream stays open
 // across reads with idle passes between, which on Windows is a probe lent
 // again after each read); watch_job (a stale stream refused everywhere,
 // unsupported off Windows, and on Windows a job's process exit arriving as
@@ -29,6 +30,8 @@
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+
+#include <atomic>
 
 #include <cstdio>
 #include <cstdint>
@@ -907,6 +910,200 @@ void loop_thread() {
     CHECK(second.succeeded());
 }
 
+// ---- Slot reuse across threads ----
+//
+// The class: a stream's record touched after its slot was freed. Adopting
+// is an any-thread call, so the moment the serve pass frees a slot another
+// thread may take it and fill the record in (adopt_handle) while the pass
+// is still looking at it. Found downstream once (6790bc26: pay_debt
+// released the slot and the serve pass then checked and mirrored the
+// record; ThreadSanitizer saw it in gui_forms_automation_attach_tests,
+// adopt_handle against serve_pass on one record byte). Here churners on
+// their own threads open, use and close pairs on a LoopThread whose stream
+// table is small, so nearly every adopt takes a slot the loop's thread has
+// just freed. Two oracles:
+// - ThreadSanitizer, in the sanitizer trees, sees any touch of a freed
+//   record that races the next adopt (the negative control is the class's
+//   own history: with 6790bc26's io.cpp hunk reverted the race is the one
+//   reported downstream);
+// - in every build, each message arrives at the context of the pair it
+//   was sent on, tagged with that pair's churner and round, and every
+//   stream's end is raised exactly once at its own context; a record
+//   whose events or identity leaked across a reuse delivers to the wrong
+//   context. The control case shows the tag check sees a mismatch.
+// Threads: this case needs them (a LoopThread and the churners).
+
+constexpr u32 churners = 3;
+constexpr u32 churn_rounds = 300;
+constexpr u32 churn_streams = 8;
+
+struct ChurnBox final {
+    u32 churner{0};
+    std::atomic<u32> round{0};
+    std::atomic<u32> messages{0};
+    std::atomic<u32> mismatches{0};
+    std::atomic<u32> ended{0};
+};
+
+Take churn_message(void* const context, const Message& message) noexcept {
+    ChurnBox& box = *static_cast<ChurnBox*>(context);
+    u32 churner = 0;
+    u32 round = 0;
+    char text[32]{};
+    const usize length = message.bytes.count() < sizeof text - 1 ? message.bytes.count() : sizeof text - 1;
+    std::memcpy(text, message.bytes.data(), length);
+    if (std::sscanf(text, "%u:%u", &churner, &round) != 2 || churner != box.churner ||
+        round != box.round.load(std::memory_order_acquire)) {
+        box.mismatches.fetch_add(1, std::memory_order_acq_rel);
+    }
+    box.messages.fetch_add(1, std::memory_order_acq_rel);
+    return Take::taken;
+}
+
+void churn_ended(void* const context, const StreamId stream, const StreamEnd& end) noexcept {
+    static_cast<void>(stream);
+    static_cast<void>(end);
+    (*static_cast<ChurnBox*>(context)).ended.fetch_add(1, std::memory_order_acq_rel);
+}
+
+// Declared before the LoopThread (the events contexts outlive the loop,
+// whose destruction raises the ends of streams still open); a churner's
+// boxes are reset for each round once its previous streams are gone.
+struct Churner final {
+    Loop* loop{nullptr};
+    u32 index{0};
+    u32 rounds_done{0};
+    u32 failures{0};
+    ChurnBox sender{};
+    ChurnBox receiver{};
+};
+
+void reset_box(ChurnBox& box, const u32 churner, const u32 round) {
+    box.churner = churner;
+    box.round.store(round, std::memory_order_release);
+    box.messages.store(0, std::memory_order_release);
+    box.mismatches.store(0, std::memory_order_release);
+    box.ended.store(0, std::memory_order_release);
+}
+
+// Waits up to five seconds for `value` to reach `wanted`.
+bool wait_count(const std::atomic<u32>& value, const u32 wanted) {
+    for (u32 wait = 0; wait < 5000; ++wait) {
+        if (value.load(std::memory_order_acquire) >= wanted) return true;
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return value.load(std::memory_order_acquire) >= wanted;
+}
+
+// Opens a pair, waiting out a full table: the other churners' streams and
+// the ones still paying their debt hold slots, never for long. False when
+// it could not.
+bool open_churn_pair(Loop& loop, const StreamEvents& first, const StreamEvents& second, StreamPair& pair) {
+    for (u32 tries = 0; tries < 1000; ++tries) {
+        OperationResult<StreamPair> made = loop.open_pair(StreamOptions{}, first, StreamOptions{}, second);
+        if (made.succeeded()) {
+            pair = *made.value();
+            return true;
+        }
+        if ((*made.error()).kind() != ErrorKind::limit_exceeded) return false;
+        stxlib::sleep_for(Duration::microseconds(200));
+    }
+    return false;
+}
+
+// One round's streams, gone: both ends raised, both identities refused.
+bool round_gone(Loop& loop, const StreamPair& pair, const ChurnBox& sender, const ChurnBox& receiver) {
+    if (!wait_count(sender.ended, 1) || !wait_count(receiver.ended, 1)) return false;
+    StreamProgress progress;
+    for (u32 waits = 0; waits < 5000; ++waits) {
+        if (!loop.stream_progress(pair.first, progress) && !loop.stream_progress(pair.second, progress)) return true;
+        stxlib::sleep_for(Duration::microseconds(100));
+    }
+    return false;
+}
+
+void churn(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Churner& churner = *static_cast<Churner*>(context);
+    Loop& loop = *churner.loop;
+    for (u32 round = 0; round < churn_rounds; ++round) {
+        // A round begins only once the last round's streams are gone, so
+        // nothing raises into the boxes as they are reset.
+        ChurnBox& sender = churner.sender;
+        ChurnBox& receiver = churner.receiver;
+        reset_box(sender, churner.index, round);
+        reset_box(receiver, churner.index, round);
+        const StreamEvents sender_events{&sender, &churn_message, nullptr, &churn_ended};
+        const StreamEvents receiver_events{&receiver, &churn_message, nullptr, &churn_ended};
+        StreamPair pair{};
+        if (!open_churn_pair(loop, sender_events, receiver_events, pair)) {
+            churner.failures += 1;
+            return;
+        }
+        char line[32];
+        const int length = std::snprintf(line, sizeof line, "%u:%u\n", churner.index, round);
+        const View<Byte> message(reinterpret_cast<const Byte*>(line), static_cast<usize>(length));
+        if (loop.send(pair.first, message) != SendResult::accepted) churner.failures += 1;
+        if (!wait_count(receiver.messages, 1)) churner.failures += 1;
+        static_cast<void>(loop.close(pair.first, CloseMode::discard));
+        static_cast<void>(loop.close(pair.second, CloseMode::discard));
+        if (!round_gone(loop, pair, sender, receiver)) {
+            churner.failures += 1;
+            return;
+        }
+        if (receiver.mismatches.load(std::memory_order_acquire) != 0 ||
+            receiver.messages.load(std::memory_order_acquire) != 1 ||
+            sender.messages.load(std::memory_order_acquire) != 0 || sender.ended.load(std::memory_order_acquire) != 1 ||
+            receiver.ended.load(std::memory_order_acquire) != 1) {
+            churner.failures += 1;
+        }
+        churner.rounds_done += 1;
+    }
+}
+
+void slot_reuse_across_threads() {
+    ChurnBox control_sender;
+    ChurnBox control_receiver;
+    Churner work[churners];
+    LoopLimits limits;
+    limits.streams = churn_streams;
+    OperationResult<LoopThread> started = LoopThread::start(limits, UiWake{});
+    CHECK(started.succeeded());
+    if (started.failed()) return;
+    LoopThread thread = static_cast<OperationResult<LoopThread>&&>(started).take_value();
+    // The control: a message tagged for another round is a mismatch.
+    {
+        ChurnBox& sender = control_sender;
+        ChurnBox& receiver = control_receiver;
+        reset_box(receiver, 7, 1);
+        const StreamEvents sender_events{&sender, &churn_message, nullptr, &churn_ended};
+        const StreamEvents receiver_events{&receiver, &churn_message, nullptr, &churn_ended};
+        StreamPair pair{};
+        CHECK(open_churn_pair(thread.loop(), sender_events, receiver_events, pair));
+        CHECK(thread.loop().send(pair.first, bytes_of("7:2\n")) == SendResult::accepted);
+        CHECK(wait_count(receiver.messages, 1));
+        CHECK(receiver.mismatches.load(std::memory_order_acquire) == 1);
+        static_cast<void>(thread.loop().close(pair.first, CloseMode::discard));
+        static_cast<void>(thread.loop().close(pair.second, CloseMode::discard));
+        CHECK(round_gone(thread.loop(), pair, sender, receiver));
+    }
+    Thread threads[churners];
+    for (u32 index = 0; index < churners; ++index) {
+        work[index].loop = &thread.loop();
+        work[index].index = index;
+        OperationResult<Thread> made = Thread::start(&churn, &work[index]);
+        CHECK(made.succeeded());
+        if (made.succeeded()) threads[index] = static_cast<OperationResult<Thread>&&>(made).take_value();
+    }
+    for (u32 index = 0; index < churners; ++index) CHECK(threads[index].join() == JoinResult::joined);
+    for (u32 index = 0; index < churners; ++index) {
+        CHECK(work[index].failures == 0);
+        CHECK(work[index].rounds_done == churn_rounds);
+    }
+    Stopping stopping = thread.stop();
+    CHECK(stopping.join() == JoinResult::joined);
+}
+
 // ---- Listeners ----
 
 struct Accepts final {
@@ -1536,6 +1733,7 @@ int main() {
     wake_returns();
     producers_keep_order();
     loop_thread();
+    slot_reuse_across_threads();
     local_listener();
     reads_in_rounds();
     blocking_edge();

@@ -3,16 +3,24 @@
 // M2 C7). Memory safety (every table and text access in bounds) is checked
 // by ESBMC on every access; the assertions add the stated properties.
 //
-// Not yet run. Intended command (the pinned ESBMC of
-// notes planning/VERIFICATION_PROGRAMME.md, from the repository root):
+// Command (ESBMC 8.6, from the repository root):
 //
-//   esbmc proofs/esbmc/case_folding.cpp --std c++20 -I src -I include \
-//     --function <harness> --unwind <bound> --unwinding-assertions
+//   esbmc proofs/esbmc/case_folding.cpp --std c++20 -I proofs/esbmc/model \
+//     -I include -I src -I $(clang -print-resource-dir)/include \
+//     --function <harness> --unwind <bound>
 //
-// with <bound> 1535 for harness_fold_scalar (the restating scan over the
-// 1,533 entries) and 14 for the text harnesses (the lookup halves 1,533 to
-// nothing in 11 steps; texts are at most 8 bytes). --unwinding-assertions
-// makes a bound that is too small fail the run rather than pass it.
+// with <bound> 12 for harness_fold_scalar and harness_fold_growth (the
+// lookup halves 1,533 to nothing in 11 steps; --unwind 11 fails) and 14
+// for the text harnesses (texts are at most 8 bytes). -DBROKEN_CLAIM gives each harness a false claim (ASCII folds to
+// itself; no folding is longer; folding never grows a text; texts of
+// different sizes differ), which must fail.
+// ESBMC 8.6's unwinding assertions are on by default (8.6 has no
+// --unwinding-assertions option and refuses it; only
+// --no-unwinding-assertions turns them off, and no run here passes it), so
+// a bound too small fails the run rather than passing it.
+// proofs/esbmc/model/bit is the loop-free <bit> (proofs/esbmc/
+// stx_minmallocpp.cpp says why); Clang's resource include gives ESBMC the
+// stdarg.h it lacks on macOS. Results: proofs/REPORT.md.
 //
 // Scope: harness_fold_scalar covers every u32 (all of the domain);
 // the text harnesses cover well-formed texts of at most 8 bytes.
@@ -21,7 +29,7 @@
 // `--32 -D__wasm32__` added (wasm32's 32-bit usize and uptr; types.hpp
 // admits 32-bit pointers only under __wasm32__, and the cores here have no
 // other __wasm32__ branch). ESBMC's --32 and -D options are as its --help
-// lists them; unconfirmed at the pinned ESBMC (VERIFICATION_PROGRAMME).
+// lists them; ESBMC 8.6 takes both.
 
 #include "algorithms/case_folding_core.hpp"
 #include "stxlib/detail/utf8.hpp"
@@ -58,20 +66,36 @@ usize nondet_text(char (&bytes)[text_bound]) {
 } // namespace
 
 // For every u32: the folding is the table's target where the value is a
-// source and the value itself otherwise (restated by a linear scan, so the
-// binary search is checked against it); ASCII folds A-Z to a-z only; a
+// source and the value itself otherwise (stated over every entry by a
+// nondeterministic index, so the binary search is checked against the
+// whole table); ASCII folds A-Z to a-z only; a
 // scalar folds to a scalar; folding is idempotent.
 void harness_fold_scalar() {
     const u32 code_point = __VERIFIER_nondet_uint();
     const u32 folded = core::fold(code_point);
-    u32 expected = code_point;
-    for (usize index = 0; index < core::case_folding_count; ++index) {
-        if (core::case_folding_sources[index] == code_point) expected = core::case_folding_targets[index];
+    // The lookup against the table, for every entry at once: a
+    // nondeterministic index stands for each, so no scan is unrolled.
+    // Every entry whose source is the value gives its target; and a value
+    // that folds to something else has an entry, found by source_index,
+    // whose target that is. Together: the table's target where the value
+    // is a source, the value itself otherwise.
+    const usize entry = static_cast<usize>(__VERIFIER_nondet_ulong());
+    __ESBMC_assume(entry < core::case_folding_count);
+    if (core::case_folding_sources[entry] == code_point) {
+        __ESBMC_assert(folded == core::case_folding_targets[entry], "every matching entry gives its target");
     }
-    __ESBMC_assert(folded == expected, "the lookup equals the scan");
+    if (folded != code_point) {
+        const usize found = core::source_index(code_point);
+        __ESBMC_assert(found < core::case_folding_count && core::case_folding_sources[found] == code_point &&
+                           core::case_folding_targets[found] == folded,
+                       "a value that folds has its entry");
+    }
     if (code_point < 0x80u) {
         const bool upper = code_point >= 0x41u && code_point <= 0x5au;
         __ESBMC_assert(folded == (upper ? code_point + 0x20u : code_point), "ASCII folds A-Z only");
+#if defined(BROKEN_CLAIM)
+        __ESBMC_assert(folded == code_point, "false: ASCII folds to itself");
+#endif
     }
     const bool scalar = code_point <= core::highest_scalar &&
                         (code_point < core::surrogate_low || code_point > core::surrogate_high);
@@ -83,6 +107,23 @@ void harness_fold_scalar() {
     __ESBMC_assert(core::fold(folded) == folded, "idempotent");
 }
 
+// For every scalar: its folding's UTF-8 is at most half again its own
+// (encoded_length(fold(s)) <= n + n / 2 for n = encoded_length(s)). The
+// text bound below follows for texts of any length: folded_bytes and the
+// text's count are sums over the same scalars, and a sum of floor(3n / 2)
+// is at most floor(3/2 of the sum).
+void harness_fold_growth() {
+    const u32 code_point = __VERIFIER_nondet_uint();
+    __ESBMC_assume(code_point <= core::highest_scalar &&
+                   (code_point < core::surrogate_low || code_point > core::surrogate_high));
+    const usize own = core::encoded_length(code_point);
+    const usize folded = core::encoded_length(core::fold(code_point));
+    __ESBMC_assert(folded <= own + own / 2, "a scalar's folding grows by at most half");
+#if defined(BROKEN_CLAIM)
+    __ESBMC_assert(folded <= own, "false: no scalar's folding is longer");
+#endif
+}
+
 // For every well-formed text of at most 8 bytes: the folding's size is
 // within count + count / 2, writing it stays in that many bytes, and the
 // bytes written are well-formed UTF-8 of the size measured.
@@ -91,6 +132,9 @@ void harness_fold_text() {
     const usize count = nondet_text(bytes);
     const usize needed = core::folded_bytes(bytes, count);
     __ESBMC_assert(needed <= count + count / 2, "the growth bound");
+#if defined(BROKEN_CLAIM)
+    __ESBMC_assert(needed <= count, "false: folding never grows a text");
+#endif
     char output[text_bound + text_bound / 2];
     core::fold_into(bytes, count, output);
     __ESBMC_assert(stxlib::detail::utf8_well_formed(output, needed), "the folding is well-formed UTF-8");
@@ -120,4 +164,8 @@ void harness_compare() {
         if (left_folded[index] != right_folded[index]) same_bytes = false;
     }
     __ESBMC_assert((forward == 0) == same_bytes, "equal exactly when the foldings are");
+#if defined(BROKEN_CLAIM)
+    // False: KELVIN SIGN (3 bytes) and k (1 byte) compare equal.
+    __ESBMC_assert(left_count == right_count || forward != 0, "false: texts of different sizes differ");
+#endif
 }

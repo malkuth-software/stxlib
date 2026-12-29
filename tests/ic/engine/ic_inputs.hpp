@@ -9,6 +9,7 @@
 // stays within what the inputs can realise (the blocks' `assume` lines say
 // where).
 
+#include "../../stale_scratch.hpp"
 #include "font_builder.hpp"
 #include "stxlib/detail/batch_queue.hpp"
 #include "stxlib/fft.hpp"
@@ -189,6 +190,10 @@ inline const stxlib::Path& scratch_file(const usize slot) noexcept {
     if (!state.made) {
         stxlib::OperationResult<stxlib::Path> base = stxlib::temporary_directory();
         if (base.failed()) unavailable("the temporary directory");
+        // A run ctest killed past its budget left its directory (the slots'
+        // files, the settings folder with ic.lock and its gate); this run
+        // removes those (stale_scratch.hpp).
+        stxlib_tests::remove_stale_scratch(*base.value(), "stxlib_ic_");
         char name[64]{};
         const int length = std::snprintf(name, sizeof(name), "stxlib_ic_%llu_%llx",
                                          static_cast<unsigned long long>(stxlib::process_id()),

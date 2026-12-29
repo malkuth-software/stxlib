@@ -22,8 +22,8 @@ With that, every preservation obligation is a quantifier-free formula over linea
 
 One region at a time; regions share nothing but the lists.
 
-- `D = [d₀, N)`: the data slices. `d₀ = first_data_slice` (288, or 32 on wasm32), `N = region_slices`.
-  - Units are `k = s / 16`; `d₀` and `N` are multiples of 16, so a unit is wholly data or wholly metadata.
+- `D = [0, N)`: the data slices, every slice of the region, `N = region_slices`. The metadata is in the region's book, a reservation of its own (`layout.hpp`).
+  - Units are `k = s / 16`; `N` is a multiple of 16.
 - `λ(s)`: the tag, `run_lengths[s]`.
 - `F` and `T`: the free runs and the taken runs, sets of half-open intervals.
 - `L`: the names on the TLSF lists, with their list and bitmaps.
@@ -155,7 +155,7 @@ Let `n = p.slices` and `m = ⌈bytes/S⌉ ≥ 1`. Reading `n` outside the lock i
 - **Grow (`m > n`), under the lock.** It calls `extend_run(h, n, m−n)`, whose requirement is I10. If that returns false, it returns 0 and §3's false case applies. If true:
   - The run is `[h, h+m)`. Every slice in `[h+n, h+m)` was in `F`, so it belonged to no block (I1, I9): **no overlap**.
   - It stores `η := h+1` (release) on `[h+n, h+m)`, then sets `p.slices := m` and `b_p := m·S`. Those slices were free, so `η` was 0 (I9). I9 and I10 hold.
-  - **Contents.** `commit_run` commits only units that were uncommitted, and those hold no taken slice (I7). The units of `[h, h+n)` are committed and skipped. The allocator writes only metadata slices. So the block's bytes `[0, n·S)` are untouched.
+  - **Contents.** `commit_run` commits only units that were uncommitted, and those hold no taken slice (I7). The units of `[h, h+n)` are committed and skipped. The allocator writes only its books. So the block's bytes `[0, n·S)` are untouched.
   - It returns `m·S`. ✓
 - **Shrink (`m < n`), under the lock.**
   - It stores `η := 0` (release) on `[h+m, h+n)` first, then calls `shorten_run(h, n, m)` (§4). Then it sets `p.slices := m` and `b_p := m·S`.
@@ -222,7 +222,7 @@ It reads `r.block` with acquire, and it proceeds only if that equals `a`. `reser
 
 - **`w > reserved`.** It returns 0 with no write.
 - **`w > c`.** It calls `commit([a+c, a+w))`.
-  - The range is inside `[a, a+reserved)`, which is this mapping's alone: it starts on a region boundary, and no other mapping or region shares its cells.
+  - The range is inside `[a, a+reserved)`, which is this mapping's alone: the host reserved it for this mapping only (where addresses are wide it also starts on a region boundary and shares no cell; on wasm32 it may share its cells with other mappings, never with a region, and its record is found by its start, region.hpp "huge mappings").
   - On false (A1) the range is as it was, and it returns 0 with nothing changed.
   - On true, `[a, a+w)` is committed, so I11 holds. Bytes `[0, c)` are untouched by A1.
 - **`w < c`.** It calls `decommit([a+w, a+c))`. A1 touches no byte below `w`. If the host refuses, the tail stays committed, inside the reservation, so only memory is spent.

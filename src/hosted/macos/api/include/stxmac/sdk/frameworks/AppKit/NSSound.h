@@ -43,6 +43,7 @@ typedef NSString *NSSoundName;
 @interface NSSound : NSObject <NSCopying, NSSecureCoding, NSPasteboardReading, NSPasteboardWriting>
 @property (readwrite, weak, atomic) id<NSSoundDelegate> delegate;
 @property (readonly, atomic) NSTimeInterval duration;
+@property (readwrite, assign, unsafe_unretained, atomic) BOOL loops;
 @property (readonly, copy, atomic) NSSoundName name;
 @property (readwrite, assign, unsafe_unretained, atomic) float volume;
 - (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
