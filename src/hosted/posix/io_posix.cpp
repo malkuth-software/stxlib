@@ -254,8 +254,8 @@ namespace {
 // another user; the same uid with another gid (a setgid program, or one
 // started under another group) is another privilege, refused the same way,
 // as Windows refuses another integrity level.
-[[nodiscard]] PeerCheck::Verdict compare_peer(const uid_t user, const gid_t group) noexcept {
-    const PeerCheck::Verdict result =
+[[nodiscard]] backend::PeerCheck::Verdict compare_peer(const uid_t user, const gid_t group) noexcept {
+    const backend::PeerCheck::Verdict result =
         backend::judge_peer(true, user == ::geteuid(), static_cast<u64>(::getegid()), static_cast<u64>(group));
     return result;
 }
