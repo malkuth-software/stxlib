@@ -24,6 +24,7 @@
 
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/types.hpp"
+#include <typeinfo> // std::type_info (encoded_type_name)
 
 namespace stxlib::host {
 
@@ -96,6 +97,13 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void flush_c_stream(bool erro
 // runtime keeps no trace (any but STXlib's own, src/hosted/exceptions).
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT usize current_exception_trace(uptr* addresses, usize capacity) noexcept;
 #endif
+
+// The ABI's own encoded name of `type`, the form demangle_type_name reads:
+// the decorated ".?AV...@@" of its TypeDescriptor under the Microsoft C++
+// ABI, and type_info::name() (the mangled name) under the Itanium ABI. One
+// mechanism on every host, in each ABI's encoding: type_info::name() alone is
+// a different form on each (current_exception.cpp).
+[[nodiscard]] const char* encoded_type_name(const std::type_info& type) noexcept;
 
 // Demangles the NUL-terminated `mangled` into `output` (cut to `capacity`
 // bytes, no terminator) and returns the bytes written; 0 when the runtime

@@ -101,27 +101,27 @@ StandardClass classify_standard() noexcept {
     try {
         throw;
     } catch (const std::bad_alloc& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::out_of_memory;
         result.what = failure.what();
     } catch (const std::invalid_argument& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::invalid_argument;
         result.what = failure.what();
     } catch (const std::out_of_range& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::out_of_range;
         result.what = failure.what();
     } catch (const std::length_error& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::limit_exceeded;
         result.what = failure.what();
     } catch (const std::logic_error& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::internal_failure;
         result.what = failure.what();
     } catch (const std::system_error& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::foreign_failure;
         result.what = failure.what();
         const std::error_code code = failure.code();
@@ -129,7 +129,7 @@ StandardClass classify_standard() noexcept {
             result.foreign = ForeignCode::of(errno_family(), static_cast<i64>(code.value()));
         }
     } catch (const std::exception& failure) {
-        result.type = typeid(failure).name();
+        result.type = host::encoded_type_name(typeid(failure));
         result.kind = ErrorKind::internal_failure;
         result.what = failure.what();
     } catch (...) {
