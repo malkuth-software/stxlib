@@ -348,7 +348,7 @@ void typed_maps() {
 // A value that holds a map of its own kind, counting its lives.
 template <template <typename> class MapOf>
 struct Nested final {
-    explicit Nested(const u64 tag_value) : tag(tag_value) { made += 1; }
+    explicit Nested(const u64 tag_value) noexcept : tag(tag_value) { made += 1; }
     Nested(const Nested&) = delete;
     Nested& operator=(const Nested&) = delete;
     ~Nested() { ended += 1; }

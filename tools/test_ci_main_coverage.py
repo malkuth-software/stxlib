@@ -346,9 +346,31 @@ def matrix_values(job: str, field: str) -> list[str]:
 
 
 def waits_for_coverage(job: str, condition: str) -> bool:
-    """Whether job's condition is `condition`, or `condition` with the freeze term last."""
-    frozen: str = condition[:-len(' }}')] + FREEZE + ' }}' if condition.endswith(' }}') else condition + FREEZE
-    return ('    ' + condition + '\n') in job or ('    ' + frozen + '\n') in job
+    """Whether job's condition is `condition`, or `condition` with further terms after it
+    (the freeze term, or a job's own: freebsd runs only where the NUC's sysroots are)."""
+    if not condition.endswith(' }}'):
+        frozen: str = condition + FREEZE
+        return ('    ' + condition + '\n') in job or ('    ' + frozen + '\n') in job
+    head: str = '    ' + condition[:-len(' }}')]
+    line: str
+    for line in job.split('\n'):
+        if line == head + ' }}' or (line.startswith(head + ' && ') and line.endswith(' }}')):
+            return True
+    return False
+
+
+def displayed_names(workflow: str, name: str) -> list[str]:
+    """The names a job's runs show: its `name:`, once per value of the matrix field it
+    names, or its id when it has none."""
+    job: str = job_text(workflow, name)
+    shown: re.Match[str] | None = re.search(r'^    name: (.+)$', job, re.MULTILINE)
+    if shown is None:
+        return [name]
+    display: str = shown.group(1)
+    field: re.Match[str] | None = re.search(r'\$\{\{ matrix\.(\w+) \}\}', display)
+    if field is None:
+        return [display]
+    return [display.replace(field.group(0), value) for value in matrix_values(job, field.group(1))]
 
 
 class WorkflowTests(unittest.TestCase):
@@ -392,14 +414,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertLess(step.index('--changed-from'), step.index('          fi\n'))
 
     def test_the_lookup_names_every_job_it_skips(self) -> None:
+        # Every job that waits for the lookup, by the names its runs show, in workflow order.
         expected: list[str] = []
-        leg: str
-        for leg in matrix_values(job_text(self.workflow, 'linux-glibc'), 'leg'):
-            expected.append('linux-glibc (' + leg + ')')
-        expected.extend(['census', 'web', 'web-one-thread', 'windows-api-headers', 'linux-musl', 'linux-aarch64'])
-        tree: str
-        for tree in matrix_values(job_text(self.workflow, 'windows'), 'tree'):
-            expected.append('windows (' + tree + ')')
+        name: str
+        for name in job_names(self.workflow)[1:]:
+            if name not in SAVERS and waits_for_coverage(job_text(self.workflow, name), SKIP):
+                expected.extend(displayed_names(self.workflow, name))
+        self.assertGreater(len(expected), 0)
         self.assertEqual(re.findall(r'--job "([^"]+)"', self.coverage), expected)
 
     def test_every_handed_cache_is_required_and_saved_under_main_own_key(self) -> None:

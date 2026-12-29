@@ -1991,6 +1991,11 @@ if(STXLIB_TESTS)
             target_compile_definitions(stxlib_${fault_test}_tests PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
         endif()
     endforeach()
+    # io_tests drives the local endpoints' peer check through the backend's
+    # own header (src/hosted/io_backend.hpp, audit R-168).
+    if(TARGET stxlib_io_tests)
+        target_include_directories(stxlib_io_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    endif()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

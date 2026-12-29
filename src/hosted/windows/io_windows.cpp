@@ -305,16 +305,16 @@ struct TokenIdentity final {
 // How process id compares with own: the same user at the same integrity
 // level, another user, the same user at another level, or unknown when its
 // token cannot be read (refused like another user).
-[[nodiscard]] PeerCheck::Verdict compare_peer(const ULONG process_id, const TokenIdentity& own) noexcept {
-    if (process_id == ::GetCurrentProcessId()) return judge_peer(true, true, own.integrity, own.integrity);
+[[nodiscard]] backend::PeerCheck::Verdict compare_peer(const ULONG process_id, const TokenIdentity& own) noexcept {
+    if (process_id == ::GetCurrentProcessId()) return backend::judge_peer(true, true, own.integrity, own.integrity);
     const HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
-    if (process == nullptr) return judge_peer(false, false, own.integrity, 0);
+    if (process == nullptr) return backend::judge_peer(false, false, own.integrity, 0);
     alignas(8) Byte room[user_bytes];
     TokenIdentity peer;
     const bool read = token_identity(process, room, peer);
     static_cast<void>(::CloseHandle(process));
     const bool same_user = read && ::EqualSid(peer.user, own.user) != FALSE;
-    const PeerCheck::Verdict result = judge_peer(read, same_user, own.integrity, peer.integrity);
+    const backend::PeerCheck::Verdict result = backend::judge_peer(read, same_user, own.integrity, peer.integrity);
     return result;
 }
 
