@@ -550,7 +550,11 @@ void migration_and_versions() {
 
 // ---- two stores of one part --------------------------------------------------------
 
-void two_stores() {
+// Two stores on one file, in three cases (each its own scratch, so each is
+// a part of its own: every save is durable, two flushes, and a loaded disk
+// spends seconds on each). Different keys: both saved, and a reload adopts
+// only the keys this store did not change.
+void two_stores_merge() {
     Scratch scratch("two");
     const Schema schema = make_schema(1);
     Store first = open_store(scratch.root, schema);
@@ -579,8 +583,15 @@ void two_stores() {
     CHECK(second.boolean("view.wrap"));
     CHECK(second.choice("panel.side") == 1);
     CHECK(saved(second));
-    // The same key: the later save is refused for it, the file keeps the
-    // earlier writer's value.
+}
+
+// The same key: the later save is refused for it, the file keeps the
+// earlier writer's value; use_mine and keep_theirs resolve it.
+void two_stores_conflict() {
+    Scratch scratch("clash");
+    const Schema schema = make_schema(1);
+    Store first = open_store(scratch.root, schema);
+    Store second = open_store(scratch.root, schema);
     CHECK(first.set_integer("font.size", 40).succeeded());
     CHECK(second.set_integer("font.size", 50).succeeded());
     CHECK(saved(first));
@@ -606,7 +617,15 @@ void two_stores() {
     CHECK(first.integer("font.size") == 61);
     CHECK(!first.changed());
     CHECK(first.resolve("font.size", Resolution::keep_theirs).failed());
-    // finish: a change still in conflict goes to a conflict copy.
+}
+
+// finish: a change still in conflict goes to a conflict copy, which a
+// later store adopts.
+void two_stores_finish() {
+    Scratch scratch("copy");
+    const Schema schema = make_schema(1);
+    Store first = open_store(scratch.root, schema);
+    Store second = open_store(scratch.root, schema);
     CHECK(first.set_text("theme", "first").succeeded());
     CHECK(second.set_text("theme", "second").succeeded());
     CHECK(saved(first));
@@ -809,13 +828,17 @@ void file_lock_takes_turns() {
 // flushes), and a loaded disk has taken 12 s over one (w9, 2026-12-28): a
 // child that reaches race_limit with every busy save inside its turns has
 // shown no fault, only a slow disk, and the run is inconclusive (77, a
-// skip). Either way the store must hold each child's last saved round:
-// a lost save fails whatever the time. The parent waits until race_wait
-// after the children's start, then kills those left; with the shard's
-// other case that stays inside ctest's 60 s.
+// skip). A child decides that early: once its rounds so far, at their
+// pace, cannot finish the rest inside race_limit, it ends out of time at
+// once. Either way the store must hold each child's last saved round: a
+// lost save fails whatever the time. The parent waits until race_wait
+// after the children's start, then kills those left; and once one child
+// has ended inconclusive (out of time, or killed), it kills the other at
+// once instead of waiting it out, so an inconclusive run is skipped in
+// seconds, not a minute. The case is a part of its own (CMakeLists.txt).
 constexpr int race_rounds = 8;
-constexpr Duration race_limit = Duration::seconds(30);
-constexpr Duration race_wait = Duration::seconds(36);
+constexpr Duration race_limit = Duration::seconds(24);
+constexpr Duration race_wait = Duration::seconds(28);
 
 // The child's exit codes, which the parent names.
 constexpr int race_done = 0;
@@ -930,6 +953,13 @@ int race_child(const char* const directory, const char* const key) {
         if (!write_text(rounds_file(*root.value(), own), std::to_string(round))) {
             return race_end(key, race_no_count, account, began);
         }
+        // The rest at this pace past race_limit: inconclusive now, not at
+        // the limit (the turns were judged on every busy save so far).
+        const stxlib::i64 spent = stxlib::IntervalTime::now().since(began).count_nanoseconds();
+        const stxlib::i64 projected = spent + spent / round * (race_rounds - round);
+        if (round < race_rounds && projected > race_limit.count_nanoseconds()) {
+            return race_end(key, race_out_of_time, account, began);
+        }
     }
     return race_end(key, race_done, account, began);
 }
@@ -972,14 +1002,16 @@ void two_processes() {
     bool killed[2] = {false, false};
     const stxlib::IntervalTime started_children = stxlib::IntervalTime::now();
     for (usize index = 0; index < children.size(); ++index) {
-        // One deadline for both: race_wait from their start.
-        const Duration left = Duration::nanoseconds(race_wait.count_nanoseconds() -
-                                                    stxlib::IntervalTime::now().since(started_children).count_nanoseconds());
+        // One deadline for both: race_wait from their start; none once the
+        // other has ended inconclusive (the verdict is a skip already).
+        const stxlib::i64 remaining = race_wait.count_nanoseconds() -
+                                      stxlib::IntervalTime::now().since(started_children).count_nanoseconds();
+        const Duration left = Duration::nanoseconds(out_of_time || remaining < 0 ? 0 : remaining);
         OperationResult<stxlib::ChildEnd> first = children[index].wait(left);
         const bool ran_past = first.failed() && code_of(first) == HostCode::timed_out;
         if (ran_past) {
-            std::fprintf(stderr, "two_processes: the child for key %s ran past race_wait, killed\n",
-                         keys[index].c_str());
+            std::fprintf(stderr, "two_processes: the child for key %s %s, killed\n", keys[index].c_str(),
+                         out_of_time ? "was left when the other ended inconclusive" : "ran past race_wait");
             killed[index] = true;
             CHECK(children[index].kill().succeeded());
         }
@@ -1086,7 +1118,9 @@ int main(const int argument_count, char** const arguments) {
     if (stxlib_tests::next_case()) retired_keys();
     if (stxlib_tests::next_case()) damage_and_recovery();
     if (stxlib_tests::next_case()) migration_and_versions();
-    if (stxlib_tests::next_case()) two_stores();
+    if (stxlib_tests::next_case()) two_stores_merge();
+    if (stxlib_tests::next_case()) two_stores_conflict();
+    if (stxlib_tests::next_case()) two_stores_finish();
     if (stxlib_tests::next_case()) file_lock();
     if (stxlib_tests::next_case()) open_while_locked();
     if (stxlib_tests::next_case()) two_processes();
