@@ -1112,6 +1112,7 @@ int main(void) {
     stxmac_u("align:UNNotificationInterruptionLevel", alignof(UNNotificationInterruptionLevel), 0);
     stxmac_u("align:UNNotificationPresentationOptions", alignof(UNNotificationPresentationOptions), 0);
     stxmac_u("align:UNNotificationSoundName", alignof(UNNotificationSoundName), 0);
+    stxmac_u("align:UnsignedWide", alignof(UnsignedWide), 0);
     stxmac_u("align:VectorInformation", alignof(VectorInformation), 0);
     stxmac_u("align:XDR", alignof(XDR), 0);
     stxmac_u("align:_RuneCharClass", alignof(_RuneCharClass), 0);
@@ -1360,6 +1361,7 @@ int main(void) {
     stxmac_u("align:struct QHdr", alignof(struct QHdr), 0);
     stxmac_u("align:struct Rect", alignof(struct Rect), 0);
     stxmac_u("align:struct SMPTETime", alignof(struct SMPTETime), 0);
+    stxmac_u("align:struct UnsignedWide", alignof(struct UnsignedWide), 0);
     stxmac_u("align:struct _NSRange", alignof(struct _NSRange), 0);
     stxmac_u("align:struct __darwin_mcontext64", alignof(struct __darwin_mcontext64), 0);
     stxmac_u("align:struct __darwin_pthread_handler_rec", alignof(struct __darwin_pthread_handler_rec), 0);
@@ -2842,6 +2844,8 @@ int main(void) {
     stxmac_u("fieldsize:struct SMPTETime:mSubframeDivisor", sizeof(((struct SMPTETime *)0)->mSubframeDivisor), 0);
     stxmac_u("fieldsize:struct SMPTETime:mSubframes", sizeof(((struct SMPTETime *)0)->mSubframes), 0);
     stxmac_u("fieldsize:struct SMPTETime:mType", sizeof(((struct SMPTETime *)0)->mType), 0);
+    stxmac_u("fieldsize:struct UnsignedWide:hi", sizeof(((struct UnsignedWide *)0)->hi), 0);
+    stxmac_u("fieldsize:struct UnsignedWide:lo", sizeof(((struct UnsignedWide *)0)->lo), 0);
     stxmac_u("fieldsize:struct _NSRange:length", sizeof(((struct _NSRange *)0)->length), 0);
     stxmac_u("fieldsize:struct _NSRange:location", sizeof(((struct _NSRange *)0)->location), 0);
     stxmac_u("fieldsize:struct __darwin_mcontext64:__es", sizeof(((struct __darwin_mcontext64 *)0)->__es), 0);
@@ -8537,6 +8541,8 @@ int main(void) {
     stxmac_u("offset:struct SMPTETime:mSubframeDivisor", __builtin_offsetof(struct SMPTETime, mSubframeDivisor), 0);
     stxmac_u("offset:struct SMPTETime:mSubframes", __builtin_offsetof(struct SMPTETime, mSubframes), 0);
     stxmac_u("offset:struct SMPTETime:mType", __builtin_offsetof(struct SMPTETime, mType), 0);
+    stxmac_u("offset:struct UnsignedWide:hi", __builtin_offsetof(struct UnsignedWide, hi), 0);
+    stxmac_u("offset:struct UnsignedWide:lo", __builtin_offsetof(struct UnsignedWide, lo), 0);
     stxmac_u("offset:struct _NSRange:length", __builtin_offsetof(struct _NSRange, length), 0);
     stxmac_u("offset:struct _NSRange:location", __builtin_offsetof(struct _NSRange, location), 0);
     stxmac_u("offset:struct __darwin_mcontext64:__es", __builtin_offsetof(struct __darwin_mcontext64, __es), 0);
@@ -9774,6 +9780,7 @@ int main(void) {
     stxmac_u("size:UNNotificationInterruptionLevel", sizeof(UNNotificationInterruptionLevel), 0);
     stxmac_u("size:UNNotificationPresentationOptions", sizeof(UNNotificationPresentationOptions), 0);
     stxmac_u("size:UNNotificationSoundName", sizeof(UNNotificationSoundName), 0);
+    stxmac_u("size:UnsignedWide", sizeof(UnsignedWide), 0);
     stxmac_u("size:VectorInformation", sizeof(VectorInformation), 0);
     stxmac_u("size:XDR", sizeof(XDR), 0);
     stxmac_u("size:_RuneCharClass", sizeof(_RuneCharClass), 0);
@@ -10022,6 +10029,7 @@ int main(void) {
     stxmac_u("size:struct QHdr", sizeof(struct QHdr), 0);
     stxmac_u("size:struct Rect", sizeof(struct Rect), 0);
     stxmac_u("size:struct SMPTETime", sizeof(struct SMPTETime), 0);
+    stxmac_u("size:struct UnsignedWide", sizeof(struct UnsignedWide), 0);
     stxmac_u("size:struct _NSRange", sizeof(struct _NSRange), 0);
     stxmac_u("size:struct __darwin_mcontext64", sizeof(struct __darwin_mcontext64), 0);
     stxmac_u("size:struct __darwin_pthread_handler_rec", sizeof(struct __darwin_pthread_handler_rec), 0);
@@ -11106,6 +11114,7 @@ int main(void) {
     printf("encode\t%s\t%s %s %s %s %s\n", "NSWindow -postEvent:atStart:", @encode(void), @encode(id), @encode(SEL), @encode(NSEvent * __strong), @encode(BOOL));
     printf("encode\t%s\t%s %s %s %s\n", "NSWindow -sendEvent:", @encode(void), @encode(id), @encode(SEL), @encode(NSEvent * __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSSet -containsObject:", @encode(BOOL), @encode(id), @encode(SEL), @encode(id __strong));
+    printf("encode\t%s\t%s %s %s %s\n", "NSSet -enumerateObjectsUsingBlock:", @encode(void), @encode(id), @encode(SEL), @encode(void (^ __strong)(id __strong, BOOL *)));
     printf("encode\t%s\t%s %s %s %s %s %s\n", "NSWindow -beginDraggingSessionWithItems:event:source:", @encode(NSDraggingSession *), @encode(id), @encode(SEL), @encode(NSArray<NSDraggingItem *> * __strong), @encode(NSEvent * __strong), @encode(id<NSDraggingSource> __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSWindow -registerForDraggedTypes:", @encode(void), @encode(id), @encode(SEL), @encode(NSArray<NSPasteboardType> * __strong));
     printf("encode\t%s\t%s %s %s\n", "NSWindow -unregisterDraggedTypes", @encode(void), @encode(id), @encode(SEL));
@@ -11182,6 +11191,7 @@ int main(void) {
     printf("encode\t%s\t%s %s %s %s\n", "NSArray -arrayByAddingObjectsFromArray:", @encode(NSArray<id> *), @encode(id), @encode(SEL), @encode(NSArray<id> * __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSArray -containsObject:", @encode(BOOL), @encode(id), @encode(SEL), @encode(id __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSArray -objectAtIndexedSubscript:", @encode(id), @encode(id), @encode(SEL), @encode(NSUInteger));
+    printf("encode\t%s\t%s %s %s %s\n", "NSArray -enumerateObjectsUsingBlock:", @encode(void), @encode(id), @encode(SEL), @encode(void (^ __strong)(id __strong, NSUInteger, BOOL *)));
     printf("encode\t%s\t%s %s %s %s %s\n", "CADisplayLink +displayLinkWithTarget:selector:", @encode(CADisplayLink *), @encode(id), @encode(SEL), @encode(id __strong), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s\n", "CADisplayLink -addToRunLoop:forMode:", @encode(void), @encode(id), @encode(SEL), @encode(NSRunLoop * __strong), @encode(NSRunLoopMode __strong));
     printf("encode\t%s\t%s %s %s\n", "CADisplayLink -invalidate", @encode(void), @encode(id), @encode(SEL));
@@ -11226,6 +11236,7 @@ int main(void) {
     printf("encode\t%s\t%s %s %s %s\n", "NSApplication -endModalSession:", @encode(void), @encode(id), @encode(SEL), @encode(NSModalSession));
     printf("encode\t%s\t%s %s %s %s\n", "NSApplication -terminate:", @encode(void), @encode(id), @encode(SEL), @encode(id __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSApplication -setActivationPolicy:", @encode(BOOL), @encode(id), @encode(SEL), @encode(NSApplicationActivationPolicy));
+    printf("encode\t%s\t%s %s %s %s\n", "NSArray -objectAtIndex:", @encode(id), @encode(id), @encode(SEL), @encode(NSUInteger));
     printf("encode\t%s\t%s %s %s\n", "NSArray -init", @encode(id), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s %s %s %s\n", "NSAssertionHandler -handleFailureInMethod:object:file:lineNumber:description:", @encode(void), @encode(id), @encode(SEL), @encode(SEL), @encode(id __strong), @encode(NSString * __strong), @encode(NSInteger), @encode(NSString * __strong));
     printf("encode\t%s\t%s %s %s %s %s %s %s\n", "NSAssertionHandler -handleFailureInFunction:file:lineNumber:description:", @encode(void), @encode(id), @encode(SEL), @encode(NSString * __strong), @encode(NSString * __strong), @encode(NSInteger), @encode(NSString * __strong));
@@ -11274,6 +11285,7 @@ int main(void) {
     printf("encode\t%s\t%s %s %s %s %s\n", "NSDraggingItem -setDraggingFrame:contents:", @encode(void), @encode(id), @encode(SEL), @encode(NSRect), @encode(id __strong));
     printf("encode\t%s\t%s %s %s %s %s %s %s %s %s %s %s %s\n", "NSEvent +mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:", @encode(NSEvent *), @encode(id), @encode(SEL), @encode(NSEventType), @encode(NSPoint), @encode(NSEventModifierFlags), @encode(NSTimeInterval), @encode(NSInteger), @encode(NSGraphicsContext * __strong), @encode(NSInteger), @encode(NSInteger), @encode(float));
     printf("encode\t%s\t%s %s %s %s %s %s %s %s %s %s %s %s\n", "NSEvent +otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", @encode(NSEvent *), @encode(id), @encode(SEL), @encode(NSEventType), @encode(NSPoint), @encode(NSEventModifierFlags), @encode(NSTimeInterval), @encode(NSInteger), @encode(NSGraphicsContext * __strong), @encode(short), @encode(NSInteger), @encode(NSInteger));
+    printf("encode\t%s\t%s %s %s %s %s %s\n", "NSException +exceptionWithName:reason:userInfo:", @encode(NSException *), @encode(id), @encode(SEL), @encode(NSExceptionName __strong), @encode(NSString * __strong), @encode(NSDictionary * __strong));
     printf("encode\t%s\t%s %s %s %s %s %s\n", "NSException -initWithName:reason:userInfo:", @encode(id), @encode(id), @encode(SEL), @encode(NSExceptionName __strong), @encode(NSString * __strong), @encode(NSDictionary * __strong));
     printf("encode\t%s\t%s %s %s\n", "NSException -raise", @encode(void), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s\n", "NSFileManager -fileExistsAtPath:", @encode(BOOL), @encode(id), @encode(SEL), @encode(NSString * __strong));

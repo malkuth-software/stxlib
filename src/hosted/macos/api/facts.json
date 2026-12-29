@@ -279,8 +279,10 @@
    "NSArray class - containsObject:": "B24@0:8@16",
    "NSArray class - count": "Q16@0:8",
    "NSArray class - description": "@16@0:8",
+   "NSArray class - enumerateObjectsUsingBlock:": "v24@0:8@?16",
    "NSArray class - firstObject": "@16@0:8",
    "NSArray class - init": "@16@0:8",
+   "NSArray class - objectAtIndex:": "@24@0:8Q16",
    "NSArray class - objectAtIndexedSubscript:": "@24@0:8Q16",
    "NSArray class - removeObserver:forKeyPath:": "v32@0:8@16@24",
    "NSArray class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
@@ -511,6 +513,7 @@
    "NSEvent class - userData": "^v16@0:8",
    "NSEvent class - window": "@16@0:8",
    "NSEvent class - windowNumber": "q16@0:8",
+   "NSException class + exceptionWithName:reason:userInfo:": "@40@0:8@16@24@32",
    "NSException class + raise:format:": "v32@0:8@16@24",
    "NSException class + raise:format:arguments:": "v40@0:8@16@24*32",
    "NSException class - initWithName:reason:userInfo:": "@40@0:8@16@24@32",
@@ -827,6 +830,7 @@
    "NSSet class - containsObject:": "B24@0:8@16",
    "NSSet class - count": "Q16@0:8",
    "NSSet class - description": "@16@0:8",
+   "NSSet class - enumerateObjectsUsingBlock:": "v24@0:8@?16",
    "NSSet class - init": "@16@0:8",
    "NSSet class - member:": "@24@0:8@16",
    "NSSet class - removeObserver:forKeyPath:": "v32@0:8@16@24",
@@ -836,6 +840,7 @@
    "NSSound class - duration": "d16@0:8",
    "NSSound class - initWithData:": "@24@0:8@16",
    "NSSound class - initWithPasteboard:": "@24@0:8@16",
+   "NSSound class - loops": "B16@0:8",
    "NSSound class - name": "@16@0:8",
    "NSSound class - pause": "B16@0:8",
    "NSSound class - play": "B16@0:8",
@@ -1224,6 +1229,7 @@
    "UTType class + typeWithMIMEType:conformingToType:": "@32@0:8@16@24",
    "UTType class - identifier": "@16@0:8",
    "UTType class - init": "@16@0:8",
+   "UTType class - isDeclared": "B16@0:8",
    "UTType class - isDynamic": "B16@0:8",
    "UTType class - localizedDescription": "@16@0:8",
    "UTType class - tags": "@16@0:8",
@@ -1851,6 +1857,7 @@
    "fileno": "_fileno",
    "flistxattr": "_flistxattr",
    "flock": "_flock",
+   "flockfile": "_flockfile",
    "floor": "_floor",
    "floorf": "_floorf",
    "floorl": "_floorl",
@@ -1905,6 +1912,7 @@
    "fts_open": "_fts_open",
    "fts_read": "_fts_read",
    "fts_set": "_fts_set",
+   "funlockfile": "_funlockfile",
    "funopen": "_funopen",
    "futimens": "_futimens",
    "futimes": "_futimes",
@@ -3793,6 +3801,10 @@
     "int",
     8
    ],
+   "align:UnsignedWide": [
+    "int",
+    2
+   ],
    "align:VectorInformation": [
     "int",
     8
@@ -4788,6 +4800,10 @@
    "align:struct SMPTETime": [
     "int",
     4
+   ],
+   "align:struct UnsignedWide": [
+    "int",
+    2
    ],
    "align:struct _NSRange": [
     "int",
@@ -10750,6 +10766,14 @@
     2
    ],
    "fieldsize:struct SMPTETime:mType": [
+    "int",
+    4
+   ],
+   "fieldsize:struct UnsignedWide:hi": [
+    "int",
+    4
+   ],
+   "fieldsize:struct UnsignedWide:lo": [
     "int",
     4
    ],
@@ -36385,6 +36409,14 @@
     "int",
     8
    ],
+   "offset:struct UnsignedWide:hi": [
+    "int",
+    4
+   ],
+   "offset:struct UnsignedWide:lo": [
+    "int",
+    0
+   ],
    "offset:struct _NSRange:length": [
     "int",
     8
@@ -41441,6 +41473,10 @@
     "int",
     8
    ],
+   "size:UnsignedWide": [
+    "int",
+    8
+   ],
    "size:VectorInformation": [
     "int",
     8
@@ -42436,6 +42472,10 @@
    "size:struct SMPTETime": [
     "int",
     24
+   ],
+   "size:struct UnsignedWide": [
+    "int",
+    8
    ],
    "size:struct _NSRange": [
     "int",
@@ -64039,8 +64079,10 @@
    "NSArray class - containsObject:": "c24@0:8@16",
    "NSArray class - count": "Q16@0:8",
    "NSArray class - description": "@16@0:8",
+   "NSArray class - enumerateObjectsUsingBlock:": "v24@0:8@?16",
    "NSArray class - firstObject": "@16@0:8",
    "NSArray class - init": "@16@0:8",
+   "NSArray class - objectAtIndex:": "@24@0:8Q16",
    "NSArray class - objectAtIndexedSubscript:": "@24@0:8Q16",
    "NSArray class - removeObserver:forKeyPath:": "v32@0:8@16@24",
    "NSArray class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
@@ -64271,6 +64313,7 @@
    "NSEvent class - userData": "^v16@0:8",
    "NSEvent class - window": "@16@0:8",
    "NSEvent class - windowNumber": "q16@0:8",
+   "NSException class + exceptionWithName:reason:userInfo:": "@40@0:8@16@24@32",
    "NSException class + raise:format:": "v32@0:8@16@24",
    "NSException class + raise:format:arguments:": "v40@0:8@16@24[1{__va_list_tag=II^v^v}]32",
    "NSException class - initWithName:reason:userInfo:": "@40@0:8@16@24@32",
@@ -64587,6 +64630,7 @@
    "NSSet class - containsObject:": "c24@0:8@16",
    "NSSet class - count": "Q16@0:8",
    "NSSet class - description": "@16@0:8",
+   "NSSet class - enumerateObjectsUsingBlock:": "v24@0:8@?16",
    "NSSet class - init": "@16@0:8",
    "NSSet class - member:": "@24@0:8@16",
    "NSSet class - removeObserver:forKeyPath:": "v32@0:8@16@24",
@@ -64596,6 +64640,7 @@
    "NSSound class - duration": "d16@0:8",
    "NSSound class - initWithData:": "@24@0:8@16",
    "NSSound class - initWithPasteboard:": "@24@0:8@16",
+   "NSSound class - loops": "c16@0:8",
    "NSSound class - name": "@16@0:8",
    "NSSound class - pause": "c16@0:8",
    "NSSound class - play": "c16@0:8",
@@ -64984,6 +65029,7 @@
    "UTType class + typeWithMIMEType:conformingToType:": "@32@0:8@16@24",
    "UTType class - identifier": "@16@0:8",
    "UTType class - init": "@16@0:8",
+   "UTType class - isDeclared": "c16@0:8",
    "UTType class - isDynamic": "c16@0:8",
    "UTType class - localizedDescription": "@16@0:8",
    "UTType class - tags": "@16@0:8",
@@ -65613,6 +65659,7 @@
    "finite": "_finite",
    "flistxattr": "_flistxattr",
    "flock": "_flock",
+   "flockfile": "_flockfile",
    "floor": "_floor",
    "floorf": "_floorf",
    "floorl": "_floorl",
@@ -65669,6 +65716,7 @@
    "fts_open": "_fts_open$INODE64",
    "fts_read": "_fts_read$INODE64",
    "fts_set": "_fts_set$INODE64",
+   "funlockfile": "_funlockfile",
    "funopen": "_funopen",
    "futimens": "_futimens",
    "futimes": "_futimes",
@@ -67578,6 +67626,10 @@
     "int",
     8
    ],
+   "align:UnsignedWide": [
+    "int",
+    2
+   ],
    "align:Vector128Intel": [
     "int",
     16
@@ -68589,6 +68641,10 @@
    "align:struct SMPTETime": [
     "int",
     4
+   ],
+   "align:struct UnsignedWide": [
+    "int",
+    2
    ],
    "align:struct VectorInformationIntel64": [
     "int",
@@ -74715,6 +74771,14 @@
     2
    ],
    "fieldsize:struct SMPTETime:mType": [
+    "int",
+    4
+   ],
+   "fieldsize:struct UnsignedWide:hi": [
+    "int",
+    4
+   ],
+   "fieldsize:struct UnsignedWide:lo": [
     "int",
     4
    ],
@@ -101398,6 +101462,14 @@
     "int",
     8
    ],
+   "offset:struct UnsignedWide:hi": [
+    "int",
+    4
+   ],
+   "offset:struct UnsignedWide:lo": [
+    "int",
+    0
+   ],
    "offset:struct VectorInformationIntel64:Registers": [
     "int",
     0
@@ -107410,6 +107482,10 @@
     "int",
     8
    ],
+   "size:UnsignedWide": [
+    "int",
+    8
+   ],
    "size:Vector128Intel": [
     "int",
     16
@@ -108421,6 +108497,10 @@
    "size:struct SMPTETime": [
     "int",
     24
+   ],
+   "size:struct UnsignedWide": [
+    "int",
+    8
    ],
    "size:struct VectorInformationIntel64": [
     "int",

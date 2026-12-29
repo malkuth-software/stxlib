@@ -38,6 +38,7 @@ extern "C" {
 @interface NSSet<ObjectType> (StxmacNSExtendedSet)
 @property (readonly, copy, atomic) NSString *description;
 - (BOOL)containsObject:(ObjectType __strong)arg0;
+- (void)enumerateObjectsUsingBlock:(void (^ __strong)(ObjectType __strong, BOOL *))arg0;
 @end
 #endif
 #if defined(__OBJC__)

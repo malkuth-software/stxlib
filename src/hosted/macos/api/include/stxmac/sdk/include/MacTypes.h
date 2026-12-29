@@ -42,6 +42,13 @@ struct wide {
 };
 #pragma pack(pop)
 typedef struct wide wide;
+#pragma pack(push, 2)
+struct UnsignedWide {
+    UInt32 lo;
+    UInt32 hi;
+};
+#pragma pack(pop)
+typedef struct UnsignedWide UnsignedWide;
 typedef long long SInt64;
 typedef unsigned long long UInt64;
 typedef double Float64;
