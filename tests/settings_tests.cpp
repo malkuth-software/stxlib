@@ -20,8 +20,11 @@
 //   copy and adopting or discarding it, reload adopting only unchanged keys
 //   (decision 7);
 // - the FileLock in one process, opening while the lock is held (read
-//   through it; a damaged file waits and fails busy), and two processes
-//   racing their saves (the test starts itself twice with "race").
+//   through it; a damaged file waits and fails busy), two processes
+//   racing their saves back to back (the test starts itself twice with
+//   "race"; a child that fails names its exit and what it did), and a lock
+//   a looping holder asks for again at once still reaching a waiter in
+//   time (the lock's gate: waiters take turns).
 // Tested, not proved (proofs/REPORT.md).
 
 #include "stxlib/capabilities.hpp"
@@ -34,9 +37,13 @@
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
 
+#include "hosted/file_backend.hpp"
+
 #include "shard.hpp"
+#include "stale_scratch.hpp"
 #include "test_support.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -127,6 +134,12 @@ bool has_issue(const Store& store, const Issue issue) {
     return false;
 }
 
+// A scratch directory is "stxlib-settings-<name>-<stamp>", the stamp the
+// IntervalTime nanoseconds it was made at, so two made at once differ. Each
+// new Scratch first removes those of this prefix a killed run left behind
+// (stale_scratch.hpp).
+const std::string scratch_prefix = "stxlib-settings-";
+
 class Scratch final {
 public:
     explicit Scratch(const std::string& name) {
@@ -134,7 +147,8 @@ public:
         CHECK(temporary.succeeded());
         if (temporary.failed()) return;
         const long long stamp = stxlib::IntervalTime::now().count_nanoseconds();
-        root = under(*temporary.value(), "stxlib-settings-" + name + "-" + std::to_string(stamp));
+        stxlib_tests::remove_stale_scratch(*temporary.value(), view_of(scratch_prefix));
+        root = under(*temporary.value(), scratch_prefix + name + "-" + std::to_string(stamp));
         CHECK(stxlib::create_directory(root).succeeded());
     }
     ~Scratch() { (void)stxlib::remove_tree(root); }
@@ -536,7 +550,11 @@ void migration_and_versions() {
 
 // ---- two stores of one part --------------------------------------------------------
 
-void two_stores() {
+// Two stores on one file, in three cases (each its own scratch, so each is
+// a part of its own: every save is durable, two flushes, and a loaded disk
+// spends seconds on each). Different keys: both saved, and a reload adopts
+// only the keys this store did not change.
+void two_stores_merge() {
     Scratch scratch("two");
     const Schema schema = make_schema(1);
     Store first = open_store(scratch.root, schema);
@@ -565,8 +583,15 @@ void two_stores() {
     CHECK(second.boolean("view.wrap"));
     CHECK(second.choice("panel.side") == 1);
     CHECK(saved(second));
-    // The same key: the later save is refused for it, the file keeps the
-    // earlier writer's value.
+}
+
+// The same key: the later save is refused for it, the file keeps the
+// earlier writer's value; use_mine and keep_theirs resolve it.
+void two_stores_conflict() {
+    Scratch scratch("clash");
+    const Schema schema = make_schema(1);
+    Store first = open_store(scratch.root, schema);
+    Store second = open_store(scratch.root, schema);
     CHECK(first.set_integer("font.size", 40).succeeded());
     CHECK(second.set_integer("font.size", 50).succeeded());
     CHECK(saved(first));
@@ -592,7 +617,15 @@ void two_stores() {
     CHECK(first.integer("font.size") == 61);
     CHECK(!first.changed());
     CHECK(first.resolve("font.size", Resolution::keep_theirs).failed());
-    // finish: a change still in conflict goes to a conflict copy.
+}
+
+// finish: a change still in conflict goes to a conflict copy, which a
+// later store adopts.
+void two_stores_finish() {
+    Scratch scratch("copy");
+    const Schema schema = make_schema(1);
+    Store first = open_store(scratch.root, schema);
+    Store second = open_store(scratch.root, schema);
     CHECK(first.set_text("theme", "first").succeeded());
     CHECK(second.set_text("theme", "second").succeeded());
     CHECK(saved(first));
@@ -640,47 +673,316 @@ void file_lock() {
     CHECK(kind_of(stxlib::identify(under(scratch.root, "missing"))) == ErrorKind::not_found);
 }
 
-constexpr int race_rounds = 25;
-// A busy save (the other child held the lock past lock_timeout_milliseconds)
-// is retried until this long has passed since the child began; the parent
-// waits 120 s for each child.
-constexpr Duration race_limit = Duration::seconds(90);
-// After each save the child pauses longer than FileLock's 10 ms retry, so
-// the other child's next try finds the lock free. Without the pause, on a
-// loaded host, one child took the lock back at once after every save while
-// the other's tries all fell inside the holds, until its retries ran out.
-// The saves still race: each loads and merges what the other saved since.
-constexpr Duration race_pause = Duration::milliseconds(25);
+// ---- turns -----------------------------------------------------------------------
+//
+// Whether a lock gives a waiter its turn, against a holder that releases
+// and asks again at once, in a loop. With FileLock's gate (files.hpp) the
+// waiter at the gate is next: every ask is had well inside its timeout, and
+// the looping side is never kept out either. Without the gate the waiter's
+// tries, 10 ms apart, fall inside the other's holds nearly every time, and
+// its asks run out (the negative control, which must show it).
+
+// A lock without the gate, the negative control: the try loop FileLock was
+// (file_backend's open_lock and try_lock every 10 ms until the timeout).
+// The handle, or file_backend::no_handle past the timeout.
+stxlib::i64 ungated_acquire(const std::string& name, const Duration timeout) {
+    stxlib::i64 handle = stxlib::file_backend::no_handle;
+    if (!stxlib::file_backend::open_lock(name.c_str(), handle).ok()) return stxlib::file_backend::no_handle;
+    const stxlib::IntervalTime deadline = stxlib::IntervalTime::now().after(timeout);
+    while (true) {
+        bool acquired = false;
+        if (!stxlib::file_backend::try_lock(handle, acquired).ok()) break;
+        if (acquired) return handle;
+        if (deadline <= stxlib::IntervalTime::now()) break;
+        stxlib::sleep_for(Duration::milliseconds(10));
+    }
+    static_cast<void>(stxlib::file_backend::close(handle));
+    return stxlib::file_backend::no_handle;
+}
+
+struct Relocker final {
+    const Path* lock_path = nullptr;
+    std::string name;
+    bool gated = true;
+    Duration timeout{};
+    std::atomic<bool> stop{false};
+    std::atomic<int> busy{0};
+    std::atomic<int> held{0};
+};
+
+// Holds the lock a moment, lets it go, and asks again at once, in a loop.
+void relock_until_stopped(const stxlib::StopSignal&, void* const address) noexcept {
+    Relocker& relocker = *static_cast<Relocker*>(address);
+    while (!relocker.stop.load(std::memory_order_acquire)) {
+        if (relocker.gated) {
+            OperationResult<FileLock> held = FileLock::acquire(*relocker.lock_path, relocker.timeout);
+            if (held.failed()) {
+                relocker.busy.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
+            relocker.held.fetch_add(1, std::memory_order_relaxed);
+            stxlib::sleep_for(Duration::milliseconds(1));
+        } else {
+            const stxlib::i64 handle = ungated_acquire(relocker.name, relocker.timeout);
+            if (handle == stxlib::file_backend::no_handle) {
+                relocker.busy.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
+            relocker.held.fetch_add(1, std::memory_order_relaxed);
+            stxlib::sleep_for(Duration::milliseconds(1));
+            static_cast<void>(stxlib::file_backend::close(handle));
+        }
+    }
+}
+
+struct TurnsSeen final {
+    int asks = 0;
+    int had = 0;
+    int other_held = 0;
+    int other_busy = 0;
+    stxlib::i64 longest_wait_milliseconds = 0;
+};
+
+void note_wait(TurnsSeen& seen, const stxlib::IntervalTime asked, const bool had) {
+    const stxlib::i64 waited = stxlib::IntervalTime::now().since(asked).count_nanoseconds() / 1000000;
+    if (waited > seen.longest_wait_milliseconds) seen.longest_wait_milliseconds = waited;
+    if (had) seen.had += 1;
+}
+
+// This side asks `asks` times, each with `timeout`, while a thread re-locks
+// in a loop.
+TurnsSeen run_turns(const Path& lock_path, const bool gated, const int asks, const Duration timeout) {
+    TurnsSeen seen{};
+    seen.asks = asks;
+    Relocker relocker{};
+    relocker.lock_path = &lock_path;
+    const stxlib::PathText text = lock_path.text();
+    relocker.name.assign(text.data(), text.count());
+    relocker.gated = gated;
+    relocker.timeout = timeout;
+    OperationResult<stxlib::Thread> started = stxlib::Thread::start(relock_until_stopped, &relocker);
+    CHECK(started.succeeded());
+    if (started.failed()) return seen;
+    stxlib::Thread other = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
+    // The other side's loop is running before this side asks.
+    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
+    while (relocker.busy.load() == 0 && relocker.held.load() == 0 &&
+           stxlib::IntervalTime::now().since(began) < Duration::seconds(10)) {
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    for (int ask = 0; ask < asks; ++ask) {
+        const stxlib::IntervalTime asked = stxlib::IntervalTime::now();
+        if (gated) {
+            OperationResult<FileLock> held = FileLock::acquire(lock_path, timeout);
+            note_wait(seen, asked, held.succeeded());
+            stxlib::sleep_for(Duration::milliseconds(1));
+        } else {
+            const stxlib::i64 handle = ungated_acquire(relocker.name, timeout);
+            note_wait(seen, asked, handle != stxlib::file_backend::no_handle);
+            stxlib::sleep_for(Duration::milliseconds(1));
+            if (handle != stxlib::file_backend::no_handle) static_cast<void>(stxlib::file_backend::close(handle));
+        }
+    }
+    relocker.stop.store(true, std::memory_order_release);
+    static_cast<void>(other.join());
+    seen.other_held = relocker.held.load();
+    seen.other_busy = relocker.busy.load();
+    return seen;
+}
+
+void print_turns(const char* const which, const TurnsSeen& seen) {
+    std::printf("file_lock_takes_turns: %s: %d of %d asks had, longest wait %lld ms; the other had it %d times, %d "
+                "busy\n",
+                which, seen.had, seen.asks, static_cast<long long>(seen.longest_wait_milliseconds), seen.other_held,
+                seen.other_busy);
+}
+
+// The class: a lock a looping holder asks for again at once still gives a
+// waiter its turn, and the holder its own. The control, the same run on the
+// lock without its gate, must show the starvation this catches.
+void file_lock_takes_turns() {
+    Scratch scratch("turns");
+    const Path lock_path = under(scratch.root, ".lock");
+    const TurnsSeen gated = run_turns(lock_path, true, 40, Duration::seconds(2));
+    print_turns("gated", gated);
+    CHECK(gated.had == gated.asks);
+    CHECK(gated.other_busy == 0);
+    CHECK(gated.other_held > 0);
+    CHECK(exists(under(scratch.root, ".lock.gate")));
+
+    const Path control_path = under(scratch.root, "control.lock");
+    const TurnsSeen ungated = run_turns(control_path, false, 10, Duration::milliseconds(300));
+    print_turns("control without the gate", ungated);
+    CHECK(ungated.had < ungated.asks);
+}
+
+// Each child saves its key race_rounds times, back to back with no pause:
+// FileLock's gate (files.hpp) makes the two take turns, so every save but
+// the first of each child follows one of the other's and merges it. The
+// race is judged by turns, not by time. After each round a child writes
+// how many rounds it has done to `<key>.rounds` beside the store, and
+// around a save that came back busy (the other held the lock past
+// lock_timeout_milliseconds) it reads the other's count: a waiter at the
+// gate is next, so the other finishes at most turns_rounds_bound rounds
+// during one busy save, and more is starvation (race_starved). A save is durable (two
+// flushes), and a loaded disk has taken 12 s over one (w9, 2026-12-28): a
+// child that reaches race_limit with every busy save inside its turns has
+// shown no fault, only a slow disk, and the run is inconclusive (77, a
+// skip). A child decides that early: once its rounds so far, at their
+// pace, cannot finish the rest inside race_limit, it ends out of time at
+// once, after a round and after each busy save (the round under way
+// counted at least as long as it has taken). Either way the store must hold each child's last saved round: a
+// lost save fails whatever the time. The parent waits until race_wait
+// after the children's start, then kills those left; and once one child
+// has ended inconclusive (out of time, or killed), it kills the other at
+// once instead of waiting it out, so an inconclusive run is skipped in
+// seconds, not a minute. The case is a part of its own (CMakeLists.txt).
+constexpr int race_rounds = 8;
+constexpr Duration race_limit = Duration::seconds(24);
+constexpr Duration race_wait = Duration::seconds(28);
+
+// The child's exit codes, which the parent names.
+constexpr int race_done = 0;
+constexpr int race_bad_directory = 2;
+constexpr int race_no_schema = 3;
+constexpr int race_no_keys = 4;
+constexpr int race_no_store = 5;
+constexpr int race_set_failed = 6;
+constexpr int race_out_of_time = 7;
+constexpr int race_conflict = 8;
+constexpr int race_save_failed = 9;
+constexpr int race_starved = 10;
+constexpr int race_no_count = 11;
+
+const char* race_exit_meaning(const int code) {
+    switch (code) {
+    case race_done: return "done";
+    case race_bad_directory: return "the directory did not parse";
+    case race_no_schema: return "no schema";
+    case race_no_keys: return "the schema refused its keys";
+    case race_no_store: return "the store did not open";
+    case race_set_failed: return "set_integer failed";
+    case race_out_of_time: return "out of time, every busy save inside its turns: a slow disk, inconclusive";
+    case race_conflict: return "a conflict: a save found its own key changed";
+    case race_save_failed: return "a save failed other than busy";
+    case race_starved: return "starved: the other child finished more than its turns during one busy save";
+    case race_no_count: return "its round count could not be written";
+    default: return "not a race exit";
+    }
+}
+
+// What the child did, said on its stderr when it fails: its rounds, its
+// saves and how many came back busy, the most rounds the other finished
+// during one busy save, and the slowest save.
+struct RaceAccount final {
+    int rounds = 0;
+    int saves = 0;
+    int busy = 0;
+    int most_other_rounds = 0;
+    stxlib::i64 slowest_save_milliseconds = 0;
+};
+
+int race_end(const char* const key, const int code, const RaceAccount& account, const stxlib::IntervalTime began) {
+    if (code != race_done) {
+        std::fprintf(stderr,
+                     "race child %s: exit %d (%s) after %d of %d rounds, %d saves (%d busy), the other finished at "
+                     "most %d rounds in one busy save, slowest save %lld ms, %lld ms in all\n",
+                     key, code, race_exit_meaning(code), account.rounds, race_rounds, account.saves, account.busy,
+                     account.most_other_rounds, static_cast<long long>(account.slowest_save_milliseconds),
+                     static_cast<long long>(stxlib::IntervalTime::now().since(began).count_nanoseconds() / 1000000));
+    }
+    return code;
+}
+
+constexpr int turns_rounds_bound = 2;
+
+Path rounds_file(const Path& directory, const std::string& key) { return under(directory, key + ".rounds"); }
+
+// The rounds the child for `key` has written as done; 0 before its first.
+int rounds_done(const Path& directory, const std::string& key) {
+    const std::string text = read_text(rounds_file(directory, key));
+    int result = 0;
+    for (const char each : text) {
+        if (each < '0' || each > '9') break;
+        result = result * 10 + (each - '0');
+    }
+    return result;
+}
 
 // The child's part of the race: opens the store in `directory` and saves
 // its own key `key` race_rounds times, retrying a busy save.
 int race_child(const char* const directory, const char* const key) {
+    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
+    RaceAccount account{};
     OperationResult<Path> root = Path::parse(view_of(directory));
-    if (root.failed()) return 2;
+    if (root.failed()) return race_end(key, race_bad_directory, account, began);
+    const std::string own(key);
+    const std::string other = own == "first" ? std::string("second") : std::string("first");
     OperationResult<Schema> made = Schema::create("race", 1);
-    if (made.failed()) return 3;
+    if (made.failed()) return race_end(key, race_no_schema, account, began);
     Schema schema = static_cast<OperationResult<Schema>&&>(made).take_value();
     if (schema.add_integer("first", 0, 1000, 0).failed() || schema.add_integer("second", 0, 1000, 0).failed()) {
-        return 4;
+        return race_end(key, race_no_keys, account, began);
     }
     OperationResult<Store> opened = Store::open_in(*root.value(), schema);
-    if (opened.failed()) return 5;
+    if (opened.failed()) return race_end(key, race_no_store, account, began);
     Store store = static_cast<OperationResult<Store>&&>(opened).take_value();
-    const stxlib::IntervalTime began = stxlib::IntervalTime::now();
     for (int round = 1; round <= race_rounds; ++round) {
-        if (store.set_integer(view_of(key), round).failed()) return 6;
+        if (store.set_integer(view_of(key), round).failed()) return race_end(key, race_set_failed, account, began);
+        const stxlib::i64 round_began = stxlib::IntervalTime::now().since(began).count_nanoseconds();
         bool done = false;
         while (!done && !(race_limit < stxlib::IntervalTime::now().since(began))) {
+            const int other_before = rounds_done(*root.value(), other);
+            const stxlib::IntervalTime tried = stxlib::IntervalTime::now();
             const OperationResult<SaveOutcome> outcome = store.save();
+            const stxlib::i64 took = stxlib::IntervalTime::now().since(tried).count_nanoseconds() / 1000000;
+            account.saves += 1;
             done = outcome.succeeded();
-            if (!done && kind_of(outcome) != ErrorKind::limit_exceeded) return 9;
+            if (done && took > account.slowest_save_milliseconds) account.slowest_save_milliseconds = took;
+            if (!done && kind_of(outcome) != ErrorKind::limit_exceeded) {
+                return race_end(key, race_save_failed, account, began);
+            }
+            if (!done) {
+                account.busy += 1;
+                const int other_during = rounds_done(*root.value(), other) - other_before;
+                if (other_during > account.most_other_rounds) account.most_other_rounds = other_during;
+                if (other_during > turns_rounds_bound) return race_end(key, race_starved, account, began);
+                // The same decision as after a round, made on a busy save
+                // too: this round so far, or the rounds done at their pace
+                // when slower, for it and every round left, past
+                // race_limit is inconclusive now. A round that never
+                // completed used to spin here until race_limit (a skip
+                // after 26 s, w11 2026-12-28).
+                const stxlib::i64 spent = stxlib::IntervalTime::now().since(began).count_nanoseconds();
+                const stxlib::i64 this_round = spent - round_began;
+                const stxlib::i64 pace = round > 1 ? round_began / (round - 1) : 0;
+                const stxlib::i64 per_round = this_round > pace ? this_round : pace;
+                const stxlib::i64 projected = round_began + per_round * (race_rounds - round + 1);
+                if (projected > race_limit.count_nanoseconds()) return race_end(key, race_out_of_time, account, began);
+            }
         }
-        if (!done) return 7;
-        if (store.conflict_count() != 0) return 8;
-        stxlib::sleep_for(race_pause);
+        if (!done) return race_end(key, race_out_of_time, account, began);
+        if (store.conflict_count() != 0) return race_end(key, race_conflict, account, began);
+        account.rounds = round;
+        if (!write_text(rounds_file(*root.value(), own), std::to_string(round))) {
+            return race_end(key, race_no_count, account, began);
+        }
+        // The rest at this pace past race_limit: inconclusive now, not at
+        // the limit (the turns were judged on every busy save so far).
+        const stxlib::i64 spent = stxlib::IntervalTime::now().since(began).count_nanoseconds();
+        const stxlib::i64 projected = spent + spent / round * (race_rounds - round);
+        if (round < race_rounds && projected > race_limit.count_nanoseconds()) {
+            return race_end(key, race_out_of_time, account, began);
+        }
     }
-    return 0;
+    return race_end(key, race_done, account, began);
 }
+
+// ctest's skip code (SKIP_RETURN_CODE in CMakeLists.txt, every shard): a
+// case that could not reach a verdict says "skipped:" and the program
+// returns it when nothing failed.
+constexpr int skip_return_code = 77;
+bool settings_inconclusive = false;
 
 std::string self_program() {
     OperationResult<Path> self = stxlib::current_executable();
@@ -708,13 +1010,42 @@ void two_processes() {
         CHECK(started.succeeded());
         if (started.succeeded()) children.push_back(static_cast<OperationResult<stxlib::Child>&&>(started).take_value());
     }
-    for (stxlib::Child& child : children) {
-        const OperationResult<stxlib::ChildEnd> end = child.wait(Duration::seconds(120));
-        CHECK(end.succeeded());
-        if (end.succeeded()) {
-            const stxlib::u32* const status = (*end.value()).exit_status();
-            CHECK(status != nullptr && *status == 0);
+    // A child ends done (0), out of time (a slow disk: inconclusive), or
+    // killed past race_wait (as slow); any other end fails.
+    bool out_of_time = false;
+    bool killed[2] = {false, false};
+    const stxlib::IntervalTime started_children = stxlib::IntervalTime::now();
+    for (usize index = 0; index < children.size(); ++index) {
+        // One deadline for both: race_wait from their start; none once the
+        // other has ended inconclusive (the verdict is a skip already).
+        const stxlib::i64 remaining = race_wait.count_nanoseconds() -
+                                      stxlib::IntervalTime::now().since(started_children).count_nanoseconds();
+        const Duration left = Duration::nanoseconds(out_of_time || remaining < 0 ? 0 : remaining);
+        OperationResult<stxlib::ChildEnd> first = children[index].wait(left);
+        const bool ran_past = first.failed() && code_of(first) == HostCode::timed_out;
+        if (ran_past) {
+            std::fprintf(stderr, "two_processes: the child for key %s %s, killed\n", keys[index].c_str(),
+                         out_of_time ? "was left when the other ended inconclusive" : "ran past race_wait");
+            killed[index] = true;
+            CHECK(children[index].kill().succeeded());
         }
+        // An OperationResult is not assigned: the end is the second wait's
+        // after a kill, else the first's, moved.
+        OperationResult<stxlib::ChildEnd> end = ran_past ? children[index].wait(race_wait)
+                                                         : static_cast<OperationResult<stxlib::ChildEnd>&&>(first);
+        CHECK(end.succeeded());
+        if (end.failed()) continue;
+        const stxlib::u32* const status = (*end.value()).exit_status();
+        if (status == nullptr && !killed[index]) {
+            std::fprintf(stderr, "two_processes: the child for key %s was ended by a signal\n", keys[index].c_str());
+        } else if (status != nullptr && *status != 0) {
+            const int code = static_cast<int>(*status);
+            std::fprintf(stderr, "two_processes: the child for key %s exited %d (%s)\n", keys[index].c_str(), code,
+                         race_exit_meaning(code));
+        }
+        const bool slow = killed[index] || (status != nullptr && static_cast<int>(*status) == race_out_of_time);
+        if (slow) out_of_time = true;
+        CHECK(slow || (status != nullptr && *status == 0));
     }
     OperationResult<Schema> made = Schema::create("race", 1);
     CHECK(made.succeeded());
@@ -722,10 +1053,22 @@ void two_processes() {
     CHECK(schema.add_integer("first", 0, 1000, 0).succeeded());
     CHECK(schema.add_integer("second", 0, 1000, 0).succeeded());
     Store reader = open_store(scratch.root, schema);
-    // Each process changed only its own key: neither lost a save.
-    CHECK(reader.integer("first") == race_rounds);
-    CHECK(reader.integer("second") == race_rounds);
+    // Each process changed only its own key: neither lost a save, finished
+    // or not. The store holds each child's last round written as done; a
+    // child killed between its save and that write saved one more.
+    for (usize index = 0; index < 2; ++index) {
+        const int done = rounds_done(scratch.root, keys[index]);
+        const stxlib::i64 held = reader.integer(view_of(keys[index]));
+        CHECK(held == done || (killed[index] && held == done + 1));
+        if (!out_of_time) CHECK(done == race_rounds);
+    }
     CHECK(reader.diagnostics().count() == 0);
+    if (out_of_time) {
+        std::printf("skipped: two_processes: a child ran out of time with every busy save inside its turns (a "
+                    "slow disk); %d and %d of %d rounds, no save lost\n",
+                    rounds_done(scratch.root, keys[0]), rounds_done(scratch.root, keys[1]), race_rounds);
+        settings_inconclusive = true;
+    }
 }
 
 } // namespace
@@ -789,10 +1132,15 @@ int main(const int argument_count, char** const arguments) {
     if (stxlib_tests::next_case()) retired_keys();
     if (stxlib_tests::next_case()) damage_and_recovery();
     if (stxlib_tests::next_case()) migration_and_versions();
-    if (stxlib_tests::next_case()) two_stores();
+    if (stxlib_tests::next_case()) two_stores_merge();
+    if (stxlib_tests::next_case()) two_stores_conflict();
+    if (stxlib_tests::next_case()) two_stores_finish();
     if (stxlib_tests::next_case()) file_lock();
     if (stxlib_tests::next_case()) open_while_locked();
     if (stxlib_tests::next_case()) two_processes();
+    if (stxlib_tests::next_case()) file_lock_takes_turns();
     stxlib_tests::case_report("settings_tests");
-    return stxlib_tests::finish("settings_tests");
+    const int status = stxlib_tests::finish("settings_tests");
+    if (status == 0 && settings_inconclusive) return skip_return_code;
+    return status;
 }

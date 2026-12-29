@@ -18,6 +18,7 @@
 // own sums. A check that holds item by item (a largest error, a failure)
 // stays in each shard.
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -245,7 +246,24 @@ struct CaseDeal final {
     Shard shard{};
     unsigned long long reached = 0;
     unsigned long long ran = 0;
+    // The case this shard is running (its number in the run), and when it
+    // began; timed until the next next_case() or case_report().
+    bool timing = false;
+    unsigned long long running = 0;
+    std::chrono::steady_clock::time_point began{};
 };
+
+// A case of a second or more says how long it took, so a shard near its
+// ctest budget names the case that spends it.
+inline constexpr long long slow_case_milliseconds = 1000;
+
+inline void end_case_timing(CaseDeal& deal) {
+    if (!deal.timing) return;
+    deal.timing = false;
+    const std::chrono::steady_clock::duration took = std::chrono::steady_clock::now() - deal.began;
+    const long long milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(took).count();
+    if (milliseconds >= slow_case_milliseconds) std::printf("case %llu took %lld ms\n", deal.running, milliseconds);
+}
 
 inline CaseDeal& case_deal() {
     static CaseDeal deal{};
@@ -260,9 +278,15 @@ inline bool take_case_shard(const int count, char** const arguments) {
 
 inline bool next_case() {
     CaseDeal& deal = case_deal();
+    end_case_timing(deal);
     const bool mine = deal.shard.owns(deal.reached);
+    if (mine) {
+        deal.ran = deal.ran + 1;
+        deal.timing = true;
+        deal.running = deal.reached;
+        deal.began = std::chrono::steady_clock::now();
+    }
     deal.reached = deal.reached + 1;
-    if (mine) deal.ran = deal.ran + 1;
     return mine;
 }
 
@@ -270,7 +294,8 @@ inline bool next_case() {
 // cases in this section (math_tests' other sections) runs all its checks
 // with nothing counted.
 inline void case_report(const char* const suite) {
-    const CaseDeal& deal = case_deal();
+    CaseDeal& deal = case_deal();
+    end_case_timing(deal);
     if (deal.shard.count > 1) {
         std::printf("%s: shard %llu/%llu ran %llu of %llu cases\n", suite, deal.shard.index, deal.shard.count, deal.ran,
                     deal.reached);

@@ -24,12 +24,12 @@
       "fails": [
         {
           "failure": "limit_exceeded",
-          "when": "busy: another holder kept the lock past timeout",
+          "when": "busy: another holder kept the lock, or another waiter its gate, past timeout",
           "leaves": "unchanged"
         },
         {
           "failure": "not_found",
-          "when": "the lock file's directory is missing",
+          "when": "the directory of the lock file and its gate is missing",
           "leaves": "unchanged"
         },
         {

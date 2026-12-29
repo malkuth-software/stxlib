@@ -5,12 +5,15 @@
 // the I/O migration a context wakes its waits (ContextWaiter) instead of
 // their slicing: a wait on a context with no deadline ends only by that
 // wake, so each *_at_cancel case would hang without it.
+// A case whose other side is a task group's thread is skipped without
+// threads (tests/threads_available.hpp); the rest run on the one thread.
 
 #include "stxlib/channels.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/threads.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 
@@ -132,6 +135,7 @@ void cancel_after_a_moment(const StopSignal& stop, void* const address) noexcept
 }
 
 void receive_ends_at_cancel() {
+    if (stxlib_tests::skipped_without_threads("channels: receive_ends_at_cancel")) return;
     Channel<int, 1> channel;
     Context context;
     CancelLater later{&context};
@@ -183,6 +187,7 @@ void cancel_parent_after_a_moment(const StopSignal& stop, void* const address) n
 }
 
 void send_ends_at_a_parents_cancel() {
+    if (stxlib_tests::skipped_without_threads("channels: send_ends_at_a_parents_cancel")) return;
     Channel<int, 1> channel;
     int value = 1;
     CHECK(channel.try_send(value) == ChannelStatus::delivered);
@@ -198,6 +203,7 @@ void send_ends_at_a_parents_cancel() {
 }
 
 void select_ends_at_cancel() {
+    if (stxlib_tests::skipped_without_threads("channels: select_ends_at_cancel")) return;
     Channel<int, 1> first;
     Channel<int, 1> second;
     ChannelCore* both[2] = {&first, &second};
@@ -227,6 +233,7 @@ void produce(const StopSignal& stop, void* const address) noexcept {
 }
 
 void blocking_handoff() {
+    if (stxlib_tests::skipped_without_threads("channels: blocking_handoff")) return;
     Channel<int, 4> channel;
     Producer producer{&channel, 100, 1000};
     TaskGroup group;
@@ -272,6 +279,7 @@ void send_after_a_moment(const StopSignal& stop, void* const address) noexcept {
 }
 
 void select_wakes_on_send() {
+    if (stxlib_tests::skipped_without_threads("channels: select_wakes_on_send")) return;
     Channel<int, 2> first;
     Channel<int, 2> second;
     ChannelCore* both[2] = {&first, &second};
@@ -291,6 +299,7 @@ void count_up(const StopSignal& stop, void* const address) noexcept {
 }
 
 void task_group_stops_and_joins() {
+    if (stxlib_tests::skipped_without_threads("channels: task_group_stops_and_joins")) return;
     std::atomic<u32> total{0};
     {
         TaskGroup group;
@@ -309,6 +318,7 @@ void task_group_stops_and_joins() {
 }
 
 void task_group_capacity() {
+    if (stxlib_tests::skipped_without_threads("channels: task_group_capacity")) return;
     std::atomic<u32> total{0};
     TaskGroup group;
     for (usize index = 0; index < stxlib::task_group_capacity; ++index) {

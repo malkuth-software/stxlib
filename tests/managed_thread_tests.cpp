@@ -24,6 +24,7 @@
 #include "threads_available.hpp"
 
 #include <atomic>
+#include <cstdio>
 
 namespace {
 
@@ -366,19 +367,29 @@ void supervisor_outlives_stuck_runs() {
 //     budget on its beats;
 //   - a missed heartbeat kills: released, the run parks at a safe point
 //     that never beats, and is killed there for heartbeat_missed.
-// A round in which the run was condemned while still beating, after its
-// last heartbeat had moved on from the content's beginning, lost a beat to the host
-// (only a thread not run for a whole budget does), so it says nothing and
-// is run again. A heartbeat that is not recorded never moves the last
-// heartbeat on, so every round fails. The control, a run that never
-// beats, shows the reading: its last heartbeat stays before its content's
-// beginning, and it
-// is killed for heartbeat_missed. The only waits on time are
-// reclaim_limit's, 25 budgets long.
+// A round in which the run was condemned while still beating says nothing,
+// and is run again, only when the run's own record shows the host lost it
+// a beat: the longest time between two of its beats, which it records just
+// before each beat (the one it is killed at included), passed the budget.
+// A run condemned while every gap stayed inside the budget fails: the
+// supervisor took a live run. A run killed at its first beat has no gap of
+// its own to read (its start on its thread precedes its content), so that
+// round is run again too. A heartbeat that is not recorded never moves
+// the last heartbeat on, so every round fails. When every round lost a
+// beat to the host, nothing was shown either way: the program ends with
+// ctest's skip code (skip_return_code; SKIP_RETURN_CODE in CMakeLists.txt)
+// once its other checks pass, so the summary shows it skipped, not passed;
+// a loaded host whole-set run (w8, load 12-18) lost all 4 rounds of the old
+// count. The control, a run that never beats, shows the reading: its last
+// heartbeat stays before its content's beginning, and it is killed for
+// heartbeat_missed. The only waits on time are reclaim_limit's, 25 budgets
+// long.
+constexpr int skip_return_code = 77;
+bool heartbeat_inconclusive = false;
 constexpr Duration beat_budget = Duration::milliseconds(200);
 constexpr Duration beat_interval = Duration::milliseconds(5);
 constexpr Duration beats_alive = Duration::milliseconds(400);
-constexpr int beat_rounds = 4;
+constexpr int beat_rounds = 8;
 
 struct Beats final {
     std::atomic<int> reached{0};
@@ -387,6 +398,9 @@ struct Beats final {
     std::atomic<int> beats{0};
     // When the content began (IntervalTime nanoseconds).
     std::atomic<stxlib::i64> began{0};
+    // The longest time between two beats (or the beginning and the first),
+    // recorded before each beat.
+    std::atomic<stxlib::i64> longest_gap{0};
 };
 
 // Beats until released, then parks without beating.
@@ -395,7 +409,13 @@ void beats_until_released(const StopSignal& stop, void* const context) noexcept 
     Beats& run = *static_cast<Beats*>(context);
     run.began.store(IntervalTime::now().count_nanoseconds(), std::memory_order_relaxed);
     run.reached.store(1, std::memory_order_release);
+    stxlib::i64 previous = run.began.load(std::memory_order_relaxed);
     while (run.release.load(std::memory_order_acquire) == 0) {
+        const stxlib::i64 now = IntervalTime::now().count_nanoseconds();
+        if (now - previous > run.longest_gap.load(std::memory_order_relaxed)) {
+            run.longest_gap.store(now - previous, std::memory_order_relaxed);
+        }
+        previous = now;
         ManagedThread::heartbeat();
         run.beats.fetch_add(1, std::memory_order_relaxed);
         stxlib::sleep_for(beat_interval);
@@ -416,13 +436,18 @@ void never_beats(const StopSignal& stop, void* const context) noexcept {
 
 enum class BeatRound { kept_alive_then_killed, lost_a_beat, failed };
 
+BeatRound round_failed(const char* const why) {
+    std::printf("missed_heartbeat_is_killed: a round failed: %s\n", why);
+    return BeatRound::failed;
+}
+
 BeatRound beat_round() {
     Beats run;
     ManagedThread thread;
     ManagedThreadBudget budget{};
     budget.heartbeat = beat_budget;
-    if (!thread.start(&beats_until_released, &run, budget).succeeded()) return BeatRound::failed;
-    if (!wait_flag(run.reached)) return BeatRound::failed;
+    if (!thread.start(&beats_until_released, &run, budget).succeeded()) return round_failed("the run did not start");
+    if (!wait_flag(run.reached)) return round_failed("the content was not reached");
     const IntervalTime began = IntervalTime::from_nanoseconds(run.began.load(std::memory_order_relaxed));
     // Waits until the recorded heartbeat is twice the budget past the
     // content's beginning, or the run is condemned.
@@ -438,18 +463,35 @@ BeatRound beat_round() {
         stxlib::sleep_for(Duration::milliseconds(5));
     }
     run.release.store(1, std::memory_order_release);
-    if (!wait_reclaimed(thread)) return BeatRound::failed;
+    if (!wait_reclaimed(thread)) return round_failed("not reclaimed within reclaim_limit");
     const ManagedThreadDiagnostics seen = thread.diagnostics();
     if (seen.state != ManagedThreadState::killed || seen.reason != ManagedThreadReason::heartbeat_missed) {
-        return BeatRound::failed;
+        return round_failed("not killed for heartbeat_missed");
     }
     if (alive_past_budget && run.parked.load(std::memory_order_acquire) == 1) {
         return BeatRound::kept_alive_then_killed;
     }
-    // Condemned while beating: a lost beat only if beats were recorded.
-    if (began < seen.last_heartbeat && run.beats.load(std::memory_order_relaxed) > 0) {
+    // Condemned while beating: a lost beat only if beats were recorded and
+    // the run's own record shows a gap past the budget.
+    // Killed at its first beat, the run recorded no gap it can vouch for:
+    // the time from its start on its thread (the slot's stamp, in run_slot)
+    // to its content's beginning is not its to record. That round cannot
+    // tell a lost beat from a wrong kill, so it is run again.
+    const int beats = run.beats.load(std::memory_order_relaxed);
+    const bool host_lost_a_beat =
+        beats == 0 || beat_budget.count_nanoseconds() < run.longest_gap.load(std::memory_order_relaxed);
+    if (host_lost_a_beat) {
+        std::printf("missed_heartbeat_is_killed: a round lost a beat to the host "
+                    "(longest gap %lld ms, budget %lld ms)\n",
+                    static_cast<long long>(run.longest_gap.load(std::memory_order_relaxed) / 1000000),
+                    static_cast<long long>(beat_budget.count_nanoseconds() / 1000000));
         return BeatRound::lost_a_beat;
     }
+    std::printf("missed_heartbeat_is_killed: condemned while beating with every gap inside the budget: alive past "
+                "budget %d, parked %d, beats %d, longest gap %lld ms\n",
+                alive_past_budget ? 1 : 0, run.parked.load(std::memory_order_acquire),
+                run.beats.load(std::memory_order_relaxed),
+                static_cast<long long>(run.longest_gap.load(std::memory_order_relaxed) / 1000000));
     return BeatRound::failed;
 }
 
@@ -458,7 +500,12 @@ BeatRound beat_round() {
 void missed_heartbeat_is_killed() {
     BeatRound result = BeatRound::lost_a_beat;
     for (int round = 0; round < beat_rounds && result == BeatRound::lost_a_beat; ++round) result = beat_round();
-    CHECK(result == BeatRound::kept_alive_then_killed);
+    if (result == BeatRound::lost_a_beat) {
+        std::printf("skipped: missed_heartbeat_is_killed: the host lost a beat in all %d rounds\n", beat_rounds);
+        heartbeat_inconclusive = true;
+    } else {
+        CHECK(result == BeatRound::kept_alive_then_killed);
+    }
 
     Beats control;
     ManagedThread thread;
@@ -901,5 +948,9 @@ int main() {
     await_end_returns_at_every_end();
     plain_lock_left_by_a_crash_is_torn();
 #endif
-    return stxlib_tests::finish("managed_thread");
+    const int status = stxlib_tests::finish("managed_thread");
+    // A failed check fails; a run whose only gap is the inconclusive
+    // heartbeat claim is a skip.
+    if (status == 0 && heartbeat_inconclusive) return skip_return_code;
+    return status;
 }

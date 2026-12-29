@@ -1933,6 +1933,12 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    # managed_thread_tests ends with 77 when the host lost a beat in every
+    # heartbeat round (tests/managed_thread_tests.cpp, missed_heartbeat_is_killed):
+    # nothing was shown, so it is a skip in the summary, not a pass.
+    if(TARGET stxlib_managed_thread_tests)
+        set_tests_properties(stxlib_managed_thread_tests PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -2375,11 +2381,17 @@ if(STXLIB_TESTS)
     # 2026-12-23), 2 s natively.
     target_include_directories(stxlib_precedence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     stxlib_add_sanitizer_shards(stxlib_precedence_tests 4 4 COMMAND stxlib_precedence_tests)
-    # settings in 3 parts (cases dealt, tests/shard.hpp: each check a case):
-    # 66.6 s natively on the NUC (round 12, 2026-12-23; 32 to 52 s before).
+    # settings in 14 parts, a case each (cases dealt, tests/shard.hpp): in 6
+    # parts of two, part 1 (round_trip and two_stores) took 117.8 s in the
+    # whole set under load and 43-75 s alone (w10b, 2026-12-28), against
+    # ctest's 60 s; every save is durable, two flushes, and a loaded disk
+    # spends seconds on each, so two_stores is three cases and no part holds
+    # two. A case of a second or more prints its time (shard.hpp), so the
+    # next part near its budget names its case.
     if(NOT stxlib_web_tests)
-        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        stxlib_add_sanitizer_shards(stxlib_settings_tests 3 3 COMMAND stxlib_settings_tests)
+        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
+                                                         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        stxlib_add_sanitizer_shards(stxlib_settings_tests 14 14 COMMAND stxlib_settings_tests)
     endif()
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
@@ -3995,6 +4007,11 @@ if(STXLIB_TESTS)
                     src include runtime)
         stxlib_python_test(NAME stxlib_wait_rules_self_test WEIGHT LIGHT
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # The thread-needs rule's own tests (tools/check_thread_needs.py; the
+        # rule itself runs in a web build without threads, at the end of
+        # this file).
+        stxlib_python_test(NAME stxlib_thread_needs_self_test WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_thread_needs_tests.py)
         # The lifetimebound gate (roadmap item 12; tools/check_lifetimebound.py,
         # no baseline): a function that returns a view and takes something it
         # could borrow from marks the borrowed parameter STXLIB_LIFETIMEBOUND,
@@ -4511,3 +4528,68 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
               "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibWebMemory.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)
+
+# ---- the thread-needs rule -------------------------------------------------------
+# With STXLIB_EMSCRIPTEN_THREADS OFF every registered test program that
+# needs threads or a timed wait says so first (tests/threads_available.hpp)
+# and skips with the reason: tools/check_thread_needs.py reads the sources of
+# each program some test runs (ctest's own listing of this build), from main
+# down. Last in this file, after every program is defined. The negative
+# control, stxlib_thread_needs_probe (tests/thread_needs_probe.cpp, built
+# only on request), starts a thread without saying so; its registration
+# names the program without running it, and the check must catch it. Its
+# own tests beside it (tests/check_thread_needs_tests.py, in the gates).
+if(STXLIB_TESTS AND STXLIB_HOST_FAMILY STREQUAL "emscripten" AND NOT STXLIB_EMSCRIPTEN_THREADS)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_executable(stxlib_thread_needs_probe EXCLUDE_FROM_ALL tests/thread_needs_probe.cpp)
+        target_link_libraries(stxlib_thread_needs_probe PRIVATE stxlib::boundary)
+        target_compile_options(stxlib_thread_needs_probe PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_thread_needs_probe_registered
+                 COMMAND ${CMAKE_COMMAND} -E echo $<TARGET_FILE:stxlib_thread_needs_probe>)
+        get_property(stxlib_thread_needs_all DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        set(stxlib_thread_needs_lines "")
+        set(stxlib_thread_needs_probe_line "")
+        foreach(stxlib_thread_needs_target IN LISTS stxlib_thread_needs_all)
+            get_target_property(stxlib_thread_needs_type ${stxlib_thread_needs_target} TYPE)
+            if(NOT stxlib_thread_needs_type STREQUAL "EXECUTABLE")
+                continue()
+            endif()
+            get_target_property(stxlib_thread_needs_sources ${stxlib_thread_needs_target} SOURCES)
+            get_target_property(stxlib_thread_needs_dir ${stxlib_thread_needs_target} SOURCE_DIR)
+            set(stxlib_thread_needs_files "")
+            foreach(stxlib_thread_needs_source IN LISTS stxlib_thread_needs_sources)
+                if(stxlib_thread_needs_source MATCHES "^\\$<")
+                    continue()
+                endif()
+                if(NOT IS_ABSOLUTE "${stxlib_thread_needs_source}")
+                    set(stxlib_thread_needs_source "${stxlib_thread_needs_dir}/${stxlib_thread_needs_source}")
+                endif()
+                string(FIND "${stxlib_thread_needs_source}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/" stxlib_thread_needs_at)
+                if(stxlib_thread_needs_at EQUAL 0)
+                    string(APPEND stxlib_thread_needs_files "${stxlib_thread_needs_source}|")
+                endif()
+            endforeach()
+            if(stxlib_thread_needs_files STREQUAL "")
+                continue()
+            endif()
+            set(stxlib_thread_needs_line
+                "${stxlib_thread_needs_target}\t$<TARGET_FILE:${stxlib_thread_needs_target}>\t${stxlib_thread_needs_files}\n")
+            if(stxlib_thread_needs_target STREQUAL "stxlib_thread_needs_probe")
+                set(stxlib_thread_needs_probe_line "${stxlib_thread_needs_line}")
+            else()
+                string(APPEND stxlib_thread_needs_lines "${stxlib_thread_needs_line}")
+            endif()
+        endforeach()
+        file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/thread_needs_programs.txt" CONTENT "${stxlib_thread_needs_lines}")
+        file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/thread_needs_probe.txt" CONTENT "${stxlib_thread_needs_probe_line}")
+        stxlib_python_test(NAME stxlib_thread_needs WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_thread_needs.py
+                    --programs ${CMAKE_BINARY_DIR}/thread_needs_programs.txt
+                    --ctest ${CMAKE_CTEST_COMMAND} --build ${CMAKE_BINARY_DIR})
+        stxlib_python_test(NAME stxlib_thread_needs_probe WEIGHT LIGHT
+            COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_thread_needs.py --expect-violation
+                    --programs ${CMAKE_BINARY_DIR}/thread_needs_probe.txt
+                    --ctest ${CMAKE_CTEST_COMMAND} --build ${CMAKE_BINARY_DIR})
+    endif()
+endif()

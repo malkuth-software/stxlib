@@ -577,25 +577,62 @@ void FileLock::release() noexcept {
     if (!closing.ok()) return;
 }
 
+namespace {
+
+// Tries `handle`'s lock every 10 ms until it is had or `deadline` passes;
+// tries once when the deadline has passed already.
+Outcome lock_until(const i64 handle, const IntervalTime deadline, bool& acquired) noexcept {
+    constexpr i64 retry_milliseconds = 10;
+    while (true) {
+        const Outcome tried = file_backend::try_lock(handle, acquired);
+        if (!tried.ok() || acquired) return tried;
+        if (deadline <= IntervalTime::now()) return tried;
+        sleep_for(Duration::milliseconds(retry_milliseconds));
+    }
+}
+
+constexpr char gate_suffix[] = ".gate";
+
+} // namespace
+
+// The gate (files.hpp): a waiter takes `<path>.gate` before the lock and
+// lets it go once it holds the lock. Every try for the lock is behind the
+// gate, so a holder that releases and asks again waits at the gate while
+// the waiter there takes the lock on its next try: the waiter at the gate
+// is next. Without it a lock passed back and forth by a holder that asks
+// again at once was had by that holder every time, and the other's tries,
+// 10 ms apart, all fell inside its holds until their timeout passed.
 OperationResult<FileLock> FileLock::acquire(const Path& path, const Duration timeout) noexcept {
     const Operation operation = "stxlib.files.lock";
-    constexpr i64 retry_milliseconds = 10;
     Growable<char> name;
     const Outcome converted = native_name(path, name);
     if (!converted.ok()) return OperationResult<FileLock>::failure(record_of(converted, operation));
+    // native_name ends the name with its terminator; the gate's goes after
+    // the suffix.
+    Growable<char> gate_name;
+    const usize stem = name.count() - 1;
+    if (!gate_name.append(name.data(), stem) || !gate_name.append(gate_suffix, sizeof(gate_suffix))) {
+        return OperationResult<FileLock>::failure(record_of(file_backend::failure(FileStatus::out_of_memory), operation));
+    }
+    i64 gate_handle = file_backend::no_handle;
+    const Outcome gate_opened = file_backend::open_lock(gate_name.data(), gate_handle);
+    if (!gate_opened.ok()) return OperationResult<FileLock>::failure(record_of(gate_opened, operation));
+    // Owned from here, and let go when this returns: a holder needs the gate
+    // only while it waits.
+    FileLock gate(gate_handle);
     i64 handle = file_backend::no_handle;
     const Outcome opened = file_backend::open_lock(name.data(), handle);
     if (!opened.ok()) return OperationResult<FileLock>::failure(record_of(opened, operation));
     // Owned from here: a failure below closes it through the FileLock.
     FileLock candidate(handle);
     const IntervalTime deadline = IntervalTime::now().after(timeout);
-    while (true) {
-        bool acquired = false;
-        const Outcome tried = file_backend::try_lock(candidate.handle_, acquired);
-        if (!tried.ok()) return OperationResult<FileLock>::failure(record_of(tried, operation));
+    bool acquired = false;
+    const Outcome gated = lock_until(gate.handle_, deadline, acquired);
+    if (!gated.ok()) return OperationResult<FileLock>::failure(record_of(gated, operation));
+    if (acquired) {
+        const Outcome locked = lock_until(candidate.handle_, deadline, acquired);
+        if (!locked.ok()) return OperationResult<FileLock>::failure(record_of(locked, operation));
         if (acquired) return OperationResult<FileLock>::success(static_cast<FileLock&&>(candidate));
-        if (deadline <= IntervalTime::now()) break;
-        sleep_for(Duration::milliseconds(retry_milliseconds));
     }
     return OperationResult<FileLock>::failure(
         host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::busy));

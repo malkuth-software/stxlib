@@ -19,12 +19,15 @@
 //     does not; after each, whether the program is still called, the
 //     notices delivered once each on the device thread, the counters, and
 //     that a lost stream refuses to start.
+// The engine's cases run the null backend's device thread, so a build without
+// threads skips them (tests/threads_available.hpp).
 
 #include "audio/engine.hpp"
 #include "audio/machine.hpp"
 #include "audio/null_backend.hpp"
 
 #include "test_support.hpp"
+#include "threads_available.hpp"
 
 #include <atomic>
 #include <initializer_list>
@@ -330,6 +333,7 @@ void settle(Rig& rig) { CHECK(rig.backend.wait_periods(4, wait_limit)); }
 // A loss on a pinned device: the program is no longer called, the stream
 // is lost, the notice arrives once, a start is refused.
 void loss_ends_the_stream(const NullEvent event, const bool duplex) {
+    if (stxlib_tests::skipped_without_threads("audio_machine: loss_ends_the_stream")) return;
     Rig rig(false, true, duplex);
     CHECK(rig.start());
     settle(rig);
@@ -364,6 +368,7 @@ void loss_ends_the_stream(const NullEvent event, const bool duplex) {
 // A follower whose device goes: moved to the default when there is one,
 // lost when there is none.
 void follower_reroutes(const bool available) {
+    if (stxlib_tests::skipped_without_threads("audio_machine: follower_reroutes")) return;
     Rig rig(true, available, false);
     CHECK(rig.start());
     settle(rig);
@@ -390,6 +395,7 @@ void follower_reroutes(const bool available) {
 // A default change moves a follower and leaves a pinned stream alone; a
 // move by the host is reported either way.
 void default_change_and_move(const bool follows) {
+    if (stxlib_tests::skipped_without_threads("audio_machine: default_change_and_move")) return;
     Rig rig(follows, true, false);
     CHECK(rig.start());
     settle(rig);
@@ -410,6 +416,7 @@ void default_change_and_move(const bool follows) {
 // A loss while stopped: nothing is called, the stream is lost (pinned) or
 // stays stopped and moves (follower).
 void loss_while_stopped(const bool follows) {
+    if (stxlib_tests::skipped_without_threads("audio_machine: loss_while_stopped")) return;
     Rig rig(follows, true, false);
     CHECK(rig.backend.start().succeeded()); // the device thread runs; the stream is stopped
     settle(rig);

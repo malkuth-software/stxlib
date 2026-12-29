@@ -1909,9 +1909,9 @@
     {
       "id": "stxlib.filelock.release.moves",
       "declaration": "include/stxlib/file_lock.ic.toml",
-      "declaration_sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb",
+      "declaration_sha256": "d68ddb4f1ff5929b47dc77d5789767050cc36ae77dde5db4a8f6174e62a0300e",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1936,7 +1936,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1957,7 +1957,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1991,7 +1991,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2012,7 +2012,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2030,7 +2030,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2051,7 +2051,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2069,8 +2069,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2091,8 +2091,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2113,8 +2113,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2135,8 +2135,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2157,8 +2157,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2179,8 +2179,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2201,8 +2201,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2223,8 +2223,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2245,8 +2245,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2272,8 +2272,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2294,8 +2294,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2316,8 +2316,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2338,8 +2338,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2360,8 +2360,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2382,8 +2382,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2404,8 +2404,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2426,8 +2426,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2448,8 +2448,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2470,8 +2470,8 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "ae46698669d035096b532f98801a9630da7d07c0ca7e833ab235515e3ec7a4f2",
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "include/stxlib/files.hpp": "f99d7e50b25f00da75a0fba9b24058be99fcef648f8bce555809793dc253f6a3",
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2492,7 +2492,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
+        "src/core/files.cpp": "08798b659286a7d4a289d6d963a5e41f146fec45c878622a19bac31f90d2ca36"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",

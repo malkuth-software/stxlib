@@ -5,6 +5,13 @@
 #
 # States: released (default constructed, moved from or released) and held.
 # held() observes them.
+#
+# The gate (files.hpp): acquire takes `<path>.gate` before the lock and
+# lets it go once it holds the lock, so waiters take turns. The gate is a
+# FileLock local to acquire, released when acquire returns, so it adds no
+# state to the object; the turns are a property between holders, not a
+# clause of one object, and are tested, not declared (settings_tests
+# file_lock_takes_turns; two_processes under load).
 
 schema = 1
 component = "FileLock"
@@ -34,8 +41,8 @@ kind = "static"
 thread = "any"
 declarations = ["[[nodiscard]] static OperationResult<FileLock> acquire(const Path& path, Duration timeout) noexcept;"]
 fails = [
-  { failure = "limit_exceeded", when = "busy: another holder kept the lock past timeout" },
-  { failure = "not_found", when = "the lock file's directory is missing" },
+  { failure = "limit_exceeded", when = "busy: another holder kept the lock, or another waiter its gate, past timeout" },
+  { failure = "not_found", when = "the directory of the lock file and its gate is missing" },
   { failure = "permission_denied" },
   { failure = "out_of_memory", when = "the host name cannot be built" },
 ]
