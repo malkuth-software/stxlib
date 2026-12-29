@@ -217,6 +217,12 @@ wake. A harvest takes at most 64 events and only ORs bits.
   The watch never reaps: the caller reaps with one `waitpid` after the
   event, so the status stays the caller's. One process per stream
   (`limit_exceeded`, `busy`); the watch ends when the stream closes.
+  One watch per child in a loop, on every POSIX backend: a second stream
+  asking to watch a process another stream of the loop already watches is
+  refused (`invalid_argument`, `busy`). kqueue keys its process knote by
+  the pid alone, so a second watch would take the first's key and its
+  delete would remove the first's knote; the rule is the same everywhere,
+  so a program sees one behaviour on every POSIX host.
   - Linux: `pidfd_open` (raw syscall, kernel 5.3), registered with epoll
     or poll under a key holding slot, generation and kind; readable means
     exited. Without it (`ENOSYS`), epoll falls back to a `SIGCHLD`
