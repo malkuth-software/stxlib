@@ -591,11 +591,21 @@ endif()
 set(STXLIB_MINMALLOCPP_FIXED_REGION OFF CACHE STRING "stx_minmallocpp fixed-region backend: OFF, static, main or reserved")
 set_property(CACHE STXLIB_MINMALLOCPP_FIXED_REGION PROPERTY STRINGS OFF static main reserved)
 set(STXLIB_MINMALLOCPP_FIXED_BYTES 268435456 CACHE STRING "The fixed region's size in bytes (a multiple of 4096)")
+# The fixed region's growable area (minmallocpp_os_fixed.cpp, "The growable
+# area"; include/stxlib/growable_block.hpp): address space of its own for
+# growable blocks, after the heap's, so the heap cannot fragment it. Its
+# commits count against STXLIB_MINMALLOCPP_FIXED_BYTES. 0: none, and
+# growable blocks share the heap's address space.
+set(STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES 0 CACHE STRING
+    "The fixed region's growable area in bytes (a multiple of 4096; 0 for none)")
 if(NOT STXLIB_MINMALLOCPP_FIXED_REGION MATCHES "^(OFF|static|main|reserved)$")
     message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION must be OFF, static, main or reserved")
 endif()
 if(NOT STXLIB_MINMALLOCPP_FIXED_BYTES MATCHES "^[0-9]+$")
     message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_BYTES must be a decimal byte count")
+endif()
+if(NOT STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES must be a decimal byte count")
 endif()
 set(stxlib_fixed_region_definitions)
 if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
@@ -613,7 +623,8 @@ if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
     endif()
     set(stxlib_fixed_region_definitions STXLIB_MINMALLOCPP_FIXED_REGION=1
         STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_fixed_region_placement}
-        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL)
+        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL
+        STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=${STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES}ULL)
     message(STATUS "STXlib allocator: fixed region, ${STXLIB_MINMALLOCPP_FIXED_REGION}, ${STXLIB_MINMALLOCPP_FIXED_BYTES} bytes")
 endif()
 if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
@@ -622,6 +633,7 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
     # Its host layer is the one file per family under src/hosted.
     set(STXLIB_STATE_SOURCES
         src/state/state.cpp
+        src/state/space_usage.cpp
         src/state/stx_minmallocpp/state_calls.cpp
         src/state/stx_minmallocpp/allocator.cpp
         src/state/stx_minmallocpp/heap.cpp
@@ -672,7 +684,14 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         list(APPEND STXLIB_STATE_SOURCES ${stxlib_web_new_delete_parts})
     endif()
 else()
-    set(STXLIB_STATE_SOURCES src/state/state.cpp src/state/allocator.cpp)
+    # The host backend's growable blocks take their address space from the
+    # host's mapping calls (hosted/space_backend.hpp).
+    set(STXLIB_STATE_SOURCES src/state/state.cpp src/state/allocator.cpp src/state/space_usage.cpp)
+    if(WIN32)
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/windows/space_windows.cpp)
+    else()
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/posix/space_posix.cpp)
+    endif()
 endif()
 # The thread-exit hook that releases each thread's block (layout 10; notes
 # planning/stages/E-thread-records.md) lives with the state it releases,
@@ -906,6 +925,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/exception_shadow.cpp
     src/core/fail_fast.cpp
     src/core/files.cpp
+    src/core/growable_block.cpp
     src/core/images.cpp
     src/core/io.cpp
     src/core/io_blocking.cpp
@@ -1936,7 +1956,7 @@ if(STXLIB_TESTS)
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
                                atomic_word stop_token locks casts trivial_relocation unique_callback math_header
-                               batch_queue)
+                               batch_queue growable_block)
     # managed_thread_tests jumps out of signal handlers (siglongjmp past the
     # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
@@ -2194,7 +2214,7 @@ if(STXLIB_TESTS)
     target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
     target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
         STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
-        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=16777216ULL)
     target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
         $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
     add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
@@ -2210,7 +2230,8 @@ if(STXLIB_TESTS)
     target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
     target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
         STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_stx_minmallocpp_fixed_placement}
-        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+        STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES=16777216ULL
+        STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
     target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
         $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
     add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)

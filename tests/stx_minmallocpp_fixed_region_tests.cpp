@@ -78,6 +78,15 @@
 //       reservation's first. The negative control replays the budget on a
 //       model of an allocator that retires on a refused reservation only:
 //       it refuses the same mapping.
+//   R12 the growable area (STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES, 16 MiB
+//       here) is its own: reserve_growable takes all of it and then
+//       refuses while the heap's reserve still succeeds outside it, a
+//       released run is taken again, and its commits count against the one
+//       budget (control: before the area is taken, a growable run of a
+//       granule is given). And R5 holds there too: the area is kept in the
+//       same free bitmap as the heap, and 600 runs of 16 KiB, every other
+//       one released, then the rest, four rounds over, are all met and
+//       span the same addresses each round.
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
@@ -410,6 +419,67 @@ void free_list_never_loses_ranges() {
     CHECK(highest.back() == highest.front()); // R5
 }
 
+void growable_area_is_its_own() {
+    // R12
+    const usize area = os::fixed_region_growable_area();
+    CHECK(area == usize{16} << 20);
+    if (area == 0) return;
+    // Control: a granule of the area is given while it is free.
+    void* const probe = os::reserve_growable(4096);
+    CHECK(probe != nullptr);
+    if (probe != nullptr) CHECK(os::release(probe, 4096, 4096));
+    void* const whole = os::reserve_growable(area);
+    CHECK(whole != nullptr);
+    if (whole == nullptr) return;
+    CHECK(whole == probe); // the released run was taken again
+    CHECK(os::reserve_growable(4096) == nullptr); // the area is full
+    // The heap's reserve still succeeds, and never inside the area.
+    void* const heap_run = os::reserve(4096, 4096);
+    CHECK(heap_run != nullptr);
+    const stxlib::uptr begin = reinterpret_cast<stxlib::uptr>(whole);
+    const stxlib::uptr at = reinterpret_cast<stxlib::uptr>(heap_run);
+    CHECK(at + 4096 <= begin || at >= begin + area);
+    if (heap_run != nullptr) CHECK(os::release(heap_run, 4096, 4096));
+    // The area's commits count against the one budget.
+    const usize before = os::fixed_region_committed();
+    CHECK(os::commit(whole, usize{1} << 20));
+    CHECK(os::fixed_region_committed() == before + (usize{1} << 20));
+    CHECK(os::release(whole, area, 4096));
+    CHECK(os::fixed_region_committed() == before);
+    void* const again = os::reserve_growable(4096); // free again
+    CHECK(again != nullptr);
+    if (again != nullptr) CHECK(os::release(again, 4096, 4096));
+    // R5 in the area: the same churn as free_list_never_loses_ranges, in
+    // runs of 16 KiB (a host page at most), more separate free ranges than
+    // the old 256-entry list held.
+    constexpr usize area_runs = 600;
+    constexpr usize area_run_bytes = static_cast<usize>(16) * 1024;
+    std::vector<void*> runs(area_runs, nullptr);
+    std::vector<std::uintptr_t> tops(churn_rounds, 0);
+    bool every_run = true;
+    for (usize round = 0; round < churn_rounds; ++round) {
+        std::uintptr_t top = 0;
+        for (usize run = 0; run < area_runs; ++run) {
+            runs[run] = os::reserve_growable(area_run_bytes);
+            if (runs[run] == nullptr) {
+                every_run = false;
+                continue;
+            }
+            const std::uintptr_t end = reinterpret_cast<std::uintptr_t>(runs[run]) + area_run_bytes;
+            if (end > top) top = end;
+        }
+        for (usize run = 1; run < area_runs; run += 2) {
+            if (runs[run] != nullptr) CHECK(os::release(runs[run], area_run_bytes, 4096));
+        }
+        for (usize run = 0; run < area_runs; run += 2) {
+            if (runs[run] != nullptr) CHECK(os::release(runs[run], area_run_bytes, 4096));
+        }
+        tops[round] = top;
+    }
+    CHECK(every_run); // R5, the area
+    CHECK(tops.back() == tops.front()); // R5, the area
+}
+
 } // namespace
 
 // R10: what a block holds is what the census shows, by class, and on
@@ -515,6 +585,7 @@ int main() {
     // The backend's own cases first, on the empty block (the file comment).
     backend_directly();
     free_list_never_loses_ranges();
+    growable_area_is_its_own();
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
     idle_memory_serves_before_a_refusal();

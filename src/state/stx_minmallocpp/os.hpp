@@ -78,6 +78,44 @@ void decommit(void* address, usize bytes) noexcept;
 // then contradicted (region.cpp, release_reservation).
 [[nodiscard]] bool release(void* address, usize bytes, usize alignment) noexcept;
 
+// Address space for a growable block (include/stxlib/growable_block.hpp):
+// `bytes`, a multiple of the page size, at a page boundary, as reserve
+// gives it. A growable block is reserved for its largest size and then
+// committed and decommitted a chunk at a time (commit, decommit), so its
+// address never moves; release(address, bytes, page_bytes()) gives it
+// back. The fixed-region backend keeps growable blocks in an area of their
+// own, outside the region zone, so the heap's regions can neither take nor
+// fragment it (minmallocpp_os_fixed.cpp, "The growable area"); every other
+// backend takes it as any other reservation.
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+[[nodiscard]] void* reserve_growable(usize bytes) noexcept;
+#else
+[[nodiscard]] inline void* reserve_growable(const usize bytes) noexcept {
+    void* const result = reserve(bytes, page_bytes());
+    return result;
+}
+#endif
+
+// Extends the reservation [address, address + bytes), made by reserve or
+// reserve_growable, by `more` bytes in place (both multiples of the page
+// size): true when [address + bytes, address + bytes + more) is now part of
+// it, reserved and, where reservation is memory, committed; false, with
+// nothing changed, when it cannot grow where it lies. Only Emscripten's
+// linear memory extends (a reservation at the break, or one followed by a
+// free run of the layer's list): there a reservation is memory, so a block
+// is reserved small and grows; on hosts with address space a block is
+// reserved for its largest size at once and never extends.
+#if defined(__EMSCRIPTEN__) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+[[nodiscard]] bool extend(void* address, usize bytes, usize more) noexcept;
+#else
+[[nodiscard]] inline bool extend(void* const address, const usize bytes, const usize more) noexcept {
+    static_cast<void>(address);
+    static_cast<void>(bytes);
+    static_cast<void>(more);
+    return false;
+}
+#endif
+
 // Lets another thread run; used only while waiting for a lock.
 void yield() noexcept;
 
@@ -166,6 +204,10 @@ struct ReserveCounts final {
 // STXLIB_MINMALLOCPP_FIXED_BYTES): commit refuses past it.
 [[nodiscard]] usize fixed_region_committed() noexcept;
 [[nodiscard]] usize fixed_region_budget() noexcept;
+// The size of the growable area (the build's
+// STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES, whole granules; 0 when the
+// build gives none, and growable blocks then share the heap's space).
+[[nodiscard]] usize fixed_region_growable_area() noexcept;
 // The bytes a block given by main must hold (main placement only).
 [[nodiscard]] usize fixed_region_span() noexcept;
 // Main placement: the block, given once before the first allocation; false
