@@ -20,8 +20,8 @@
 //     lane pool is SendResult::would_block, a full receive window pauses
 //     reads, a full kernel buffer waits for the writable edge;
 //   - local endpoints (listen_local, connect_local) are the user's own: the
-//     endpoint admits only the same user's processes, and a client connects
-//     only to the same user's endpoint (section 4);
+//     endpoint admits only the same user's processes at the same privilege,
+//     and a client connects only to such an endpoint (section 4);
 //   - handles the loop cannot wait on (Windows synchronous handles, POSIX
 //     terminals and files) come in through a BlockingEdge: one thread per
 //     direction makes the host call, and its owner cancels the call before
@@ -223,6 +223,8 @@ enum class PeerRefusal : u8 {
     other_user = 0,   // the host named another user
     unknown_user = 1, // the host did not say who connected
     no_slot = 2,      // no stream slot was free
+    other_privilege = 3, // this user at another privilege: another effective
+                         // gid (POSIX) or integrity level (Windows)
 };
 
 struct ListenerEvents final {
@@ -477,11 +479,14 @@ public:
     // by this user only (POSIX: the socket file is 0600 before it listens;
     // Windows: each pipe instance has a protected DACL granting only the
     // process's token user, and refuses remote clients), and every accepted
-    // peer's user is read from the host and compared with ours: another
-    // user's connection, or one whose user the host does not say, is closed
-    // unread and ListenerEvents::refused says why. connect_local refuses an
-    // endpoint served by another user (permission_denied): a client never
-    // talks to an impostor that took the name first. On Linux, a name that
+    // peer's user and privilege are read from the host and compared with
+    // ours (POSIX: effective uid and gid; Windows: token user and integrity
+    // level): another user's connection, this user's at another privilege
+    // (an unelevated process reaching an elevated one, or the reverse), or
+    // one whose user the host does not say, is closed unread and
+    // ListenerEvents::refused says why. connect_local refuses an endpoint
+    // served by any such peer (permission_denied): a client never talks to
+    // an impostor that took the name first. On Linux, a name that
     // starts with a NUL byte (and holds no other) names an abstract socket,
     // which connect_local reaches and listen_local refuses.
     [[nodiscard]] OperationResult<StreamId> connect_local(TextView name, const StreamOptions& options,

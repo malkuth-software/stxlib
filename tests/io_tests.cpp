@@ -29,6 +29,7 @@
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
 
+#include "hosted/io_backend.hpp"
 #include "test_support.hpp"
 
 #include <atomic>
@@ -1205,6 +1206,46 @@ void local_listener() {
 // same pass; the readable bit that pass was given must not outlive it (an
 // edge in probe_lent is a violation, and the stream used to end with
 // protocol_violation in the round after its first read).
+// The peer rule of local endpoints (section 4), the one both hosts judge
+// with: every combination of known, user and privilege, so a peer that
+// differs in any of them is refused and only the same identity is
+// admitted (the negative control). A privilege that differs while the user
+// matches is the elevated/unelevated case (Windows integrity level, POSIX
+// effective gid).
+void peer_identity_rule() {
+    using stxlib::io::PeerRefusal;
+    using stxlib::io::backend::judge_peer;
+    using stxlib::io::backend::refusal_of;
+    using Verdict = stxlib::io::backend::PeerCheck::Verdict;
+    const u64 privileges[] = {0, 1, 0x2000, 0x3000, 0x4000, ~static_cast<u64>(0)};
+    u32 admitted = 0;
+    for (const bool known : {false, true}) {
+        for (const bool same_user : {false, true}) {
+            for (const u64 own : privileges) {
+                for (const u64 peer : privileges) {
+                    const Verdict verdict = judge_peer(known, same_user, own, peer);
+                    const bool same = known && same_user && own == peer;
+                    CHECK((verdict == Verdict::same_identity) == same);
+                    if (same) {
+                        admitted += 1;
+                        continue;
+                    }
+                    const PeerRefusal why = refusal_of(verdict);
+                    CHECK(why != PeerRefusal::no_slot);
+                    if (!known) CHECK(why == PeerRefusal::unknown_user);
+                    if (known && !same_user) CHECK(why == PeerRefusal::other_user);
+                    if (known && same_user) CHECK(why == PeerRefusal::other_privilege);
+                }
+            }
+        }
+    }
+    // Control: the same identity is admitted at every privilege, once each.
+    CHECK(admitted == sizeof privileges / sizeof privileges[0]);
+    // The host's own process (the local_listener test) is the same identity.
+    static_assert(judge_peer(true, true, 0x2000, 0x2000) == Verdict::same_identity);
+    static_assert(judge_peer(true, true, 0x2000, 0x3000) == Verdict::other_privilege);
+}
+
 void reads_in_rounds() {
     Inbox first;
     Inbox second;
@@ -1735,6 +1776,7 @@ int main() {
     loop_thread();
     slot_reuse_across_threads();
     local_listener();
+    peer_identity_rule();
     reads_in_rounds();
     blocking_edge();
     blocking_edge_stops_blocked_calls();

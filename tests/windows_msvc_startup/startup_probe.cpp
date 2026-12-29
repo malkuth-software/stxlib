@@ -20,6 +20,8 @@
 extern "C" int probe_library_value(void);
 extern "C" int probe_library_thread_constructions(void);
 extern "C" uintptr_t __security_cookie;
+extern "C" uintptr_t __security_cookie_complement;
+extern "C" void __cdecl __security_init_cookie(void);
 
 namespace {
 
@@ -32,6 +34,62 @@ void check(const bool condition, const char* const name) {
         std::printf("FAILED %s\n", name);
         failures = failures + 1;
     }
+}
+
+// The fallback cookie (the loader left the conventional value): drawn
+// from the system's random source, never from a fixed or derived seed.
+// Each draw starts again from the conventional value, as a loader that
+// chose nothing leaves it; draws taken back to back in one thread at once
+// share every time, counter, process, thread and stack input, so a seed
+// derived from any of them repeats or walks, and a fixed seed repeats.
+// The cookie in force is restored before return; this frame and
+// __security_init_cookie carry no cookie of their own.
+constexpr uintptr_t conventional_cookie = 0x00002B992DDFA232ULL;
+constexpr int cookie_draws = 64;
+
+__attribute__((no_stack_protector)) void draw_fallback_cookies(uintptr_t (&drawn)[cookie_draws]) {
+    const uintptr_t kept = __security_cookie;
+    const uintptr_t kept_complement = __security_cookie_complement;
+    for (int index = 0; index < cookie_draws; ++index) {
+        __security_cookie = conventional_cookie;
+        __security_init_cookie();
+        drawn[index] = __security_cookie;
+    }
+    __security_cookie = kept;
+    __security_cookie_complement = kept_complement;
+}
+
+// Whether every draw is a usable cookie (masked, not 0, not the
+// conventional value), no two are equal, and no two neighbours differ by
+// the same step (a counter or clock walking by a constant).
+bool cookies_are_drawn(const uintptr_t (&drawn)[cookie_draws]) {
+    for (int index = 0; index < cookie_draws; ++index) {
+        const uintptr_t value = drawn[index];
+        if (value == 0 || value == conventional_cookie || (value >> 48) != 0) return false;
+        for (int other = 0; other < index; ++other) {
+            if (drawn[other] == value) return false;
+        }
+    }
+    bool one_step = true;
+    for (int index = 2; index < cookie_draws; ++index) {
+        if (drawn[index] - drawn[index - 1] != drawn[1] - drawn[0]) one_step = false;
+    }
+    return !one_step;
+}
+
+bool fallback_cookie_is_drawn() {
+    uintptr_t drawn[cookie_draws] = {};
+    draw_fallback_cookies(drawn);
+    // Negative controls: a fixed seed's draws and a counter's walk fail the
+    // same test.
+    uintptr_t fixed[cookie_draws] = {};
+    uintptr_t walked[cookie_draws] = {};
+    for (int index = 0; index < cookie_draws; ++index) {
+        fixed[index] = 0x0000123456789ABCULL;
+        walked[index] = 0x0000123456789ABCULL + static_cast<uintptr_t>(index) * 0x10001ULL;
+    }
+    const bool result = cookies_are_drawn(drawn) && !cookies_are_drawn(fixed) && !cookies_are_drawn(walked);
+    return result;
 }
 
 // Static initialization: constructed before main, in declaration order.
@@ -173,6 +231,7 @@ void check_exit_order() {
 int main() {
     check(construction_count == 2 && construction_order[0] == 1 && construction_order[1] == 2, "static initialization order");
     check(__security_cookie != 0x00002B992DDFA232ULL && __security_cookie != 0, "security cookie chosen");
+    check(fallback_cookie_is_drawn(), "fallback security cookie drawn from the system's random source");
     check(touch_large_frame() == 3, "large frame");
 
     check(run_threads(&use_thread_local, 4, 5), "thread_local values");

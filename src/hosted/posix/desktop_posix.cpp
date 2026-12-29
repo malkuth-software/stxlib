@@ -16,6 +16,7 @@
 #include "stxlib/children.hpp"
 
 #include <cerrno>
+#include <climits>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -101,12 +102,15 @@ OperationStatus executable_name(Growable<char>& text) noexcept {
     if (_NSGetExecutablePath(raw.data(), &size) != 0) {
         return host_failure::failed(ErrorKind::io_failure, "stxlib.desktop.current_executable", HostCode::none);
     }
-    // POSIX.1-2008: a null buffer makes realpath allocate with malloc.
-    char* const resolved = ::realpath(raw.data(), nullptr);
-    if (resolved == nullptr) return io_failure_errno(errno);
-    const bool copied = text.append(resolved, std::strlen(resolved));
-    std::free(resolved);
-    if (!copied) return exhausted();
+    // realpath into our own buffer of PATH_MAX bytes (POSIX.1-2008: the
+    // size a caller's buffer must have), never its malloc'd result.
+    if (!text.resize(PATH_MAX)) return exhausted();
+    if (::realpath(raw.data(), text.data()) == nullptr) {
+        const int error = errno;
+        text.clear();
+        return io_failure_errno(error);
+    }
+    text.shrink(std::strlen(text.data()));
     return OperationStatus::success();
 #elif defined(__linux__)
     usize capacity = 256;

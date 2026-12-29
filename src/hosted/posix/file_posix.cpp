@@ -1000,13 +1000,18 @@ Outcome working_directory(Growable<char>& text) noexcept {
 }
 
 Outcome resolve(const char* const name, Growable<char>& text) noexcept {
-    // POSIX.1-2008: a null buffer makes realpath allocate the result with
-    // malloc.
-    char* const resolved = ::realpath(name, nullptr);
-    if (resolved == nullptr) return from_errno(errno);
-    const Outcome result = copy_text(resolved, text);
-    std::free(resolved);
-    return result;
+    // realpath into our own buffer of PATH_MAX bytes (POSIX.1-2008: the
+    // size a caller's buffer must have), never its malloc'd result, so the
+    // text is STXlib's allocator's from the start.
+    text.clear();
+    if (!text.resize(PATH_MAX)) return no_memory();
+    if (::realpath(name, text.data()) == nullptr) {
+        const int error = errno;
+        text.clear();
+        return from_errno(error);
+    }
+    text.shrink(std::strlen(text.data()));
+    return success();
 }
 
 Outcome read_link(const char* const name, Growable<char>& text) noexcept {

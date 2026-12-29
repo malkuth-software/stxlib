@@ -1141,15 +1141,14 @@ void serve_listener(LoopState& state, const u32 listener, const bool ready, cons
         state.counters.system_calls += 1;
         switch (step.kind) {
         case backend::AcceptStep::Kind::accepted: {
-            // The user's own (section 4): the peer's user is read before
-            // anything is, and another user's connection is closed unread.
+            // The user's own (section 4): the peer's user and privilege are
+            // read before anything is, and any other peer's connection is
+            // closed unread.
             const backend::PeerCheck peer = backend::check_peer(state, listener, step.handle);
-            if (peer.verdict != backend::PeerCheck::Verdict::same_user) {
+            if (peer.verdict != backend::PeerCheck::Verdict::same_identity) {
                 backend::close_raw(state, step.handle, backend::local_kind());
                 state.counters.refused_connections += 1;
-                raise_refused(record, listener,
-                              peer.verdict == backend::PeerCheck::Verdict::other_user ? PeerRefusal::other_user
-                                                                                     : PeerRefusal::unknown_user);
+                raise_refused(record, listener, backend::refusal_of(peer.verdict));
                 break;
             }
             OperationResult<StreamId> stream =

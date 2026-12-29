@@ -207,9 +207,10 @@ namespace {
 #endif
 }
 
-// The user at the other end of a connected local socket, and its process
-// when the host says (0 otherwise). False when the host would not say.
-[[nodiscard]] bool peer_of(const int descriptor, uid_t& user, i64& process) noexcept {
+// The user and group at the other end of a connected local socket (the
+// peer's effective uid and gid at connect), and its process when the host
+// says (0 otherwise). False when the host would not say.
+[[nodiscard]] bool peer_of(const int descriptor, uid_t& user, gid_t& group, i64& process) noexcept {
     process = 0;
 #if defined(__linux__) || defined(__HAIKU__)
     // Linux and Haiku: SO_PEERCRED fills struct ucred (Haiku's
@@ -222,10 +223,10 @@ namespace {
         return false;
     }
     user = credentials.uid;
+    group = credentials.gid;
     process = static_cast<i64>(credentials.pid);
     return true;
 #else
-    gid_t group = 0;
     if (::getpeereid(descriptor, &user, &group) != 0) return false;
 #if defined(__APPLE__) && defined(LOCAL_PEERPID)
     pid_t pid = 0;
@@ -245,6 +246,16 @@ namespace {
 #endif
     return true;
 #endif
+}
+
+// How a peer's effective uid and gid compare with ours: another uid is
+// another user; the same uid with another gid (a setgid program, or one
+// started under another group) is another privilege, refused the same way,
+// as Windows refuses another integrity level.
+[[nodiscard]] PeerCheck::Verdict compare_peer(const uid_t user, const gid_t group) noexcept {
+    const PeerCheck::Verdict result =
+        judge_peer(true, user == ::geteuid(), static_cast<u64>(::getegid()), static_cast<u64>(group));
+    return result;
 }
 
 [[nodiscard]] ErrorKind kind_of(const int error) noexcept {
@@ -641,8 +652,9 @@ PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noex
     static_cast<void>(listener);
     PeerCheck result;
     uid_t user = 0;
-    if (!peer_of(descriptor_of(handle), user, result.process)) return result;
-    result.verdict = user == ::geteuid() ? PeerCheck::Verdict::same_user : PeerCheck::Verdict::other_user;
+    gid_t group = 0;
+    if (!peer_of(descriptor_of(handle), user, group, result.process)) return result;
+    result.verdict = compare_peer(user, group);
     return result;
 }
 
@@ -703,10 +715,13 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
         return OperationResult<i64>::failure(
             host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
     }
-    // The user's own (section 4): a server of another user hears nothing.
+    // The user's own (section 4): a server of another user, or of this
+    // user at another privilege (another effective gid), hears nothing.
     uid_t user = 0;
+    gid_t group = 0;
     i64 process = 0;
-    if (!peer_of(descriptor, user, process) || user != ::geteuid()) {
+    if (!peer_of(descriptor, user, group, process) ||
+        compare_peer(user, group) != PeerCheck::Verdict::same_identity) {
         close_descriptor(descriptor);
         return OperationResult<i64>::failure(
             host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));
