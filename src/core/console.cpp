@@ -37,6 +37,8 @@ OperationStatus status_of(const console_backend::Report report, const Operation 
         return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_text);
     case console_backend::Outcome::out_of_memory:
         return host_failure::failed(ErrorKind::out_of_memory, operation, HostCode::none);
+    case console_backend::Outcome::interrupted:
+        return host_failure::failed(ErrorKind::interrupted, operation, HostCode::none);
     case console_backend::Outcome::io_error:
         break;
     }
@@ -192,6 +194,10 @@ OperationResult<ConsoleLine> read_console_line_t::operator()(const usize limit) 
         usize transferred = 0;
         const console_backend::Report report =
             console_backend::read(MutableView<char>(chunk).data(), read_chunk_bytes, transferred);
+        // A line already over the limit is being discarded through its
+        // ending; that state lives only in this call, so an interruption
+        // there reads on rather than leave the next call mid-line.
+        if (report.outcome == console_backend::Outcome::interrupted && over_limit) continue;
         if (report.outcome != console_backend::Outcome::ok) {
             const OperationStatus failed = status_of(report, "stxlib.console.read_line");
             return OperationResult<ConsoleLine>::failure(*failed.error());

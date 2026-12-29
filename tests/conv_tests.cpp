@@ -447,6 +447,31 @@ void previews_match_field() {
         map.h[8] = -1.0;
         CHECK(conv::transfer(field, map, conv::Mode::preview, untouched.view(), all, workspace).failed());
         for (const u8 b : untouched.rgba) CHECK(b == 0xa5);
+        // The class: w is admitted on the pixel squares canon integrates, to half a pixel past
+        // the corner centres, and within the projective reach. w = x1 - 0.75 - x is positive
+        // at the last centre (0.25) and negative at its outer edge: refused in either mode;
+        // x1 - 0.25 - x is positive there too: the control, admitted for preview.
+        conv::ProjectiveMap edge;
+        edge.h[6] = -1.0;
+        edge.h[8] = 40.0 - 0.75;
+        CHECK(conv::transfer(field, edge, conv::Mode::preview, untouched.view(), all, workspace).failed());
+        CHECK(conv::transfer(field, edge, conv::Mode::canon, untouched.view(), all, workspace).failed());
+        for (const u8 b : untouched.rgba) CHECK(b == 0xa5);
+        edge.h[8] = 40.0 - 0.25;
+        CHECK(conv::transfer(field, edge, conv::Mode::preview, out.view(), all, workspace).succeeded());
+        // On a 4 x 4 region w = 3.55 - x runs from 4.05 to 0.05 over the squares, 81 times:
+        // past the reach, so canon refuses it and preview takes it; the identity's control is
+        // taken by canon.
+        Destination small(4, 4);
+        const conv::Region corner{0, 0, 4, 4};
+        conv::ProjectiveMap steep;
+        steep.h[6] = -1.0;
+        steep.h[8] = 3.55;
+        CHECK(conv::transfer(field, steep, conv::Mode::canon, small.view(), corner, workspace).failed());
+        for (const u8 b : small.rgba) CHECK(b == 0xa5);
+        CHECK(conv::transfer(field, steep, conv::Mode::preview, small.view(), corner, workspace).succeeded());
+        const conv::ProjectiveMap identity{};
+        CHECK(conv::transfer(field, identity, conv::Mode::canon, small.view(), corner, workspace).succeeded());
     }
     std::printf("previews against the field: %zu mismatched pixels\n", mismatches);
     CHECK(mismatches == 0);

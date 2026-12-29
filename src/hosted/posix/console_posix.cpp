@@ -119,16 +119,17 @@ bool is_terminal(const ConsoleStream stream) noexcept {
     return result;
 }
 
+// A signal before any byte ends the read as interrupted, so a watched event
+// (events.hpp, installed without SA_RESTART) reaches the caller's loop.
 Report read(char* const buffer, const usize capacity, usize& transferred) noexcept {
     transferred = 0;
-    for (;;) {
-        const ssize_t result = ::read(STDIN_FILENO, buffer, capacity);
-        if (result >= 0) {
-            transferred = static_cast<usize>(result);
-            return Report{};
-        }
-        if (errno != EINTR) return report_errno(errno);
+    const ssize_t result = ::read(STDIN_FILENO, buffer, capacity);
+    if (result >= 0) {
+        transferred = static_cast<usize>(result);
+        return Report{};
     }
+    if (errno == EINTR) return Report{Outcome::interrupted, ForeignCode::none()};
+    return report_errno(errno);
 }
 
 } // namespace console_backend

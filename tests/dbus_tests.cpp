@@ -1053,6 +1053,137 @@ void client_against_a_fake_bus() {
     CHECK(!client.open_now());
 }
 
+// ---- a watched sender is checked here ---------------------------------------
+
+// One message from `sender` to the client (":1.42"), fed to it. A signal
+// when `reply_serial` is 0, else a method return; `body` is one string, or
+// three for NameOwnerChanged when `third` is given.
+void deliver_to(dbus::Connection& client, const dbus::MessageType type, const u32 serial, const u32 reply_serial,
+                const char* const sender, const char* const interface, const char* const member,
+                const char* const first, const char* const second, const char* const third) {
+    Vector<Byte> body{};
+    dbus::Writer writer(body);
+    if (first != nullptr) writer.string(first);
+    if (second != nullptr) writer.string(second);
+    if (third != nullptr) writer.string(third);
+    dbus::MessageFields fields{};
+    fields.type = type;
+    fields.serial = serial;
+    fields.reply_serial = reply_serial;
+    fields.destination = ":1.42";
+    fields.sender = sender;
+    if (type == dbus::MessageType::signal) {
+        fields.path = "/org/example/request";
+        fields.interface = interface;
+        fields.member = member;
+    }
+    Vector<Byte> message{};
+    CHECK(dbus::compose_message(fields, writer.signature_written(), body.view(), message).succeeded());
+    CHECK(client.receive(message.view()));
+}
+
+void forged_or_genuine(dbus::Connection& client, const u32 serial, const char* const sender) {
+    deliver_to(client, dbus::MessageType::signal, serial, 0U, sender, "org.example.Request", "Response", "done",
+               nullptr, nullptr);
+}
+
+// The serial of the client's waiting call to `member`, read from what it
+// has to send; the bytes are then taken as sent.
+u32 sent_call_serial(dbus::Connection& client, const char* const member) {
+    u32 found = 0U;
+    const View<Byte> waiting = client.outgoing();
+    usize at = 0;
+    while (at < waiting.count()) {
+        const OperationResult<usize> size = dbus::message_size(waiting.from(at));
+        CHECK(size.succeeded());
+        if (size.failed()) break;
+        dbus::MessageHeader header{};
+        CHECK(dbus::parse_message(waiting.from(at).first(*size.value()), header).succeeded());
+        if (header.type == dbus::MessageType::method_call && same_text(header.member, member)) found = header.serial;
+        at += *size.value();
+    }
+    client.sent(waiting.count());
+    return found;
+}
+
+// The class: a signal a watch names a sender for reaches it only from that
+// sender as the bus stamps it, whoever else addresses it to us. Negative
+// controls: an unnamed sender's watch takes anything; a forged owner change
+// is ignored.
+void watched_senders_are_checked_here() {
+    dbus::Connection client{};
+    Observed observed{};
+    client.begin(dbus::ConnectionRole::bus_client, events_of(observed));
+    client.sent(client.outgoing().count());
+    std::vector<Byte> greeting = text_bytes("DATA\r\n", 6);
+    append(greeting, text_bytes(guid_line, sizeof guid_line - 1U));
+    CHECK(client.receive(view_of(greeting)));
+    const u32 hello = sent_call_serial(client, "Hello");
+    deliver_to(client, dbus::MessageType::method_return, 1U, hello, "org.freedesktop.DBus", nullptr, nullptr, ":1.42",
+               nullptr, nullptr);
+    CHECK(client.phase() == dbus::ConnectionPhase::ready);
+
+    dbus::SignalRule rule{};
+    rule.sender = "org.example.Portal";
+    rule.interface = "org.example.Request";
+    rule.member = "Response";
+    CHECK(client.watch(rule, dbus::SignalHandler{&observed, &on_signal}).succeeded());
+    const u32 owner_call = sent_call_serial(client, "GetNameOwner");
+    CHECK(owner_call != 0U);
+    // Before the bus has said who owns the name, nobody's signal is taken.
+    forged_or_genuine(client, 2U, ":1.77");
+    CHECK(observed.signals == 0);
+    deliver_to(client, dbus::MessageType::method_return, 3U, owner_call, "org.freedesktop.DBus", nullptr, nullptr,
+               ":1.77", nullptr, nullptr);
+    // Another peer's, addressed to us, is refused; the owner's is taken.
+    forged_or_genuine(client, 4U, ":1.66");
+    CHECK(observed.signals == 0);
+    forged_or_genuine(client, 5U, ":1.77");
+    CHECK(observed.signals == 1);
+    // An owner change sent by a peer is no owner change.
+    deliver_to(client, dbus::MessageType::signal, 6U, 0U, ":1.66", "org.freedesktop.DBus", "NameOwnerChanged",
+               "org.example.Portal", ":1.77", ":1.66");
+    forged_or_genuine(client, 7U, ":1.66");
+    CHECK(observed.signals == 1);
+    // The bus's is: the old owner is refused, the new one taken.
+    deliver_to(client, dbus::MessageType::signal, 8U, 0U, "org.freedesktop.DBus", "org.freedesktop.DBus",
+               "NameOwnerChanged", "org.example.Portal", ":1.77", ":1.88");
+    forged_or_genuine(client, 9U, ":1.77");
+    CHECK(observed.signals == 1);
+    forged_or_genuine(client, 10U, ":1.88");
+    CHECK(observed.signals == 2);
+    // The name lost: nobody's signal is taken.
+    deliver_to(client, dbus::MessageType::signal, 11U, 0U, "org.freedesktop.DBus", "org.freedesktop.DBus",
+               "NameOwnerChanged", "org.example.Portal", ":1.88", "");
+    forged_or_genuine(client, 12U, ":1.88");
+    CHECK(observed.signals == 2);
+
+    // A unique sender is compared as written, and asks the bus nothing.
+    dbus::Connection unique_client{};
+    Observed unique_observed{};
+    unique_client.begin(dbus::ConnectionRole::bus_client, events_of(unique_observed));
+    unique_client.sent(unique_client.outgoing().count());
+    CHECK(unique_client.receive(view_of(greeting)));
+    const u32 unique_hello = sent_call_serial(unique_client, "Hello");
+    deliver_to(unique_client, dbus::MessageType::method_return, 1U, unique_hello, "org.freedesktop.DBus", nullptr,
+               nullptr, ":1.42", nullptr, nullptr);
+    dbus::SignalRule named{};
+    named.sender = ":1.99";
+    named.interface = "org.example.Request";
+    CHECK(unique_client.watch(named, dbus::SignalHandler{&unique_observed, &on_signal}).succeeded());
+    CHECK(sent_call_serial(unique_client, "GetNameOwner") == 0U);
+    forged_or_genuine(unique_client, 2U, ":1.98");
+    CHECK(unique_observed.signals == 0);
+    forged_or_genuine(unique_client, 3U, ":1.99");
+    CHECK(unique_observed.signals == 1);
+    // Negative control: a watch that names no sender takes any peer's.
+    dbus::SignalRule anyone{};
+    anyone.interface = "org.example.Request";
+    CHECK(unique_client.watch(anyone, dbus::SignalHandler{&unique_observed, &on_signal}).succeeded());
+    forged_or_genuine(unique_client, 4U, ":1.98");
+    CHECK(unique_observed.signals == 2);
+}
+
 void addresses() {
     dbus::BusAddress entries[4]{};
     const OperationResult<usize> one =
@@ -1090,6 +1221,7 @@ int main() {
     conversation_at_every_cut();
     ends_and_refusals();
     client_against_a_fake_bus();
+    watched_senders_are_checked_here();
     addresses();
     return stxlib_tests::finish("stxlib_dbus_tests");
 }

@@ -129,8 +129,9 @@ struct SurfaceState final {
     // When devices were last looked for (interval clock, milliseconds).
     u64 last_scan_ms{0U};
     // Events a read produced beyond the caller's capacity, given out first
-    // on the next read.
-    SurfaceEvent backlog[256]{};
+    // on the next read (surface_backend::backlog_max: room for 256 read
+    // events and the loss reserve).
+    SurfaceEvent backlog[256U + surface_input::devices_max * surface_input::slots_max]{};
     usize backlog_count{0U};
     usize backlog_next{0U};
 };
@@ -146,6 +147,10 @@ using detail::SurfaceState;
 constexpr u32 side_max = 16384U;
 constexpr usize reads_per_device_max = 16U;
 constexpr usize events_per_read = 64U;
+// The backlog keeps this much for events no record carries: each device's
+// contacts cancelled when it is unplugged, at most once per device in one
+// read_events. The device and wake readers never take it.
+constexpr usize loss_reserve = static_cast<usize>(surface_input::devices_max) * surface_input::slots_max;
 // The largest record a system's struct input_event may have here.
 constexpr usize record_bytes_max = 64U;
 constexpr u64 scan_interval_ms = 2000U;
@@ -361,8 +366,19 @@ struct ScanCount final {
     return count;
 }
 
+// The events a reader may still produce in this read_events without
+// touching the loss reserve: the caller's room and the backlog's.
+[[nodiscard]] usize reader_room(const SurfaceState& state, const usize capacity, const usize written) noexcept {
+    const usize backlog_size = sizeof(state.backlog) / sizeof(state.backlog[0]);
+    const usize room = (capacity - written) + (backlog_size - state.backlog_count);
+    const usize result = room > loss_reserve ? room - loss_reserve : 0U;
+    return result;
+}
+
 // Puts one produced event where it goes: the caller's array while it has
-// room, then the backlog; a full backlog drops it.
+// room, then the backlog. The backlog is never full here: the readers take
+// from a device or the wake pipe only what reader_room says fits, and the
+// loss reserve covers the rest, so nothing is dropped.
 void deliver(SurfaceState& state, const SurfaceEvent& event, SurfaceEvent* const events, const usize capacity,
              usize& written) noexcept {
     if (written < capacity) {
@@ -405,9 +421,14 @@ void read_device(SurfaceState& state, const u32 index, const u64 time_ms, Surfac
                  const usize capacity, usize& written) noexcept {
     const usize record_bytes = state.layout.record_bytes;
     for (usize round = 0U; round < reads_per_device_max; ++round) {
+        // Only the records whose events surely fit are read; the rest stay
+        // queued in the device for the next read_events.
+        const usize fitting = reader_room(state, capacity, written) / surface_input::events_per_input_max;
+        const usize records = fitting < events_per_read ? fitting : events_per_read;
+        if (records == 0U) return;
         Byte raw[events_per_read * record_bytes_max];
         // stxc-wait: peer the event device is opened O_NONBLOCK: never blocks
-        const ssize_t got = ::read(state.inputs[index], raw, events_per_read * record_bytes);
+        const ssize_t got = ::read(state.inputs[index], raw, records * record_bytes);
         if (got < 0) {
             if (errno != EAGAIN && errno != EINTR) {
                 // Unplugged: its contacts end here.
@@ -426,7 +447,7 @@ void read_device(SurfaceState& state, const u32 index, const u64 time_ms, Surfac
             const usize made = state.tracker.feed(index, decoded[item], time_ms, produced);
             give(state, produced, made, events, capacity, written);
         }
-        if (count < events_per_read) return;
+        if (count < records) return;
     }
 }
 
@@ -478,9 +499,13 @@ void acquire_screen(SurfaceState& state, const u64 time_ms, SurfaceEvent* const 
 void read_wake(SurfaceState& state, const u64 time_ms, SurfaceEvent* const events, const usize capacity,
                usize& written) noexcept {
     for (usize round = 0U; round < reads_per_device_max; ++round) {
+        // A letter makes at most one event; the rest stay in the pipe.
+        const usize fitting = reader_room(state, capacity, written);
         char letters[64];
+        const usize asked = fitting < sizeof(letters) ? fitting : sizeof(letters);
+        if (asked == 0U) return;
         // stxc-wait: peer the wake pipe is non-blocking (O_NONBLOCK): never blocks
-        const ssize_t got = ::read(state.wake_read, letters, sizeof(letters));
+        const ssize_t got = ::read(state.wake_read, letters, asked);
         if (got <= 0) return;
         for (ssize_t index = 0; index < got; ++index) {
             switch (letters[index]) {
@@ -500,7 +525,7 @@ void read_wake(SurfaceState& state, const u64 time_ms, SurfaceEvent* const event
                 break;
             }
         }
-        if (static_cast<usize>(got) < sizeof(letters)) return;
+        if (static_cast<usize>(got) < asked) return;
     }
 }
 
@@ -744,7 +769,9 @@ OperationResult<usize> read_events(detail::SurfaceState* const state, SurfaceEve
         surface.backlog_count = 0U;
         surface.backlog_next = 0U;
     }
-    if (written != 0U) return OperationResult<usize>::success(written);
+    // Nothing is read for a caller with no room: the devices keep their
+    // events until it asks with some.
+    if (written != 0U || capacity == 0U) return OperationResult<usize>::success(written);
     const u64 started = now_ms();
     for (;;) {
         struct pollfd watched[surface_input::devices_max + 2U]{};

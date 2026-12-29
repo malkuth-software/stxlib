@@ -5,15 +5,17 @@
 //
 // Spawning follows Microsoft's runtime: the arguments are joined with single
 // spaces as given (a caller quotes an argument holding spaces); a path
-// without an extension tries .com, .exe, .bat and .cmd in turn; the p forms
-// search the current directory and then PATH when the name has no directory.
+// without an extension tries .com, .exe, .bat and .cmd in turn. Unlike
+// Microsoft's runtime, the p forms search PATH only when the name has no
+// directory, as execvp does elsewhere: the current directory is not tried.
 // Open streams are flushed first. The child's standard input, output and
 // error are this image's descriptors 0, 1 and 2 (so _dup2 redirects them);
 // other descriptors are not passed by number (Microsoft's runtime passes its
 // descriptor table through STARTUPINFO's reserved fields; this library
 // neither writes nor reads it), though their inheritable handles are
 // inherited. _P_OVERLAY and the exec forms start the child and end this
-// process with status 0. system runs %COMSPEC% /c, or cmd.exe.
+// process with status 0. system runs %COMSPEC% /c, or the system
+// directory's cmd.exe when COMSPEC is unset or empty.
 
 #include "libc_internal.hpp"
 
@@ -131,10 +133,15 @@ bool try_extensions(WideBuffer& candidate) noexcept {
     return false;
 }
 
+// A path with a directory, or any path when not searching, is taken as
+// written (relative to the current directory). A bare name with search is
+// looked for in PATH only, as execvp does on every other host: the current
+// directory is not tried first, so a program file planted there is never
+// picked over the one PATH names.
 bool resolve(const wchar_t* const path, const bool search, WideBuffer& found) noexcept {
-    if (!found.append(path)) return false;
-    if (try_extensions(found)) return true;
     if (!search || has_directory(path)) {
+        if (!found.append(path)) return false;
+        if (try_extensions(found)) return true;
         set_errno(ENOENT);
         return false;
     }
@@ -353,6 +360,20 @@ intptr_t spawn_listed(const int mode, const wchar_t* const path, const bool sear
     return result;
 }
 
+// The system's own command processor, by its full path in the system
+// directory, for when COMSPEC names none: a bare "cmd.exe" would be
+// searched for like any program name.
+bool system_interpreter(WideBuffer& interpreter) noexcept {
+    wchar_t directory[MAX_PATH + 1]{};
+    const UINT length = GetSystemDirectoryW(directory, MAX_PATH + 1);
+    if (length == 0 || length > MAX_PATH) {
+        set_errno(ENOENT);
+        return false;
+    }
+    const bool built = interpreter.append(directory, length) && interpreter.append(L"\\cmd.exe");
+    return built;
+}
+
 int run_command(const wchar_t* const command) noexcept {
     WideBuffer interpreter;
     bool named = false;
@@ -361,7 +382,7 @@ int run_command(const wchar_t* const command) noexcept {
         named = value[0] != L'\0' && interpreter.append(value);
         own_release(value);
     }
-    if (!named && !interpreter.append(L"cmd.exe")) return -1;
+    if (!named && !system_interpreter(interpreter)) return -1;
     if (command == nullptr) {
         // C17 7.22.4.8: nonzero when a command processor is available.
         WideBuffer found;
