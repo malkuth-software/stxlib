@@ -44,6 +44,7 @@
 // under the lock at the moment the unit goes idle.
 
 #include "state/stx_minmallocpp/page.hpp"
+#include "stxlib/fixed_region.hpp"
 
 #include <new>
 
@@ -371,6 +372,13 @@ void decommit_idle_units() noexcept;
 // The test's control (tests/stx_minmallocpp_fixed_region_tests.cpp, R9):
 // off, release_empty_regions gives nothing back. On by default.
 void set_empty_region_release(bool on) noexcept;
+
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+// The walk behind stxlib::fixed_region_census (include/stxlib/
+// fixed_region.hpp): every region's pages by class, free runs, idle units
+// and committed tables, and the huge mappings. Takes the lock.
+void region_census(FixedRegionCensus& census) noexcept;
+#endif
 
 // A block of `bytes` in a mapping of its own, aligned to `alignment` (a
 // power of two up to alignment_limit): on a region boundary (1 GiB) where

@@ -868,7 +868,10 @@ namespace xml = ::stxlib::xml;
 using ::stxlib::yield_thread;
 using ::stxlib::yield_thread_t;
 #if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+using ::stxlib::FixedRegionCensus;
 using ::stxlib::FixedRegionUsage;
+using ::stxlib::fixed_region_census;
+using ::stxlib::fixed_region_census_t;
 using ::stxlib::fixed_region_span_bytes;
 using ::stxlib::fixed_region_span_bytes_t;
 using ::stxlib::fixed_region_usage;

@@ -45,7 +45,7 @@ namespace {
         // block is aligned with no further step.
         const usize unit = alignment < block_alignment ? block_alignment : alignment;
         const usize rounded = round_up(request, unit);
-        if (rounded <= largest_class_bytes) {
+        if (rounded <= class_served_limit) {
             void* const block = allocate_class_with(heap, class_of(rounded));
             return block;
         }
@@ -71,7 +71,7 @@ namespace {
     if (alignment > class_alignment_limit) return false;
     const usize request = size == 0 ? 1 : size;
     const usize unit = alignment < block_alignment ? block_alignment : alignment;
-    const bool result = round_up(request, unit) <= largest_class_bytes;
+    const bool result = round_up(request, unit) <= class_served_limit;
     return result;
 }
 
@@ -97,7 +97,7 @@ namespace {
     // huge_threshold and every larger block is a mapping already.
     if constexpr (!wide_addresses) {
         const usize request = size == 0 ? 1 : size;
-        if (retried == nullptr && singleton_admits(request, alignment) && request > largest_class_bytes &&
+        if (retried == nullptr && singleton_admits(request, alignment) && request > class_served_limit &&
             alignment <= alignment_limit) {
             retried = allocate_huge(request, alignment);
         }
@@ -110,7 +110,7 @@ namespace {
 // the size itself is the class of the size rounded up to 16. Forced inline:
 // it is the body of both allocate and allocate_with.
 [[gnu::always_inline]] inline void* allocate_common(Heap& heap, const usize size, const usize alignment) noexcept {
-    if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
+    if (alignment <= block_alignment && size != 0 && size <= class_served_limit && std::has_single_bit(alignment)) {
         const usize class_index = class_of(size);
         ClassEntry& entry = heap.entries[class_index];
         TableWord<u64>& cell = *entry.word;
@@ -334,7 +334,7 @@ Release release(void* const address) noexcept {
 
 SizedBlock allocate_at_least(const usize size, const usize alignment) noexcept {
     Heap& heap = *current_heap;
-    if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
+    if (alignment <= block_alignment && size != 0 && size <= class_served_limit && std::has_single_bit(alignment)) {
         const usize class_index = class_of(size);
         ClassEntry& entry = heap.entries[class_index];
         TableWord<u64>& cell = *entry.word;

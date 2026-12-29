@@ -454,6 +454,68 @@ usize release_empty_regions() noexcept {
 
 void set_empty_region_release(const bool on) noexcept { empty_region_release.store(on, std::memory_order_relaxed); }
 
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+static_assert(FixedRegionCensus::classes == class_count + 1, "the census has a row per class and one for singletons");
+
+void region_census(FixedRegionCensus& census) noexcept {
+    census = FixedRegionCensus{};
+    for (usize index = 0; index < class_count; ++index) census.class_block_bytes[index] = class_table.shapes[index].block_bytes;
+    // The free and remote words a committed unit's slices have (commit_units).
+    constexpr usize unit_words_bytes = 2 * unit_slices * page_words * sizeof(u64);
+    const LockScope scope(structure.lock);
+    for (usize region = 0; region < structure.region_count; ++region) {
+        const uptr base = structure.region_bases[region];
+        if (base == 0) continue;
+        census.regions = census.regions + 1;
+        const RegionHeader& header = header_of(base);
+        usize committed_units = 0;
+        for (usize unit = first_data_slice / unit_slices; unit < region_units; ++unit) {
+            if (unit_committed(header, unit)) committed_units = committed_units + 1;
+        }
+        census.region_table_bytes = census.region_table_bytes + eager_meta_slices * slice_bytes +
+                                    committed_units * unit_words_bytes;
+        census.idle_bytes = census.idle_bytes + static_cast<usize>(header.idle_units) * unit_bytes;
+        const TableWord<u32>* const heads = slice_heads(base);
+        const PageMeta* const metas = page_metas(base);
+        const u16* const lengths = run_lengths(base);
+        usize slice = first_data_slice;
+        while (slice < region_slices) {
+            const u32 head = heads[slice].load(std::memory_order_relaxed);
+            if (head == static_cast<u32>(slice + 1)) {
+                const PageMeta& page = metas[slice];
+                const usize row = page.class_index < class_count ? page.class_index : class_count;
+                const usize bytes = static_cast<usize>(page.slices) * slice_bytes;
+                // The live count is the owner's: read relaxed, as usable_size
+                // reads block_bytes.
+                const std::atomic_ref<u32> live(const_cast<u32&>(page.live));
+                const usize block = static_cast<usize>(block_bytes_of(page));
+                census.class_page_bytes[row] = census.class_page_bytes[row] + bytes;
+                census.class_live_bytes[row] =
+                    census.class_live_bytes[row] + static_cast<usize>(live.load(std::memory_order_relaxed)) * block;
+                census.class_pages[row] = census.class_pages[row] + 1;
+                slice = slice + (page.slices == 0 ? 1 : page.slices);
+            } else if (lengths[slice] != 0) {
+                const usize run = static_cast<usize>(lengths[slice]) * slice_bytes;
+                census.free_run_bytes = census.free_run_bytes + run;
+                if (run > census.longest_free_run) census.longest_free_run = run;
+                slice = slice + lengths[slice];
+            } else {
+                slice = slice + 1;
+            }
+        }
+    }
+    for (usize index = 0; index < structure.huge_made; ++index) {
+        const usize bytes = structure.huge[index].block.load(std::memory_order_relaxed) == 0
+                                ? 0
+                                : structure.huge[index].committed_bytes.load(std::memory_order_relaxed);
+        if (bytes == 0) continue;
+        if (census.mappings < FixedRegionCensus::mappings_listed) census.mapping_bytes[census.mappings] = bytes;
+        census.mappings = census.mappings + 1;
+        census.mapping_total = census.mapping_total + bytes;
+    }
+}
+#endif
+
 // ---- reservations --------------------------------------------------------------------
 
 void release_reservation(void* const address, const usize bytes, const usize alignment) noexcept {

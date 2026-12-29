@@ -88,6 +88,7 @@
 
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+#include "state/stx_minmallocpp/region.hpp"
 #include "stxlib/fixed_region.hpp"
 
 #include <atomic>
@@ -525,6 +526,10 @@ FixedRegionUsage fixed_region_usage_t::operator()() const noexcept {
     }
     usage.refused_last = stx_minmallocpp::refused_request_bytes();
     return usage;
+}
+
+void fixed_region_census_t::operator()(FixedRegionCensus& census) const noexcept {
+    stx_minmallocpp::region_census(census);
 }
 
 } // namespace stxlib

@@ -53,6 +53,10 @@
 //       refused. It needs a zone of two regions or more (wasm32's 16 MiB
 //       regions; a 64-bit build's one 1 GiB region has gaps larger than the
 //       budget, so there it says so and is skipped);
+//   R10 the census (stxlib::fixed_region_census) shows a block's bytes
+//       by class, and on wasm32 a block above class_served_limit is a page
+//       of one block of its own slices, never a large class's 4 MiB page;
+//       the control, the wide build, finds them in their classes' pages;
 //   R6  memory the allocator holds unused is given back before it refuses:
 //       with the block full and 8 units released (idle, still committed:
 //       region.hpp, "Commit units"), a block larger than any released run
@@ -404,6 +408,51 @@ void free_list_never_loses_ranges() {
 
 } // namespace
 
+// R10: what a block holds is what the census shows, by class, and on
+// wasm32 no block above class_served_limit takes a class's page: one block
+// of each large class's size (80 KiB to 512 KiB) is a page of one block
+// there, its bytes its slices, never a 4 MiB page. The control is the wide
+// build, where the same blocks come from their classes' pages and the
+// census shows them there: the census sees class pages, so wasm32's zero
+// is the routing's, not a blind walk.
+void blocks_take_what_they_need() {
+    namespace mm = stxlib::stx_minmallocpp;
+    stxlib::FixedRegionCensus before{};
+    stxlib::fixed_region_census(before);
+    std::vector<void*> blocks;
+    usize rounded_total = 0;
+    usize large_classes = 0;
+    for (usize index = 0; index < mm::class_count; ++index) {
+        const usize bytes = mm::class_table.shapes[index].block_bytes;
+        if (bytes <= mm::medium_block_limit) continue;
+        large_classes = large_classes + 1;
+        void* const block = allocate(bytes, 16);
+        CHECK(block != nullptr);
+        if (block == nullptr) continue;
+        blocks.push_back(block);
+        rounded_total = rounded_total + mm::round_up(bytes, mm::slice_bytes);
+    }
+    CHECK(large_classes == 12);
+    stxlib::FixedRegionCensus after{};
+    stxlib::fixed_region_census(after);
+    // The pages the large classes hold now (each block of a distinct class).
+    usize class_pages = 0;
+    for (usize index = 0; index < mm::class_count; ++index) {
+        if (mm::class_table.shapes[index].block_bytes <= mm::medium_block_limit) continue;
+        class_pages = class_pages + after.class_pages[index];
+    }
+    const usize singleton_row = stxlib::FixedRegionCensus::classes - 1;
+    const usize singleton_bytes = after.class_page_bytes[singleton_row] - before.class_page_bytes[singleton_row];
+    if constexpr (mm::wide_addresses) {
+        CHECK(class_pages >= blocks.size()); // the control: each block in its class's page
+    } else {
+        CHECK(class_pages == 0);
+        CHECK(singleton_bytes == rounded_total);
+    }
+    CHECK(after.regions >= 1 && after.region_table_bytes > 0);
+    drain(blocks);
+}
+
 int main() {
     // The backend's own cases first, on the empty block (the file comment).
     backend_directly();
@@ -412,5 +461,6 @@ int main() {
     small_blocks_fill_and_refuse();
     idle_memory_serves_before_a_refusal();
     empty_regions_make_room();
+    blocks_take_what_they_need();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }
