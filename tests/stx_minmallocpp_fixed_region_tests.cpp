@@ -42,6 +42,17 @@
 //       the small fill's after R3's (4096 is a class's own block size), so
 //       the two refusals of different paths (allocate_general, a class
 //       refill) each report their own, not a stale one;
+//   R9  a wholly empty region gives its address space back before a
+//       refusal: with every region of the zone made (one singleton each)
+//       and then emptied, a request larger than the singleton limit (a
+//       huge mapping, which needs one free run of the block's address
+//       space) and larger than any gap outside the regions is served,
+//       because the refusal releases the empty regions (heap.hpp,
+//       reclaim_after_refusal; region.hpp, release_empty_regions). The
+//       control, checked first: the same request with the release off is
+//       refused. It needs a zone of two regions or more (wasm32's 16 MiB
+//       regions; a 64-bit build's one 1 GiB region has gaps larger than the
+//       budget, so there it says so and is skipped);
 //   R6  memory the allocator holds unused is given back before it refuses:
 //       with the block full and 8 units released (idle, still committed:
 //       region.hpp, "Commit units"), a block larger than any released run
@@ -53,11 +64,13 @@
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/page.hpp"
+#include "state/stx_minmallocpp/region.hpp"
 #include "state/stx_minmallocpp/os.hpp"
 #include "stxlib/fixed_region.hpp"
 #include "test_support.hpp"
 
 #include <cstddef>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <utility>
@@ -223,6 +236,43 @@ void idle_memory_serves_before_a_refusal() {
     drain(kept);
 }
 
+void empty_regions_make_room() {
+    namespace mm = stxlib::stx_minmallocpp;
+    const usize budget = os::fixed_region_budget();
+    const usize zone = budget / mm::region_bytes;
+    if (zone < 2) {
+        std::printf("skipped: R9: the zone holds %zu region(s) of %zu bytes; the gaps beside it exceed the %zu-byte budget\n",
+                    zone, mm::region_bytes, budget);
+        return;
+    }
+    // Every region of the zone made: a singleton of the largest size each,
+    // which leaves too little of its region for another.
+    std::vector<void*> singletons;
+    for (usize index = 0; index < zone; ++index) {
+        void* const block = allocate(mm::singleton_limit, 16);
+        CHECK(block != nullptr);
+        if (block != nullptr) singletons.push_back(block);
+    }
+    drain(singletons);
+    // Past the singleton limit (a huge mapping) and past the slack's one
+    // region of gaps, within the budget.
+    const usize asked = mm::region_bytes + mm::region_bytes / 2;
+    CHECK(asked > mm::singleton_limit && asked + mm::region_bytes <= budget);
+    mm::set_empty_region_release(false);
+    void* const control = allocate(asked, 16);
+    CHECK(control == nullptr); // the control: the empty regions hold the address space
+    if (control != nullptr) CHECK(release(control) == Release::released);
+    mm::set_empty_region_release(true);
+    void* const served = allocate(asked, 16);
+    CHECK(served != nullptr); // R9
+    CHECK(os::fixed_region_committed() <= budget);
+    if (served != nullptr) {
+        std::memset(served, 0x2E, asked);
+        CHECK(release(served) == Release::released);
+    }
+    trim();
+}
+
 void backend_directly() {
     // R4 and the commit budget, through os.hpp itself: a run of the block's
     // address space, committed, written, decommitted and committed again.
@@ -357,5 +407,6 @@ int main() {
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
     idle_memory_serves_before_a_refusal();
+    empty_regions_make_room();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }

@@ -582,9 +582,13 @@ void reclaim_after_refusal() noexcept {
     Heap& heap = *current_heap;
     if (heap.owner == owner_unbound) {
         trim_orphan();
-        return;
+    } else {
+        trim_heap(heap);
     }
-    trim_heap(heap);
+    // Then the regions the trim left wholly empty go back to the host
+    // (region.hpp, release_empty_regions).
+    const LockScope scope(structure.lock);
+    static_cast<void>(release_empty_regions());
 }
 
 void* refill(Heap& heap, const usize class_index) noexcept {

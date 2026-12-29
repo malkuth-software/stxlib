@@ -108,7 +108,8 @@ struct RegionHeader final {
     u64 unit_committed[(region_units + word_bits - 1) / word_bits]{};
     // Committed units with no slice allocated.
     u32 idle_units{0};
-    // This region's index in Structure::region_bases.
+    // This region's slot in Structure::region_bases (a released region's
+    // slot is 0 there until add_region fills it again).
     u32 index{0};
 };
 
@@ -354,6 +355,22 @@ void shorten_run(uptr base, usize slice, usize count, usize keep) noexcept;
 // Proportional to the number of regions and their idle units; called only
 // by trim.
 void decommit_idle_units() noexcept;
+
+// Gives back every wholly empty region (its data one free run: no page,
+// singleton or abandoned page in it): out of the free-run index, its idle
+// units uncounted, its directory cell cleared, its slot in region_bases
+// left 0 for add_region to fill, and its reservation released, so its
+// address space (and, in a fixed region, its commit) returns to the host
+// and a huge mapping or a new region can use it. Returns how many went.
+// The structure lock is held; called only by reclaim_after_refusal (heap.hpp)
+// after the heap's trim, so a refusal for want of address space (a huge
+// mapping on wasm32, where 16 MiB regions are never otherwise given back)
+// finds the room the regions held. Proportional to the number of regions.
+// Every loop over region_bases skips a 0 slot.
+[[nodiscard]] usize release_empty_regions() noexcept;
+// The test's control (tests/stx_minmallocpp_fixed_region_tests.cpp, R9):
+// off, release_empty_regions gives nothing back. On by default.
+void set_empty_region_release(bool on) noexcept;
 
 // A block of `bytes` in a mapping of its own, aligned to `alignment` (a
 // power of two up to alignment_limit): on a region boundary (1 GiB) where

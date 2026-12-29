@@ -24,6 +24,10 @@ constinit std::atomic<usize> idle_unit_total{0};
 // refused_request_bytes): written on a refusal only, read without a lock.
 constinit std::atomic<usize> refused_last{0};
 
+// Whether release_empty_regions gives regions back (region.hpp,
+// set_empty_region_release): on, but for the test's control.
+constinit std::atomic<bool> empty_region_release{true};
+
 void add_idle_units(RegionHeader& header, const u32 count) noexcept {
     header.idle_units = header.idle_units + count;
     static_cast<void>(idle_unit_total.fetch_add(count, std::memory_order_relaxed));
@@ -272,7 +276,11 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
 // directory and files its data as one free run. One reservation (several
 // host calls inside os::reserve) and one commit.
 [[nodiscard]] bool add_region() noexcept {
-    if (structure.region_count == region_capacity) return false;
+    // The slot: the first one a released region left (release_empty_regions),
+    // else the next.
+    usize slot = 0;
+    while (slot < structure.region_count && structure.region_bases[slot] != 0) slot = slot + 1;
+    if (slot == region_capacity) return false;
     void* const reserved = os::reserve(region_bytes, region_bytes);
     if (reserved == nullptr) return false;
     const uptr base = reinterpret_cast<uptr>(reserved);
@@ -290,9 +298,9 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
     begin_table_lifetimes<u32>(base + run_next_slice * slice_bytes, region_slices);
     begin_table_lifetimes<u32>(base + run_previous_slice * slice_bytes, region_slices);
     begin_table_lifetimes<PageMeta>(base + page_meta_slice * slice_bytes, region_slices);
-    header.index = static_cast<u32>(structure.region_count);
-    structure.region_bases[structure.region_count] = base;
-    structure.region_count = structure.region_count + 1;
+    header.index = static_cast<u32>(slot);
+    structure.region_bases[slot] = base;
+    if (slot == structure.region_count) structure.region_count = structure.region_count + 1;
     insert_run(base, first_data_slice, region_slices - first_data_slice);
     set_directory_cell(static_cast<usize>(base >> region_shift), cell_region);
     return true;
@@ -407,6 +415,7 @@ void shorten_run(const uptr base, const usize slice, const usize count, const us
 void decommit_idle_units() noexcept {
     for (usize region = 0; region < structure.region_count; ++region) {
         const uptr base = structure.region_bases[region];
+        if (base == 0) continue; // a slot a released region left
         RegionHeader& header = header_of(base);
         if (header.idle_units == 0) continue;
         for (usize unit = first_data_slice / unit_slices; unit < region_units; ++unit) {
@@ -417,6 +426,33 @@ void decommit_idle_units() noexcept {
         take_idle_units(header, header.idle_units);
     }
 }
+
+usize release_empty_regions() noexcept {
+    if (!empty_region_release.load(std::memory_order_relaxed)) return 0;
+    usize released = 0;
+    const usize data_slices = region_slices - first_data_slice;
+    for (usize region = 0; region < structure.region_count; ++region) {
+        const uptr base = structure.region_bases[region];
+        if (base == 0) continue;
+        // Wholly empty: its data is one free run, so no page, singleton or
+        // abandoned page lies in it, and no live block can name it.
+        if (run_lengths(base)[first_data_slice] != data_slices) continue;
+        remove_run(base, first_data_slice, data_slices);
+        RegionHeader& header = header_of(base);
+        if (header.idle_units != 0) take_idle_units(header, header.idle_units);
+        set_directory_cell(static_cast<usize>(base >> region_shift), cell_none);
+        structure.region_bases[region] = 0;
+        release_reservation(reinterpret_cast<void*>(base), region_bytes, region_bytes);
+        released = released + 1;
+    }
+    // The high-water mark comes down past the slots left at its top.
+    while (structure.region_count != 0 && structure.region_bases[structure.region_count - 1] == 0) {
+        structure.region_count = structure.region_count - 1;
+    }
+    return released;
+}
+
+void set_empty_region_release(const bool on) noexcept { empty_region_release.store(on, std::memory_order_relaxed); }
 
 // ---- reservations --------------------------------------------------------------------
 
