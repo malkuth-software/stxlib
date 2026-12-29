@@ -35,9 +35,16 @@
 // Signals. watch() asks the bus for a match rule (AddMatch, when the role
 // is bus_client) and keeps a local filter; a signal reaches every live
 // watch whose path, interface, member and first string argument match
-// (empty matches anything). The sender is matched by the bus only: a
-// well-known name's signals arrive from its unique name. A handler may
-// unwatch any watch, its own included; one it removes is not called.
+// (empty matches anything). A watch's sender is matched here too, as a bus
+// client: a match rule decides which broadcasts the bus copies to us, but
+// any peer may send a signal addressed to our unique name, so the sender
+// the bus stamps on the message is compared with the one watched. A unique
+// name (":1.7") or the bus's own name is compared as written. A well-known
+// name is compared with its owner's unique name, which the watch asks the
+// bus for (GetNameOwner) and follows (NameOwnerChanged from the bus); until
+// the bus has answered, and while the name has no owner, the watch takes no
+// signal. A handler may unwatch any watch, its own included; one it removes
+// is not called.
 //
 // Objects. One MethodHandler receives every method call addressed to us,
 // except org.freedesktop.DBus.Peer's Ping and GetMachineId, answered here.
@@ -132,7 +139,7 @@ struct CallTarget final {
 };
 
 // A signal filter; empty text matches anything. `sender` goes to the bus
-// only (see "Signals").
+// and is checked here against the message's sender (see "Signals").
 struct SignalRule final {
     TextView sender{};
     TextView path{};
@@ -226,6 +233,12 @@ private:
         usize interface_count{0};
         usize member_count{0};
         usize argument_count{0};
+        // A well-known sender's owner (bus_client): the GetNameOwner call
+        // that asks for it (0 once answered, or when none was asked), and
+        // the owner's unique name, empty while unknown or unowned.
+        u32 owner_serial{0};
+        char owner[maximum_name_bytes + 1]{};
+        usize owner_count{0};
     };
 
     void end(ConnectionEnd reason) noexcept;
@@ -245,6 +258,9 @@ private:
     void dispatch_call(const Incoming& message) noexcept;
     [[nodiscard]] bool matches(const Watch& watch, const Incoming& message) const noexcept;
     static void hello_replied(void* context, const Incoming& reply) noexcept;
+    static void owner_replied(void* context, const Incoming& reply) noexcept;
+    [[nodiscard]] OperationStatus follow_owner(Watch& entry, TextView member, TextView name) noexcept;
+    void owner_changed(const Incoming& message) noexcept;
 
     ConnectionRole role_{ConnectionRole::bus_client};
     ConnectionPhase phase_{ConnectionPhase::idle};
