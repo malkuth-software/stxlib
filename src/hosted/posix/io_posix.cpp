@@ -494,6 +494,17 @@ OperationStatus watch_process(LoopState& loop, const u32 slot, const u32 generat
                                      __ATOMIC_SEQ_CST)) {
         return host_failure::failed(ErrorKind::limit_exceeded, operation, HostCode::busy);
     }
+    // One watch per child in a loop (audit 2026-12-20 L01-024): a kqueue
+    // keys its process knote by the pid, so a second watch would take the
+    // first's key and its delete the first's knote. The claim above comes
+    // first and both are sequentially consistent, so of two streams
+    // claiming one child at once at least one sees the other and refuses.
+    for (u32 other = 0; other < loop.limits.streams; ++other) {
+        if (other != slot && __atomic_load_n(&loop.streams[other].process_id, __ATOMIC_SEQ_CST) == process) {
+            __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+            return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::busy);
+        }
+    }
     const posix::ProcessWatch made = posix::watch_process(loop, slot, generation, process);
     i64 handle = process_watch_none;
     switch (made.kind) {

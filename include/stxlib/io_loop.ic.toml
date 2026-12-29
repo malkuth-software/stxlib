@@ -150,7 +150,7 @@ declarations = ["[[nodiscard]] OperationStatus watch_process(StreamId stream, i6
 in = ["live"]
 outside = { empty = "requirement" }
 fails = [
-  { failure = "invalid_argument", when = "the stream is stale, the pid is below 1, or kqueue finds the process gone" },
+  { failure = "invalid_argument", when = "the stream is stale, the pid is below 1, kqueue finds the process gone, or another stream of the loop watches the process" },
   { failure = "limit_exceeded", when = "the stream watches a process already" },
   { failure = "unsupported", when = "Windows, Emscripten, and the poll fallback without a pidfd" },
   { failure = "foreign_failure", when = "the host refuses the watch" },
