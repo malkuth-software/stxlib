@@ -830,7 +830,8 @@ void file_lock_takes_turns() {
 // shown no fault, only a slow disk, and the run is inconclusive (77, a
 // skip). A child decides that early: once its rounds so far, at their
 // pace, cannot finish the rest inside race_limit, it ends out of time at
-// once. Either way the store must hold each child's last saved round: a
+// once, after a round and after each busy save (the round under way
+// counted at least as long as it has taken). Either way the store must hold each child's last saved round: a
 // lost save fails whatever the time. The parent waits until race_wait
 // after the children's start, then kills those left; and once one child
 // has ended inconclusive (out of time, or killed), it kills the other at
@@ -928,6 +929,7 @@ int race_child(const char* const directory, const char* const key) {
     Store store = static_cast<OperationResult<Store>&&>(opened).take_value();
     for (int round = 1; round <= race_rounds; ++round) {
         if (store.set_integer(view_of(key), round).failed()) return race_end(key, race_set_failed, account, began);
+        const stxlib::i64 round_began = stxlib::IntervalTime::now().since(began).count_nanoseconds();
         bool done = false;
         while (!done && !(race_limit < stxlib::IntervalTime::now().since(began))) {
             const int other_before = rounds_done(*root.value(), other);
@@ -945,6 +947,18 @@ int race_child(const char* const directory, const char* const key) {
                 const int other_during = rounds_done(*root.value(), other) - other_before;
                 if (other_during > account.most_other_rounds) account.most_other_rounds = other_during;
                 if (other_during > turns_rounds_bound) return race_end(key, race_starved, account, began);
+                // The same decision as after a round, made on a busy save
+                // too: this round so far, or the rounds done at their pace
+                // when slower, for it and every round left, past
+                // race_limit is inconclusive now. A round that never
+                // completed used to spin here until race_limit (a skip
+                // after 26 s, w11 2026-12-28).
+                const stxlib::i64 spent = stxlib::IntervalTime::now().since(began).count_nanoseconds();
+                const stxlib::i64 this_round = spent - round_began;
+                const stxlib::i64 pace = round > 1 ? round_began / (round - 1) : 0;
+                const stxlib::i64 per_round = this_round > pace ? this_round : pace;
+                const stxlib::i64 projected = round_began + per_round * (race_rounds - round + 1);
+                if (projected > race_limit.count_nanoseconds()) return race_end(key, race_out_of_time, account, began);
             }
         }
         if (!done) return race_end(key, race_out_of_time, account, began);
