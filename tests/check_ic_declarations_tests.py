@@ -521,7 +521,8 @@ def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
         text = tool.deduced(project, vector, tool.obligations_text(project, vector), current)
         tool.run('check', config, root)
     check(not current, 'I17 with the recorded hashes current no deduction is stale: ' + ', '.join(current))
-    check('WARNING' not in errors.getvalue(), 'I17 a current run warns nothing: ' + errors.getvalue().strip())
+    check('WARNING deductions' not in errors.getvalue(),
+          'I17 a current run warns of no deduction: ' + errors.getvalue().strip())
     statuses = {item['id']: item for item in json.loads(text)['obligations']}
     identity = 'stxlib.vector.element.requires.element_index'
     check(statuses[identity]['status'] == 'discharged', 'I17 ' + identity + ' is discharged against the current text')
@@ -536,8 +537,11 @@ def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
         stale = []
         text = tool.deduced(aged, vector, tool.obligations_text(aged, vector), stale)
         check(stale == [source], 'I17 the stale source is reported: ' + ', '.join(stale))
-        item = json.loads(text)['obligations']
-        item = [entry for entry in item if entry['id'] == identity][0]
+        items = json.loads(text)['obligations']
+        # The obligations the older hashes reopen: their fall is stated, as a regeneration must state it
+        # (guarded_levels), so the run reaches the warning instead of refusing the drop.
+        reopened = tuple(entry['id'] for entry in items if 'older source' in entry.get('not_deduced', ''))
+        item = [entry for entry in items if entry['id'] == identity][0]
         reason = item.get('not_deduced', '')
         check(item['status'] == 'open', 'I17 a deduction against an older text does not discharge')
         check('older source' in reason and source in reason and 'run ic_deduce first' in reason,
@@ -550,11 +554,56 @@ def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
                                       config.read_text(encoding='utf-8')), encoding='utf-8')
         errors = io.StringIO()
         with redirect_stderr(errors), redirect_stdout(io.StringIO()):
-            status = tool.run('check', aged_config, root)
-        warnings = [line for line in errors.getvalue().splitlines() if line.startswith('WARNING')]
+            status = tool.run('check', aged_config, root, reopened)
+        warnings = [line for line in errors.getvalue().splitlines() if line.startswith('WARNING deductions')]
         check(status == 1, 'I17 a check against older deductions finds the obligations file stale')
         check(len(warnings) == 1 and source in warnings[0] and 'ic_deduce' in warnings[0],
               'I17 one stderr warning names the stale file: ' + errors.getvalue().strip())
+
+
+def stale_models(tool, root: pathlib.Path, declarations: list) -> None:
+    """I18: a recorded model check run against an older text is reported as a model check to run again
+    (ic_record_run), never as a deduction ic_deduce could renew; the control is I17's stale deduction,
+    which goes to the deductions' list."""
+    import dataclasses
+    import json
+    import tempfile
+    config = root / 'tools' / 'ic' / 'project.toml'
+    project = tool.load_project(config, root)
+    if not project.model_checks:
+        check(False, 'I18 the project records model checks')
+        return
+    document = json.loads((root / project.model_checks).read_text(encoding='utf-8'))
+    by_path = {item.path: item for item in declarations}
+    chosen = None
+    for record in document['checks']:
+        declaration = by_path.get(record.get('declaration'))
+        if declaration is not None and record.get('sources'):
+            chosen = (record, declaration)
+            break
+    if chosen is None:
+        check(False, 'I18 a model check names a declaration and sources')
+        return
+    record, declaration = chosen
+    source = sorted(record['sources'])[0]
+    record['sources'][source] = '0' * 64
+    with tempfile.TemporaryDirectory() as directory:
+        older = pathlib.Path(directory) / 'model_checks.json'
+        older.write_text(json.dumps(document), encoding='utf-8')
+        aged = dataclasses.replace(project, model_checks=str(older))
+        deductions_stale = []
+        models_stale = []
+        with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            text = tool.deduced(aged, declaration, tool.obligations_text(aged, declaration), deductions_stale,
+                                models_stale)
+        named = [entry for entry in models_stale if entry.startswith(str(record['id']) + ':')]
+        check(len(named) == 1 and source in named[0], 'I18 the stale model check is reported: ' + ', '.join(models_stale))
+        check(source not in deductions_stale, 'I18 a stale model check is not a stale deduction: ' +
+              ', '.join(deductions_stale))
+        item = [entry for entry in json.loads(text)['obligations'] if entry['id'] == record['id']]
+        reason = item[0].get('not_deduced', '') if item else ''
+        check(bool(item) and item[0]['status'] == 'open' and 'ic_record_run' in reason and 'ic_deduce' not in reason,
+              'I18 the open obligation names the model run: ' + reason)
 
 
 def gate_file(root: pathlib.Path, declarations: list) -> None:
@@ -583,6 +632,7 @@ def main() -> int:
     page_invariant(tool, root, declarations)
     typestate_reading(tool, root, declarations)
     stale_deductions(tool, root, declarations)
+    stale_models(tool, root, declarations)
     gate_file(root, declarations)
     model_check_runs(root)
     for label in failures:
