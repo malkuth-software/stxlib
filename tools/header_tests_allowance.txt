@@ -1,4 +1,3 @@
 # Public header families no test under tests/ or fuzz/ names yet
 # (tools/check_header_tests.py). Shrink only: when a test names one, its
 # line goes. Each line: the family, then why it has no test of its own.
-fixed_region   give_fixed_region and fixed_region_span_bytes (a program's own block for the fixed region) have no case; stx_minmallocpp_fixed_region_tests drives the backend's internals

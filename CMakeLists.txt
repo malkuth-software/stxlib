@@ -4238,7 +4238,7 @@ if(STXLIB_TESTS)
         # Every platform and STXlib option a consumer builds has an STXlib CI job
         # that builds it (tools/ci_platforms.txt against .github/workflows), and
         # the check's own tests on scratch trees.
-        stxlib_python_test(NAME stxlib_ci_platforms WEIGHT LIGHT
+        stxlib_python_test(NAME stxlib_ci_platforms WEIGHT HEAVY
             COMMAND -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ci_platforms.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR} --list tools/ci_platforms.txt)
         stxlib_python_test(NAME stxlib_ci_platforms_tool WEIGHT LIGHT

@@ -71,6 +71,7 @@
 #include "stxlib/glyph_mask.hpp"
 #include "stxlib/glyph_shape.hpp"
 #include "stxlib/glyph_store.hpp"
+#include "stxlib/growable_block.hpp"
 #include "stxlib/handle.hpp"
 #include "stxlib/hash.hpp"
 #include "stxlib/hash_map.hpp"
@@ -211,6 +212,8 @@ using ::stxlib::ForeignLockScope;
 using ::stxlib::FrozenMap;
 using ::stxlib::FrozenTextMap;
 using ::stxlib::GateFrame;
+using ::stxlib::GrowableBlock;
+using ::stxlib::GrowableUsage;
 using ::stxlib::HashIndex;
 using ::stxlib::HashInserted;
 using ::stxlib::HashInsertion;
@@ -515,6 +518,8 @@ using ::stxlib::format_iso8601_t;
 using ::stxlib::function_identity;
 using ::stxlib::function_identity_t;
 namespace glyphs = ::stxlib::glyphs;
+using ::stxlib::growable_usage;
+using ::stxlib::growable_usage_t;
 namespace hash = ::stxlib::hash;
 using ::stxlib::hold_module_release;
 using ::stxlib::hold_module_release_t;
