@@ -3,7 +3,8 @@
 // run together, flags without separators, long and exponent numbers), the
 // S and T reflection, the arc lowering's fixed subdivision (the theme
 // language's own cases, moved with the reader), the implicit move after a
-// close, the first error with the whole commands before it, measure's
+// close, arcs at the ends of the double's range (finite points, one line or
+// one to four cubics), the first error with the whole commands before it, measure's
 // counts equal to read's, and storage refusal at a command boundary.
 
 #include "stxlib/path_data.hpp"
@@ -13,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <string_view>
 #include <vector>
 
@@ -139,6 +141,67 @@ void test_arcs() {
     CHECK(circle.result.succeeded() && circle.verbs.size() == 5U);
 }
 
+// The class: an arc's geometry formed from radii and chords at the ends of
+// the double's range, where a ratio a double cannot hold may meet a part
+// that is exactly 0 (a chord along an axis) and form 0 * inf. Whatever the
+// sizes, an arc lowers to one line or one to four cubics ending exactly at
+// its end, and every point written is finite. The negative control: the
+// sweep's own ordinary sizes must reach the cubic path, so the sweep is not
+// passing on lines alone.
+bool all_finite(const std::vector<Point>& points) {
+    for (const Point point : points) {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y)) return false;
+    }
+    return true;
+}
+
+void test_arc_extremes() {
+    const std::array<double, 7> sizes{1e-300, 1e-150, 1e-10, 1.0, 1e10, 1e150, 1e300};
+    const std::array<std::string_view, 2> rotations{"0", "90"};
+    const std::array<std::string_view, 2> flags{"0 0", "1 1"};
+    usize cubic_arcs = 0U;
+    usize line_arcs = 0U;
+    for (const double radius_x : sizes) {
+        for (const double radius_y : sizes) {
+            for (const double chord : sizes) {
+                for (usize axis = 0U; axis < 3U; ++axis) {
+                    for (const std::string_view rotation : rotations) {
+                        for (const std::string_view flag : flags) {
+                            const double end_x = axis == 1U ? 0.0 : chord;
+                            const double end_y = axis == 0U ? 0.0 : chord;
+                            std::array<char, 256> text{};
+                            const int written =
+                                std::snprintf(text.data(), text.size(), "M0 0A%.17g %.17g %.*s %.*s %.17g %.17g",
+                                              radius_x, radius_y, static_cast<int>(rotation.size()), rotation.data(),
+                                              static_cast<int>(flag.size()), flag.data(), end_x, end_y);
+                            CHECK(written > 0 && static_cast<usize>(written) < text.size());
+                            if (written <= 0 || static_cast<usize>(written) >= text.size()) continue;
+                            const ReadPath path = read_text(std::string_view(text.data(), static_cast<usize>(written)));
+                            CHECK(path.result.succeeded());
+                            CHECK(same_counts(path.measured, path.result));
+                            CHECK(all_finite(path.points));
+                            const usize arc_verbs = path.verbs.size() - 1U;
+                            const bool one_line = arc_verbs == 1U && path.verbs[1] == Verb::line;
+                            bool cubics = arc_verbs >= 1U && arc_verbs <= 4U;
+                            for (usize index = 1U; index < path.verbs.size(); ++index) {
+                                cubics = cubics && path.verbs[index] == Verb::cubic;
+                            }
+                            CHECK(one_line || cubics);
+                            CHECK(!path.points.empty() && path.points.back().x == end_x &&
+                                  path.points.back().y == end_y);
+                            if (one_line) line_arcs = line_arcs + 1U;
+                            if (cubics) cubic_arcs = cubic_arcs + 1U;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // The negative control: both outcomes are reached.
+    CHECK(cubic_arcs != 0U);
+    CHECK(line_arcs != 0U);
+}
+
 void test_close_starts_a_subpath() {
     // A line after Z starts at the closed subpath's start with a move.
     const ReadPath path = read_text("M 1 1 L 5 1 L 5 5 Z L 1 9");
@@ -221,6 +284,7 @@ int main() {
     test_commands();
     test_smooth_curves();
     test_arcs();
+    test_arc_extremes();
     test_close_starts_a_subpath();
     test_errors();
     test_storage();
