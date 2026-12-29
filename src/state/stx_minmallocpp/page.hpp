@@ -1,26 +1,24 @@
 #pragma once
 
-// stx_minmallocpp: a page's metadata, the region tables that hold it, and
+// stx_minmallocpp: a page's metadata, the book tables that hold it, and
 // the operations on one page's blocks.
 //
-// A region's metadata, by slice (each slice is 64 KiB; DESIGN.md 4.1),
-// with 64-bit addresses and, after the slash, with 32-bit ones (layout.hpp;
-// each table is one entry per slice of the region, so it scales with it):
+// A region's metadata is its book (layout.hpp gives the offsets), one
+// table entry per slice of the region:
 //
-//   0                RegionHeader (region.hpp)
-//   1                slice_head: one u32 per slice. 0: the slice is not part
-//                    of a page. Otherwise 1 + the index of the page's first
-//                    slice.
-//   2..4             the free-run tables: length (u16), next and previous
-//                    (u32)
-//   5..20 / 5        PageMeta, 64 bytes per slice; a page's is at its first
-//                    slice
-//   21..148 / 6..7   free words, 64 per slice
-//   149..276 / 8..9  remote words, 64 per slice
-//   277..287 / 10..15  never committed: a guard between metadata and data
-//                    (with no page protection, as on Emscripten, nothing
-//                    traps there)
-//   288.. / 16..     data
+//   PageMeta         64 bytes per slice; a page's is at its first slice
+//   RegionHeader     the region's units, its slot and its base (below)
+//   slice_head       one u32 per slice: 0 when the slice is not part of a
+//                    page; otherwise the region's directory cell and the
+//                    index of the page's first slice (head_code, below)
+//   run tables       length (u16), next and previous (u32) of free runs
+//   free words       64 per slice
+//   remote words     64 per slice
+//
+// Every slice of the region is data; nothing of the region's own memory
+// is read or written by the allocator, so a region can be given back
+// whole when it falls idle (region.hpp, "Retiring a region"), while its
+// book, which a release of a stale address may still be reading, never is.
 //
 // The host hands these tables over as zero pages. Zero is the empty value
 // of every table (not a page; no owner; on no list; no run; no free
@@ -32,7 +30,8 @@
 // treatment of the host's mapping calls), holding the bytes there, which
 // are zero; where the library has std::start_lifetime_as_array,
 // begin_table_lifetimes says so at each place a table's storage first
-// appears (region.cpp), at no cost. Assumption, stated once
+// appears (region.cpp), at no cost. A book that held a region before holds
+// zero again in every table a region's start reads (region.cpp, retire). Assumption, stated once
 // (proofs/REPORT.md): the zero representation of these integers and
 // pointers is the value zero and the null pointer.
 //
@@ -102,6 +101,7 @@
 #include <atomic>
 #include <bit>
 #include <memory>
+#include <new>
 #include <type_traits>
 
 namespace stxlib::stx_minmallocpp {
@@ -362,7 +362,9 @@ inline void set_block_bytes(PageMeta& page, const u64 bytes) noexcept {
     cell.store(bytes, std::memory_order_relaxed);
 }
 
-// ---- the region's tables -----------------------------------------------------------
+// ---- the book's tables -------------------------------------------------------------
+
+static_assert(sizeof(PageMeta) == page_meta_bytes, "stx_minmallocpp: the book's PageMeta table is laid out for it");
 
 // The slices that hold `bytes` of a table.
 [[nodiscard]] constexpr usize table_slices(const usize bytes) noexcept {
@@ -370,32 +372,30 @@ inline void set_block_bytes(PageMeta& page, const u64 bytes) noexcept {
     return result;
 }
 
-inline constexpr usize header_slice = 0;
-inline constexpr usize slice_head_slice = 1;
-inline constexpr usize run_length_slice = 2;
-inline constexpr usize run_next_slice = 3;
-inline constexpr usize run_previous_slice = 4;
-inline constexpr usize page_meta_slice = 5;
-inline constexpr usize free_words_slice = page_meta_slice + table_slices(region_slices * sizeof(PageMeta));
-inline constexpr usize remote_words_slice = free_words_slice + table_slices(region_slices * page_words * sizeof(u64));
-inline constexpr usize guard_slice = remote_words_slice + table_slices(region_slices * page_words * sizeof(u64));
-// The first data slice, on a unit boundary (288 = 18 units; 32-bit: 16 = 1
-// unit).
-inline constexpr usize first_data_slice = round_up(guard_slice + 1, unit_slices);
-// Slices committed when a region is made: 0 up to the free words.
-inline constexpr usize eager_meta_slices = free_words_slice;
+// Slice 0 of a region's book's header (layout.hpp). add_region constructs
+// it (placement new, so its lifetime begins; STXC B5) in the book's eager
+// part, committed and zero, or as retirement left it; the initialisers
+// below write zeros, on a page add_region writes anyway.
+struct RegionHeader final {
+    // The region's base while the book holds a region, and 0 while it
+    // holds none (its slot is free: region.cpp, retire_region). Written
+    // under the structure lock; read by a page's owner (place_of), for
+    // whom a region with a live page is fixed.
+    uptr base{0};
+    // Allocated slices in each unit, 0 to 16.
+    u8 unit_used[region_units]{};
+    // Bit set: the unit's data is committed (one word holds a 32-bit
+    // region's 16 units).
+    u64 unit_committed[(region_units + word_bits - 1) / word_bits]{};
+    // Committed units with no slice allocated.
+    u32 idle_units{0};
+    // The region's slot, whose book this is (Structure::region_books).
+    u32 index{0};
+};
 
-static_assert(region_slices * sizeof(u32) <= slice_bytes, "slice_head fits one slice");
-static_assert(region_slices * sizeof(u16) <= slice_bytes, "the run length table fits one slice");
-static_assert(guard_slice < first_data_slice && first_data_slice % unit_slices == 0, "data starts on a unit");
-// The 64-bit layout is the one measured and reviewed; it is pinned here so
-// that the 32-bit variant cannot move it.
-static_assert(!wide_addresses || (free_words_slice == 21 && remote_words_slice == 149 && guard_slice == 277 &&
-                                  first_data_slice == 288),
-              "the 64-bit region layout");
-static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 8 && guard_slice == 10 &&
-                                 first_data_slice == 16),
-              "the 32-bit region layout");
+static_assert(sizeof(RegionHeader) <= book_header_bytes, "the region header fits its place in the book");
+static_assert(region_slices * sizeof(u32) <= book_lengths_offset - book_heads_offset, "slice_head fits its table");
+static_assert(region_slices * sizeof(u16) <= book_nexts_offset - book_lengths_offset, "the run lengths fit their table");
 
 // The region that holds `address`, which is inside one: its base (1 GiB
 // aligned; 32-bit: 16 MiB).
@@ -405,43 +405,91 @@ static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 
 }
 
 // The tables' objects exist where the host mapped them (above); these
-// name them from the region's address.
-[[nodiscard]] inline TableWord<u32>* slice_heads(const uptr base) noexcept {
-    TableWord<u32>* const result = reinterpret_cast<TableWord<u32>*>(base + slice_head_slice * slice_bytes);
+// name them from the book's address. A book is aligned to book_alignment
+// (os::reserve's alignment, or the arena's stride), so each table is
+// aligned to its type where its offset is.
+static_assert(book_alignment % alignof(PageMeta) == 0 && book_alignment % alignof(RegionHeader) == 0 &&
+                  book_alignment % alignof(TableWord<u64>) == 0,
+              "a book is aligned for every table in it");
+static_assert(book_metas_offset % alignof(PageMeta) == 0 && book_header_offset % alignof(RegionHeader) == 0 &&
+                  book_heads_offset % alignof(TableWord<u32>) == 0 && book_free_offset % alignof(TableWord<u64>) == 0 &&
+                  book_remote_offset % alignof(TableWord<u64>) == 0,
+              "each table starts aligned to its type");
+[[nodiscard]] inline RegionHeader& header_of(const uptr book) noexcept {
+    // Laundered, so it names the object add_region constructed.
+    RegionHeader* const header = std::launder(reinterpret_cast<RegionHeader*>(book + book_header_offset));
+    return *header;
+}
+
+[[nodiscard]] inline TableWord<u32>* slice_heads(const uptr book) noexcept {
+    TableWord<u32>* const result = reinterpret_cast<TableWord<u32>*>(book + book_heads_offset);
     return result;
 }
 
-[[nodiscard]] inline PageMeta* page_metas(const uptr base) noexcept {
-    PageMeta* const result = reinterpret_cast<PageMeta*>(base + page_meta_slice * slice_bytes);
+[[nodiscard]] inline PageMeta* page_metas(const uptr book) noexcept {
+    PageMeta* const result = reinterpret_cast<PageMeta*>(book + book_metas_offset);
     return result;
 }
 
 // The 64 free words, and the 64 remote words, of the page whose first slice
 // is `head`.
-[[nodiscard]] inline TableWord<u64>* free_words(const uptr base, const usize head) noexcept {
-    const uptr address = base + free_words_slice * slice_bytes + head * page_words * sizeof(u64);
+[[nodiscard]] inline TableWord<u64>* free_words(const uptr book, const usize head) noexcept {
+    const uptr address = book + book_free_offset + head * page_words * sizeof(u64);
     TableWord<u64>* const result = reinterpret_cast<TableWord<u64>*>(address);
     return result;
 }
 
-[[nodiscard]] inline TableWord<u64>* remote_words(const uptr base, const usize head) noexcept {
-    const uptr address = base + remote_words_slice * slice_bytes + head * page_words * sizeof(u64);
+[[nodiscard]] inline TableWord<u64>* remote_words(const uptr book, const usize head) noexcept {
+    const uptr address = book + book_remote_offset + head * page_words * sizeof(u64);
     TableWord<u64>* const result = reinterpret_cast<TableWord<u64>*>(address);
     return result;
 }
 
-// Where a page is, from its PageMeta's own address: the tables are at fixed
-// places in the region, so nothing is stored.
+// A slice head: the region's directory cell above head_bits, the page's
+// first slice below. A book is used by one region at a time but by any
+// region over the program's life, so the cell says which one wrote the
+// entry: a release reading the book of a region that was retired, and
+// whose slot was taken by a region at another address, finds a cell that
+// is not its address's and refuses (allocator.cpp). No region is ever at
+// cell 0, which would hold address 0 (add_region refuses it), so a
+// page's code is never 0, and 0 is "not part of a page".
+inline constexpr usize head_bits = region_shift - slice_shift; // 14 (32-bit: 8)
+static_assert((static_cast<usize>(1) << head_bits) == region_slices, "a slice index fits below the cell");
+static_assert(directory_cells <= (static_cast<usize>(1) << (32 - head_bits)), "a cell fits above the slice index");
+
+[[nodiscard]] constexpr u32 head_code(const uptr base, const usize head) noexcept {
+    const u32 result = static_cast<u32>(((base >> region_shift) << head_bits) | head);
+    return result;
+}
+
+// Whether `code` is a page's head written by the region at directory cell
+// `cell`; 0 (no page) never is, since no region is at cell 0.
+[[nodiscard]] constexpr bool head_code_names(const u32 code, const usize cell) noexcept {
+    const bool result = static_cast<usize>(code >> head_bits) == cell;
+    return result;
+}
+
+[[nodiscard]] constexpr usize head_of_code(const u32 code) noexcept {
+    const usize result = static_cast<usize>(code) & (region_slices - 1);
+    return result;
+}
+
+// Where a page is, from its PageMeta's own address: the PageMeta table is
+// at the start of a book aligned to more than its size (layout.hpp), so the
+// address gives the book and the slice; the book's header gives the
+// region. For a page the caller owns, or may act on as the one that
+// emptied it, whose region is therefore fixed.
 struct PagePlace final {
     uptr base{0};
+    uptr book{0};
     usize head{0};
 };
 
 [[nodiscard]] inline PagePlace place_of(const PageMeta& page) noexcept {
     const uptr address = reinterpret_cast<uptr>(&page);
-    const uptr base = region_base_of(address);
-    const usize head = static_cast<usize>(address - base - page_meta_slice * slice_bytes) / sizeof(PageMeta);
-    const PagePlace result{.base = base, .head = head};
+    const uptr book = address & ~static_cast<uptr>(book_alignment - 1);
+    const usize head = static_cast<usize>(address - book - book_metas_offset) / sizeof(PageMeta);
+    const PagePlace result{.base = header_of(book).base, .book = book, .head = head};
     return result;
 }
 
@@ -510,7 +558,7 @@ enum class Integrity : u32 {
 // For the checks; the owner only.
 [[nodiscard]] inline bool page_whole(const PageMeta& page) noexcept {
     const PagePlace place = place_of(page);
-    const TableWord<u64>* const free_cells = free_words(place.base, place.head);
+    const TableWord<u64>* const free_cells = free_words(place.book, place.head);
     usize free_blocks = 0;
     bool covered = true;
     for (usize word = 0; word < page.words; ++word) {
@@ -542,8 +590,8 @@ inline void collect(PageMeta& page, const u64 owner) noexcept {
     STX_MINMALLOCPP_STEP();
     page.state.store(owned_state(owner));
     const PagePlace place = place_of(page);
-    TableWord<u64>* const free_cells = free_words(place.base, place.head);
-    TableWord<u64>* const remote_cells = remote_words(place.base, place.head);
+    TableWord<u64>* const free_cells = free_words(place.book, place.head);
+    TableWord<u64>* const remote_cells = remote_words(place.book, place.head);
     const usize words = page.words;
     for (usize word = 0; word < words; ++word) {
         STX_MINMALLOCPP_STEP();

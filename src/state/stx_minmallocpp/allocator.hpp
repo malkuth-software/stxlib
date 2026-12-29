@@ -134,9 +134,14 @@ struct SizedBlock final {
 [[nodiscard]] usize resize_in_place(void* address, usize size) noexcept;
 
 // Merges releases from other threads into the calling thread's pages,
-// frees its empty pages, and returns idle memory to the host. A
-// maintenance call for a quiet moment; proportional to the pages the
-// thread owns and to the number of regions.
+// frees its empty pages, and returns idle memory to the host: every region
+// left wholly idle is given back whole (region.hpp, "Retiring a region"),
+// and the idle units of the others are decommitted. A maintenance call for
+// a quiet moment; proportional to the pages the thread owns and to the
+// number of regions. A mapping (a request past singleton_limit) whose
+// reservation or commit the host refuses retires the wholly idle regions
+// too, and is tried once more, so no mapping is refused while idle regions
+// hold the room or the committed budget it needs.
 void trim() noexcept;
 
 // Gives up the calling thread's heap now, as its exit would: its pages are

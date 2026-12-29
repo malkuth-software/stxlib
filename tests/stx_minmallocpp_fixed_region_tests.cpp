@@ -48,7 +48,7 @@
 //       huge mapping, which needs one free run of the block's address
 //       space) and larger than any gap outside the regions is served,
 //       because the refusal releases the empty regions (heap.hpp,
-//       reclaim_after_refusal; region.hpp, release_empty_regions). The
+//       reclaim_after_refusal, whose trim retires them: region.hpp, "Retiring a region"). The
 //       control, checked first: the same request with the release off is
 //       refused. It needs a zone of two regions or more (wasm32's 16 MiB
 //       regions; a 64-bit build's one 1 GiB region has gaps larger than the
@@ -68,6 +68,16 @@
 //       no region keeps a run that long, so the block, a page of one block
 //       there, is served as a mapping of its own beside the zone
 //       (allocator.cpp, allocate_general).
+//   R11 idle committed memory is budget: a region left wholly idle keeps
+//       up to idle_unit_limit units committed (region.cpp, give_run), and a
+//       mapping the budget can hold only without them is met, with no
+//       trim of its own, through the retirement its refusal starts (heap.hpp,
+//       reclaim_after_refusal, from allocate_general). Where the block leaves room for the mapping's
+//       reservation (the worst-address build always does: two whole
+//       regions), the refusal is the commit's; elsewhere it may be the
+//       reservation's first. The negative control replays the budget on a
+//       model of an allocator that retires on a refused reservation only:
+//       it refuses the same mapping.
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
@@ -196,16 +206,10 @@ void idle_memory_serves_before_a_refusal() {
         drain(blocks);
         return;
     }
-    // A region's first units hold its tables, not data (page.hpp,
-    // first_data_slice: 18 units on 64-bit, 1 on wasm32), so none is
-    // chosen: on wasm32 a region is 16 units, and the chosen run crosses
-    // into the next region.
-    const usize region_units = stxlib::stx_minmallocpp::region_bytes / unit;
-    const usize table_units = stxlib::stx_minmallocpp::first_data_slice / stxlib::stx_minmallocpp::unit_slices;
+    // Every unit of a region is data: its tables are in its book, outside
+    // it (layout.hpp, "Books"), so any unit can be chosen.
     std::vector<usize> chosen;
-    for (usize at = first_unit + 2; chosen.size() < 8 && at + 2 <= last_unit; at += 2) {
-        if (at % region_units >= table_units) chosen.push_back(at);
-    }
+    for (usize at = first_unit + 2; chosen.size() < 8 && at + 2 <= last_unit; at += 2) chosen.push_back(at);
     CHECK(chosen.size() == 8);
     std::vector<void*> kept;
     bool released = true;
@@ -453,6 +457,60 @@ void blocks_take_what_they_need() {
     drain(blocks);
 }
 
+// The budget, modelled: `held` bytes committed for live use, `idle` more
+// committed in a wholly idle region, and a mapping of `request` bytes whose
+// reservation the host meets. Its commit is refused past the budget; an
+// allocator that retires on a refused commit gives the idle region's
+// commits back and commits once more. Returns whether the mapping is met.
+[[nodiscard]] bool model_idle_budget(const usize budget, const usize held, const usize idle, const usize request,
+                                     const bool retires_on_commit) {
+    if (held + idle + request <= budget) return true;
+    if (!retires_on_commit) return false;
+    const bool result = held + request <= budget;
+    return result;
+}
+
+void idle_commits_are_budget() {
+    namespace mm = stxlib::stx_minmallocpp;
+    const usize budget = os::fixed_region_budget();
+    const usize mib = usize{1} << 20;
+    CHECK(!model_idle_budget(64 * mib, 10 * mib, 8 * mib, 50 * mib, false)); // R11: the control
+    CHECK(model_idle_budget(64 * mib, 10 * mib, 8 * mib, 50 * mib, true));
+
+    // A region of its own: no idle region before, then pages of one block
+    // (1 MiB, one unit each) made and released, which leaves
+    // idle_unit_limit units committed in the idle region.
+    trim();
+    CHECK(mm::wholly_idle_regions() == 0);
+    std::vector<void*> pages;
+    pages.reserve(2 * mm::idle_unit_limit);
+    for (usize index = 0; index < 2 * mm::idle_unit_limit; ++index) {
+        void* const page = allocate(mib, 16);
+        CHECK(page != nullptr);
+        if (page == nullptr) break;
+        pages.push_back(page);
+    }
+    for (void* const page : pages) CHECK(release(page) == Release::released);
+    CHECK(mm::wholly_idle_regions() >= 1);
+
+    // Past what the budget holds beside the idle units, within what it
+    // holds without them, and a mapping on every target.
+    const usize committed = os::fixed_region_committed();
+    CHECK(committed + 4 * mib <= budget);
+    const usize request = budget - committed + 4 * mib;
+    CHECK(request > mm::singleton_limit);
+    const usize retired_before = mm::structure.retired_regions;
+    void* const mapping = allocate(request, 16);
+    CHECK(mapping != nullptr); // R11
+    CHECK(mm::structure.retired_regions > retired_before);
+    CHECK(os::fixed_region_committed() <= budget);
+    if (mapping != nullptr) {
+        std::memset(mapping, 0x5A, request);
+        CHECK(release(mapping) == Release::released);
+    }
+    trim();
+}
+
 int main() {
     // The backend's own cases first, on the empty block (the file comment).
     backend_directly();
@@ -462,5 +520,6 @@ int main() {
     idle_memory_serves_before_a_refusal();
     empty_regions_make_room();
     blocks_take_what_they_need();
+    idle_commits_are_budget();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }

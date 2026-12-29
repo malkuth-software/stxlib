@@ -27,11 +27,21 @@
 // only slices no run owned (no overlap with any live block), and a refused
 // extend changes nothing (the owners, the free runs, the tags at every
 // run's ends and the used counts are as they were).
+// The fourth operation is trim's retirement and the re-add that follows it
+// (region.cpp retire_idle_regions, retire_region, add_region): when slice
+// 0's tag is the region's length (the one test the code makes), the
+// region is retired, which asserts that the test means no slice is taken
+// and no unit used, then that the index names no run of it and its two
+// end tags are 0 (the book a re-add in the slot starts from); while
+// retired nothing is taken; the next fourth operation adds a region in the
+// slot again, from that book, and the invariants hold from there.
+// -DBROKEN_RETIRE_LISTED leaves the run in the index and fails "a retired
+// region's run is out of the index".
 // remove_run's own entry check (the run is in its list with that length)
 // is asserted as membership of the set.
 //
 // The domain: a region of `slices` data slices (8) in units of 2 (the code:
-// 16,096 slices in units of 16; no step depends on the numbers except
+// 16,384 slices in units of 16, every one data; no step depends on the numbers except
 // through the tags, so 8 slices, 2-slice units and 3 taken runs show every
 // arrangement of neighbours: free or taken before, after, both, neither,
 // at either end of the region), up to `bound_steps` operations (6).
@@ -77,6 +87,7 @@ constexpr unsigned run_limit = 3;
 constexpr unsigned bound_steps = GROWTH_STEPS;
 
 struct Region final {
+    bool retired;
     uint16_t lengths[slices];
     // The set of free runs: the length of the free run starting at each
     // slice, 0 where none starts (the TLSF lists, unordered).
@@ -192,6 +203,28 @@ void shorten_run(const unsigned slice, const unsigned count, const unsigned keep
     give_run(slice + keep, count - keep);
 }
 
+// retire_region: the run out of the index, the end tags cleared.
+void retire_region() {
+    __ESBMC_assert(region.lengths[0] == slices, "retire_region's entry check");
+#if !defined(BROKEN_RETIRE_LISTED)
+    remove_run(0, slices);
+#endif
+    region.lengths[0] = 0;
+    region.lengths[slices - 1] = 0;
+    region.retired = true;
+}
+
+// What a retirement leaves: no taken slice, no used unit, no run of the
+// region in the index, and end tags a re-add can start from.
+void check_retired() {
+    for (unsigned slice = 0; slice < slices; ++slice) {
+        __ESBMC_assert(region.owner[slice] == 0, "a wholly idle region has no taken slice");
+        __ESBMC_assert(region.listed[slice] == 0, "a retired region's run is out of the index");
+    }
+    for (unsigned at = 0; at < units; ++at) __ESBMC_assert(region.used[at] == 0, "and no used unit");
+    __ESBMC_assert(region.lengths[0] == 0 && region.lengths[slices - 1] == 0, "its end tags are 0");
+}
+
 // ---- the invariants -------------------------------------------------------------
 
 void check_invariants() {
@@ -282,13 +315,26 @@ void harness_runs() {
         region.start[run] = 0;
         region.count[run] = 0;
     }
+    region.retired = false;
     // A new region: its data is one free run (add_region).
     insert_run(0, slices);
     check_invariants();
     for (unsigned step = 0; step < bound_steps; ++step) {
         const unsigned run = 1 + __VERIFIER_nondet_uint() % run_limit;
         const unsigned operation = __VERIFIER_nondet_uint() % 4;
-        if (region.count[run] == 0) {
+        if (operation == 3) {
+            if (region.retired) {
+                // add_region in the slot, from the book retirement left.
+                region.retired = false;
+                insert_run(0, slices);
+            } else if (region.lengths[0] == slices) {
+                retire_region();
+                check_retired();
+                continue;
+            }
+        } else if (region.retired) {
+            continue;
+        } else if (region.count[run] == 0) {
             if (operation != 0) continue;
             const unsigned count = 1 + __VERIFIER_nondet_uint() % slices;
             unsigned largest = 0;

@@ -18,7 +18,7 @@
 // SwitchToThread, GetModuleHandleW, GetProcAddress, ntdll's
 // RtlDllShutdownInProgress and abort; on Emscripten, sbrk in place of
 // mmap, mprotect and munmap (minmallocpp_os_emscripten.cpp gives the
-// reasons). None can unwind.
+// reasons), and emscripten_get_heap_max. None can unwind.
 // mmap, mprotect, munmap and sched_yield are in neither list of
 // cancellation points (POSIX.1-2024, XSH 2.9.5.2, read 2026-11-15); sysconf
 // and the three pthread key calls were not looked up there (unconfirmed).
@@ -62,6 +62,15 @@ namespace stxlib::stx_minmallocpp::os {
 // the range stays committed, which costs memory and breaks nothing: no
 // caller relies on the contents of a range it decommitted.
 void decommit(void* address, usize bytes) noexcept;
+
+// The bytes every reservation comes from, where that is memory of a size
+// fixed for the program's life, for the allocator to plan its book arena
+// by (layout.hpp, "The book arena"): the one-thread web build's linear
+// memory, which cannot grow; the fixed block's span. 0 where memory can
+// grow (the threaded web build) or reservations are address space (POSIX
+// hosts, Windows): there no arena is set aside, and a program does not
+// start heavier by the books of regions it may never make.
+[[nodiscard]] usize fixed_memory_bytes() noexcept;
 
 // Releases a whole reservation made by reserve(bytes, alignment), given
 // by the address reserve returned. False, with nothing released, when the

@@ -143,19 +143,23 @@ namespace {
     }
     const uptr value = reinterpret_cast<uptr>(address);
     if ((value >> address_bits) != 0) return Release::refused;
-    const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
-    if (cell != cell_region) {
+    const usize cell_index = static_cast<usize>(value >> region_shift);
+    const uptr cell = directory_cell(cell_index);
+    if (!is_region_cell(cell)) {
         if (cell == cell_none) return Release::refused;
         const Release huge = release_huge(cell, value) ? Release::released : Release::refused;
         return huge;
     }
+    const uptr book = book_of_cell(cell);
     const uptr base = region_base_of(value);
     const usize slice = static_cast<usize>(value - base) >> slice_shift;
     STX_MINMALLOCPP_STEP();
-    const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
-    if (head_code == 0) return Release::refused;
-    const usize head = static_cast<usize>(head_code) - 1;
-    PageMeta& page = page_metas(base)[head];
+    const u32 code = slice_heads(book)[slice].load(std::memory_order_acquire);
+    // No page there, or one of the region that holds this book now, at
+    // another address (page.hpp, head_code).
+    if (!head_code_names(code, cell_index)) return Release::refused;
+    const usize head = head_of_code(code);
+    PageMeta& page = page_metas(book)[head];
     const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
     const u64 scaled = offset * page.divide_magic;
     const u64 index = scaled >> divide_shift;
@@ -164,12 +168,12 @@ namespace {
     if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return Release::refused;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    TableWord<u64>& free_cell = free_words(base, head)[word];
+    TableWord<u64>& free_cell = free_words(book, head)[word];
     STX_MINMALLOCPP_STEP();
     const u64 state = page.state.load(std::memory_order_relaxed);
     if (state != heap.clean_state) {
         if (owner_of_state(state) != heap.owner) {
-            const Release remote = release_remote(heap, page, free_cell, remote_words(base, head)[word], bit);
+            const Release remote = release_remote(heap, page, free_cell, remote_words(book, head)[word], bit);
             return remote;
         }
         // Mine, with releases from other threads pending: merge them first,
@@ -205,25 +209,29 @@ namespace {
 [[gnu::always_inline]] inline Release release_common(Heap& heap, void* const address) noexcept {
     const uptr value = reinterpret_cast<uptr>(address);
     if ((value >> address_bits) != 0) return Release::refused;
-    const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
-    if (cell != cell_region) {
+    const usize cell_index = static_cast<usize>(value >> region_shift);
+    const uptr cell = directory_cell(cell_index);
+    if (!is_region_cell(cell)) {
         const Release other = release_general(heap, address);
         return other;
     }
+    // The same loads as before books left the region: the cell, the head,
+    // the page; the book is the cell's value, not the region's base.
+    const uptr book = book_of_cell(cell);
     const uptr base = region_base_of(value);
     const usize slice = static_cast<usize>(value - base) >> slice_shift;
     STX_MINMALLOCPP_STEP();
-    const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
-    if (head_code == 0) return Release::refused;
-    const usize head = static_cast<usize>(head_code) - 1;
-    PageMeta& page = page_metas(base)[head];
+    const u32 code = slice_heads(book)[slice].load(std::memory_order_acquire);
+    if (!head_code_names(code, cell_index)) return Release::refused;
+    const usize head = head_of_code(code);
+    PageMeta& page = page_metas(book)[head];
     const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
     const u64 scaled = offset * page.divide_magic;
     const u64 index = scaled >> divide_shift;
     if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return Release::refused;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    TableWord<u64>& free_cell = free_words(base, head)[word];
+    TableWord<u64>& free_cell = free_words(book, head)[word];
     STX_MINMALLOCPP_STEP();
     // One test: the page is mine and nothing is pending.
     if (page.state.load(std::memory_order_relaxed) != heap.clean_state) {
@@ -251,8 +259,9 @@ namespace {
 struct Located final {
     PageMeta* page{nullptr};
     uptr base{0};
+    uptr book{0};
     usize head{0};
-    u32 cell{cell_none};
+    uptr cell{cell_none};
 };
 
 // release_general's tests, reading only: the address names a block's first
@@ -262,28 +271,30 @@ struct Located final {
 [[nodiscard]] Located locate_live(const uptr value) noexcept {
     const Located none{};
     if (value == 0 || (value >> address_bits) != 0) return none;
-    const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
+    const usize cell_index = static_cast<usize>(value >> region_shift);
+    const uptr cell = directory_cell(cell_index);
     if (cell == cell_none) return none;
-    if (cell != cell_region) {
+    if (!is_region_cell(cell)) {
         const Located huge{.cell = cell};
         return huge;
     }
+    const uptr book = book_of_cell(cell);
     const uptr base = region_base_of(value);
     const usize slice = static_cast<usize>(value - base) >> slice_shift;
-    const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
-    if (head_code == 0) return none;
-    const usize head = static_cast<usize>(head_code) - 1;
-    PageMeta& page = page_metas(base)[head];
+    const u32 code = slice_heads(book)[slice].load(std::memory_order_acquire);
+    if (!head_code_names(code, cell_index)) return none;
+    const usize head = head_of_code(code);
+    PageMeta& page = page_metas(book)[head];
     const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
     const u64 scaled = offset * page.divide_magic;
     const u64 index = scaled >> divide_shift;
     if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return none;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    const u64 free_bits = free_words(base, head)[word].load(std::memory_order_relaxed);
-    const u64 remote_bits = remote_words(base, head)[word].load(std::memory_order_relaxed);
+    const u64 free_bits = free_words(book, head)[word].load(std::memory_order_relaxed);
+    const u64 remote_bits = remote_words(book, head)[word].load(std::memory_order_relaxed);
     if (((free_bits | remote_bits) & bit) != 0) return none;
-    const Located found{.page = &page, .base = base, .head = head, .cell = cell};
+    const Located found{.page = &page, .base = base, .book = book, .head = head, .cell = cell};
     return found;
 }
 
@@ -356,7 +367,7 @@ usize resize_in_place(void* const address, const usize size) noexcept {
     const usize request = size == 0 ? 1 : size;
     const uptr value = reinterpret_cast<uptr>(address);
     const Located found = locate_live(value);
-    if (found.cell >= cell_huge_first) {
+    if (is_huge_cell(found.cell)) {
         const usize huge = resize_huge(found.cell, value, request);
         return huge;
     }
@@ -368,7 +379,7 @@ usize resize_in_place(void* const address, const usize size) noexcept {
         const usize result = request <= bytes ? bytes : 0;
         return result;
     }
-    const usize resized = resize_singleton(page, found.base, found.head, request);
+    const usize resized = resize_singleton(page, found.base, found.book, found.head, request);
     return resized;
 }
 
@@ -377,7 +388,7 @@ usize resize_in_place(void* const address, const usize size) noexcept {
 usize usable_size(const void* const address) noexcept {
     const uptr value = reinterpret_cast<uptr>(address);
     const Located found = locate_live(value);
-    if (found.cell >= cell_huge_first) {
+    if (is_huge_cell(found.cell)) {
         const usize huge = huge_usable_size(found.cell, value);
         return huge;
     }

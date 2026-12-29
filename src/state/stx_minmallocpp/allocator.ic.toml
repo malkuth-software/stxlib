@@ -16,7 +16,7 @@ anchor = "namespace stxlib::stx_minmallocpp {"
 keys = { manifest = "stxlib::stx_minmallocpp", surface = "stx_minmallocpp" }
 # Any thread may call anything here at any time, during its own exit too.
 thread = "any"
-identity = { kind = "block address: the start of a live block", stale = "value:Release::refused", tested = ["tests/stx_minmallocpp_direct_tests.cpp: refusals (null, the stack, the image, inside a block, the region's metadata, a page's unused tail, a second release, inside a large and a mapped block)", "tests/ic/engine/ic_allocator_inputs.hpp: interior_refused, an address inside a live block, drawn by the engine's blocks and the fuzzer"] }
+identity = { kind = "block address: the start of a live block", stale = "value:Release::refused", tested = ["tests/stx_minmallocpp_direct_tests.cpp: refusals (null, the stack, the image, inside a block, the region's book, a page's unused tail, a second release, inside a large and a mapped block)", "tests/ic/engine/ic_allocator_inputs.hpp: interior_refused, an address inside a live block, drawn by the engine's blocks and the fuzzer"] }
 
 [constants]
 alignment_limit = { cpp = "alignment_limit", type = "usize" }
@@ -313,7 +313,7 @@ sources = ["src/state/stx_minmallocpp/heap.cpp: STX_MINMALLOCPP_CHECK(page.live 
 [[obligation]]
 id = "refusal_reads_nothing"
 statement = "A release of an address that is not the start of a live block is refused without reading or writing the address or anything near it."
-premises = ["the region's metadata (slice heads, page records, free and remote words: the slices below first_data_slice) and the directory are not the block or its neighbours (layout.hpp, page.hpp)"]
+premises = ["the region's metadata (slice heads, page records, free and remote words: the region's book, a reservation of its own, never given back) and the directory are not the block or its neighbours (layout.hpp, page.hpp)"]
 untouched = ["address", "value"]
 paths = [
   "src/state/stx_minmallocpp/allocator.cpp: release: Release::refused",
@@ -323,7 +323,8 @@ paths = [
   "src/state/stx_minmallocpp/region.cpp: release_huge: return false",
 ]
 # locate_live (allocator.cpp) returns where page_metas names the block's
-# page: a pointer into the region's page records, metadata as they are.
+# page: a pointer into the region's book's page records, metadata as they
+# are.
 metadata = ["slice_heads", "page_metas", "free_words", "remote_words", "directory", "locate_live"]
 
 # The page counter's invariant, step by step (IC4): for every page, the free

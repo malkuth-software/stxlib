@@ -73,7 +73,9 @@ void harness_block_index() {
 // Run lists: the list of a length starts at or below it.
 void harness_run_list_floor() {
     const usize length = static_cast<usize>(__VERIFIER_nondet_ulonglong());
-    __ESBMC_assume(length >= 1 && length < region_slices);
+    // Every slice is data (the books, layout.hpp), so a run is up to the
+    // whole region: a wholly idle region's run is listed too.
+    __ESBMC_assume(length >= 1 && length <= region_slices);
     const RunList list = run_list_of(length);
     __ESBMC_assert(list.first < run_first_levels && list.second < run_second_levels, "a list");
     __ESBMC_assert(run_list_floor(list) <= length, "the list's smallest length is at or below");
