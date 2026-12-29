@@ -274,6 +274,7 @@ jobs:
         if: matrix.cache == 'tsan' && runner.environment == 'github-hosted'
         run: sudo sysctl vm.mmap_rnd_bits=28
       - name: Configure and build
+        id: build
         run: |
           ccache --zero-stats
           echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
@@ -312,7 +313,7 @@ jobs:
       - name: Test
         run: python3 -I tools/ci_ctest.py build ${{ matrix.kind }} ${{ matrix.select }}
       - name: Bit identity (this host's lines)
-        if: ${{ !cancelled() && matrix.leg == 'debug' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.leg == 'debug') }}
         run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
       # The STXC sweeping passes' gates (tools/stxc_passes/README.md, audit
       # D1 and D2) on the Debug build's compile_commands.json: clang-tidy and
@@ -324,7 +325,7 @@ jobs:
       # own (coordinator ruling, 2026-12-01). A push or dispatch checks the
       # whole tree.
       - name: STXC passes (D1, D2)
-        if: ${{ !cancelled() && matrix.leg == 'debug' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.leg == 'debug') }}
         env:
           EVENT: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
@@ -342,7 +343,7 @@ jobs:
         # dlclosed module must leave nothing for LSan to report
         # (tests/allocator_unload_tests.cpp; the registry table leaked
         # until 2026-11-24). Only the unload test is built.
-        if: ${{ !cancelled() && matrix.leg == 'asan' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.leg == 'asan') }}
         run: |
           c="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
           flags="-stdlib=libc++ $c"
@@ -353,7 +354,7 @@ jobs:
           ctest --test-dir build-unload -R '^stxlib_allocator_unload_tests$' -V --no-tests=error --timeout 180
       # Advisory only (.clang-tidy): reported, never failing the job.
       - name: clang-tidy (advisory, misc-const-correctness)
-        if: ${{ !cancelled() && matrix.leg == 'debug' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.leg == 'debug') }}
         continue-on-error: true
         run: |
           run-clang-tidy-23 -p build -j 4 -quiet "$PWD/(src|tests)/" > clang-tidy.log 2>&1 || true
@@ -418,6 +419,7 @@ jobs:
       CXX: clang++-23
     steps:
       - uses: actions/checkout@v7
+        id: checkout
       # template_harness at the commit harness.lock pins, at ./template_harness:
       # its linux_llvm.py installs the pinned LLVM.
       - uses: ./.github/actions/harness-checkout
@@ -450,8 +452,6 @@ jobs:
         run: |
           clang++-23 --version | head -1
           clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for the census: $(clang++-23 --version | head -1)"
-      - name: Census tests
-        run: python3 -B -I proofs/b1/tools/test_census.py
       - name: Read the pinned emsdk release
         id: emsdk
         run: |
@@ -591,6 +591,11 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      # The census's own tests need only the checkout, so they run after the
+      # census, whose setup they would otherwise skip when they fail.
+      - name: Census tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -B -I proofs/b1/tools/test_census.py
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -738,6 +743,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the pinned metadata
+        id: metadata
         run: |
           pin=tools/windows_api_headers/PIN.json
           commit=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['commit'])" "$pin")
@@ -757,6 +763,7 @@ jobs:
       - name: Generator unit tests
         run: python3 -I -B tools/windows_api_headers/test_tools.py
       - name: generate --check and windows.h coverage
+        if: ${{ !cancelled() && steps.metadata.outcome == 'success' }}
         run: |
           status=0
           python3 -I -B tools/windows_api_headers/generate.py --check > "$RUNNER_TEMP/generate.log" 2>&1 || status=$?
@@ -808,12 +815,13 @@ jobs:
           key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-v2-linux-musl-
       - name: Zero the compiler cache statistics
+        id: setup
         run: |
           ccache --zero-stats
           echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Plain
         id: plain
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           cmake -S . -B build-plain -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_FLAGS=-stdlib=libc++ "-DCMAKE_EXE_LINKER_FLAGS=$LINK" "-DCMAKE_SHARED_LINKER_FLAGS=$LINK"
@@ -826,7 +834,7 @@ jobs:
       - name: Debug
         # At -O1, as linux-glibc (debug) gives the reason; the Debug checks
         # follow the configuration.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
@@ -922,6 +930,7 @@ jobs:
       # Restored and saved as separate steps so a failing run still saves
       # what it compiled.
       - uses: actions/cache/restore@v6
+        id: objects
         with:
           path: .ccache
           key: ccache-v2-linux-aarch64-${{ github.sha }}-${{ github.run_attempt }}
@@ -939,7 +948,7 @@ jobs:
           python3 -I tools/ci_ctest.py build-debug debug
       - name: Plain
         id: plain
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.objects.outcome == 'success' }}
         run: |
           cmake -S . -B build-plain -G Ninja -DCMAKE_BUILD_TYPE=Release \
             "-DCMAKE_CXX_FLAGS=$LIBCXX" "-DCMAKE_EXE_LINKER_FLAGS=$LIBCXX" "-DCMAKE_SHARED_LINKER_FLAGS=$LIBCXX"
@@ -956,7 +965,7 @@ jobs:
         # (tests/install_consume). stx's CI failed here on 196f639: the
         # installed stxlib_state linked stxlib_outline_atomics, a target in
         # no export set, which only this host builds.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.objects.outcome == 'success' }}
         run: |
           sh tests/install_consume/run.sh . build-install-check \
             "-DCMAKE_CXX_FLAGS=$LIBCXX" "-DCMAKE_EXE_LINKER_FLAGS=$LIBCXX" "-DCMAKE_SHARED_LINKER_FLAGS=$LIBCXX"
@@ -1407,6 +1416,7 @@ jobs:
           key: ccache-v2-windows-${{ matrix.tree }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-v2-windows-${{ matrix.tree }}-
       - name: Configure and build
+        id: build
         run: |
           ccache --zero-stats
           echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
@@ -1416,14 +1426,16 @@ jobs:
           cmake --build build --parallel 4
       # Every header and library the build read is STXlib's own runtime's.
       - name: Prove the build read only STXlib's own runtime
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python -B tools/windows_own_runtime.py evidence --build build
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 -I tools/ci_ctest.py build ${{ matrix.kind }}
       - name: Two-module case 2 (the Windows result)
-        if: ${{ !cancelled() && matrix.tree == 'debug' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.tree == 'debug') }}
         run: ctest --test-dir build -R '^stxlib_two_module_tests$' -V | grep -i -E 'case 2|kind|invalid_argument|foreign_exception' | head -20 || true
       - name: Bit identity (this host's lines)
-        if: ${{ !cancelled() && matrix.tree == 'plain' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (matrix.tree == 'plain') }}
         run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
       - name: Compiler cache statistics
         if: always()

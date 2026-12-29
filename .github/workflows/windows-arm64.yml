@@ -110,17 +110,20 @@ jobs:
           key: ccache-v3-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-v3-windows-arm64-plain-
       - name: Configure and build
+        id: build
         run: |
           ccache --zero-stats
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$STXLIB_WINDOWS_TOOLCHAIN" -DGUI_FORMS_LINK_MAP=ON
           cmake --build build --parallel 4
       - name: Prove the build read only STXlib's own runtime
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python -B tools/windows_own_runtime.py evidence --build build
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 -I tools/ci_ctest.py build plain
       - name: Bit identity (this host's lines)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
       - name: Compiler cache statistics
         if: always()
