@@ -194,6 +194,21 @@ premises = [
   "the run tables are changed only under the structure lock, so one operation at a time",
 ]
 
+# Retirement against a stale release under weak memory (STXC F2): the
+# directory cell, the book's stamped slice heads and the header's base, as
+# trim's retirement and a re-add in the freed slot write them. Discharged by
+# the runs tools/ic_record_run.py records (model_check).
+[[obligation]]
+id = "retirement_weak_memory"
+statement = "Under every execution the C11 memory model allows, a release of an address in a region that trim retires, racing the retirement and a re-add in the freed slot at another cell, is refused and never reads the range given back to the host. When the host gives the same range back at the same cell, a stale release may act on the new page: that hazard, the one the stamp leaves open (region.hpp), is shown real, not excluded."
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_retire.c, a step-for-step model of release_general's locate_live, retire_idle_regions and retire_region, add_region and make_page with each operation's memory order: scenario 1 (the next region at another cell) passes; scenario 2 (the same cell) must fail on the stale release's acceptance; two deliberately broken variants must fail scenario 1 (any nonzero head taken as a page's, the test before the stamp; the head read from the region's own range, the layout before books)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (each names the function it copies; a change to allocator.cpp, heap.cpp, region.cpp or page.hpp's steps changes the model)",
+  "one slice of interest, whose page was released before the threads start, in a wholly idle region, shows every ordering of a stale release against retirement and re-add",
+  "os::release is modelled as a flag every reader of the range asserts is clear",
+]
+
 # The steps of page_protocol (each a lemma the deducer proves; the words bit
 # by bit, the counters by sxv's algebra).
 [[obligation]]
