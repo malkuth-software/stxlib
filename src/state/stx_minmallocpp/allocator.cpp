@@ -86,6 +86,7 @@ namespace {
     }
     reclaim_after_refusal();
     void* const retried = allocate_general_once(*current_heap, size, alignment);
+    if (retried == nullptr) note_refused_request(size);
     return retried;
 }
 

@@ -42,6 +42,9 @@ inline constexpr give_fixed_region_t give_fixed_region{};
 // figure a program's block is sized from; the peak committed climbs toward
 // the budget as idle units gather, whatever the program needs. In use
 // still counts the empty page a thread's heap keeps per size class.
+// refused_last is the size of the most recent request refused for want of
+// memory (0 before any): read beside in_use where a refusal is caught, it
+// says what was asked for and how full the block was.
 struct FixedRegionUsage final {
     usize budget{};
     usize span{};
@@ -49,6 +52,7 @@ struct FixedRegionUsage final {
     usize committed_peak{};
     usize in_use{};
     usize in_use_peak{};
+    usize refused_last{};
 };
 struct fixed_region_usage_t final {
     [[nodiscard]] FixedRegionUsage operator()() const noexcept;

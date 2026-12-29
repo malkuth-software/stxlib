@@ -597,6 +597,7 @@ void* refill(Heap& heap, const usize class_index) noexcept {
     // from the heap the thread has now (refill_once may have bound one).
     reclaim_after_refusal();
     void* const retried = refill_once(*current_heap, class_index);
+    if (retried == nullptr) note_refused_request(class_table.shapes[class_index].block_bytes);
     return retried;
 }
 

@@ -184,4 +184,13 @@ void thread_ending(void* context) noexcept;
 // for the block's in-use figure.
 [[nodiscard]] usize idle_unit_bytes() noexcept;
 
+// The size of the most recent request the allocator refused for want of
+// memory, after its trim and retry (heap.hpp, reclaim_after_refusal); 0
+// before any. refill and allocate_general (allocator.cpp) note it, a class
+// refill as the class's block size; region.cpp keeps it, one relaxed word,
+// so with several threads it is the latest of theirs. The fixed-region
+// backend reports it (stxlib/fixed_region.hpp, FixedRegionUsage).
+void note_refused_request(usize bytes) noexcept;
+[[nodiscard]] usize refused_request_bytes() noexcept;
+
 } // namespace stxlib::stx_minmallocpp

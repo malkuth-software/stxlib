@@ -37,6 +37,11 @@
 //   R7  the census's in-use figure (fixed_region_usage) is committed less
 //       the idle units, so released memory held for reuse is not counted
 //       as the program's, and its peak stays within the peak committed;
+//   R8  a refusal records the refused request's size (FixedRegionUsage
+//       refused_last): the large fill's block size after R1's refusal and
+//       the small fill's after R3's (4096 is a class's own block size), so
+//       the two refusals of different paths (allocate_general, a class
+//       refill) each report their own, not a stale one;
 //   R6  memory the allocator holds unused is given back before it refuses:
 //       with the block full and 8 units released (idle, still committed:
 //       region.hpp, "Commit units"), a block larger than any released run
@@ -104,6 +109,7 @@ void large_blocks_fill_and_refuse() {
     std::vector<void*> first = fill(size, 2 * budget / size, within_budget, refused);
     CHECK(refused);       // R1: the block filled
     CHECK(within_budget); // R1: never past the budget
+    CHECK(stxlib::fixed_region_usage().refused_last == size); // R8
     CHECK(first.size() * size <= budget);
     CHECK(!first.empty());
     const usize first_count = first.size();
@@ -126,6 +132,7 @@ void small_blocks_fill_and_refuse() {
     bool refused = false;
     std::vector<void*> blocks = fill(size, 2 * budget / size, within_budget, refused);
     CHECK(refused && within_budget); // R3
+    CHECK(stxlib::fixed_region_usage().refused_last == size); // R8: the class refill's, not R1's
     drain(blocks);
 }
 

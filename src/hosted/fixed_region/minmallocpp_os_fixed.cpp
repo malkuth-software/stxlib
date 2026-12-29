@@ -523,6 +523,7 @@ FixedRegionUsage fixed_region_usage_t::operator()() const noexcept {
         usage.in_use = stx_minmallocpp::os::in_use_now();
         usage.in_use_peak = stx_minmallocpp::os::block.in_use_peak;
     }
+    usage.refused_last = stx_minmallocpp::refused_request_bytes();
     return usage;
 }
 

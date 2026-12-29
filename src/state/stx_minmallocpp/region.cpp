@@ -20,6 +20,10 @@ namespace {
 // without it.
 constinit std::atomic<usize> idle_unit_total{0};
 
+// The size of the most recent request refused for want of memory (os.hpp,
+// refused_request_bytes): written on a refusal only, read without a lock.
+constinit std::atomic<usize> refused_last{0};
+
 void add_idle_units(RegionHeader& header, const u32 count) noexcept {
     header.idle_units = header.idle_units + count;
     static_cast<void>(idle_unit_total.fetch_add(count, std::memory_order_relaxed));
@@ -647,6 +651,13 @@ void release_regions_locked() noexcept {
 
 usize idle_unit_bytes() noexcept {
     const usize result = idle_unit_total.load(std::memory_order_relaxed) * unit_bytes;
+    return result;
+}
+
+void note_refused_request(const usize bytes) noexcept { refused_last.store(bytes, std::memory_order_relaxed); }
+
+usize refused_request_bytes() noexcept {
+    const usize result = refused_last.load(std::memory_order_relaxed);
     return result;
 }
 
