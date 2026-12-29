@@ -286,6 +286,43 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
     return result;
 }
 
+// A reservation grows where it lies (os.hpp, extend): into the free run
+// that starts where it ends, or, when it ends at the break, by moving the
+// break. The run taken from the list is zeroed when it may have been
+// written, as reserve zeroes one; memory past the break never has been.
+bool extend(void* const address, const usize bytes, const usize more) noexcept {
+    const uptr end = reinterpret_cast<uptr>(address) + bytes;
+    if (more == 0) return true;
+    bool zero = false;
+    {
+        const SpaceLock scope;
+        bool done = false;
+        for (usize index = 0; index < space.count && !done; ++index) {
+            const FreeRange range = space.ranges[index];
+            if (range.begin != end) continue;
+            if (range.end - range.begin < more) return false;
+            remove_range(index);
+            give_range(end + more, range.end, range.written);
+            zero = range.written;
+            done = true;
+        }
+        if (!done) {
+            if (reinterpret_cast<uptr>(::sbrk(0)) != end) return false;
+            const Taken taken = take_break(more);
+            if (taken.begin == 0) return false;
+            if (taken.begin != end) {
+                // Another sbrk came first: what was taken is not adjacent.
+                give_range(taken.begin, taken.end, false);
+                return false;
+            }
+        }
+        space.counts.reserved_bytes = space.counts.reserved_bytes + more;
+        if (bytes + more > space.counts.largest_reservation) space.counts.largest_reservation = bytes + more;
+    }
+    if (zero) std::memset(reinterpret_cast<void*>(end), 0, more);
+    return true;
+}
+
 ReserveCounts reserve_counts() noexcept {
     const SpaceLock scope;
     const ReserveCounts result = space.counts;

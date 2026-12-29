@@ -78,6 +78,8 @@
 
 #include "core/checked.hpp"
 #include "state/memory_ic_checks.hpp"
+#include "state/space_usage.hpp"
+#include "hosted/space_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
 
 #include <atomic>
@@ -416,11 +418,50 @@ STXLIB_NO_UNWIND usize resize_never(void* const block, const usize size) noexcep
     return 0;
 }
 
+// The growable blocks' address space over the host's mapping calls
+// (hosted/space_backend.hpp); the host backend has no reservation of its
+// own to extend.
+void* reserve_space(const usize bytes) noexcept {
+    void* const result = host_space::reserve(bytes);
+    if (result != nullptr) space_usage::reserved(bytes);
+    return result;
+}
+
+bool commit_space(void* const address, const usize bytes) noexcept {
+    const bool result = host_space::commit(address, bytes);
+    if (result) space_usage::committed(bytes);
+    return result;
+}
+
+void decommit_space(void* const address, const usize bytes) noexcept {
+    host_space::decommit(address, bytes);
+    space_usage::decommitted(bytes);
+}
+
+bool extend_never(void* const address, const usize bytes, const usize more) noexcept {
+    static_cast<void>(address);
+    static_cast<void>(bytes);
+    static_cast<void>(more);
+    return false;
+}
+
+void release_space(void* const address, const usize bytes, const usize committed) noexcept {
+    host_space::release(address, bytes);
+    space_usage::released(bytes, committed);
+}
+
 constinit const AllocatorCalls calls{
     .allocate = allocate_block,
     .release = release_block,
     .allocate_at_least = allocate_sized,
     .resize_in_place = resize_never,
+    .space_unit = host_space::unit,
+    .reserve_space = reserve_space,
+    .commit_space = commit_space,
+    .decommit_space = decommit_space,
+    .extend_space = extend_never,
+    .release_space = release_space,
+    .space_usage = space_usage::now,
     .backend = backend_value,
     .tags_checked = tags_value,
 };

@@ -17,7 +17,13 @@
 //   R3  small blocks fill the block the same way and refuse the same way;
 //   R4  through os.hpp directly: a recommitted range reads zero, a range
 //       committed twice is charged once, decommit returns it to the budget,
-//       and a commit past the budget is refused with nothing changed.
+//       and a commit past the budget is refused with nothing changed;
+//   R5  the growable area (STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES, 16 MiB
+//       here) is its own: reserve_growable takes all of it and then
+//       refuses while the heap's reserve still succeeds outside it, a
+//       released run is taken again, and its commits count against the one
+//       budget (control: before the area is taken, a growable run of a
+//       granule is given).
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/os.hpp"
@@ -133,11 +139,44 @@ void backend_directly() {
     CHECK(os::fixed_region_committed() == before);
 }
 
+void growable_area_is_its_own() {
+    // R5
+    const usize area = os::fixed_region_growable_area();
+    CHECK(area == usize{16} << 20);
+    if (area == 0) return;
+    // Control: a granule of the area is given while it is free.
+    void* const probe = os::reserve_growable(4096);
+    CHECK(probe != nullptr);
+    if (probe != nullptr) CHECK(os::release(probe, 4096, 4096));
+    void* const whole = os::reserve_growable(area);
+    CHECK(whole != nullptr);
+    if (whole == nullptr) return;
+    CHECK(whole == probe); // the released run was taken again
+    CHECK(os::reserve_growable(4096) == nullptr); // the area is full
+    // The heap's reserve still succeeds, and never inside the area.
+    void* const heap_run = os::reserve(4096, 4096);
+    CHECK(heap_run != nullptr);
+    const stxlib::uptr begin = reinterpret_cast<stxlib::uptr>(whole);
+    const stxlib::uptr at = reinterpret_cast<stxlib::uptr>(heap_run);
+    CHECK(at + 4096 <= begin || at >= begin + area);
+    if (heap_run != nullptr) CHECK(os::release(heap_run, 4096, 4096));
+    // The area's commits count against the one budget.
+    const usize before = os::fixed_region_committed();
+    CHECK(os::commit(whole, usize{1} << 20));
+    CHECK(os::fixed_region_committed() == before + (usize{1} << 20));
+    CHECK(os::release(whole, area, 4096));
+    CHECK(os::fixed_region_committed() == before);
+    void* const again = os::reserve_growable(4096); // free again
+    CHECK(again != nullptr);
+    if (again != nullptr) CHECK(os::release(again, 4096, 4096));
+}
+
 } // namespace
 
 int main() {
     large_blocks_fill_and_refuse();
     small_blocks_fill_and_refuse();
     backend_directly();
+    growable_area_is_its_own();
     return stxlib_tests::finish("stxlib stx_minmallocpp fixed region");
 }

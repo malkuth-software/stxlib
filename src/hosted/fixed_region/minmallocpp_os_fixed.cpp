@@ -14,7 +14,8 @@
 //      within it (mprotect, or VirtualAlloc with MEM_COMMIT) is checked
 //      against the budget first. No mmap after start-up.
 // STXLIB_MINMALLOCPP_FIXED_BYTES is the block's size: the most memory the
-// allocator ever commits.
+// allocator ever commits. STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES, 0 when
+// not defined, is the address space of the growable area (below).
 //
 // Placements 0 and 1 need regions no larger than 64 MiB (layout.hpp,
 // region_bytes): each reservation is a whole region at a region-aligned
@@ -51,6 +52,20 @@
 // whole region on, past the block's end: every region reservation was
 // refused and so every allocation (linux-musl CI 46323266735, where the
 // host's mmap happened to return such an address; any host can).
+//
+// The growable area. Growable blocks (include/stxlib/growable_block.hpp:
+// a canvas, a window's raster) are reserved for their largest size and
+// committed a chunk at a time, so their address space is held for their
+// lives. Taken from the heap's free list, they would hold runs the regions
+// need and leave the zone in pieces, so that a region could be refused with
+// memory to spare. A build that sets STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES
+// gives them an area of their own, after the heap's span: reserve_growable
+// takes runs from the area's free list only, and reserve never does, so the
+// heap and the growable blocks cannot take each other's address space. The
+// area is address space, not a second budget: its commits count against
+// STXLIB_MINMALLOCPP_FIXED_BYTES with every other, so a refusal means the
+// same wherever it comes from. Without the define the area is empty and
+// growable blocks are reserved from the heap's list, as before.
 //
 // Page protection: placement 2 commits with the host's protection change,
 // so reserved but uncommitted pages fault as in the default backend;
@@ -90,6 +105,9 @@
 #if !defined(STXLIB_MINMALLOCPP_FIXED_PLACEMENT)
 #error "the fixed-region backend needs STXLIB_MINMALLOCPP_FIXED_PLACEMENT (0 static, 1 main, 2 reserved)"
 #endif
+#if !defined(STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES)
+#define STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES 0ULL
+#endif
 
 #if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2
 #if defined(_WIN32)
@@ -118,6 +136,7 @@ enum class Placement : u8 {
 inline constexpr Placement placement = static_cast<Placement>(STXLIB_MINMALLOCPP_FIXED_PLACEMENT);
 inline constexpr usize budget_bytes = static_cast<usize>(STXLIB_MINMALLOCPP_FIXED_BYTES);
 inline constexpr usize granule_bytes = 4096;
+inline constexpr usize growable_bytes = static_cast<usize>(STXLIB_MINMALLOCPP_FIXED_GROWABLE_BYTES);
 
 static_assert(placement == Placement::static_storage || placement == Placement::main_frame ||
                   placement == Placement::reserved,
@@ -125,15 +144,17 @@ static_assert(placement == Placement::static_storage || placement == Placement::
 static_assert(placement == Placement::reserved || budget_bytes >= region_bytes, "a static or main block holds at least one region");
 static_assert(budget_bytes > 0, "the block is not empty");
 static_assert(budget_bytes % granule_bytes == 0, "the block is a whole number of 4 KiB granules");
+static_assert(growable_bytes % granule_bytes == 0, "the growable area is a whole number of 4 KiB granules");
 static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 26),
               "static and main placements need regions of at most 64 MiB (see the file comment)");
 
-// The address space the block spans: the budget rounded up to whole
-// regions, plus one region of slack for alignment. For placement 2 this is
-// address space only; for 0 and 1 it is memory, so their budget is the
-// whole span.
+// The address space the block spans: the heap's, the budget rounded up to
+// whole regions plus one region of slack for alignment, then the growable
+// area. For placement 2 this is address space only; for 0 and 1 it is
+// memory, so their budget is the whole span.
 inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
-inline constexpr usize span_bytes = (zone_regions + 1) * region_bytes;
+inline constexpr usize heap_span_bytes = (zone_regions + 1) * region_bytes;
+inline constexpr usize span_bytes = heap_span_bytes + growable_bytes;
 inline constexpr usize granule_count = span_bytes / granule_bytes;
 // What placement 2 asks the host for. The test build
 // STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake target
@@ -156,6 +177,12 @@ struct FreeRange final {
 
 inline constexpr usize free_capacity = 256;
 
+// Free runs, sorted by begin, no two touching.
+struct FreeList final {
+    FreeRange ranges[free_capacity]{};
+    usize count{0};
+};
+
 struct Block final {
     std::atomic<bool> locked{false};
     bool ready{false};
@@ -164,9 +191,13 @@ struct Block final {
     // The region zone (above): [zone_begin, zone_end).
     uptr zone_begin{0};
     uptr zone_end{0};
+    // The growable area (above): [area_begin, end), empty when the build
+    // gives none.
+    uptr area_begin{0};
     usize committed{0};
-    FreeRange ranges[free_capacity]{};
-    usize count{0};
+    // The heap's runs, in [begin, area_begin), and the growable area's.
+    FreeList heap{};
+    FreeList area{};
     u64 bitmap[bitmap_words]{};
 };
 
@@ -193,47 +224,56 @@ public:
     return (value + mask) & ~mask;
 }
 
-void remove_range(const usize index) noexcept {
-    for (usize next = index + 1; next < block.count; ++next) block.ranges[next - 1] = block.ranges[next];
-    block.count = block.count - 1;
+void remove_range(FreeList& list, const usize index) noexcept {
+    for (usize next = index + 1; next < list.count; ++next) list.ranges[next - 1] = list.ranges[next];
+    list.count = list.count - 1;
 }
 
-// Puts [begin, end) in the free list, merged with the ranges it touches;
-// left out when the list is full and it touches none (address space lost,
-// never given twice). Under the lock.
-void give_range(const uptr begin, const uptr end) noexcept {
+// Puts [begin, end) in `list`, merged with the ranges it touches; left out
+// when the list is full and it touches none (address space lost, never
+// given twice). Under the lock.
+void give_range(FreeList& list, const uptr begin, const uptr end) noexcept {
     if (begin >= end) return;
     usize index = 0;
-    while (index < block.count && block.ranges[index].begin < begin) index = index + 1;
-    const bool joins_before = index > 0 && block.ranges[index - 1].end == begin;
-    const bool joins_after = index < block.count && block.ranges[index].begin == end;
+    while (index < list.count && list.ranges[index].begin < begin) index = index + 1;
+    const bool joins_before = index > 0 && list.ranges[index - 1].end == begin;
+    const bool joins_after = index < list.count && list.ranges[index].begin == end;
     if (joins_before && joins_after) {
-        block.ranges[index - 1].end = block.ranges[index].end;
-        remove_range(index);
+        list.ranges[index - 1].end = list.ranges[index].end;
+        remove_range(list, index);
         return;
     }
     if (joins_before) {
-        block.ranges[index - 1].end = end;
+        list.ranges[index - 1].end = end;
         return;
     }
     if (joins_after) {
-        block.ranges[index].begin = begin;
+        list.ranges[index].begin = begin;
         return;
     }
-    if (block.count == free_capacity) return;
-    for (usize slot = block.count; slot > index; --slot) block.ranges[slot] = block.ranges[slot - 1];
-    block.ranges[index] = FreeRange{.begin = begin, .end = end};
-    block.count = block.count + 1;
+    if (list.count == free_capacity) return;
+    for (usize slot = list.count; slot > index; --slot) list.ranges[slot] = list.ranges[slot - 1];
+    list.ranges[index] = FreeRange{.begin = begin, .end = end};
+    list.count = list.count + 1;
+}
+
+// The list a run of the block returns to: the growable area's when it lies
+// there, the heap's otherwise.
+[[nodiscard]] FreeList& list_of(const uptr address) noexcept {
+    if (address >= block.area_begin && block.area_begin != block.end) return block.area;
+    return block.heap;
 }
 
 // Takes [begin, begin + span_bytes) as the block: its bounds, its region
-// zone and its one free range. Under the lock.
+// zone, its growable area and their free ranges. Under the lock.
 void set_up_block(const uptr begin) noexcept {
     block.begin = begin;
     block.end = begin + span_bytes;
     block.zone_begin = aligned_at_or_after(begin, region_bytes);
     block.zone_end = block.zone_begin + zone_regions * region_bytes;
-    give_range(block.begin, block.end);
+    block.area_begin = begin + heap_span_bytes;
+    give_range(block.heap, block.begin, block.area_begin);
+    give_range(block.area, block.area_begin, block.end);
     block.ready = true;
 }
 
@@ -339,14 +379,14 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
         // the first fit anywhere.
         const bool small = alignment < region_bytes && bytes < region_bytes;
         for (usize pass = small ? 0 : 1; pass < 2 && start == 0; ++pass) {
-            for (usize index = 0; index < block.count; ++index) {
-                const FreeRange range = block.ranges[index];
+            for (usize index = 0; index < block.heap.count; ++index) {
+                const FreeRange range = block.heap.ranges[index];
                 const uptr found = pass == 0 ? fit_outside_zone(range, bytes, alignment)
                                              : fit_in(range, range.begin, bytes, alignment);
                 if (found == 0) continue;
-                remove_range(index);
-                give_range(range.begin, found);
-                give_range(found + bytes, range.end);
+                remove_range(block.heap, index);
+                give_range(block.heap, range.begin, found);
+                give_range(block.heap, found + bytes, range.end);
                 start = found;
                 break;
             }
@@ -354,6 +394,34 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
     }
     void* const result = reinterpret_cast<void*>(start);
     return result;
+}
+
+void* reserve_growable(const usize bytes) noexcept {
+    const usize page = page_bytes();
+    const usize alignment = page > granule_bytes ? page : granule_bytes;
+    if constexpr (growable_bytes == 0) {
+        void* const shared = reserve(bytes, alignment);
+        return shared;
+    } else {
+        if (bytes == 0 || bytes > usize_max - alignment) return nullptr;
+        uptr start = 0;
+        {
+            const BlockLock scope;
+            if (!block_ready()) return nullptr;
+            for (usize index = 0; index < block.area.count; ++index) {
+                const FreeRange range = block.area.ranges[index];
+                const uptr found = fit_in(range, range.begin, bytes, alignment);
+                if (found == 0) continue;
+                remove_range(block.area, index);
+                give_range(block.area, range.begin, found);
+                give_range(block.area, found + bytes, range.end);
+                start = found;
+                break;
+            }
+        }
+        void* const result = reinterpret_cast<void*>(start);
+        return result;
+    }
 }
 
 bool commit(void* const address, const usize bytes) noexcept {
@@ -401,7 +469,7 @@ bool release(void* const address, const usize bytes, const usize alignment) noex
     }
     decommit(address, bytes);
     const BlockLock scope;
-    give_range(begin, begin + bytes);
+    give_range(list_of(begin), begin, begin + bytes);
     return true;
 }
 
@@ -412,6 +480,8 @@ usize fixed_region_committed() noexcept {
 }
 
 usize fixed_region_budget() noexcept { return budget_bytes; }
+
+usize fixed_region_growable_area() noexcept { return growable_bytes; }
 
 usize fixed_region_span() noexcept { return span_bytes + granule_bytes; }
 

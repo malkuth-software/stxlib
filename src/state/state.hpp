@@ -62,6 +62,9 @@
 // a run started from any module arms the one key.
 // Layout 22 (2026-12-25) gives the process state the SIMD path selection
 // (simd_path_selection; include/stxlib/simd.hpp, Path), beside the level's.
+// Layout 23 (2026-12-29) gives AllocatorCalls the growable blocks' address
+// space (include/stxlib/growable_block.hpp): reserve, commit, decommit,
+// extend and release, and the usage the state counts for every module.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -115,7 +118,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 22;
+inline constexpr u32 layout_version = 23;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -542,6 +545,15 @@ struct SizedBlock final {
     usize bytes;
 };
 
+// What the growable blocks of the process hold (include/stxlib/
+// growable_block.hpp, growable_usage): counted by stxlib_state, so one
+// count serves every module.
+struct SpaceUsage final {
+    usize blocks{0};
+    usize reserved_bytes{0};
+    usize committed_bytes{0};
+};
+
 struct AllocatorCalls final {
     void* (*allocate)(usize size, usize alignment) noexcept;
     ReleaseOutcome (*release)(void* address) noexcept;
@@ -552,6 +564,21 @@ struct AllocatorCalls final {
     // after, at least `size`, or 0 with nothing changed (stx_minmallocpp's
     // allocator.hpp states when). The host backend always gives 0.
     usize (*resize_in_place)(void* address, usize size) noexcept;
+    // The growable blocks' address space (include/stxlib/growable_block.hpp;
+    // stx_minmallocpp's os.hpp, reserve_growable and extend; the host
+    // backend's hosted/space_backend.hpp). space_unit is the commit
+    // granularity, a power of two; every size and address below is a
+    // multiple of it. reserve_space gives null when refused; commit_space
+    // false, with nothing changed; extend_space false when the reservation
+    // cannot grow where it lies. release_space takes the reservation's size
+    // and the bytes still committed in it. Each call keeps SpaceUsage.
+    usize (*space_unit)() noexcept;
+    void* (*reserve_space)(usize bytes) noexcept;
+    bool (*commit_space)(void* address, usize bytes) noexcept;
+    void (*decommit_space)(void* address, usize bytes) noexcept;
+    bool (*extend_space)(void* address, usize bytes, usize more) noexcept;
+    void (*release_space)(void* address, usize bytes, usize committed) noexcept;
+    SpaceUsage (*space_usage)() noexcept;
     u8 backend;
     bool tags_checked;
 };
