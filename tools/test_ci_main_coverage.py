@@ -336,8 +336,11 @@ FREEZE_ROWS: re.Pattern[str] = re.compile(r"fromJSON\(vars\.CI_FREEZE == '1'.*?\
 
 
 def matrix_values(job: str, field: str) -> list[str]:
-    """A matrix field's values: from the block rows, or the freeze switch's full row list."""
-    values: list[str] = re.findall(r'^ +(?:- )?' + field + r': (\S+)$', job, re.MULTILINE)
+    """A matrix field's values: from the block rows, an inline list, or the freeze switch's full row list."""
+    values: list[str] = re.findall(r'^ +(?:- )?' + field + r': ([^\s\[]\S*)$', job, re.MULTILINE)
+    listed: re.Match[str] | None = re.search(r'^ +' + field + r': \[([^\]]*)\]$', job, re.MULTILINE)
+    if not values and listed is not None:
+        values = [value.strip() for value in listed.group(1).split(',') if value.strip()]
     switched: re.Match[str] | None = FREEZE_ROWS.search(job)
     if not values and switched is not None:
         rows: list[dict[str, Any]] = json.loads(switched.group(1))
