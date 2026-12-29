@@ -495,6 +495,19 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
 OperationStatus Child::kill() noexcept {
     const Operation operation = "stxlib.children.kill";
     if (phase_ != Phase::running) return OperationStatus::failure(children_detail::invalid_state(operation));
+    // The id is the child's only while the child is unreaped: running, or
+    // ended and waiting to be reaped (an ended child keeps its id, so the
+    // signal reaches nothing else). Asking without reaping (WNOWAIT) tells
+    // which; ECHILD says another part of the program reaped it and the id
+    // may name another process now, so it is never signalled.
+    for (;;) {
+        siginfo_t seen{};
+        if (::waitid(P_PID, static_cast<id_t>(child_pid(process_)), &seen, WEXITED | WNOHANG | WNOWAIT) == 0) break;
+        const int error = errno;
+        if (error == EINTR) continue;
+        if (error == ECHILD) phase_ = Phase::waited;
+        return OperationStatus::failure(record_of_errno(error, operation));
+    }
     if (::kill(child_pid(process_), SIGKILL) != 0) return OperationStatus::failure(record_of_errno(errno, operation));
     return OperationStatus::success();
 }
