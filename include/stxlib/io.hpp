@@ -549,9 +549,11 @@ public:
     // and the poll fallback without a pidfd; invalid_argument
     // (HostCode::invalid_value) for a stale stream or a pid below 1;
     // limit_exceeded (HostCode::busy) when the stream watches a process
-    // already; foreign_failure with the host's code otherwise.
+    // already; invalid_argument (HostCode::busy) when another stream of the
+    // loop watches the same process (one watch per child in a loop);
+    // foreign_failure with the host's code otherwise.
     // ic: Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is
-    // ic: below 1, or kqueue finds the process gone), unchanged; limit_exceeded (the stream watches a process already),
+    // ic: below 1, kqueue finds the process gone, or another stream of the loop watches the process), unchanged; limit_exceeded (the stream watches a process already),
     // ic: unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged;
     // ic: foreign_failure (the host refuses the watch), unchanged.
     [[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;

@@ -43,8 +43,10 @@
 
 #include "core/host_failure.hpp"
 #include "core/managed_runtime.hpp"
+#include "core/spin_lock.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
+#include "state/state.hpp"
 
 #include <cerrno>
 #include <cstddef>
@@ -270,18 +272,26 @@ namespace {
 
 // ---- The SIGCHLD fallback (Loop::watch_process where there is no pidfd) ----
 
-OnceFlag child_signal_once{};
-// The self-pipe's ends plus one; 0 until the handler is installed.
-AtomicWord child_pipe_read{0};
-AtomicWord child_pipe_write{0};
+// The handler, the install flag and the self-pipe's ends live in
+// stxlib_state (ProcessState: child_signal_lock, child_signal_tried,
+// child_pipe_read, child_pipe_write), so a second module that links STXlib
+// waits on the one pipe instead of finding a handler it did not install
+// and giving up (audit 2026-12-20 L01-014). The handler's code is the
+// installing module's.
 
 // Async-signal-safe: reads and one write on non-blocking descriptors.
-// Draining first makes every signal a new edge in every loop's epoll.
+// Draining first makes every signal a new edge in every loop's epoll. The
+// state accessor compares one integer and returns a static's address.
 STXLIB_UNTRACED void on_child_signal(const int signal_number) {
     static_cast<void>(signal_number);
     const int saved = errno;
-    const u32 read_end = child_pipe_read.load(MemoryOrder::acquire);
-    const u32 write_end = child_pipe_write.load(MemoryOrder::acquire);
+    state::ProcessState* const process = state::process_state(state::layout_key);
+    if (process == nullptr) {
+        errno = saved;
+        return;
+    }
+    const u32 read_end = (*process).child_pipe_read.load(std::memory_order_acquire);
+    const u32 write_end = (*process).child_pipe_write.load(std::memory_order_acquire);
     if (read_end != 0 && write_end != 0) {
         Byte drained[64];
         while (::read(static_cast<int>(read_end - 1), drained, sizeof drained) > 0) {
@@ -295,8 +305,7 @@ STXLIB_UNTRACED void on_child_signal(const int signal_number) {
 // Installs the handler while SIGCHLD has its default action; otherwise the
 // fallback stays unavailable (another handler is never replaced, and an
 // ignored SIGCHLD reaps the children itself).
-void install_child_signal(void* const context) noexcept {
-    static_cast<void>(context);
+void install_child_signal(state::ProcessState& process) noexcept {
     // The pipe is the process's, for its life, whichever thread installs it
     // (managed_thread.hpp, ProcessHeapScope: not a run's to close).
     const ProcessHeapScope process_owned;
@@ -310,15 +319,15 @@ void install_child_signal(void* const context) noexcept {
         close_descriptor(ends[1]);
         return;
     }
-    child_pipe_read.store(static_cast<u32>(ends[0]) + 1, MemoryOrder::release);
-    child_pipe_write.store(static_cast<u32>(ends[1]) + 1, MemoryOrder::release);
+    process.child_pipe_read.store(static_cast<u32>(ends[0]) + 1, std::memory_order_release);
+    process.child_pipe_write.store(static_cast<u32>(ends[1]) + 1, std::memory_order_release);
     struct sigaction action{};
     action.sa_handler = &on_child_signal;
     static_cast<void>(sigemptyset(&action.sa_mask));  // unqualified: a macro on macOS
     action.sa_flags = SA_RESTART | SA_NOCLDSTOP;
     if (::sigaction(SIGCHLD, &action, nullptr) != 0) {
-        child_pipe_read.store(0, MemoryOrder::release);
-        child_pipe_write.store(0, MemoryOrder::release);
+        process.child_pipe_read.store(0, std::memory_order_release);
+        process.child_pipe_write.store(0, std::memory_order_release);
         close_descriptor(ends[0]);
         close_descriptor(ends[1]);
     }
@@ -327,8 +336,15 @@ void install_child_signal(void* const context) noexcept {
 // The self-pipe's read end, installing the handler on first use; -1 when
 // the fallback is unavailable. The pipe is never closed.
 [[nodiscard]] int child_signal_pipe() noexcept {
-    call_once(child_signal_once, &install_child_signal, nullptr);
-    const u32 read_end = child_pipe_read.load(MemoryOrder::acquire);
+    state::ProcessState& process = state::current_process();
+    if (process.child_pipe_read.load(std::memory_order_acquire) == 0) {
+        const spin::Guard lock(process.child_signal_lock);
+        if (lock.held() && !process.child_signal_tried) {
+            process.child_signal_tried = true;
+            install_child_signal(process);
+        }
+    }
+    const u32 read_end = process.child_pipe_read.load(std::memory_order_acquire);
     const int result = read_end == 0 ? -1 : static_cast<int>(read_end - 1);
     return result;
 }
@@ -488,6 +504,17 @@ OperationStatus watch_process(LoopState& loop, const u32 slot, const u32 generat
     if (!__atomic_compare_exchange_n(&record.process_id, &unclaimed, process, false, __ATOMIC_SEQ_CST,
                                      __ATOMIC_SEQ_CST)) {
         return host_failure::failed(ErrorKind::limit_exceeded, operation, HostCode::busy);
+    }
+    // One watch per child in a loop (audit 2026-12-20 L01-024): a kqueue
+    // keys its process knote by the pid, so a second watch would take the
+    // first's key and its delete the first's knote. The claim above comes
+    // first and both are sequentially consistent, so of two streams
+    // claiming one child at once at least one sees the other and refuses.
+    for (u32 other = 0; other < loop.limits.streams; ++other) {
+        if (other != slot && __atomic_load_n(&loop.streams[other].process_id, __ATOMIC_SEQ_CST) == process) {
+            __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+            return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::busy);
+        }
     }
     const posix::ProcessWatch made = posix::watch_process(loop, slot, generation, process);
     i64 handle = process_watch_none;

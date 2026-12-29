@@ -156,10 +156,14 @@ OperationResult<EventWatch> EventWatch::watch(const EventSet events) noexcept {
     return OperationResult<EventWatch>::success(static_cast<EventWatch&&>(result));
 }
 
+// Takes only this watch's own events: an empty (default or moved-from)
+// watch takes none and leaves the live watch's events where they are.
 EventSet EventWatch::take() noexcept {
+    if (events_.empty()) return EventSet();
     state::ProcessState& process = state::current_process();
-    const u8 arrived = process.pending_events.exchange(0, std::memory_order_acquire);
-    const EventSet result = EventSet::of_bits(static_cast<u8>(arrived & events_.bits()));
+    const u8 mine = events_.bits();
+    const u8 arrived = process.pending_events.fetch_and(static_cast<u8>(~mine), std::memory_order_acquire);
+    const EventSet result = EventSet::of_bits(static_cast<u8>(arrived & mine));
     return result;
 }
 

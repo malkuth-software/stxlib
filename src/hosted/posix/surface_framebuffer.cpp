@@ -169,6 +169,12 @@ constexpr int crash_signals[crash_signal_count] = {SIGSEGV, SIGBUS, SIGILL, SIGF
 
 SurfaceState surface_state;
 
+// This module's own copy of the open surface's state and of what its
+// signal path reads. The claim is the process's (ProcessState::
+// surface_claimed, core/surface.cpp), so only the module holding the claim
+// ever fills these, and a second module's open is refused busy before its
+// backend runs (audit 2026-12-20 L01-014).
+//
 // What the signal path reads: each saved mode (in surface_state) is written
 // before its descriptor is published (release), and restore_armed is set
 // after the first. The descriptors stay open until restore_screen has run.
