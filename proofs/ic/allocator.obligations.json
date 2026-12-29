@@ -163,7 +163,8 @@
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...); run ic_deduce first"
+      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...); run ic_deduce first",
+      "dropped_from": "model-checked"
     },
     {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
@@ -183,7 +184,8 @@
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...), src/state/stx_minmallocpp/region.cpp (hash 22d87064052f...), src/state/stx_minmallocpp/allocator.cpp (hash 00d1826f66ea...); run ic_deduce first"
+      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 893eeeed14c8...), src/state/stx_minmallocpp/region.cpp (hash 22d87064052f...), src/state/stx_minmallocpp/allocator.cpp (hash 00d1826f66ea...); run ic_deduce first",
+      "dropped_from": "model-checked"
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",

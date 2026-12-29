@@ -1685,9 +1685,12 @@ def open_obligation(identifier: str, kind: str, statement: str, evidence: str) -
 
 
 def outputs_of(project: Project, declarations: list[Declaration],
-               stale_deductions: list[str] | None = None) -> dict[str, str]:
+               stale_deductions: list[str] | None = None, accepted_drops: tuple[str, ...] = (),
+               level_drops: list[str] | None = None) -> dict[str, str]:
     """Every generated file's path and text. A file a deduction was proved against an older text of is
-    added to stale_deductions, when given (see deduced())."""
+    added to stale_deductions, when given (see deduced()); an obligation whose level fell to none
+    against the file as it stands, and that accepted_drops does not name, is added to level_drops
+    (see guarded_levels())."""
     outputs: dict[str, str] = {}
     by_header: dict[str, list[Declaration]] = {}
     declaration: Declaration
@@ -1703,8 +1706,10 @@ def outputs_of(project: Project, declarations: list[Declaration],
                 raise DeclarationError(declaration.path + ': the checks path is another output')
             outputs[declaration.checks.path] = checks_text(project, declaration)
         outputs[project.blocks + '/' + declaration.identifier + '.blocks.json'] = blocks_text(project, declaration)
-        outputs[project.obligations + '/' + declaration.identifier + '.obligations.json'] = \
-            deduced(project, declaration, obligations_text(project, declaration), stale_deductions)
+        obligations_path: str = project.obligations + '/' + declaration.identifier + '.obligations.json'
+        outputs[obligations_path] = guarded_levels(
+            project, obligations_path, deduced(project, declaration, obligations_text(project, declaration),
+                                               stale_deductions), accepted_drops, level_drops)
     outputs[project.manifest_column] = column_text(project, declarations)
     engine_files: dict[str, str]
     summaries: list[EngineSummary]
@@ -1793,6 +1798,54 @@ def deduced(project: Project, declaration: Declaration, text: str,
         item['proved_against'] = hashes
         if 'runs' in found:
             item['runs'] = found['runs']
+    result: str = json.dumps(document, indent=2) + '\n'
+    return result
+
+
+def guarded_levels(project: Project, path: str, text: str, accepted: tuple[str, ...],
+                   drops: list[str] | None) -> str:
+    """The obligations with every fall of level kept in sight. An obligation the file as it stands
+    (project.root / path) records at a level (deduced, model-checked, ...) that the new text leaves at
+    none has fallen: a regeneration may not drop a discharge in silence. Unless accepted names it, the
+    fall is added to drops (the run refuses to write, and check fails); accepted or not, the obligation
+    records the level it had reached as dropped_from, which later regenerations keep until it is at a
+    level again, so the fall stays in the file and its diff. Returns text unchanged when nothing fell."""
+    prior_file: Path = project.root / path
+    if not prior_file.is_file():
+        return text
+    try:
+        prior: object = json.loads(prior_file.read_text(encoding='utf-8'))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return text
+    prior_items: dict[str, dict[str, object]] = {}
+    listed: object = prior.get('obligations', []) if isinstance(prior, dict) else []
+    entry: object
+    for entry in listed if isinstance(listed, list) else []:
+        if isinstance(entry, dict) and isinstance(entry.get('id'), str):
+            prior_items[str(entry['id'])] = entry
+    document: dict[str, object] = json.loads(text)
+    items: object = document.get('obligations', [])
+    assert isinstance(items, list)
+    changed: bool = False
+    item: object
+    for item in items:
+        assert isinstance(item, dict)
+        old: dict[str, object] | None = prior_items.get(str(item.get('id')))
+        if old is None or str(item.get('level', 'none')) != 'none':
+            continue
+        carried: object = old.get('dropped_from')
+        reached: str = carried if isinstance(carried, str) else ''
+        old_level: str = str(old.get('level', 'none'))
+        if old_level != 'none':
+            reached = old_level
+            if str(item['id']) not in accepted and drops is not None:
+                why: str = ': ' + str(item['not_deduced']) if item.get('not_deduced') else ''
+                drops.append(str(item['id']) + ' (' + path + '): ' + old_level + ' -> none' + why)
+        if reached:
+            item['dropped_from'] = reached
+            changed = True
+    if not changed:
+        return text
     result: str = json.dumps(document, indent=2) + '\n'
     return result
 
@@ -3663,7 +3716,7 @@ def loaded(project: Project) -> tuple[list[Declaration], list[str]]:
     return declarations, errors
 
 
-def run(command: str, config: Path, root: Path) -> int:
+def run(command: str, config: Path, root: Path, accepted_drops: tuple[str, ...] = ()) -> int:
     try:
         project: Project = load_project(config, root)
     except (DeclarationError, OSError) as error:
@@ -3676,12 +3729,17 @@ def run(command: str, config: Path, root: Path) -> int:
     outputs: dict[str, str] = {}
     unused: list[str] = []
     stale_deductions: list[str] = []
+    level_drops: list[str] = []
     if not errors:
         try:
-            outputs = outputs_of(project, declarations, stale_deductions)
+            outputs = outputs_of(project, declarations, stale_deductions, accepted_drops, level_drops)
             unused = unused_predicates(project, declarations, outputs)
         except (DeclarationError, OSError) as error:
             errors.append(str(error))
+    # A discharge a regeneration drops is an error unless stated (guarded_levels): nothing is written.
+    for message in level_drops:
+        errors.append('level dropped: ' + message + '; name it in --accept-level-drop to record the fall '
+                      '(dropped_from), or bring the obligation back to its level first')
     message: str
     for message in errors:
         print('ERROR ' + message)
@@ -3730,8 +3788,13 @@ def main(arguments: list[str]) -> int:
     parser.add_argument('command', choices=('generate', 'check', 'list'))
     parser.add_argument('--config', required=True, type=Path, help='the project file (docs/ic_declarations.md)')
     parser.add_argument('--root', type=Path, default=Path('.'), help='the repository root (default: .)')
+    parser.add_argument('--accept-level-drop', action='append', default=[], metavar='ID',
+                        help='an obligation id (or a comma-separated list) whose fall from its level to none '
+                             'is stated; it is recorded as dropped_from instead of refused')
     options: argparse.Namespace = parser.parse_args(arguments)
-    status: int = run(options.command, options.config, options.root.resolve())
+    accepted: tuple[str, ...] = tuple(name.strip() for given in options.accept_level_drop
+                                      for name in given.split(',') if name.strip())
+    status: int = run(options.command, options.config, options.root.resolve(), accepted)
     return status
 
 
