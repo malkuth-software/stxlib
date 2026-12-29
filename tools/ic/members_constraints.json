@@ -1008,7 +1008,7 @@
     {
       "type": "stxlib::io::Loop",
       "member": "watch_process",
-      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is below 1, or kqueue finds the process gone), unchanged; limit_exceeded (the stream watches a process already), unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged; foreign_failure (the host refuses the watch), unchanged.",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is below 1, kqueue finds the process gone, or another stream of the loop watches the process), unchanged; limit_exceeded (the stream watches a process already), unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged; foreign_failure (the host refuses the watch), unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
     },
     {

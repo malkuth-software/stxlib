@@ -708,7 +708,7 @@
       },
       "proved_against": {
         "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a",
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f",
         "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       },
       "runs": [

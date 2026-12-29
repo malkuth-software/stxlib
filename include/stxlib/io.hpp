@@ -553,9 +553,9 @@ public:
     // loop watches the same process (one watch per child in a loop);
     // foreign_failure with the host's code otherwise.
     // ic: Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is
-    // ic: below 1, kqueue finds the process gone, or another stream of the loop watches the process), unchanged; limit_exceeded (the stream watches a process already),
-    // ic: unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged;
-    // ic: foreign_failure (the host refuses the watch), unchanged.
+    // ic: below 1, kqueue finds the process gone, or another stream of the loop watches the process), unchanged;
+    // ic: limit_exceeded (the stream watches a process already), unchanged; unsupported (Windows, Emscripten, and the
+    // ic: poll fallback without a pidfd), unchanged; foreign_failure (the host refuses the watch), unchanged.
     [[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;
 
 private:

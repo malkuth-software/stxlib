@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "src/state/stx_minmallocpp/allocator.ic.toml",
-    "sha256": "930058af45e508954638a06f185f0b60d8ca2e0e6d87b8ac627df588812d9255"
+    "sha256": "419955ce012c79aff8490a39eec5109bb3a8c2836eb7b5b5577672e982636754"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -257,6 +257,26 @@
           "last_line": "VERIFICATION FAILED"
         }
       ]
+    },
+    {
+      "id": "stxlib.stx_minmallocpp.retirement_weak_memory",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, a release of an address in a region that trim retires, racing the retirement and a re-add in the freed slot at another cell, is refused and never reads the range given back to the host. When the host gives the same range back at the same cell, a stale release may act on the new page: that hazard, the one the stamp leaves open (region.hpp), is shown real, not excluded.",
+      "level": "none",
+      "tool": null,
+      "premises": [
+        "the model's steps are the code's (each names the function it copies; a change to allocator.cpp, heap.cpp, region.cpp or page.hpp's steps changes the model)",
+        "one slice of interest, whose page was released before the threads start, in a wholly idle region, shows every ordering of a stale release against retirement and re-add",
+        "os::release is modelled as a flag every reader of the range asserts is clear"
+      ],
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_retire.c, a step-for-step model of release_general's locate_live, retire_idle_regions and retire_region, add_region and make_page with each operation's memory order: scenario 1 (the next region at another cell) passes; scenario 2 (the same cell) must fail on the stale release's acceptance; two deliberately broken variants must fail scenario 1 (any nonzero head taken as a page's, the test before the stamp; the head read from the region's own range, the layout before books).",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "not_deduced": "stated in words only (no given and shows)"
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
