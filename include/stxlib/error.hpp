@@ -166,8 +166,10 @@ public:
     TextView message() const&& = delete;
     [[nodiscard]] bool message_truncated() const noexcept { return message_truncated_; }
 
-    // The exception's mangled type name when a gate recorded an exception in
-    // a development build; empty otherwise. Borrowed from this record. For
+    // The exception's type name in its ABI's encoding (the Itanium mangled
+    // name, or the Microsoft decorated ".?AV...@@"; host encoded_type_name),
+    // when a gate recorded an exception in a development build; empty
+    // otherwise. Borrowed from this record. For
     // a standard exception (one the gate's classification catches as a
     // std::exception) it is the dynamic type, from the exception's own RTTI,
     // on every C++ runtime. For any other it is the runtime's record of the
