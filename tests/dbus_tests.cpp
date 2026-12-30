@@ -1090,11 +1090,20 @@ void forged_or_genuine(dbus::Connection& client, const u32 serial, const char* c
 }
 
 // The serial of the client's waiting call to `member`, read from what it
-// has to send; the bytes are then taken as sent.
+// has to send; the bytes are then taken as sent. The messages start after
+// the client's last authentication line, BEGIN, when it is still waiting.
 u32 sent_call_serial(dbus::Connection& client, const char* const member) {
     u32 found = 0U;
     const View<Byte> waiting = client.outgoing();
+    const char begin[] = "BEGIN\r\n";
+    const usize begin_count = sizeof begin - 1U;
     usize at = 0;
+    for (usize line = 0; line + begin_count <= waiting.count(); ++line) {
+        if (std::memcmp(waiting.from(line).first(begin_count).data(), begin, begin_count) == 0) {
+            at = line + begin_count;
+            break;
+        }
+    }
     while (at < waiting.count()) {
         const OperationResult<usize> size = dbus::message_size(waiting.from(at));
         CHECK(size.succeeded());

@@ -1792,8 +1792,10 @@ void one_watch_per_child() {
     CHECK(loop.close(pair.second, CloseMode::discard) == CloseResult::accepted);
     CHECK(pump(loop, &inbox_ended, &first));
     CHECK(pump(loop, &inbox_ended, &second));
-    end_gated_child(shared);
+    // `other` was forked after `shared`'s gate was made, so it holds that
+    // gate's write end too: it ends first, or `shared` never reads its end.
     end_gated_child(other);
+    end_gated_child(shared);
 #endif
 }
 
