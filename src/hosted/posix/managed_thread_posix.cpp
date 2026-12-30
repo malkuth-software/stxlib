@@ -276,7 +276,8 @@ void arm_exit_mark(managed::Slot& slot) noexcept {
 void* start_routine(void* const argument) {
     managed::Slot& slot = *static_cast<managed::Slot*>(argument);
     Words& words = words_of(slot);
-    words.thread = pthread_self();
+    // The thread handle is the creator's to store (start, below): the
+    // supervisor reads it only once the slot is live, after start returns.
     arm_exit_mark(slot);
     stack_t alternate{};
     alternate.ss_sp = reinterpret_cast<void*>(reinterpret_cast<uptr>(&slot) + static_cast<uptr>(managed::control_bytes));

@@ -45,6 +45,11 @@ constexpr usize compaction_bytes = 65536;
     return same;
 }
 
+// The same, against a bounded view of stored bytes (a watch's owner).
+[[nodiscard]] bool same_text(const TextView text, const View<char> bytes) noexcept {
+    return same_text(text, bytes.data(), bytes.count());
+}
+
 // Appends `value` to a match rule as a quoted value: a quote inside it is
 // closed, escaped and reopened ('\''), as the specification asks.
 [[nodiscard]] OperationStatus append_rule_value(Vector<char>& rule, const TextView key, const TextView value) noexcept {
@@ -455,7 +460,7 @@ bool Connection::matches(const Watch& watch, const Incoming& message) const noex
         if (names_itself(sender)) {
             if (!same_text(header.sender, text, watch.sender_count)) return false;
         } else {
-            if (watch.owner_count == 0 || !same_text(header.sender, watch.owner, watch.owner_count)) return false;
+            if (watch.owner_count == 0 || !same_text(header.sender, View<char>(watch.owner).first(watch.owner_count))) return false;
         }
     }
     usize at = watch.sender_count;

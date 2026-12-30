@@ -512,7 +512,7 @@ void abandoned_children_never_lost() {
 }
 #endif
 
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(STXLIB_STATE_PRIVATE)
 // What one run of process_lists_outlive_a_run does: abandons `count` gated
 // children (each Child destroyed while it waits), so the process's
 // abandoned list grows on the run; with `keep_block`, the negative control,
@@ -588,6 +588,15 @@ void process_lists_outlive_a_run() {
     AbandonOnRun grown{.directory = base, .count = 40, .keep_block = false};
     CHECK(arena_left_by(grown) == 0);
     CHECK(grown.started == 40);
+}
+#endif
+#if defined(STXLIB_STATE_PRIVATE)
+// A guest module has no ManagedThread (managed_thread.hpp, refused_in_guest):
+// instantiation is refused, so there is no run to abandon.
+void process_lists_outlive_a_run() {
+    const stxlib::OperationStatus made =
+        stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration());
+    CHECK(made.failed() && (*made.error()).kind() == stxlib::ErrorKind::unsupported);
 }
 #endif
 
