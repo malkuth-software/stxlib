@@ -241,6 +241,11 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
         // Radii too small for the chord grow until it is a diameter.
         radius_x = radius_x * unit_reach;
         radius_y = radius_y * unit_reach;
+        // A radius a double cannot hold once grown: no arc to draw, a line.
+        if (!std::isfinite(radius_x) || !std::isfinite(radius_y)) {
+            staged.add(Verb::line, View<Point>(&end, 1));
+            return;
+        }
         unit_x = unit_x / unit_reach;
         unit_y = unit_y / unit_reach;
     } else {
@@ -268,6 +273,9 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
     const u32 pieces = static_cast<u32>(pieces_wanted);
     const double piece = sweep_angle / static_cast<double>(pieces);
     const double handle = 4.0 / 3.0 * math::tan(piece * 0.25);
+    // Every piece is placed before any is staged: a point a double cannot
+    // hold (radii near its limit, turned and moved) leaves a line instead.
+    Point pieces_placed[4][3]{};
     for (u32 index = 0U; index < pieces; ++index) {
         const double from = start_angle + piece * static_cast<double>(index);
         const double to = from + piece;
@@ -287,8 +295,15 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
             placed[point] = Point{centre.x + cosine * across - sine * down, centre.y + sine * across + cosine * down};
         }
         if (index + 1U == pieces) placed[2] = end;
-        staged.add(Verb::cubic, View<Point>(placed));
+        for (u32 point = 0U; point < 3U; ++point) {
+            if (!std::isfinite(placed[point].x) || !std::isfinite(placed[point].y)) {
+                staged.add(Verb::line, View<Point>(&end, 1));
+                return;
+            }
+            pieces_placed[index][point] = placed[point];
+        }
     }
+    for (u32 index = 0U; index < pieces; ++index) staged.add(Verb::cubic, View<Point>(pieces_placed[index]));
 }
 
 bool Reader::commit(const Staged& staged) noexcept {
