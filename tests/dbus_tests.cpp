@@ -1063,19 +1063,21 @@ void deliver_to(dbus::Connection& client, const dbus::MessageType type, const u3
                 const char* const first, const char* const second, const char* const third) {
     Vector<Byte> body{};
     dbus::Writer writer(body);
-    if (first != nullptr) writer.string(first);
-    if (second != nullptr) writer.string(second);
-    if (third != nullptr) writer.string(third);
+    // The arguments are C strings (nullptr for none); the writer and the fields take TextView.
+    const auto view_of = [](const char* const bytes) { return text_of(bytes, std::strlen(bytes)); };
+    if (first != nullptr) writer.string(view_of(first));
+    if (second != nullptr) writer.string(view_of(second));
+    if (third != nullptr) writer.string(view_of(third));
     dbus::MessageFields fields{};
     fields.type = type;
     fields.serial = serial;
     fields.reply_serial = reply_serial;
     fields.destination = ":1.42";
-    fields.sender = sender;
+    fields.sender = view_of(sender);
     if (type == dbus::MessageType::signal) {
         fields.path = "/org/example/request";
-        fields.interface = interface;
-        fields.member = member;
+        fields.interface = view_of(interface);
+        fields.member = view_of(member);
     }
     Vector<Byte> message{};
     CHECK(dbus::compose_message(fields, writer.signature_written(), body.view(), message).succeeded());
