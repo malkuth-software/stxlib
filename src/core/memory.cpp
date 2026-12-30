@@ -10,6 +10,7 @@
 #include "stxlib/memory.hpp"
 
 #include "core/managed_runtime.hpp"
+#include "core/process_memory.hpp"
 #include "core/report.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -101,6 +102,14 @@ SizedBlock allocate_at_least_t::operator()(const usize size, const usize alignme
         const SizedBlock arena_block = managed::arena_allocate_at_least(*slot, size, alignment);
         return arena_block;
     }
+    managed::CriticalScope critical;
+    const state::SizedBlock block = module_calls().allocate_at_least(size, alignment);
+    const SizedBlock result{.address = block.address, .bytes = block.address != nullptr ? block.bytes : 0};
+    return result;
+}
+
+// Never asks for the calling thread's run (process_memory.hpp).
+SizedBlock process_allocate_at_least(const usize size, const usize alignment) noexcept {
     managed::CriticalScope critical;
     const state::SizedBlock block = module_calls().allocate_at_least(size, alignment);
     const SizedBlock result{.address = block.address, .bytes = block.address != nullptr ? block.bytes : 0};

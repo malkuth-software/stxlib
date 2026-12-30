@@ -13,6 +13,8 @@
 //                         and exits with 0 when it ran and exited with 0
 // read_output's read is an io::BlockingEdge's: a context ends it while the
 // child holds the pipe open.
+// Process lists grown from a ManagedThread run (the abandoned children)
+// stay out of the run's arena (POSIX, where the list exists).
 // The desktop functions are checked only for what they refuse, so the tests
 // never open a browser or a file manager.
 //
@@ -26,6 +28,8 @@
 #include "stxlib/children.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/desktop.hpp"
+#include "stxlib/managed_thread.hpp"
+#include "stxlib/memory.hpp"
 #include "stxlib/path.hpp"
 #include "stxlib/text.hpp"
 
@@ -508,6 +512,85 @@ void abandoned_children_never_lost() {
 }
 #endif
 
+#if !defined(_WIN32)
+// What one run of process_lists_outlive_a_run does: abandons `count` gated
+// children (each Child destroyed while it waits), so the process's
+// abandoned list grows on the run; with `keep_block`, the negative control,
+// it also keeps one block of the ordinary allocator, as process state grown
+// without the process's own path would.
+struct AbandonOnRun final {
+    std::string directory;
+    usize count{0};
+    bool keep_block{false};
+    void* kept{nullptr};
+    usize started{0};
+};
+
+void abandons_on_run(const stxlib::StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    AbandonOnRun& run = *static_cast<AbandonOnRun*>(context);
+    for (usize index = 0; index < run.count; ++index) {
+        const Child child = start_self({"gate", run.directory, std::to_string(index)}, ChildStreams::discard);
+        if (!child.started()) break;
+        run.started = run.started + 1;
+    }
+    if (run.keep_block) run.kept = stxlib::memory::allocate_at_least(64, alignof(stxlib::i64)).address;
+}
+
+// Runs one AbandonOnRun to its end and answers the bytes its arena still
+// lends out afterwards; opens the gate and reaps, so no child outlives it.
+stxlib::u64 arena_left_by(AbandonOnRun& run) {
+    CHECK(::mkdir(run.directory.c_str(), 0700) == 0);
+    stxlib::u64 left = 0;
+    {
+        stxlib::ManagedThread thread;
+        CHECK(thread.start(&abandons_on_run, &run, stxlib::ManagedThreadBudget{}).succeeded());
+        thread.await_end();
+        CHECK(thread.state() == stxlib::ManagedThreadState::ended);
+        left = thread.diagnostics().arena_bytes_in_use;
+    }
+    stxlib::memory::release(run.kept);
+    run.kept = nullptr;
+    const std::string gate = run.directory + "/gate";
+    std::FILE* const opened = std::fopen(gate.c_str(), "w");
+    CHECK(opened != nullptr);
+    if (opened != nullptr) (void)std::fclose(opened);
+    for (usize index = 0; index < run.started; ++index) {
+        const std::string named = run.directory + "/" + std::to_string(index);
+        for (int round = 0; round < abandoned_wait_rounds && pid_from_file(named) == 0; ++round) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    run_reaping_pass();
+    for (usize index = 0; index < run.started; ++index) {
+        (void)std::remove((run.directory + "/" + std::to_string(index)).c_str());
+    }
+    (void)std::remove(gate.c_str());
+    (void)::rmdir(run.directory.c_str());
+    return left;
+}
+
+// The class: state the process owns, grown from a ManagedThread run, never
+// lives in the run's arena (a kill returns that arena at once, and every
+// later caller would read pages without access). Run first among the
+// abandoning cases, so the list starts small and 40 abandons on the run
+// grow it at least once. The negative control keeps one ordinary block on
+// a run and must be seen in its arena, so a 0 below is the product's, not
+// a blind observation.
+void process_lists_outlive_a_run() {
+    CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).succeeded());
+    const char* const temporary = std::getenv("TMPDIR");
+    const std::string base = std::string(temporary != nullptr && temporary[0] != 0 ? temporary : "/tmp") +
+                             "/stxlib-run-abandon-" + std::to_string(::getpid());
+    AbandonOnRun control{.directory = base + "-control", .count = 1, .keep_block = true};
+    CHECK(arena_left_by(control) != 0);
+    AbandonOnRun grown{.directory = base, .count = 40, .keep_block = false};
+    CHECK(arena_left_by(grown) == 0);
+    CHECK(grown.started == 40);
+}
+#endif
+
 // A child started with ChildStreams::inherit writes to its parent's own
 // standard output (A-stxlib-hosted-01-F3: on Windows the handles must be
 // inheritable and in the handle list). The relay child is started with its
@@ -723,6 +806,9 @@ int child_mode(const int argument_count, char** const arguments) {
 int main(const int argument_count, char** const arguments) {
     if (argument_count >= 2) return child_mode(argument_count, arguments);
     availability();
+#if !defined(_WIN32)
+    process_lists_outlive_a_run();
+#endif
     child_requests();
     child_output_and_status();
     lossless_arguments();

@@ -12,6 +12,7 @@
 #include "stxlib/detail/cancellation.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/process_memory.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/console_backend.hpp"
 #include "hosted/host.hpp"
@@ -45,8 +46,9 @@ OperationStatus status_of(const console_backend::Report report, const Operation 
     return host_failure::failed(ErrorKind::io_failure, operation, HostCode::none, report.foreign);
 }
 
-// The process's read-ahead bytes (state.hpp), grown in blocks of STXlib's
-// allocator, which every module shares; the capacity is every byte the
+// The process's read-ahead bytes (state.hpp), grown in blocks of the
+// process's allocator (process_memory.hpp: never a run's arena), which every
+// module shares; the capacity is every byte the
 // block holds (memory::allocate_at_least).
 bool reserve_pending(state::ProcessState& process, const usize wanted) noexcept {
     if (wanted <= process.console_pending_capacity) return true;
@@ -56,7 +58,7 @@ bool reserve_pending(state::ProcessState& process, const usize wanted) noexcept 
         if (next > usize_max / 2) return false;
         next = next * 2;
     }
-    const memory::SizedBlock block = memory::allocate_at_least(next, 16);
+    const memory::SizedBlock block = memory::process_allocate_at_least(next, 16);
     if (block.address == nullptr) return false;
     if (process.console_pending_count != 0) {
         std::memcpy(block.address, process.console_pending, process.console_pending_count);

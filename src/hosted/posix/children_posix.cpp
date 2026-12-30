@@ -23,6 +23,7 @@
 
 #include "core/growable.hpp"
 #include "core/host_failure.hpp"
+#include "core/process_memory.hpp"
 #include "core/spin_lock.hpp"
 #include "core/wtf8.hpp"
 #include "hosted/children_common.hpp"
@@ -158,8 +159,9 @@ usize grown_room(const usize room) noexcept {
     return result;
 }
 
-// Lists a running child for later reaping. The list grows in STXlib's
-// allocator, never under the lock; when it cannot grow, this thread waits
+// Lists a running child for later reaping. The list is the process's, so
+// it grows in the process's allocator (process_memory.hpp), never a run's
+// arena, and never under the lock; when it cannot grow, this thread waits
 // for the child (reap_now), so no child is ever dropped.
 void abandon(const i64 child) noexcept {
     reap_abandoned();
@@ -179,7 +181,7 @@ void abandon(const i64 child) noexcept {
             reap_now(child);
             return;
         }
-        const memory::SizedBlock block = memory::allocate_at_least(wanted * sizeof(i64), alignof(i64));
+        const memory::SizedBlock block = memory::process_allocate_at_least(wanted * sizeof(i64), alignof(i64));
         if (block.address == nullptr) {
             reap_now(child);
             return;

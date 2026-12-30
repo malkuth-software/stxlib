@@ -215,9 +215,18 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
     // The half chord on the unit circle. Radii so far from the chord's
     // size that a double cannot hold the ratio (or both so large that the
     // chord vanishes beside them) leave no arc to draw: a line, as zero
-    // radii are.
-    double unit_x = turned_x * (chord_scale / radius_x);
-    double unit_y = turned_y * (chord_scale / radius_y);
+    // radii are. The ratios are decided before they multiply anything, so
+    // no 0 * inf forms (a turned part is exactly 0 for a chord along an
+    // axis): unit_x and unit_y are never NaN, and every quantity below,
+    // the piece count included, is bounded.
+    const double ratio_x = chord_scale / radius_x;
+    const double ratio_y = chord_scale / radius_y;
+    if (!std::isfinite(ratio_x) || !std::isfinite(ratio_y)) {
+        staged.add(Verb::line, View<Point>(&end, 1));
+        return;
+    }
+    double unit_x = turned_x * ratio_x;
+    double unit_y = turned_y * ratio_y;
     const double unit_scale = std::fabs(unit_x) > std::fabs(unit_y) ? std::fabs(unit_x) : std::fabs(unit_y);
     if (!std::isfinite(unit_scale) || unit_scale == 0.0) {
         staged.add(Verb::line, View<Point>(&end, 1));
