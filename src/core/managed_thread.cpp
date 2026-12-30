@@ -735,11 +735,15 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     // (it finds it torn) instead of waiting on itself.
     break_locks(slot);
     // The abandon notice is closed before the owner's hook: one the
-    // supervisor is telling now ends first, and none starts after.
-    u8 untold = 0;
-    if (!slot.abandoned_word.compare_exchange_strong(untold, 2, std::memory_order_acq_rel)) {
-        while (slot.abandoned_word.load(std::memory_order_acquire) == 1) {
-            managed_backend::sleep_for(Duration::milliseconds(1));
+    // supervisor is telling now ends first, and none starts after. While it
+    // is being told the root sleeps on the word until the supervisor's store
+    // of 2 wakes it (tell_abandoned); the loop only takes a spurious wake.
+    // No safe region: the root is past every jump (root_entered).
+    u32 untold = 0U;
+    if (!__atomic_compare_exchange_n(&slot.abandoned_word, &untold, 2U, false, __ATOMIC_ACQ_REL,
+                                     __ATOMIC_ACQUIRE)) {
+        while (__atomic_load_n(&slot.abandoned_word, __ATOMIC_ACQUIRE) == 1U) {
+            static_cast<void>(atomic_wait_backend::wait(&slot.abandoned_word, 1U, false, Duration()));
         }
     }
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
@@ -944,10 +948,17 @@ void send_preempt(Slot& slot) noexcept {
 // closed it first (finish).
 void tell_abandoned(Slot& slot, const ManagedThreadState state) noexcept {
     if (slot.abandoned == nullptr) return;
-    u8 untold = 0;
-    if (!slot.abandoned_word.compare_exchange_strong(untold, 1, std::memory_order_acq_rel)) return;
+    u32 untold = 0U;
+    if (!__atomic_compare_exchange_n(&slot.abandoned_word, &untold, 1U, false, __ATOMIC_ACQ_REL,
+                                     __ATOMIC_ACQUIRE)) {
+        return;
+    }
     slot.abandoned(slot.context, state);
-    slot.abandoned_word.store(2, std::memory_order_release);
+    // The close, then the wake of a root asleep in finish. The control
+    // pages stay committed for the process's life, so a wake after the
+    // slot moved on is a spurious one, never a touch of freed memory.
+    __atomic_store_n(&slot.abandoned_word, 2U, __ATOMIC_RELEASE);
+    atomic_wait_backend::wake_all(&slot.abandoned_word);
 }
 
 void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
@@ -1143,7 +1154,7 @@ void reset_slot(Slot& slot) noexcept {
     slot.context = nullptr;
     slot.reclaimed = nullptr;
     slot.abandoned = nullptr;
-    slot.abandoned_word.store(0, std::memory_order_relaxed);
+    __atomic_store_n(&slot.abandoned_word, 0U, __ATOMIC_RELAXED);
     slot.budget = ManagedThreadBudget{};
     std::atomic<i64>* const times[] = {&slot.started_ns, &slot.heartbeat_ns, &slot.condemned_ns, &slot.finished_ns,
                                        &slot.cpu_ns, &slot.crash_code};
