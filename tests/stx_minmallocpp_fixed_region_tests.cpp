@@ -274,12 +274,15 @@ void empty_regions_make_room() {
         CHECK(block != nullptr);
         if (block != nullptr) singletons.push_back(block);
     }
+    // Retirement off before the drain: a region left wholly idle is retired
+    // when its last block goes (region.hpp, "Retiring a region"), and the
+    // control needs the empty regions to hold their address space.
+    mm::set_empty_region_release(false);
     drain(singletons);
     // Past the singleton limit (a huge mapping) and past the slack's one
     // region of gaps, within the budget.
     const usize asked = mm::region_bytes + mm::region_bytes / 2;
     CHECK(asked > mm::singleton_limit && asked + mm::region_bytes <= budget);
-    mm::set_empty_region_release(false);
     void* const control = allocate(asked, 16);
     CHECK(control == nullptr); // the control: the empty regions hold the address space
     if (control != nullptr) CHECK(release(control) == Release::released);
@@ -450,10 +453,12 @@ void growable_area_is_its_own() {
     CHECK(again != nullptr);
     if (again != nullptr) CHECK(os::release(again, 4096, 4096));
     // R5 in the area: the same churn as free_list_never_loses_ranges, in
-    // runs of 16 KiB (a host page at most), more separate free ranges than
-    // the old 256-entry list held.
-    constexpr usize area_runs = 600;
-    constexpr usize area_run_bytes = static_cast<usize>(16) * 1024;
+    // runs of one host page (reserve_growable aligns each run to it) or
+    // 16 KiB, whichever is larger: 600 runs, more separate free ranges than
+    // the old 256-entry list held, or as many as the area holds (wasm32's
+    // 64 KiB pages: 256).
+    const usize area_run_bytes = os::page_bytes() > usize{16} * 1024 ? os::page_bytes() : usize{16} * 1024;
+    const usize area_runs = area / area_run_bytes < 600 ? area / area_run_bytes : 600;
     std::vector<void*> runs(area_runs, nullptr);
     std::vector<std::uintptr_t> tops(churn_rounds, 0);
     bool every_run = true;
