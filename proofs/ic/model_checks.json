@@ -635,18 +635,18 @@
     {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "419955ce012c79aff8490a39eec5109bb3a8c2836eb7b5b5577672e982636754",
       "sources": {
         "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/region.cpp": "22d87064052f78b7cb11b442d3e8c799a5b43dc520e3bbce10845b951f70284e",
-        "src/state/stx_minmallocpp/allocator.cpp": "00d1826f66ea24d715dcae1cb88ce9e4adb2be32ce836d9284a7a27d9cd841a9"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254",
+        "src/state/stx_minmallocpp/region.cpp": "8f82a0e5c776e96ae69781de3f84b2434a5a054c5e6276c9b234053be4ecdf9c",
+        "src/state/stx_minmallocpp/allocator.cpp": "4a9e35888b57283c8773f77945cf9495c430b4fa479dcc5dc6c777dffc9d0238"
       },
       "model_code": {
         "proofs/genmc/stx_minmallocpp_growth.c": "d664a75a0a980dc93fc28a343031c0f707e0aff0fd24ecddd95a30bed3c719eb",
-        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
-        "src/state/stx_minmallocpp/region.cpp": "94c145bd51eae0980118a46b9c03b5a84db7b544e34e7b6f9a56a8135e26dd60",
-        "src/state/stx_minmallocpp/allocator.cpp": "eb4fbc5e3fc27ce07477f05a61d1dfa3a0786ebc92cd2ea9c9d0e1f5fb481b86"
+        "src/state/stx_minmallocpp/heap.cpp": "055f5b40efaa5817099a61868d4ecee88f4513a67a975d1dab30998faa4a1cd7",
+        "src/state/stx_minmallocpp/region.cpp": "99190a48df419dcaaac2bf928c29d5bab2cb961c72689ebc3422a6c2ed98bd90",
+        "src/state/stx_minmallocpp/allocator.cpp": "291cb2bd04adf3d04b0303e876d6def4ca975152737798264f4cef16d86536c3"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -657,7 +657,7 @@
         "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-27",
+      "recorded": "2026-12-30",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
@@ -682,16 +682,16 @@
     {
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "declaration_sha256": "419955ce012c79aff8490a39eec5109bb3a8c2836eb7b5b5577672e982636754",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
-        "src/state/stx_minmallocpp/page.hpp": "1f400313a9b01525d84b1da403f80e8f6081f5d4f20fe3803581de90a3416579"
+        "src/state/stx_minmallocpp/heap.cpp": "0334faa7ad5e64d62e6735b22e1c4bc4ad4e20855d91904dbdb972e2b1845254",
+        "src/state/stx_minmallocpp/page.hpp": "aa54ffdef6b3d8a5d9891b0cf1687e467275b43c2da156b590860deb658eaf04"
       },
       "model_code": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "cdbae26188786bc6d84d079a65e5228cd315dcd4bb3b6e033554a4e9624309a7",
-        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
-        "src/state/stx_minmallocpp/page.hpp": "d27eb4cc84c63a1fdade294fb98344fb8ea60d35c5732dc10ca7c7a663e850d6"
+        "src/state/stx_minmallocpp/heap.cpp": "055f5b40efaa5817099a61868d4ecee88f4513a67a975d1dab30998faa4a1cd7",
+        "src/state/stx_minmallocpp/page.hpp": "5acce35e4aa19eca6ef6043587468dcc1002bc39caabdb42f6db7154684999f1"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -701,7 +701,7 @@
         "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-27",
+      "recorded": "2026-12-30",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
@@ -762,7 +762,7 @@
         "the TLSF lists are a set of free runs; take_run may take any free run long enough",
         "the run tables are changed only under the structure lock, so one operation at a time"
       ],
-      "recorded": "2026-12-29",
+      "recorded": "2026-12-30",
       "runs": [
         {
           "command": "sh -c esbmc proofs/esbmc/stx_minmallocpp_growth.cpp --std c++20 -I proofs/esbmc/model -I include -I src -I \"$(clang -print-resource-dir)/include\" -DSTXLIB_PROOF_ESBMC --unwind 57 --function harness_runs_step",
