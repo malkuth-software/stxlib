@@ -222,6 +222,13 @@ struct Slot final {
     ManagedThread::Entry entry{nullptr};
     void* context{nullptr};
     ManagedThread::Reclaimed reclaimed{nullptr};
+    // The owner's abandon notice (set_abandoned) and its word: 0 untold, 1 being
+    // told (the supervisor), 2 closed (told, or the root's reclaim began).
+    // A plain word with __atomic access, as end_word: the root's finish
+    // sleeps on it (atomic_wait_backend) while a notice is being told, and
+    // the supervisor's store of 2 wakes it.
+    ManagedThread::Abandoned abandoned{nullptr};
+    u32 abandoned_word{0};
     ManagedThreadBudget budget{};
 
     std::atomic<i64> started_ns{0};

@@ -82,6 +82,16 @@
 // so neither part ever loses one (R5). Without the define the area is
 // empty and growable blocks are reserved from the heap's space.
 //
+// The area begins on a growable_alignment boundary (64 KiB, the largest
+// host page: 4 KiB on x64, 16 KiB on Apple arm64, up to 64 KiB on Linux
+// arm64), whatever granule the block begins on, and the span holds that
+// much slack before it. reserve_growable aligns to the host page, so an
+// area that began between pages lost its first page's run, and a request
+// for the whole area could never fit: the worst-address test build, whose
+// block begins one granule below a region boundary, was refused it on
+// macOS (16 KiB pages) and not on 4 KiB hosts. The slack before the area
+// is the heap's.
+//
 // Page protection: placement 2 commits with the host's protection change,
 // so reserved but uncommitted pages fault as in the default backend;
 // decommitted pages stay readable (zeroed) rather than being protected
@@ -173,20 +183,26 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
 // this is address space only; for 0 and 1 it is memory, so their budget is
 // the whole span.
 inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
+// What the growable area is aligned to, and the slack the span holds for it
+// (the file comment, "The growable area"); none without an area.
+inline constexpr usize growable_alignment = growable_bytes == 0 ? 0 : usize{65536};
 inline constexpr usize zone_span_bytes = (zone_regions + 1) * region_bytes;
 
 [[nodiscard]] consteval usize span_with_book_arena() {
-    usize span = zone_span_bytes + growable_bytes;
+    usize span = zone_span_bytes + growable_alignment + growable_bytes;
     for (usize round = 0; round < 8; ++round) {
-        span = zone_span_bytes + book_arena_bytes(span) + book_alignment + growable_bytes;
+        span = zone_span_bytes + book_arena_bytes(span) + book_alignment + growable_alignment + growable_bytes;
     }
     return span;
 }
 
 inline constexpr usize span_bytes = span_with_book_arena();
-static_assert(span_bytes == zone_span_bytes + book_arena_bytes(span_bytes) + book_alignment + growable_bytes,
+static_assert(span_bytes == zone_span_bytes + book_arena_bytes(span_bytes) + book_alignment + growable_alignment +
+                                growable_bytes,
               "the block's span holds the book arena a block of its span asks");
-inline constexpr usize heap_span_bytes = span_bytes - growable_bytes;
+// The heap's part of the span; the growable area begins at its end,
+// rounded up to growable_alignment, and ends within the span.
+inline constexpr usize heap_span_bytes = span_bytes - growable_alignment - growable_bytes;
 inline constexpr usize granule_count = span_bytes / granule_bytes;
 // What placement 2 asks the host for, and what placement 0's storage
 // holds. The test build STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake
@@ -217,9 +233,11 @@ struct Block final {
     // The region zone (above): [zone_begin, zone_end).
     uptr zone_begin{0};
     uptr zone_end{0};
-    // The growable area (above): [area_begin, end), empty when the build
-    // gives none.
+    // The growable area (above): [area_begin, area_end), growable_bytes on
+    // a growable_alignment boundary, empty when the build gives none. The
+    // heap searches below area_begin.
     uptr area_begin{0};
+    uptr area_end{0};
     usize committed{0};
     // The most the block has held committed at once (fixed_region_usage).
     usize committed_peak{0};
@@ -336,6 +354,8 @@ void set_up_block(const uptr begin) noexcept {
     block.zone_begin = aligned_at_or_after(begin, region_bytes);
     block.zone_end = block.zone_begin + zone_regions * region_bytes;
     block.area_begin = begin + heap_span_bytes;
+    if constexpr (growable_bytes != 0) block.area_begin = aligned_at_or_after(block.area_begin, growable_alignment);
+    block.area_end = block.area_begin + growable_bytes;
     give_range(block.begin, block.end);
     block.ready = true;
 }
@@ -480,10 +500,11 @@ void* reserve_growable(const usize bytes) noexcept {
             if (!block_ready()) return nullptr;
             // The area's own granules, first fit, as the heap's are searched.
             const usize area_first = static_cast<usize>((block.area_begin - block.begin) / granule_bytes);
+            const usize area_last = static_cast<usize>((block.area_end - block.begin) / granule_bytes);
             const usize rounded = (bytes + granule_bytes - 1) & ~(granule_bytes - 1);
             usize from = area_first;
-            while (from < granule_count) {
-                const FreeRange range = free_run_from(from, granule_count);
+            while (from < area_last) {
+                const FreeRange range = free_run_from(from, area_last);
                 if (range.end == 0) break;
                 from = static_cast<usize>((range.end - block.begin) / granule_bytes);
                 const uptr found = fit_in(range, range.begin, rounded, alignment);

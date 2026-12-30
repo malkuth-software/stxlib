@@ -488,7 +488,11 @@ def model_check_runs(root: pathlib.Path) -> None:
         for run in runs:
             if run.get('expect') == 'fail':
                 texts = recorder.texts_of(run.get('failing_text'))
-                check(texts != [] and all(str(text).startswith('Assertion violation: ') for text in texts),
+                # GenMC reports "Assertion violation: <text>"; ESBMC reports the
+                # assertion's own text under "Violated property:".
+                worded = item.get('tool') != 'GenMC' or all(str(text).startswith('Assertion violation: ')
+                                                              for text in texts)
+                check(texts != [] and worded,
                       'I16 ' + ' '.join(run.get('command', [])) + ' names the assertion it must trip')
         if any(run.get('expect') == 'fail' for run in runs) and item.get('tool') == 'GenMC':
             check(item.get('failing_status') == 42, 'I16 ' + str(item.get('id')) + ' requires GenMC\'s status 42')

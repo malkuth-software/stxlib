@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/io_loop.ic.toml",
-    "sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b"
+    "sha256": "662278764ea075578a7a3f1adc1ec76830a1e749c06f952a31045e1dfff48729"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_streams, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_listeners, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -88,7 +88,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_lanes, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -104,7 +104,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -121,7 +121,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_lane_bytes, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -137,7 +137,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -154,7 +154,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_window, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -170,7 +170,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -198,7 +198,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -226,7 +226,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -254,7 +254,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -282,7 +282,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -310,7 +310,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -338,7 +338,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -366,7 +366,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -394,7 +394,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -422,7 +422,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {
@@ -450,7 +450,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
+        "src/core/io.cpp": "aa77a67861988caa61fbc5f24f5a145050d984ce62d4e50741c279b149259c3f"
       }
     },
     {

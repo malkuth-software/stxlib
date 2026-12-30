@@ -23,6 +23,7 @@
 
 #include "core/growable.hpp"
 #include "core/host_failure.hpp"
+#include "core/process_memory.hpp"
 #include "core/spin_lock.hpp"
 #include "core/wtf8.hpp"
 #include "hosted/children_common.hpp"
@@ -158,8 +159,9 @@ usize grown_room(const usize room) noexcept {
     return result;
 }
 
-// Lists a running child for later reaping. The list grows in STXlib's
-// allocator, never under the lock; when it cannot grow, this thread waits
+// Lists a running child for later reaping. The list is the process's, so
+// it grows in the process's allocator (process_memory.hpp), never a run's
+// arena, and never under the lock; when it cannot grow, this thread waits
 // for the child (reap_now), so no child is ever dropped.
 void abandon(const i64 child) noexcept {
     reap_abandoned();
@@ -179,7 +181,7 @@ void abandon(const i64 child) noexcept {
             reap_now(child);
             return;
         }
-        const memory::SizedBlock block = memory::allocate_at_least(wanted * sizeof(i64), alignof(i64));
+        const memory::SizedBlock block = memory::process_allocate_at_least(wanted * sizeof(i64), alignof(i64));
         if (block.address == nullptr) {
             reap_now(child);
             return;
@@ -495,6 +497,19 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
 OperationStatus Child::kill() noexcept {
     const Operation operation = "stxlib.children.kill";
     if (phase_ != Phase::running) return OperationStatus::failure(children_detail::invalid_state(operation));
+    // The id is the child's only while the child is unreaped: running, or
+    // ended and waiting to be reaped (an ended child keeps its id, so the
+    // signal reaches nothing else). Asking without reaping (WNOWAIT) tells
+    // which; ECHILD says another part of the program reaped it and the id
+    // may name another process now, so it is never signalled.
+    for (;;) {
+        siginfo_t seen{};
+        if (::waitid(P_PID, static_cast<id_t>(child_pid(process_)), &seen, WEXITED | WNOHANG | WNOWAIT) == 0) break;
+        const int error = errno;
+        if (error == EINTR) continue;
+        if (error == ECHILD) phase_ = Phase::waited;
+        return OperationStatus::failure(record_of_errno(error, operation));
+    }
     if (::kill(child_pid(process_), SIGKILL) != 0) return OperationStatus::failure(record_of_errno(errno, operation));
     return OperationStatus::success();
 }

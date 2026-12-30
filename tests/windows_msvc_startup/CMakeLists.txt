@@ -14,7 +14,10 @@ set(stx_msvc_startup_probe_link
 function(stx_msvc_startup_probe target)
     target_compile_options(${target} PRIVATE ${stx_msvc_startup_probe_compile})
     target_link_options(${target} PRIVATE ${stx_msvc_startup_probe_link})
-    target_link_libraries(${target} PRIVATE stx_msvc_startup stx_msvc_startup_vcruntime_mode vcruntime.lib ucrt.lib)
+    # bcrypt: the fallback stack cookie's random source (security_cookie.cpp),
+    # which every GUI.Forms and STXlib image links through STXlib.
+    target_link_libraries(${target} PRIVATE stx_msvc_startup stx_msvc_startup_vcruntime_mode vcruntime.lib ucrt.lib
+                          bcrypt.lib)
 endfunction()
 
 # A DLL with static and thread_local state and no DllMain of its own.

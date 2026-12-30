@@ -161,6 +161,9 @@ public:
     // then, is never signalled.
     [[nodiscard]] OperationResult<ChildEnd> wait(Duration timeout) noexcept;
     // Ends the child forcibly (SIGKILL, TerminateProcess). Still wait for it.
+    // On POSIX hosts kill first asks whether the child is still unreaped;
+    // one reaped elsewhere fails with the host's ECHILD and counts as
+    // waited, as in wait, so its process id is never signalled.
     [[nodiscard]] OperationStatus kill() noexcept;
     // The child's captured output and error, read until the child closes
     // them. More than `limit` bytes: limit_exceeded with HostCode::too_long,

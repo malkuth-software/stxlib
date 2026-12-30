@@ -18,6 +18,7 @@ enum class Outcome : u8 {
     invalid_text = 2, // the host delivered text that is not UTF-8 or UTF-16
     out_of_memory = 3,
     io_error = 4,
+    interrupted = 5, // a signal arrived before any byte (POSIX EINTR)
 };
 
 // An outcome and, for closed and io_error, the host's code.

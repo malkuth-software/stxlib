@@ -5,8 +5,10 @@
 // suspend are not console control events, so watching them is unsupported.
 //
 // Change from stx_auxlib: the recorded and watched events and the
-// one-watch flag live in stxlib_state; the handler reaches them through a
-// pointer this module stores before installing it.
+// one-watch flag live in stxlib_state. The handler reaches them through
+// the state accessor, state::process_state, as events_posix.cpp's does;
+// this module keeps no namespace-scope state of its own (a pointer it
+// stored was a per-module copy, audit 2026-12-20 L02-013).
 
 #include "stxlib/events.hpp"
 #include "stxlib/tracing_marks.hpp"
@@ -31,8 +33,6 @@ namespace {
 constexpr u8 supported_bits = static_cast<u8>(static_cast<u8>(ProcessEvent::interrupt) |
                                               static_cast<u8>(ProcessEvent::terminate) |
                                               static_cast<u8>(ProcessEvent::hangup));
-
-std::atomic<state::ProcessState*> handler_state{nullptr};
 
 ProcessEvent event_of(const DWORD control) noexcept {
     switch (control) {
@@ -67,7 +67,7 @@ constexpr DWORD ending_poll_milliseconds = 10;
 // itself meanwhile ends this thread with it. Interrupts return at once:
 // they have no timeout and do not end the process.
 STXLIB_UNTRACED BOOL WINAPI record_event(const DWORD control) {
-    state::ProcessState* const process = handler_state.load(std::memory_order_acquire);
+    state::ProcessState* const process = state::process_state(state::layout_key);
     if (process == nullptr) return FALSE;
     const u8 bit = static_cast<u8>(event_of(control));
     if (((*process).watched_events.load(std::memory_order_acquire) & bit) == 0) return FALSE;
@@ -128,7 +128,6 @@ OperationResult<EventWatch> EventWatch::watch(const EventSet events) noexcept {
     }
     process.pending_events.store(0, std::memory_order_relaxed);
     process.watched_events.store(events.bits(), std::memory_order_release);
-    handler_state.store(&process, std::memory_order_release);
     if (!SetConsoleCtrlHandler(record_event, TRUE)) {
         const ForeignCode foreign = ForeignCode::of(ForeignFamily::windows_last_error, static_cast<i64>(GetLastError()));
         process.watched_events.store(0, std::memory_order_release);
@@ -142,10 +141,14 @@ OperationResult<EventWatch> EventWatch::watch(const EventSet events) noexcept {
     return OperationResult<EventWatch>::success(static_cast<EventWatch&&>(result));
 }
 
+// Takes only this watch's own events: an empty (default or moved-from)
+// watch takes none and leaves the live watch's events where they are.
 EventSet EventWatch::take() noexcept {
+    if (events_.empty()) return EventSet();
     state::ProcessState& process = state::current_process();
-    const u8 arrived = process.pending_events.exchange(0, std::memory_order_acquire);
-    const EventSet result = EventSet::of_bits(static_cast<u8>(arrived & events_.bits()));
+    const u8 mine = events_.bits();
+    const u8 arrived = process.pending_events.fetch_and(static_cast<u8>(~mine), std::memory_order_acquire);
+    const EventSet result = EventSet::of_bits(static_cast<u8>(arrived & mine));
     return result;
 }
 

@@ -385,15 +385,30 @@ bool extend(void* const address, const usize bytes, const usize more) noexcept {
     bool zero = false;
     {
         const SpaceLock scope;
-        bool done = false;
-        for (usize index = 0; index < space.count && !done; ++index) {
-            const FreeRange range = space.ranges[index];
-            if (range.begin != end) continue;
-            if (range.end - range.begin < more) return false;
-            remove_range(index);
+        // The free range that starts where the reservation ends, if any
+        // (the list is sorted by address): taken whole, its rest given back.
+        uptr previous = 0;
+        uptr at = space.head;
+        while (at != 0 && at < end) {
+            previous = at;
+            at = read_node(at).next;
+        }
+        const bool done = at == end;
+        if (done) {
+            const FreeNode range = read_node(at);
+            if (range.end - at < more) return false;
+            if (previous == 0) {
+                space.head = range.next;
+            } else {
+                FreeNode before = read_node(previous);
+                before.next = range.next;
+                write_node(previous, before);
+            }
+            clear_node(at);
+            space.counts.listed_ranges = space.counts.listed_ranges - 1;
+            space.counts.listed_bytes = space.counts.listed_bytes - static_cast<usize>(range.end - at);
             give_range(end + more, range.end, range.written);
             zero = range.written;
-            done = true;
         }
         if (!done) {
             if (reinterpret_cast<uptr>(::sbrk(0)) != end) return false;

@@ -45,6 +45,11 @@ constexpr usize compaction_bytes = 65536;
     return same;
 }
 
+// The same, against a bounded view of stored bytes (a watch's owner).
+[[nodiscard]] bool same_text(const TextView text, const View<char> bytes) noexcept {
+    return same_text(text, bytes.data(), bytes.count());
+}
+
 // Appends `value` to a match rule as a quoted value: a quote inside it is
 // closed, escaped and reopened ('\''), as the specification asks.
 [[nodiscard]] OperationStatus append_rule_value(Vector<char>& rule, const TextView key, const TextView value) noexcept {
@@ -436,9 +441,28 @@ void Connection::dispatch_reply(const Incoming& message) noexcept {
     }
 }
 
+namespace {
+
+// A sender the bus stamps as written: a unique name, or the bus itself. Any
+// other is a well-known name, which only its owner's unique name stands for.
+[[nodiscard]] bool names_itself(const TextView sender) noexcept {
+    const bool result = (sender.count() > 0 && sender.data()[0] == ':') || sender == bus_name;
+    return result;
+}
+
+} // namespace
+
 bool Connection::matches(const Watch& watch, const Incoming& message) const noexcept {
     const MessageHeader& header = *message.header;
     const char* const text = watch.text.view().data();
+    if (watch.sender_count != 0 && role_ == ConnectionRole::bus_client) {
+        const TextView sender = TextViewAccess::adopt_validated(text, watch.sender_count);
+        if (names_itself(sender)) {
+            if (!same_text(header.sender, text, watch.sender_count)) return false;
+        } else {
+            if (watch.owner_count == 0 || !same_text(header.sender, View<char>(watch.owner).first(watch.owner_count))) return false;
+        }
+    }
     usize at = watch.sender_count;
     if (watch.path_count != 0 && !same_text(header.path, text + at, watch.path_count)) return false;
     at += watch.path_count;
@@ -455,7 +479,73 @@ bool Connection::matches(const Watch& watch, const Incoming& message) const noex
     return true;
 }
 
+// The bus's NameOwnerChanged (name, old owner, new owner): every watch of
+// that name follows its new owner. Only the bus's own message counts.
+void Connection::owner_changed(const Incoming& message) noexcept {
+    const MessageHeader& header = *message.header;
+    if (role_ != ConnectionRole::bus_client || !(header.sender == bus_name) || !(header.interface == bus_interface) ||
+        !(header.member == TextView("NameOwnerChanged"))) {
+        return;
+    }
+    Reader body = message.body();
+    TextView name{};
+    TextView old_owner{};
+    TextView new_owner{};
+    if (!body.string(name) || !body.string(old_owner) || !body.string(new_owner)) return;
+    if (new_owner.count() > maximum_name_bytes) return;
+    for (usize index = 0; index < watches_.count(); ++index) {
+        Watch& entry = watches_[index];
+        if (entry.sender_count == 0 || !same_text(name, entry.text.view().data(), entry.sender_count)) continue;
+        for (usize at = 0; at < new_owner.count(); ++at) entry.owner[at] = new_owner.data()[at];
+        entry.owner_count = new_owner.count();
+        // A change from the bus outranks an answer still on its way.
+        entry.owner_serial = 0;
+    }
+}
+
+void Connection::owner_replied(void* const context, const Incoming& reply) noexcept {
+    Connection& connection = *static_cast<Connection*>(context);
+    const MessageHeader& header = *reply.header;
+    TextView owner{};
+    if (header.type == MessageType::method_return) {
+        Reader body = reply.body();
+        if (!body.string(owner) || owner.count() > maximum_name_bytes) owner = TextView{};
+    }
+    // An error (NameHasNoOwner, Disconnected) leaves the owner unknown.
+    for (usize index = 0; index < connection.watches_.count(); ++index) {
+        Watch& entry = connection.watches_[index];
+        if (entry.owner_serial != header.reply_serial) continue;
+        for (usize at = 0; at < owner.count(); ++at) entry.owner[at] = owner.data()[at];
+        entry.owner_count = owner.count();
+        entry.owner_serial = 0;
+    }
+}
+
+// Asks the bus to tell this watch about `name`'s owner changes (AddMatch
+// or RemoveMatch, by `member`) and, when adding, who owns it now.
+OperationStatus Connection::follow_owner(Watch& entry, const TextView member, const TextView name) noexcept {
+    SignalRule changes{};
+    changes.sender = bus_name;
+    changes.path = bus_path;
+    changes.interface = bus_interface;
+    changes.member = "NameOwnerChanged";
+    changes.first_argument = name;
+    const OperationStatus matched = send_match(member, changes);
+    if (matched.failed() || !(member == TextView("AddMatch"))) return matched;
+    Vector<Byte> body{};
+    Writer writer(body);
+    writer.string(name);
+    if (writer.failed()) return OperationStatus::failure(ErrorRecord::make(writer.failure(), "stxlib.dbus.connection.watch"));
+    const CallTarget target{bus_name, bus_path, bus_interface, "GetNameOwner"};
+    const OperationResult<u32> asked =
+        call(target, writer.signature_written(), body.view(), ReplyHandler{this, &Connection::owner_replied}, 0U);
+    if (asked.failed()) return asked.status();
+    entry.owner_serial = *asked.value();
+    return OperationStatus::success();
+}
+
 void Connection::dispatch_signal(const Incoming& message) noexcept {
+    owner_changed(message);
     // The matching watches' identities first, then each handler, checking
     // that its watch still stands (a handler may unwatch any of them).
     u32 matched[maximum_watches]{};
@@ -654,6 +744,10 @@ OperationResult<u32> Connection::watch(const SignalRule& rule, const SignalHandl
     if (role_ == ConnectionRole::bus_client) {
         const OperationStatus asked = send_match("AddMatch", rule);
         if (asked.failed()) return OperationResult<u32>::failure(*asked.error());
+        if (!rule.sender.empty() && !names_itself(rule.sender)) {
+            const OperationStatus followed = follow_owner(entry, "AddMatch", rule.sender);
+            if (followed.failed()) return OperationResult<u32>::failure(*followed.error());
+        }
     }
     const OperationStatus kept = watches_.push(static_cast<Watch&&>(entry));
     if (kept.failed()) return OperationResult<u32>::failure(*kept.error());
@@ -680,6 +774,10 @@ void Connection::unwatch(const u32 watch) noexcept {
             at += entry.member_count;
             rule.first_argument = TextViewAccess::adopt_validated(text + at, entry.argument_count);
             static_cast<void>(send_match("RemoveMatch", rule));
+            if (!rule.sender.empty() && !names_itself(rule.sender)) {
+                static_cast<void>(follow_owner(watches_[index], "RemoveMatch", rule.sender));
+                forget(watches_[index].owner_serial);
+            }
         }
         watches_.erase(index);
         return;

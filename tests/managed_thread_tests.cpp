@@ -116,6 +116,86 @@ void spin_is_abandoned_then_reclaimed() {
     CHECK(seen.reason == ManagedThreadReason::condemned);
 }
 
+// What an owner hears of a run's end (set_abandoned, set_reclaimed).
+struct Ends final {
+    Spin spin;
+    std::atomic<int> told{0};
+    std::atomic<int> told_state{-1};
+    std::atomic<int> reclaimed{0};
+    // How many abandon notices had been told when the reclaim began.
+    std::atomic<int> told_before_reclaim{-1};
+};
+
+void note_abandoned(void* const context, const ManagedThreadState state) noexcept {
+    Ends& ends = *static_cast<Ends*>(context);
+    ends.told_state.store(static_cast<int>(state), std::memory_order_relaxed);
+    ends.told.fetch_add(1, std::memory_order_acq_rel);
+}
+
+void note_reclaimed(void* const context, const ManagedThreadState state) noexcept {
+    static_cast<void>(state);
+    Ends& ends = *static_cast<Ends*>(context);
+    ends.told_before_reclaim.store(ends.told.load(std::memory_order_acquire), std::memory_order_relaxed);
+    ends.reclaimed.fetch_add(1, std::memory_order_acq_rel);
+}
+
+void ends_spinning(const StopSignal& stop, void* const context) noexcept {
+    spin_until_released(stop, &(*static_cast<Ends*>(context)).spin);
+}
+
+void ends_returning(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    static_cast<void>(context);
+}
+
+bool wait_count(const std::atomic<int>& count, const int expected) {
+    const IntervalTime started = IntervalTime::now();
+    while (count.load(std::memory_order_acquire) < expected) {
+        if (reclaim_limit < IntervalTime::now().since(started)) return false;
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return true;
+}
+
+// The class: an owner is told of every end, whether or not the run reaches
+// its root (an end swallowed when the root never runs). A run let go before
+// its root (abandoned_unsafe here, crashed_abandoned in
+// crash_is_told_abandoned) is told abandoned once, by the supervisor; when its root runs
+// later, the reclaim comes after the notice. The control: a run that
+// reaches its root at once is reclaimed and never told abandoned.
+void every_end_is_told_once() {
+    {
+        Ends ends;
+        ManagedThread thread;
+        thread.set_abandoned(&note_abandoned);
+        thread.set_reclaimed(&note_reclaimed);
+        CHECK(thread.start(&ends_spinning, &ends, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_flag(ends.spin.reached));
+        thread.condemn();
+        CHECK(wait_count(ends.told, 1));
+        CHECK(ends.told_state.load() == static_cast<int>(ManagedThreadState::abandoned_unsafe));
+        CHECK(ends.reclaimed.load() == 0);
+        ends.spin.release.store(1, std::memory_order_release);
+        CHECK(wait_reclaimed(thread));
+        CHECK(ends.reclaimed.load() == 1);
+        CHECK(ends.told_before_reclaim.load() == 1);
+        stxlib::sleep_for(Duration::milliseconds(50));
+        CHECK(ends.told.load() == 1);
+    }
+    {
+        Ends ends;
+        ManagedThread thread;
+        thread.set_abandoned(&note_abandoned);
+        thread.set_reclaimed(&note_reclaimed);
+        CHECK(thread.start(&ends_returning, &ends, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_reclaimed(thread));
+        // Several supervisor looks: none tells a reclaimed run let go.
+        stxlib::sleep_for(Duration::milliseconds(50));
+        CHECK(ends.reclaimed.load() == 1);
+        CHECK(ends.told.load() == 0);
+    }
+}
+
 // Parked in an STXlib sleep: a safe point.
 void sleeps_forever(const StopSignal& stop, void* const context) noexcept {
     static_cast<void>(stop);
@@ -742,6 +822,26 @@ void crash_is_abandoned() {
     }
 }
 
+void ends_faulting(const StopSignal& stop, void* const context) noexcept {
+    faults(stop, context);
+}
+
+// every_end_is_told_once's crash: the run never reaches its root, and the
+// supervisor tells the owner (the reclaim never runs).
+void crash_is_told_abandoned() {
+    // Static: a crashed run keeps what it was lent for the process's life.
+    static Ends ends;
+    ManagedThread thread;
+    thread.set_abandoned(&note_abandoned);
+    thread.set_reclaimed(&note_reclaimed);
+    CHECK(thread.start(&ends_faulting, &ends, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_count(ends.told, 1));
+    CHECK(ends.told_state.load() == static_cast<int>(ManagedThreadState::crashed_abandoned));
+    stxlib::sleep_for(Duration::milliseconds(50));
+    CHECK(ends.told.load() == 1);
+    CHECK(ends.reclaimed.load() == 0);
+}
+
 // The class: await_end returns for every way a run ends for good (it
 // returned, it was killed at a safe point, it crashed and was abandoned),
 // and by then the run is let go, so the owner's release condemns nothing.
@@ -1232,6 +1332,7 @@ int main() {
     // First: the range is wholly free only before any run.
     capacity_fills_then_refuses();
     spin_is_abandoned_then_reclaimed();
+    every_end_is_told_once();
     safe_points_kill();
     return_is_ended_and_slots_reuse();
     starts_below_capacity_never_refused();
@@ -1262,6 +1363,7 @@ int main() {
 #if !defined(__EMSCRIPTEN__)
     // Last: an abandoned crash keeps its slot for the process's life.
     crash_is_abandoned();
+    crash_is_told_abandoned();
     await_end_returns_at_every_end();
     plain_lock_left_by_a_crash_is_torn();
 #endif

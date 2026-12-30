@@ -217,6 +217,12 @@ wake. A harvest takes at most 64 events and only ORs bits.
   The watch never reaps: the caller reaps with one `waitpid` after the
   event, so the status stays the caller's. One process per stream
   (`limit_exceeded`, `busy`); the watch ends when the stream closes.
+  One watch per child in a loop, on every POSIX backend: a second stream
+  asking to watch a process another stream of the loop already watches is
+  refused (`invalid_argument`, `busy`). kqueue keys its process knote by
+  the pid alone, so a second watch would take the first's key and its
+  delete would remove the first's knote; the rule is the same everywhere,
+  so a program sees one behaviour on every POSIX host.
   - Linux: `pidfd_open` (raw syscall, kernel 5.3), registered with epoll
     or poll under a key holding slot, generation and kind; readable means
     exited. Without it (`ENOSYS`), epoll falls back to a `SIGCHLD`
@@ -262,13 +268,19 @@ only, on every host, and both ends check:
   FreeBSD; macOS gives the pid with `LOCAL_PEERPID`, FreeBSD with
   `LOCAL_PEERCRED`'s `cr_pid`), or on Windows
   `GetNamedPipeClientProcessId`, then that process's token user, compared
-  with `EqualSid`. Another user's connection, or one whose user the host
-  will not say, is closed unread, counted in `refused_connections`, and
+  with `EqualSid`, and its mandatory integrity level. The peer must match
+  in user and privilege: on POSIX the effective uid and gid, on Windows the
+  token user and integrity level, so an unelevated process of this user
+  never reaches an elevated one, nor the reverse. Another user's
+  connection (`other_user`), this user's at another privilege
+  (`other_privilege`), or one whose user the host will not say
+  (`unknown_user`), is closed unread, counted in `refused_connections`, and
   `ListenerEvents::refused` says why. `accepted` carries the peer's process
   id (0 where the host does not say).
 - *Connecting.* `connect_local` reads the server's user the same way
   (`getpeereid`/`SO_PEERCRED`; `GetNamedPipeServerProcessId` on Windows) and
-  refuses another user's endpoint with `permission_denied`, the handle closed
+  refuses an endpoint of another user or privilege with `permission_denied`,
+  the handle closed
   unwritten. A name squatted by another user can deny service; it never
   reads or writes as us. A POSIX connect that answers `EINPROGRESS` cannot
   be checked yet and fails as busy (AF_UNIX connects complete at once on

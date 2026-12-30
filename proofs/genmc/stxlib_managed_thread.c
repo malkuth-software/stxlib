@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's fourteen handshakes between the
+// Weak-memory model check of ManagedThread's fifteen handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each scenario's `// copies:`
 // lines name the definitions its steps copy (path#name); the record hashes
@@ -149,9 +149,13 @@
 //   committed. The start takes it (its generation 0 -> 1), commits and
 //   makes the Slot (its writes, modelled relaxed), and stores the slot's
 //   built flag (release); the supervisor reads the flag (acquire) and reads
-//   the Slot only when it is set. Property: the supervisor never reads a
-//   Slot that was not made. -DBROKEN_RELAXED_BUILT stores the flag
-//   relaxed.
+//   the Slot only when it is set. A first take whose control-page commit
+//   is refused (faults::commit_pages, the host's or the fault plan's
+//   refusal) gives the slot back unbuilt (its generation 1 -> 2, release)
+//   before it makes anything; a second start then takes it (2 -> 3) and
+//   builds it. Properties: the supervisor never reads a Slot that was not
+//   made; no two takers hold the slot at once; the Slot is made at most
+//   once. -DBROKEN_RELAXED_BUILT stores the flag relaxed.
 // copies: src/core/managed_thread.cpp#take_free, src/core/managed_thread.cpp#supervise
 // copies: src/core/managed_arena.cpp#slot_built
 //
@@ -191,9 +195,33 @@
 // copies: src/hosted/emscripten/managed_thread_emscripten.cpp#exit_pass, src/hosted/emscripten/managed_thread_emscripten.cpp#await_gone
 // copies: src/hosted/emscripten/managed_thread_emscripten.cpp#reap, src/core/managed_thread.cpp#sample_cpu_time
 //
+// SCENARIO 15, the owner's abandon notice against the root's reclaim
+//   (managed_thread.cpp tell_abandoned, look_at, finish, reset_slot and
+//   ManagedThread::start; managed_slot.hpp, abandoned_word): the
+//   supervisor gives the run up (its look_at) while the run reaches its
+//   root (finish), the race the word exists for. The supervisor claims the
+//   word 0 -> 1 (acq_rel), tells the owner (the abandoned hook), stores 2
+//   (release) and wakes the word (atomic_wait_backend::wake_all). The
+//   root claims the word 0 -> 2 (acq_rel); when that fails, while it reads
+//   1 (acquire) it sleeps on the word (atomic_wait_backend::wait: compare
+//   and sleep as one step, against the wake), then runs the owner's
+//   reclaimed hook. The host's wait is modelled as the kernel's: the
+//   comparison and the sleep, and the wake's look for sleepers, each under
+//   one bucket lock. A root that sleeps stops its thread there; main
+//   checks that it was woken and, joined, runs the rest of its finish.
+//   Properties: the notice is told at most once, and exactly when the
+//   supervisor's claim came first; the two hooks never overlap and the
+//   abandoned one ends before the reclaimed one begins; a root that sleeps
+//   is woken. -DBROKEN_NO_WAKE leaves the wake out (the root sleeps for
+//   good); -DBROKEN_RELAXED_TOLD stores the 2 relaxed (the reclaimed hook
+//   may begin before the abandoned one is seen to end).
+// copies: src/core/managed_thread.cpp#tell_abandoned, src/core/managed_thread.cpp#look_at
+// copies: src/core/managed_thread.cpp#finish, src/core/managed_thread.cpp#reset_slot
+// copies: src/core/managed_thread.cpp#ManagedThread::start
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 14, and each broken variant with its scenario. The
+// and SCENARIO=2 to 15, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -689,6 +717,26 @@ static atomic_int slot_phase = -1;
 static atomic_uint generation = 0u;
 static atomic_uint built = 0u;
 static int read_unmade;
+// Takers holding the slot now, the most seen at once, and Slots made.
+static atomic_int holding;
+static atomic_int most_holding;
+static atomic_int made;
+
+// take_free's claim of an even generation (the slot is free).
+static int claim(unsigned* const taken) {
+    unsigned seen = atomic_load_explicit(&generation, memory_order_acquire);
+    if ((seen & 1u) != 0) return 0;
+    if (!atomic_compare_exchange_strong_explicit(&generation, &seen, seen + 1u, memory_order_acq_rel,
+                                                 memory_order_acquire)) {
+        return 0;
+    }
+    const int now = atomic_fetch_add_explicit(&holding, 1, memory_order_relaxed) + 1;
+    if (now > atomic_load_explicit(&most_holding, memory_order_relaxed)) {
+        atomic_store_explicit(&most_holding, now, memory_order_relaxed);
+    }
+    *taken = seen + 1u;
+    return 1;
+}
 
 static void* supervisor(void* argument) {
     (void)argument;
@@ -701,14 +749,117 @@ static void* supervisor(void* argument) {
 
 static void* run(void* argument) {
     (void)argument;
-    // take_free, the slot's first take.
-    unsigned seen = 0u;
-    if (!atomic_compare_exchange_strong_explicit(&generation, &seen, 1u, memory_order_acq_rel,
+    // take_free: a take that finds the slot unbuilt builds it.
+    unsigned taken = 0u;
+    if (!claim(&taken)) return 0;
+    if (atomic_load_explicit(&built, memory_order_acquire) == 0u) {
+        atomic_fetch_add_explicit(&made, 1, memory_order_relaxed);
+        atomic_store_explicit(&slot_phase, 0, memory_order_relaxed);
+        atomic_store_explicit(&built, 1u, BUILT);
+    }
+    atomic_fetch_sub_explicit(&holding, 1, memory_order_relaxed);
+    return 0;
+}
+
+static void* refused(void* argument) {
+    (void)argument;
+    // take_free with the control pages' commit refused: nothing made, the
+    // slot given back unbuilt (generation seen + 2, release).
+    unsigned taken = 0u;
+    if (!claim(&taken)) return 0;
+    if (atomic_load_explicit(&built, memory_order_acquire) != 0u) {
+        atomic_fetch_sub_explicit(&holding, 1, memory_order_relaxed);
+        return 0;
+    }
+    atomic_fetch_sub_explicit(&holding, 1, memory_order_relaxed);
+    atomic_store_explicit(&generation, taken + 1u, memory_order_release);
+    return 0;
+}
+
+#elif SCENARIO == 15
+
+#if defined(BROKEN_RELAXED_TOLD)
+#define TOLD memory_order_relaxed
+#else
+#define TOLD memory_order_release
+#endif
+
+// abandoned_word: 0 untold, 1 being told, 2 closed.
+static atomic_uint word;
+// The host's wait: its bucket lock, a sleeper on the word, and its wake.
+static pthread_mutex_t bucket = PTHREAD_MUTEX_INITIALIZER;
+static atomic_int asleep;
+static atomic_int woken;
+// The hooks: inside the abandoned one, times told, the reclaimed one run.
+static atomic_int in_abandoned;
+static atomic_int told;
+static atomic_int reclaimed_ran;
+static atomic_int closed_first;
+
+// atomic_wait_backend::wait(word, expected): compares and sleeps as one
+// step against the wake. Returns 1 when the caller sleeps.
+static int host_wait(const unsigned expected) {
+    pthread_mutex_lock(&bucket);
+    int sleeps = 0;
+    if (atomic_load_explicit(&word, memory_order_relaxed) == expected) {
+        atomic_store_explicit(&asleep, 1, memory_order_relaxed);
+        sleeps = 1;
+    }
+    pthread_mutex_unlock(&bucket);
+    return sleeps;
+}
+
+// atomic_wait_backend::wake_all(word).
+static void host_wake(void) {
+    pthread_mutex_lock(&bucket);
+    if (atomic_load_explicit(&asleep, memory_order_relaxed) != 0) {
+        atomic_store_explicit(&woken, 1, memory_order_relaxed);
+    }
+    pthread_mutex_unlock(&bucket);
+}
+
+// finish, from the word's 2 on: the owner's reclaimed hook.
+static void reclaimed_hook(void) {
+    assert(atomic_load_explicit(&in_abandoned, memory_order_relaxed) == 0);
+    atomic_store_explicit(&reclaimed_ran, 1, memory_order_relaxed);
+}
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // look_at, then tell_abandoned.
+    unsigned untold = 0u;
+    if (!atomic_compare_exchange_strong_explicit(&word, &untold, 1u, memory_order_acq_rel,
                                                  memory_order_acquire)) {
         return 0;
     }
-    atomic_store_explicit(&slot_phase, 0, memory_order_relaxed);
-    atomic_store_explicit(&built, 1u, BUILT);
+    atomic_store_explicit(&in_abandoned, 1, memory_order_relaxed);
+    atomic_fetch_add_explicit(&told, 1, memory_order_relaxed);
+    assert(atomic_load_explicit(&reclaimed_ran, memory_order_relaxed) == 0);
+    atomic_store_explicit(&in_abandoned, 0, memory_order_relaxed);
+    atomic_store_explicit(&word, 2u, TOLD);
+#if !defined(BROKEN_NO_WAKE)
+    host_wake();
+#endif
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // finish: close the word, or wait out a notice being told.
+    unsigned untold = 0u;
+    if (atomic_compare_exchange_strong_explicit(&word, &untold, 2u, memory_order_acq_rel,
+                                                memory_order_acquire)) {
+        atomic_store_explicit(&closed_first, 1, memory_order_relaxed);
+    } else {
+        // The loop's one turn: a read of 1 sleeps, unless the comparison
+        // under the bucket lock already sees 2. GenMC bounds no loop here.
+        if (atomic_load_explicit(&word, memory_order_acquire) == 1u) {
+            if (host_wait(1u)) return 0;
+            // The comparison saw the 2: the loop's next read takes it.
+            assert(atomic_load_explicit(&word, memory_order_acquire) == 2u);
+        }
+    }
+    reclaimed_hook();
     return 0;
 }
 
@@ -848,6 +999,12 @@ int main(void) {
     pthread_create(&threads[1], 0, owner, 0);
     pthread_create(&threads[2], 0, run, 0);
     for (int index = 0; index < 3; ++index) pthread_join(threads[index], 0);
+#elif SCENARIO == 13
+    pthread_t threads[3];
+    pthread_create(&threads[0], 0, supervisor, 0);
+    pthread_create(&threads[1], 0, refused, 0);
+    pthread_create(&threads[2], 0, run, 0);
+    for (int index = 0; index < 3; ++index) pthread_join(threads[index], 0);
 #elif SCENARIO == 12
     pthread_t threads[4];
     pthread_create(&threads[0], 0, supervisor, 0);
@@ -871,6 +1028,17 @@ int main(void) {
     assert(atomic_load(&holders) == 0u);
 #elif SCENARIO == 13
     assert(read_unmade == 0);
+    assert(atomic_load(&most_holding) <= 1);
+    assert(atomic_load(&made) <= 1);
+#elif SCENARIO == 15
+    // A root that slept is woken; woken, its finish goes on from the 2.
+    assert(atomic_load(&asleep) == 0 || atomic_load(&woken) == 1);
+    if (atomic_load(&asleep) != 0) {
+        assert(atomic_load(&word) == 2u);
+        reclaimed_hook();
+    }
+    assert(atomic_load(&told) == 1 - atomic_load(&closed_first));
+    assert(atomic_load(&reclaimed_ran) == 1);
 #elif SCENARIO == 2
     assert(atomic_load(&frees) == 1);
     assert(atomic_load(&generation) == 1);

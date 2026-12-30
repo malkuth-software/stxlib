@@ -12,16 +12,11 @@
 #include "core/host_failure.hpp"
 #include "core/surface_blit.hpp"
 #include "hosted/surface_backend.hpp"
+#include "state/state.hpp"
 
 #include <atomic>
 
 namespace stxlib {
-
-namespace {
-
-std::atomic<bool> surface_claimed{false};
-
-} // namespace
 
 Surface::Surface(detail::SurfaceState* const state) noexcept : state_(state) {}
 
@@ -97,7 +92,7 @@ void Surface::close() noexcept {
     if (state == nullptr) return;
     state_ = nullptr;
     surface_backend::close(state);
-    surface_claimed.store(false, std::memory_order_release);
+    state::current_process().surface_claimed.store(false, std::memory_order_release);
 }
 
 OperationResult<Surface> open_surface_t::operator()() const noexcept {
@@ -108,13 +103,13 @@ OperationResult<Surface> open_surface_t::operator()() const noexcept {
 
 OperationResult<Surface> open_surface_t::operator()(const SurfaceOptions& options) const noexcept {
     bool expected = false;
-    if (!surface_claimed.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+    if (!state::current_process().surface_claimed.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
         return OperationResult<Surface>::failure(
             host_failure::record(ErrorKind::limit_exceeded, "stxlib.surface.open", HostCode::busy));
     }
     OperationResult<detail::SurfaceState*> opened = surface_backend::open(options);
     if (opened.failed()) {
-        surface_claimed.store(false, std::memory_order_release);
+        state::current_process().surface_claimed.store(false, std::memory_order_release);
         return OperationResult<Surface>::failure(*opened.error());
     }
     Surface surface(*opened.value());

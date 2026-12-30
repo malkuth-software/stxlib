@@ -128,7 +128,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 25;
+inline constexpr u32 layout_version = 26;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -445,7 +445,9 @@ struct ProcessState final {
     // `pending` holds bytes read past the last returned line, in a block
     // from STXlib's allocator (memory.hpp), which every module shares
     // (layout 5), so a line begun in one module's call continues in
-    // another's. Never released: it lives as long as the process.
+    // another's. Never released: it lives as long as the process, so it
+    // grows through memory::process_allocate_at_least (core/process_memory.hpp),
+    // never a run's arena.
     SpinLock console_output_lock{};
     SpinLock console_input_lock{};
     char* console_pending{nullptr};
@@ -483,7 +485,7 @@ struct ProcessState final {
 
     // Child processes (children_posix.cpp): children destroyed before being
     // waited for, reaped without blocking by later starts and waits. The
-    // list is a block from STXlib's allocator (memory::allocate_at_least)
+    // list is a block from the process's allocator (memory::process_allocate_at_least, never a run's arena)
     // with room for abandoned_child_room children, grown by doubling and
     // kept for the process's life; it has no capacity of its own. When it
     // cannot grow, the abandoning thread waits for that child itself, so a
@@ -560,6 +562,18 @@ struct ProcessState final {
     // written only by tasks on that queue. Unused elsewhere.
     std::atomic<void*> audio_listener_queue{nullptr};
     void* audio_listening[audio_listener_capacity]{};
+    // The display surface (layout 26; core/surface.cpp): true while a
+    // Surface, opened by any module, holds the process's one surface.
+    std::atomic<bool> surface_claimed{false};
+    // The SIGCHLD fallback (layout 26; hosted/posix/io_posix.cpp,
+    // Loop::watch_process where there is no pidfd): the first module to
+    // need it installs it, under child_signal_lock, once for the process
+    // (child_signal_tried); the self-pipe's ends plus one, 0 while there is
+    // none, which every module's loops wait on and the handler reads.
+    SpinLock child_signal_lock{};
+    bool child_signal_tried{false};
+    std::atomic<u32> child_pipe_read{0};
+    std::atomic<u32> child_pipe_write{0};
 #if defined(STXLIB_FAULT_INJECTION)
     // The test build's fault plan (FaultPlan, above).
     FaultPlan faults{};

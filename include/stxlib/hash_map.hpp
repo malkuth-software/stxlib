@@ -301,9 +301,12 @@ public:
         : index_(static_cast<HashIndex&&>(other.index_)), values_(static_cast<detail::HashSlotValues<Value>&&>(other.values_)) {}
     HashMap& operator=(HashMap&& other) noexcept {
         if (this == &other) return *this;
+        // The source is taken first: it may live in one of this map's
+        // values, which the clear below ends, and nothing reads it after.
+        HashMap taken(static_cast<HashMap&&>(other));
         clear();
-        index_ = static_cast<HashIndex&&>(other.index_);
-        values_.take(other.values_);
+        index_ = static_cast<HashIndex&&>(taken.index_);
+        values_.take(taken.values_);
         return *this;
     }
     HashMap(const HashMap&) = delete;
@@ -381,9 +384,12 @@ public:
           values_(static_cast<detail::HashSlotValues<Value>&&>(other.values_)) {}
     HashTextMap& operator=(HashTextMap&& other) noexcept {
         if (this == &other) return *this;
+        // The source is taken first: it may live in one of this map's
+        // values, which the clear below ends, and nothing reads it after.
+        HashTextMap taken(static_cast<HashTextMap&&>(other));
         clear();
-        index_ = static_cast<HashTextIndex&&>(other.index_);
-        values_.take(other.values_);
+        index_ = static_cast<HashTextIndex&&>(taken.index_);
+        values_.take(taken.values_);
         return *this;
     }
     HashTextMap(const HashTextMap&) = delete;

@@ -501,7 +501,7 @@
       "fails": [
         {
           "failure": "invalid_argument",
-          "when": "the stream is stale, the pid is below 1, or kqueue finds the process gone",
+          "when": "the stream is stale, the pid is below 1, kqueue finds the process gone, or another stream of the loop watches the process",
           "leaves": "unchanged"
         },
         {

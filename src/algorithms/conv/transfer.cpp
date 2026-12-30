@@ -1275,6 +1275,9 @@ OperationStatus transfer_t::operator()(const Field& field, const MeshMap& map, c
     return detail::preview(*FieldAccess::state(field), any, destination, region, *FieldAccess::state(workspace));
 }
 
+// The largest ratio of w over a canon region (conv.hpp, ProjectiveMap).
+constexpr double projective_reach = 32.0;
+
 OperationStatus transfer_t::operator()(const Field& field, const ProjectiveMap& map, const Mode mode, const MutableRgba8Image& destination,
                          const Region& region, Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.projective", field, destination, region, workspace);
@@ -1283,14 +1286,26 @@ OperationStatus transfer_t::operator()(const Field& field, const ProjectiveMap& 
         if (!detail::finite(map.h[k])) return detail::refused("stxlib.conv.transfer.projective", "the map's coefficients must be finite");
     }
     if (region.x0 < region.x1 && region.y0 < region.y1) {
-        // w is linear, so positive at the region's four corner centres means positive on it.
-        const double xs[2]{static_cast<double>(region.x0), static_cast<double>(region.x1 - 1)};
-        const double ys[2]{static_cast<double>(region.y0), static_cast<double>(region.y1 - 1)};
+        // Canon integrates each pixel over its square, [x - 1/2, x + 1/2] x [y - 1/2, y + 1/2],
+        // so w is asked of the region's outer corners, half a pixel beyond the corner centres.
+        // w is linear, so its least and largest there are its least and largest on the squares.
+        const double xs[2]{static_cast<double>(region.x0) - 0.5, static_cast<double>(region.x1) - 0.5};
+        const double ys[2]{static_cast<double>(region.y0) - 0.5, static_cast<double>(region.y1) - 0.5};
+        double least_w = map.h[6] * xs[0] + map.h[7] * ys[0] + map.h[8];
+        double largest_w = least_w;
         for (usize a = 0; a < 2; ++a) {
             for (usize b = 0; b < 2; ++b) {
                 const double w = map.h[6] * xs[a] + map.h[7] * ys[b] + map.h[8];
-                if (!(w > 0.0)) return detail::refused("stxlib.conv.transfer.projective", "w must be positive on the region");
+                least_w = w < least_w ? w : least_w;
+                largest_w = w > largest_w ? w : largest_w;
             }
+        }
+        if (!(least_w > 0.0)) return detail::refused("stxlib.conv.transfer.projective", "w must be positive on the region");
+        // The pixel reduction canon may meet: w falls to no less than 1/projective_reach of
+        // its largest, so the subdivision of a pixel and the cells a piece covers stay within
+        // what the map was admitted for (as the composited affine path's reach).
+        if (mode == Mode::canon && least_w * projective_reach < largest_w) {
+            return detail::refused("stxlib.conv.transfer.projective", "w varies over the region by more than the projective reach");
         }
     }
     // A transposed field reads (v, u): the numerators' rows swapped.

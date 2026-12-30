@@ -29,6 +29,7 @@
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
 
+#include "hosted/io_backend.hpp"
 #include "test_support.hpp"
 
 #include <atomic>
@@ -1205,6 +1206,47 @@ void local_listener() {
 // same pass; the readable bit that pass was given must not outlive it (an
 // edge in probe_lent is a violation, and the stream used to end with
 // protocol_violation in the round after its first read).
+// The peer rule of local endpoints (section 4), the one both hosts judge
+// with: every combination of known, user and privilege, so a peer that
+// differs in any of them is refused and only the same identity is
+// admitted (the negative control). A privilege that differs while the user
+// matches is the elevated/unelevated case (Windows integrity level, POSIX
+// effective gid).
+void peer_identity_rule() {
+    using stxlib::io::PeerRefusal;
+    using stxlib::io::backend::judge_peer;
+    using stxlib::io::backend::refusal_of;
+    using Verdict = stxlib::io::backend::PeerCheck::Verdict;
+    const u64 privileges[] = {0, 1, 0x2000, 0x3000, 0x4000, ~static_cast<u64>(0)};
+    const bool both[] = {false, true};
+    u32 admitted = 0;
+    for (const bool known : both) {
+        for (const bool same_user : both) {
+            for (const u64 own : privileges) {
+                for (const u64 peer : privileges) {
+                    const Verdict verdict = judge_peer(known, same_user, own, peer);
+                    const bool same = known && same_user && own == peer;
+                    CHECK((verdict == Verdict::same_identity) == same);
+                    if (same) {
+                        admitted += 1;
+                        continue;
+                    }
+                    const PeerRefusal why = refusal_of(verdict);
+                    CHECK(why != PeerRefusal::no_slot);
+                    if (!known) CHECK(why == PeerRefusal::unknown_user);
+                    if (known && !same_user) CHECK(why == PeerRefusal::other_user);
+                    if (known && same_user) CHECK(why == PeerRefusal::other_privilege);
+                }
+            }
+        }
+    }
+    // Control: the same identity is admitted at every privilege, once each.
+    CHECK(admitted == sizeof privileges / sizeof privileges[0]);
+    // The host's own process (the local_listener test) is the same identity.
+    static_assert(judge_peer(true, true, 0x2000, 0x2000) == Verdict::same_identity);
+    static_assert(judge_peer(true, true, 0x2000, 0x3000) == Verdict::other_privilege);
+}
+
 void reads_in_rounds() {
     Inbox first;
     Inbox second;
@@ -1688,6 +1730,75 @@ void watch_process_events() {
 
 // ---- Windows: the close debt ----
 
+// One watch per child in a loop, on every POSIX backend: a second stream
+// asking to watch a child another stream watches is refused (invalid_argument),
+// whichever backend serves the loop (kqueue keys a process knote by the pid
+// alone). The negative control: the same second stream may watch another
+// child, so the refusal is about the child, not the stream.
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+struct GatedChild final {
+    pid_t pid{-1};
+    int gate{-1};
+};
+
+GatedChild start_gated_child() {
+    int gate[2] = {-1, -1};
+    CHECK(::pipe(gate) == 0);
+    const pid_t child = ::fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        static_cast<void>(::close(gate[1]));
+        char byte = 0;
+        static_cast<void>(::read(gate[0], &byte, 1));
+        ::_exit(0);
+    }
+    static_cast<void>(::close(gate[0]));
+    GatedChild made{};
+    made.pid = child;
+    made.gate = gate[1];
+    return made;
+}
+
+void end_gated_child(const GatedChild& child) {
+    static_cast<void>(::close(child.gate));
+    int status = 0;
+    const pid_t reaped = ::waitpid(child.pid, &status, 0);
+    CHECK(reaped == child.pid);
+}
+#endif
+
+void one_watch_per_child() {
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    Inbox first;
+    Inbox second;
+    Loop loop = make_loop(LoopLimits{});
+    const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
+    pump_passes_only(loop, 4);
+    const GatedChild shared = start_gated_child();
+    const GatedChild other = start_gated_child();
+    const OperationStatus watched = loop.watch_process(pair.first, static_cast<i64>(shared.pid));
+    if (watched.failed()) {
+        // The poll backend without pidfd_open watches nothing.
+        CHECK((*watched.error()).kind() == ErrorKind::unsupported);
+    } else {
+        const OperationStatus twice = loop.watch_process(pair.second, static_cast<i64>(shared.pid));
+        CHECK(twice.failed());
+        if (twice.failed()) CHECK((*twice.error()).kind() == ErrorKind::invalid_argument);
+        // The negative control: the second stream watches another child.
+        const OperationStatus another = loop.watch_process(pair.second, static_cast<i64>(other.pid));
+        CHECK(another.succeeded());
+    }
+    CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
+    CHECK(loop.close(pair.second, CloseMode::discard) == CloseResult::accepted);
+    CHECK(pump(loop, &inbox_ended, &first));
+    CHECK(pump(loop, &inbox_ended, &second));
+    // `other` was forked after `shared`'s gate was made, so it holds that
+    // gate's write end too: it ends first, or `shared` never reads its end.
+    end_gated_child(other);
+    end_gated_child(shared);
+#endif
+}
+
 void windows_close_debt() {
 #if defined(_WIN32)
     Inbox first;
@@ -1735,6 +1846,7 @@ int main() {
     loop_thread();
     slot_reuse_across_threads();
     local_listener();
+    peer_identity_rule();
     reads_in_rounds();
     blocking_edge();
     blocking_edge_stops_blocked_calls();
@@ -1743,6 +1855,7 @@ int main() {
     blocking_edge_late_message_after_loop_moved();
     watch_job_events();
     watch_process_events();
+    one_watch_per_child();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }

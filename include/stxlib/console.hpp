@@ -94,8 +94,11 @@ private:
 // of more than `limit` bytes (the line is consumed through its ending, so
 // the next call starts at the following line); invalid_argument with
 // HostCode::invalid_text for a line that is not UTF-8 (consumed);
-// out_of_memory; io_failure; interrupted, with nothing read, when the
-// process is ending on Windows and another thread holds the input lock.
+// out_of_memory; io_failure; interrupted, when the process is ending on
+// Windows and another thread holds the input lock, or on POSIX when a signal
+// (a watched ProcessEvent, events.hpp) arrives while it waits for input.
+// An interrupted read consumes nothing: the bytes of an unfinished line stay
+// in the read-ahead, and the next call goes on from them.
 // Each line is a string of its own, bounded by
 // `limit` (house style §6, audit A, X10): reading a console line is
 // interactive and never a hot path.
