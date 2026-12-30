@@ -1218,9 +1218,10 @@ void peer_identity_rule() {
     using stxlib::io::backend::refusal_of;
     using Verdict = stxlib::io::backend::PeerCheck::Verdict;
     const u64 privileges[] = {0, 1, 0x2000, 0x3000, 0x4000, ~static_cast<u64>(0)};
+    const bool both[] = {false, true};
     u32 admitted = 0;
-    for (const bool known : {false, true}) {
-        for (const bool same_user : {false, true}) {
+    for (const bool known : both) {
+        for (const bool same_user : both) {
             for (const u64 own : privileges) {
                 for (const u64 peer : privileges) {
                     const Verdict verdict = judge_peer(known, same_user, own, peer);
