@@ -39,6 +39,7 @@ extern "C" {
 @property (readwrite, copy, atomic) NSColor *backgroundColor;
 @property (readwrite, weak, atomic) id<NSTextFieldDelegate> delegate;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isEditable) BOOL editable;
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isSelectable) BOOL selectable;
 @end
 #endif
 #if defined(__OBJC__)

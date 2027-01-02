@@ -51,6 +51,7 @@ enum CGColorRenderingIntent : int32_t {
 #endif
 #define CG_HDR_BT_2100 1
 extern const CFStringRef kCGColorSpaceSRGB;
+extern CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 extern CGColorSpaceRef CGColorSpaceCreateWithName(CFStringRef);
 extern CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef);
 extern void CGColorSpaceRelease(CGColorSpaceRef);

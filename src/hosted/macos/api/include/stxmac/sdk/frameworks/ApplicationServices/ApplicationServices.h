@@ -6,15 +6,19 @@
 
 #include <stxmac/supplement.h>
 
-#ifndef __CORESERVICES__
+#include <Availability.h>
+#if !defined(__OBJC__)
 #include <CoreServices/CoreServices.h>
+#endif
+#ifndef __CORESERVICES__
+#if defined(__OBJC__)
+#include <CoreServices/CoreServices.h>
+#endif
 #endif
 #include <stxmac/sdk/frameworks/ATS/ATS.h>
 #include <stxmac/sdk/frameworks/ColorSync/ColorSync.h>
 #include <CoreGraphics/CoreGraphics.h>
-#ifndef __CORETEXT__
 #include <CoreText/CoreText.h>
-#endif
 #include <stxmac/sdk/frameworks/HIServices/HIServices.h>
 #include <ImageIO/ImageIO.h>
 #include <stxmac/sdk/frameworks/PrintCore/PrintCore.h>

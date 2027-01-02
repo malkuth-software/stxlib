@@ -3,17 +3,9 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CORETEXT_SFNTLAYOUTTYPES_H
 #define STXMAC_SDK_FRAMEWORKS_CORETEXT_SFNTLAYOUTTYPES_H
-#define __SFNTLAYOUTTYPES__
 
 #include <stxmac/supplement.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-#define __SFNTLAYOUTTYPES__
-#ifdef __cplusplus
-}
-#endif
 #include <stxmac/sdk/include/os/availability.h>
 #include <stxmac/sdk/include/MacTypes.h>
 

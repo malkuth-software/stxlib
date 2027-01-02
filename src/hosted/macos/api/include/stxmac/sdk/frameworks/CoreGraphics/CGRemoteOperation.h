@@ -18,6 +18,7 @@
 extern "C" {
 #endif
 #define CGEventNoErr ((CGError)0)
+typedef uint16_t CGKeyCode;
 extern CGError CGWarpMouseCursorPosition(CGPoint);
 #define kCGMouseDownEventMaskingDeadSwitchTimeout (0x1.e000000000000p+5)
 extern CGError CGAssociateMouseAndMouseCursorPosition(boolean_t);

@@ -13,17 +13,23 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if defined(__OBJC__)
 struct CGColor;
-#endif
-#if defined(__OBJC__)
 typedef struct CGColor *CGColorRef;
-#endif
 #ifdef __cplusplus
 }
 #endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGBase.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGColorSpace.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGPattern.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGColorRef CGColorCreateGenericGray(CGFloat, CGFloat);
+extern CGColorRef CGColorGetConstantColor(CFStringRef);
+extern void CGColorRelease(CGColorRef);
+extern const CFStringRef kCGColorBlack;
+#ifdef __cplusplus
+}
+#endif
 
 #endif

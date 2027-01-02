@@ -21,17 +21,17 @@ extern "C" {
 #define roundup(x, y) ( ( ( ( x ) % ( y ) ) == 0 ) ? ( x ) : ( ( x ) + ( ( y ) - ( ( x ) % ( y ) ) ) ) )
 #if defined(__OBJC__)
 #ifndef MIN
-#define MIN(a, b) ({ __typeof__(a) stxmac_min_a = (a); __typeof__(b) stxmac_min_b = (b); stxmac_min_a < stxmac_min_b ? stxmac_min_a : stxmac_min_b; })
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 #elif !defined(__OBJC__)
-#define MIN(a, b) ({ __typeof__(a) stxmac_min_a = (a); __typeof__(b) stxmac_min_b = (b); stxmac_min_a < stxmac_min_b ? stxmac_min_a : stxmac_min_b; })
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #endif
 #if defined(__OBJC__)
 #ifndef MAX
-#define MAX(a, b) ({ __typeof__(a) stxmac_max_a = (a); __typeof__(b) stxmac_max_b = (b); stxmac_max_a > stxmac_max_b ? stxmac_max_a : stxmac_max_b; })
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
 #endif
 #elif !defined(__OBJC__)
-#define MAX(a, b) ({ __typeof__(a) stxmac_max_a = (a); __typeof__(b) stxmac_max_b = (b); stxmac_max_a > stxmac_max_b ? stxmac_max_a : stxmac_max_b; })
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
 #endif
 #ifdef __cplusplus
 }

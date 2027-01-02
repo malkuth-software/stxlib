@@ -4,6 +4,7 @@ enumerator NSDataWritingFileProtectionCompleteWhenUserInactive: no value observe
 enumerator UNAuthorizationOptionAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowInCarPlay: no value observed
+facts probe on arm64: stxmac_u("align:GLvoid", alignof(GLvoid), 0); does not compile
 facts probe on arm64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
 facts probe on arm64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
@@ -11,9 +12,11 @@ facts probe on arm64: stxmac_u("enum:NSDataWritingFileProtectionCompleteWhenUser
 facts probe on arm64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
+facts probe on arm64: stxmac_u("size:GLvoid", sizeof(GLvoid), 0); does not compile
 facts probe on arm64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("size:print_task_printer_t", sizeof(print_task_printer_t), 0); does not compile
 facts probe on arm64: stxmac_u("size:vm_range_recorder_t", sizeof(vm_range_recorder_t), 0); does not compile
+facts probe on x86_64: stxmac_u("align:GLvoid", alignof(GLvoid), 0); does not compile
 facts probe on x86_64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
@@ -21,18 +24,26 @@ facts probe on x86_64: stxmac_u("enum:NSDataWritingFileProtectionCompleteWhenUse
 facts probe on x86_64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
+facts probe on x86_64: stxmac_u("size:GLvoid", sizeof(GLvoid), 0); does not compile
 facts probe on x86_64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
 facts probe on x86_64: stxmac_u("size:print_task_printer_t", sizeof(print_task_printer_t), 0); does not compile
 facts probe on x86_64: stxmac_u("size:vm_range_recorder_t", sizeof(vm_range_recorder_t), 0); does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile
+header AVFoundation/AVFoundation.h: a part of another header, not included by itself
 header CrashReporterClient.h: not in the SDK (another platform's)
 header OS.h: not in the SDK (another platform's)
 header SDL3/SDL.h: not in the SDK (another platform's)
 header SDL3/SDL_main.h: not in the SDK (another platform's)
 header SheenBidi/SheenBidi.h: not in the SDK (another platform's)
 header System/pthread_machdep.h: not in the SDK (another platform's)
+header X11/Xatom.h: not in the SDK (another platform's)
+header X11/Xlib.h: not in the SDK (another platform's)
+header X11/Xutil.h: not in the SDK (another platform's)
+header X11/extensions/XInput.h: not in the SDK (another platform's)
+header X11/extensions/Xfixes.h: not in the SDK (another platform's)
+header X11/keysym.h: not in the SDK (another platform's)
 header __algorithm/adjacent_find.h: not in the SDK (another platform's)
 header __algorithm/all_of.h: not in the SDK (another platform's)
 header __algorithm/any_of.h: not in the SDK (another platform's)
@@ -1482,6 +1493,7 @@ header __vector/vector_bool_formatter.h: not in the SDK (another platform's)
 header android/api-level.h: not in the SDK (another platform's)
 header android/ndk-version.h: not in the SDK (another platform's)
 header asm/ptrace.h: not in the SDK (another platform's)
+header atspi/atspi-constants.h: not in the SDK (another platform's)
 header avif/avif.h: not in the SDK (another platform's)
 header basetsd.h: not in the SDK (another platform's)
 header bits/alltypes.h: not in the SDK (another platform's)
@@ -1489,15 +1501,19 @@ header bits/mbstate_t.h: not in the SDK (another platform's)
 header bits/types/mbstate_t.h: not in the SDK (another platform's)
 header bmi2intrin.h: not in the SDK (another platform's)
 header cet.h: not in the SDK (another platform's)
+header conio.h: not in the SDK (another platform's)
 header cpu-features.h: not in the SDK (another platform's)
 header crtdbg.h: not in the SDK (another platform's)
 header crtdefs.h: not in the SDK (another platform's)
 header cxxabi.h: not in the SDK (another platform's)
 header dbghelp.h: not in the SDK (another platform's)
 header dev/evdev/input.h: not in the SDK (another platform's)
+header direct.h: not in the SDK (another platform's)
+header dwmapi.h: not in the SDK (another platform's)
 header eh.h: not in the SDK (another platform's)
 header ehdata.h: not in the SDK (another platform's)
 header elf.h: not in the SDK (another platform's)
+header emscripten/heap.h: not in the SDK (another platform's)
 header emscripten/threading.h: not in the SDK (another platform's)
 header entity.h: not in the SDK (another platform's)
 header excpt.h: not in the SDK (another platform's)
@@ -1514,104 +1530,132 @@ header f16cintrin.h: not in the SDK (another platform's)
 header features.h: not in the SDK (another platform's)
 header fftw3.h: not in the SDK (another platform's)
 header fmaintrin.h: not in the SDK (another platform's)
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under CoreVideo/CoreVideo.h on arm64 objc
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under CoreVideo/CoreVideo.h on arm64 objc-c
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under CoreVideo/CoreVideo.h on x86_64 objc
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under CoreVideo/CoreVideo.h on x86_64 objc-c
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under CoreVideo/CoreVideo.h on arm64 objc
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under CoreVideo/CoreVideo.h on arm64 objc-c
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under CoreVideo/CoreVideo.h on x86_64 objc
-header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under CoreVideo/CoreVideo.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on arm64 c
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on arm64 plain
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on x86_64 c
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under CoreServices/CoreServices.h on x86_64 plain
-header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under CoreServices/CoreServices.h on x86_64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under CoreServices/CoreServices.h on arm64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under CoreServices/CoreServices.h on arm64 objc-c
-header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under CoreServices/CoreServices.h on x86_64 objc
-header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under CoreServices/CoreServices.h on x86_64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/ApplicationServices/ApplicationServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under AppKit/AppKit.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under Cocoa/Cocoa.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under Foundation/Foundation.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under UniformTypeIdentifiers/UniformTypeIdentifiers.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under ApplicationServices/ApplicationServices.h on arm64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under ApplicationServices/ApplicationServices.h on arm64 objc-c
+header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under ApplicationServices/ApplicationServices.h on x86_64 objc
+header frameworks/CoreServices/CoreServices.h: includes other headers under UserNotifications/UserNotifications.h than under ApplicationServices/ApplicationServices.h on x86_64 objc-c
 header fs/devfs/devfs.h: not in the SDK (another platform's)
+header genmc.h: not in the SDK (another platform's)
+header gl/gl.h: not in the SDK (another platform's)
+header gl/glu.h: not in the SDK (another platform's)
 header imgui.h: not in the SDK (another platform's)
+header imm.h: not in the SDK (another platform's)
 header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on x86_64 objc
@@ -1624,122 +1668,154 @@ header include/sys/_types/_null.h: includes other headers under QuartzCore/CATra
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
-header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under rpc/xdr.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_null.h: includes other headers under zlib.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_null.h: includes other headers under zlib.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_null.h: includes other headers under zlib.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_null.h: includes other headers under zlib.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_null.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_null.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_null.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_null.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_null.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_null.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_null.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_null.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/message.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc-sync.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/objc.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under objc/runtime.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AudioToolbox/AudioToolbox.h on arm64 c
-header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AudioToolbox/AudioToolbox.h on arm64 plain
-header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AudioToolbox/AudioToolbox.h on x86_64 c
-header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under AudioToolbox/AudioToolbox.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_rsize_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_rsize_t.h: includes other headers under xpc/xpc.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_rsize_t.h: includes other headers under xpc/xpc.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_rsize_t.h: includes other headers under xpc/xpc.h than under AppKit/AppKit.h on x86_64 objc
@@ -1748,74 +1824,74 @@ header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/A
 header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreFoundation/CFBase.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDKeys.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on x86_64 objc
@@ -1828,92 +1904,116 @@ header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CAT
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under mach/mach.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under malloc/malloc.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under spawn.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under spawn.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under spawn.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under spawn.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under spawn.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under spawn.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under spawn.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under spawn.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under spawn.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under spawn.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under spawn.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under spawn.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_size_t.h: includes other headers under zlib.h than under AppKit/AppKit.h on arm64 objc
 header include/sys/_types/_size_t.h: includes other headers under zlib.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_size_t.h: includes other headers under zlib.h than under AppKit/AppKit.h on x86_64 objc
 header include/sys/_types/_size_t.h: includes other headers under zlib.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_size_t.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_size_t.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on arm64 plain
-header include/sys/_types/_size_t.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_size_t.h: includes other headers under zlib.h than under CoreFoundation/CoreFoundation.h on x86_64 plain
+header include/sys/_types/_size_t.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_size_t.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on arm64 plain
+header include/sys/_types/_size_t.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_size_t.h: includes other headers under zlib.h than under ApplicationServices/ApplicationServices.h on x86_64 plain
 header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under AudioToolbox/AudioToolbox.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreAudio/CoreAudio.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreGraphics/CoreGraphics.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under CoreVideo/CoreVideo.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under IOKit/hid/IOHIDManager.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under ImageIO/ImageIO.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CABase.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CADisplayLink.h than under AppKit/AppKit.h on x86_64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CALayer.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CALayer.h than under AppKit/AppKit.h on x86_64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/CATransaction.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/QuartzCore.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under QuartzCore/QuartzCore.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under dispatch/dispatch.h than under ApplicationServices/ApplicationServices.h on x86_64 c
 header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on arm64 objc-c
 header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under AppKit/AppKit.h on x86_64 objc-c
-header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under CoreFoundation/CoreFoundation.h on x86_64 c
-header include/sys/_types/_wchar_t.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on arm64 c
-header include/sys/_types/_wchar_t.h: includes other headers under xpc/xpc.h than under CoreFoundation/CoreFoundation.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under os/log.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on arm64 objc-c
+header include/sys/_types/_wchar_t.h: includes other headers under os/signpost.h than under AppKit/AppKit.h on x86_64 objc-c
+header include/sys/_types/_wchar_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under os/signpost.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header include/sys/_types/_wchar_t.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on arm64 c
+header include/sys/_types/_wchar_t.h: includes other headers under xpc/xpc.h than under ApplicationServices/ApplicationServices.h on x86_64 c
+header inspectable.h: not in the SDK (another platform's)
 header io.h: not in the SDK (another platform's)
-header ivorbisfile.h: not in the SDK (another platform's)
 header kenv.h: not in the SDK (another platform's)
 header lasxintrin.h: not in the SDK (another platform's)
 header libufs.h: not in the SDK (another platform's)
@@ -1947,6 +2047,7 @@ header linux/sysctl.h: not in the SDK (another platform's)
 header linux/utsname.h: not in the SDK (another platform's)
 header llvm-libc-types/mbstate_t.h: not in the SDK (another platform's)
 header lsxintrin.h: not in the SDK (another platform's)
+header lunasvg.h: not in the SDK (another platform's)
 header machine/armreg.h: not in the SDK (another platform's)
 header machine/atomic.h: not in the SDK (another platform's)
 header machine/cpu.h: not in the SDK (another platform's)
@@ -1967,6 +2068,8 @@ header new.h: not in the SDK (another platform's)
 header ntstatus.h: not in the SDK (another platform's)
 header ntverp.h: not in the SDK (another platform's)
 header obstack.h: not in the SDK (another platform's)
+header ole2.h: not in the SDK (another platform's)
+header oleacc.h: not in the SDK (another platform's)
 header openssl/err.h: not in the SDK (another platform's)
 header openssl/evp.h: not in the SDK (another platform's)
 header openssl/ssl.h: not in the SDK (another platform's)
@@ -1977,13 +2080,16 @@ header process.h: not in the SDK (another platform's)
 header processthreadsapi.h: not in the SDK (another platform's)
 header psapi.h: not in the SDK (another platform's)
 header pthread_np.h: not in the SDK (another platform's)
+header roapi.h: not in the SDK (another platform's)
 header sanitizer/asan_interface.h: not in the SDK (another platform's)
+header sanitizer/lsan_interface.h: not in the SDK (another platform's)
 header sanitizer/msan_interface.h: not in the SDK (another platform's)
 header sanitizer_intercept_overriders.h: not in the SDK (another platform's)
 header scsi/scsi.h: not in the SDK (another platform's)
 header sharpyuv/sharpyuv.h: not in the SDK (another platform's)
 header sharpyuv/sharpyuv_csp.h: not in the SDK (another platform's)
 header shellapi.h: not in the SDK (another platform's)
+header shlobj.h: not in the SDK (another platform's)
 header stropts.h: not in the SDK (another platform's)
 header sys/auxv.h: not in the SDK (another platform's)
 header sys/byteorder.h: not in the SDK (another platform's)
@@ -2016,12 +2122,11 @@ header tirpc/rpc/xdr.h: not in the SDK (another platform's)
 header uchar.h: not in the SDK (another platform's)
 header ufs/ffs/fs.h: not in the SDK (another platform's)
 header ufs/ufs/dinode.h: not in the SDK (another platform's)
+header uiautomation.h: not in the SDK (another platform's)
 header unknwn.h: not in the SDK (another platform's)
 header vcruntime_exception.h: not in the SDK (another platform's)
 header vcruntime_new.h: not in the SDK (another platform's)
 header vcruntime_typeinfo.h: not in the SDK (another platform's)
-header vorbis/vorbisenc.h: not in the SDK (another platform's)
-header vorbis/vorbisfile.h: not in the SDK (another platform's)
 header wasm_simd128.h: not in the SDK (another platform's)
 header webp/decode.h: not in the SDK (another platform's)
 header winapifamily.h: not in the SDK (another platform's)
@@ -2030,6 +2135,7 @@ header windows.h: not in the SDK (another platform's)
 header winerror.h: not in the SDK (another platform's)
 header winioctl.h: not in the SDK (another platform's)
 header winnt.h: not in the SDK (another platform's)
+header winstring.h: not in the SDK (another platform's)
 header zircon/features.h: not in the SDK (another platform's)
 header zircon/sanitizer.h: not in the SDK (another platform's)
 header zircon/syscalls.h: not in the SDK (another platform's)
@@ -2039,6 +2145,7 @@ inline function _OSSwapInt32: not exported and no helper
 inline function __darwin_fd_clr: not exported and no helper
 inline function __darwin_fd_isset: not exported and no helper
 inline function __darwin_fd_set: not exported and no helper
+inline function _os_log_sensitive_deprecated: not exported and no helper
 inline function major: not exported and no helper
 inline function minor: not exported and no helper
 inline function xdr_getint32: not exported and no helper
@@ -2106,6 +2213,7 @@ macro ASL_PREFILTER_LOG on x86_64 c: beyond the roots, its SDK definition naming
 macro ASL_PREFILTER_LOG on x86_64 objc-c: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
 macro ASL_PREFILTER_LOG on x86_64 objc: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
 macro ASL_PREFILTER_LOG on x86_64 plain: beyond the roots, its SDK definition naming _client, _msg, _asl_eval, which we do not declare; left out
+macro ATTR_MAX_BUFFER_LONGPATHS: no expression by itself (a member name, a keyword or an attribute)
 macro AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER: no expression by itself (a member name, a keyword or an attribute)
 macro AudioToolbox_AudioUnitProperties_h: no expression by itself (a member name, a keyword or an attribute)
 macro AudioUnitDisplayTypeIsCubeRoot on arm64 c: beyond the roots, its SDK definition naming GetAudioUnitParameterDisplayType, which we do not declare; left out
@@ -2201,15 +2309,25 @@ macro CGBITMAPCONTEXT_H_: no expression by itself (a member name, a keyword or a
 macro CGCOLORSPACE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGCOLOR_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGDATACONSUMER_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGDATAPROVIDER_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGERROR_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGEVENTTYPES_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGEVENT_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGEventSupressionState: no expression by itself (a member name, a keyword or an attribute)
 macro CGFLOAT_TYPE: no expression by itself (a member name, a keyword or an attribute)
 macro CGGEOMETRY_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGIMAGESOURCE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGIMAGE_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGPATH_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGPDFCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGPDFDOCUMENT_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGPDFPAGE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGREMOTEOPERATION_H_: no expression by itself (a member name, a keyword or an attribute)
 macro CGSESSION_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CGWINDOW_H_: no expression by itself (a member name, a keyword or an attribute)
+macro CIFILTERGENERATOR_H: no expression by itself (a member name, a keyword or an attribute)
+macro CIRAWFILTER_H: no expression by itself (a member name, a keyword or an attribute)
 macro CSSMACI: no expression by itself (a member name, a keyword or an attribute)
 macro CSSMAPI: no expression by itself (a member name, a keyword or an attribute)
 macro CSSMCLI: no expression by itself (a member name, a keyword or an attribute)
@@ -2224,6 +2342,8 @@ macro CTL_NAMES: no expression by itself (a member name, a keyword or an attribu
 macro CTL_USER_NAMES: no expression by itself (a member name, a keyword or an attribute)
 macro CTL_VFS_NAMES: no expression by itself (a member name, a keyword or an attribute)
 macro CTL_VM_NAMES: no expression by itself (a member name, a keyword or an attribute)
+macro CT_EXPORT: no expression by itself (a member name, a keyword or an attribute)
+macro CT_SWIFT_SENDABLE: no expression by itself (a member name, a keyword or an attribute)
 macro CoreAudioTypes_CoreAudioBaseTypes_h: no expression by itself (a member name, a keyword or an attribute)
 macro CoreAudio_AudioHardwareBase_h: no expression by itself (a member name, a keyword or an attribute)
 macro CoreAudio_AudioHardware_h: no expression by itself (a member name, a keyword or an attribute)
@@ -2730,6 +2850,14 @@ macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 c: beyond the roots, its SDK defini
 macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 objc-c: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
 macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 objc: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
 macro OS_LOG_CALL_WITH_FORMAT_NAME on x86_64 plain: beyond the roots, its SDK definition naming _os_fmt_str, _os_name_str, _os_fmt_buf, which we do not declare; left out
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (arm64 c)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (arm64 objc)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (arm64 objc-c)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (arm64 plain)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (x86_64 c)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (x86_64 objc)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (x86_64 objc-c)
+macro OS_LOG_DISABLED: its form needs variable _os_log_disabled, which nothing else selects (x86_64 plain)
 macro OS_LOG_FORMAT_ERRORS: no expression by itself (a member name, a keyword or an attribute)
 macro OS_LOG_PRAGMA_POP: no expression by itself (a member name, a keyword or an attribute)
 macro OS_LOG_PRAGMA_PUSH: no expression by itself (a member name, a keyword or an attribute)
@@ -3054,6 +3182,7 @@ macro _SINT16: no expression by itself (a member name, a keyword or an attribute
 macro _SINT32: no expression by itself (a member name, a keyword or an attribute)
 macro _SINT64: no expression by itself (a member name, a keyword or an attribute)
 macro _SINT8: no expression by itself (a member name, a keyword or an attribute)
+macro _SIZE_T: no expression by itself (a member name, a keyword or an attribute)
 macro _SOCKLEN_T: no expression by itself (a member name, a keyword or an attribute)
 macro _SPAWN_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _SSIZE_T: no expression by itself (a member name, a keyword or an attribute)
@@ -3116,6 +3245,7 @@ macro _STRUCT_X86_THREAD_STATE64: no expression by itself (a member name, a keyw
 macro _STRUCT_XMM_REG: no expression by itself (a member name, a keyword or an attribute)
 macro _STRUCT_YMM_REG: no expression by itself (a member name, a keyword or an attribute)
 macro _STRUCT_ZMM_REG: no expression by itself (a member name, a keyword or an attribute)
+macro _SYS_ATTR_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _SYS_DIRENT_H: no expression by itself (a member name, a keyword or an attribute)
 macro _SYS_ERRNO_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _SYS_EVENT_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -3213,6 +3343,9 @@ macro __AIFF__: no expression by itself (a member name, a keyword or an attribut
 macro __ARM_MCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __ASL_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __ASSERT_H_: no expression by itself (a member name, a keyword or an attribute)
+macro __AXERROR__: no expression by itself (a member name, a keyword or an attribute)
+macro __AXUIELEMENT__: no expression by itself (a member name, a keyword or an attribute)
+macro __AXVALUE__: no expression by itself (a member name, a keyword or an attribute)
 macro __CCTOOLS_DEPRECATED: no expression by itself (a member name, a keyword or an attribute)
 macro __CCTOOLS_DEPRECATED_MSG on arm64 c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
 macro __CCTOOLS_DEPRECATED_MSG on arm64 objc-c: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
@@ -3223,11 +3356,16 @@ macro __CCTOOLS_DEPRECATED_MSG on x86_64 objc-c: beyond the roots, its SDK defin
 macro __CCTOOLS_DEPRECATED_MSG on x86_64 objc: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
 macro __CCTOOLS_DEPRECATED_MSG on x86_64 plain: beyond the roots, its SDK definition naming macos, ios, watchos, tvos, which we do not declare; left out
 macro __CLOCK_AVAILABILITY: no expression by itself (a member name, a keyword or an attribute)
+macro __COLLECTIONS__: no expression by itself (a member name, a keyword or an attribute)
 macro __COMPLEX_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __COMPONENTS__: no expression by itself (a member name, a keyword or an attribute)
+macro __CTDEFINES__: no expression by itself (a member name, a keyword or an attribute)
 macro __CTFONTDESCRIPTOR__: no expression by itself (a member name, a keyword or an attribute)
 macro __CTFONTTRAITS__: no expression by itself (a member name, a keyword or an attribute)
 macro __CTFONT__: no expression by itself (a member name, a keyword or an attribute)
+macro __CTFRAMESETTER__: no expression by itself (a member name, a keyword or an attribute)
+macro __CTFRAME__: no expression by itself (a member name, a keyword or an attribute)
+macro __CTSTRINGATTRIBUTES__: no expression by itself (a member name, a keyword or an attribute)
 macro __CTYPE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_CTYPE_TOP_inline: no expression by itself (a member name, a keyword or an attribute)
 macro __DARWIN_CTYPE_inline: no expression by itself (a member name, a keyword or an attribute)
@@ -3275,6 +3413,7 @@ macro __DISPATCH_QUEUE__: no expression by itself (a member name, a keyword or a
 macro __DISPATCH_SEMAPHORE__: no expression by itself (a member name, a keyword or an attribute)
 macro __DISPATCH_SOURCE__: no expression by itself (a member name, a keyword or an attribute)
 macro __DISPATCH_TIME__: no expression by itself (a member name, a keyword or an attribute)
+macro __DRIVERSERVICES__: no expression by itself (a member name, a keyword or an attribute)
 macro __DYLDDL_DLSYM_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro __DYLDDL_UNAVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro __FENV_H__: no expression by itself (a member name, a keyword or an attribute)
@@ -3300,6 +3439,7 @@ macro __NS_HEADER_AUDIT_END_sendability: no expression by itself (a member name,
 macro __OBJC_SNYC_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_CLOCK__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_LOCK__: no expression by itself (a member name, a keyword or an attribute)
+macro __OS_LOG_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro __OS_LOG_OS_FEATURES_AT_LEAST on arm64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
@@ -3308,6 +3448,7 @@ macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 c: beyond the roots, its SDK defin
 macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 objc-c: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 objc: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
 macro __OS_LOG_OS_FEATURES_AT_LEAST on x86_64 plain: beyond the roots, its SDK definition naming __IPHONE_OS_VERSION_MIN_REQUIRED, __TV_OS_VERSION_MIN_REQUIRED, __WATCH_OS_VERSION_MIN_REQUIRED, which we do not declare; left out
+macro __OS_SIGNPOST_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_SYNC_WAIT_ON_ADDRESS__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_TRACE_BASE_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __PDEPLUGININTERFACE__: no expression by itself (a member name, a keyword or an attribute)
@@ -3353,6 +3494,7 @@ macro ___WCTYPE_H_: no expression by itself (a member name, a keyword or an attr
 macro __bsearch_noescape: no expression by itself (a member name, a keyword or an attribute)
 macro __fts_noescape: no expression by itself (a member name, a keyword or an attribute)
 macro __glob_noescape: no expression by itself (a member name, a keyword or an attribute)
+macro __gltypes_h_: no expression by itself (a member name, a keyword or an attribute)
 macro __inline: no expression by itself (a member name, a keyword or an attribute)
 macro __ipc_perm_new: no expression by itself (a member name, a keyword or an attribute)
 macro __ptrauth_cf_objc_isa_pointer: no expression by itself (a member name, a keyword or an attribute)
@@ -3361,6 +3503,22 @@ macro __scandir_noescape: no expression by itself (a member name, a keyword or a
 macro __sort_noescape: no expression by itself (a member name, a keyword or an attribute)
 macro __volatile: no expression by itself (a member name, a keyword or an attribute)
 macro _mach_port_user_: no expression by itself (a member name, a keyword or an attribute)
+macro _os_signpost_animation_interval_begin on arm64 c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on arm64 objc-c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on arm64 objc: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on arm64 plain: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on x86_64 c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on x86_64 objc-c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on x86_64 objc: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_animation_interval_begin on x86_64 plain: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro _os_signpost_emit_with_type on arm64 c: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on arm64 objc-c: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on arm64 objc: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on arm64 plain: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on x86_64 c: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on x86_64 objc-c: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on x86_64 objc: its expansion form fails (4 arguments where 5 parameters)
+macro _os_signpost_emit_with_type on x86_64 plain: its expansion form fails (4 arguments where 5 parameters)
 macro _task_user_: no expression by itself (a member name, a keyword or an attribute)
 macro _thread_act_user_: no expression by itself (a member name, a keyword or an attribute)
 macro _vm_map_user_: no expression by itself (a member name, a keyword or an attribute)
@@ -3410,6 +3568,34 @@ macro invalid_memory_object_flavor on x86_64 c: beyond the roots, its SDK defini
 macro invalid_memory_object_flavor on x86_64 objc-c: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
 macro invalid_memory_object_flavor on x86_64 objc: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
 macro invalid_memory_object_flavor on x86_64 plain: beyond the roots, its SDK definition naming OLD_MEMORY_OBJECT_BEHAVIOR_INFO, OLD_MEMORY_OBJECT_ATTRIBUTE_INFO, which we do not declare; left out
+macro kAXBoundsForRangeParameterizedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXChildrenAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXCloseButtonAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXColumnCountAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXColumnIndexRangeAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXDescriptionAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXDisclosureLevelAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXEnabledAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXExpandedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXFocusedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXIdentifierAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXIncrementAction: pointer-typed, no constant the compiler proves; the expression form
+macro kAXModalAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXNumberOfCharactersAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXPressAction: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRangeForIndexParameterizedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRangeForLineParameterizedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRangeForPositionParameterizedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRoleAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRowCountAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXRowIndexRangeAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXSelectedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXSelectedTextRangeAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXShowMenuAction: pointer-typed, no constant the compiler proves; the expression form
+macro kAXStringForRangeParameterizedAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXSubroleAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXValueAttribute: pointer-typed, no constant the compiler proves; the expression form
+macro kAXWindowsAttribute: pointer-typed, no constant the compiler proves; the expression form
 macro kCGSessionConsoleSetKey: pointer-typed, no constant the compiler proves; the expression form
 macro kCGSessionLoginDoneKey: pointer-typed, no constant the compiler proves; the expression form
 macro kCGSessionOnConsoleKey: pointer-typed, no constant the compiler proves; the expression form
@@ -3420,6 +3606,70 @@ macro math_errhandling: its value, no constant the compiler proves; the expressi
 macro msgh_kind: no expression by itself (a member name, a keyword or an attribute)
 macro msgh_reserved: no expression by itself (a member name, a keyword or an attribute)
 macro msqid_ds: no expression by itself (a member name, a keyword or an attribute)
+macro os_log_debug on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_debug on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_fault on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_info on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_sensitive on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_sensitive_debug on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, _os_log_sensitive_deprecated, which we do not declare; left out
+macro os_log_with_type on arm64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on arm64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on arm64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on arm64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on x86_64 c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on x86_64 objc-c: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on x86_64 objc: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_log_with_type on x86_64 plain: beyond the roots, its SDK definition naming _log_tmp, _type_tmp, _os_fmt_str, _os_fmt_buf, which we do not declare; left out
+macro os_signpost_animation_interval_begin on arm64 c: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on arm64 objc-c: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on arm64 objc: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on arm64 plain: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on x86_64 c: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on x86_64 objc-c: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on x86_64 objc: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_animation_interval_begin on x86_64 plain: its expansion form fails (4 arguments where 5 parameters)
+macro os_signpost_emit_with_type on arm64 c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on arm64 objc-c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on arm64 objc: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on arm64 plain: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on x86_64 c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on x86_64 objc-c: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on x86_64 objc: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
+macro os_signpost_emit_with_type on x86_64 plain: beyond the roots, its SDK definition naming _os_signpost_emit_with_type, which we do not declare; left out
 macro p_back: no expression by itself (a member name, a keyword or an attribute)
 macro p_forw: no expression by itself (a member name, a keyword or an attribute)
 macro p_starttime: no expression by itself (a member name, a keyword or an attribute)
@@ -3548,4 +3798,5 @@ pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeo
 written once per condition: block ('function', 'objc_msgSend') at line 59 of include/objc/message.h: #if ! OBJC_OLD_DISPATCH_PROTOTYPES in arm64 c, arm64 objc, arm64 objc-c, arm64 plain; bare in x86_64 c, x86_64 objc, x86_64 objc-c, x86_64 plain
 written once per condition: block ('typedef', 'IMP') at line 61 of include/objc/objc.h: #if ! OBJC_OLD_DISPATCH_PROTOTYPES in arm64 c, arm64 objc, arm64 objc-c, arm64 plain; bare in x86_64 c, x86_64 objc, x86_64 objc-c, x86_64 plain
 written once per condition: include /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/PrintCore.framework/Versions/A/Headers/PMDefinitions.h at line 30 of frameworks/PrintCore/PrintCore.h: #ifndef __PMDEFINITIONS__ in arm64 objc, arm64 objc-c, x86_64 objc, x86_64 objc-c; bare in arm64 c, arm64 plain, x86_64 c, x86_64 plain
+written once per condition: include /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/System/Library/Frameworks/CoreServices.framework/Versions/A/Headers/CoreServices.h at line 23 of frameworks/ApplicationServices/ApplicationServices.h: #ifndef __CORESERVICES__ in arm64 objc, arm64 objc-c, x86_64 objc, x86_64 objc-c; bare in arm64 c, arm64 plain, x86_64 c, x86_64 plain
 written once per condition: include /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/usr/include/sys/types.h at line 90 of include/rpc/types.h: #ifndef makedev in arm64 c, arm64 objc-c, x86_64 c, x86_64 objc-c; bare in arm64 objc, arm64 plain, x86_64 objc, x86_64 plain

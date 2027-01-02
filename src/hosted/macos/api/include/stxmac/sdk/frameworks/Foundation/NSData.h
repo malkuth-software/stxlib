@@ -25,6 +25,34 @@ extern "C" {
 @class NSError;
 #endif
 #if defined(__OBJC__) && !defined(__cplusplus)
+enum NSDataReadingOptions : NSUInteger;
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+typedef NSUInteger NSDataReadingOptions;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum NSDataReadingOptions NSDataReadingOptions;
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+enum : NSDataReadingOptions {
+    NSDataReadingMappedIfSafe = 1,
+    NSDataReadingUncached = 2,
+    NSDataReadingMappedAlways = 8,
+    NSDataReadingMapped = 1,
+    NSMappedRead = 1,
+    NSUncachedRead = 2,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum NSDataReadingOptions : NSUInteger {
+    NSDataReadingMappedIfSafe = 1,
+    NSDataReadingUncached = 2,
+    NSDataReadingMappedAlways = 8,
+    NSDataReadingMapped = 1,
+    NSMappedRead = 1,
+    NSUncachedRead = 2,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
 enum NSDataWritingOptions : NSUInteger;
 #endif
 #if defined(__OBJC__) && defined(__cplusplus)
@@ -70,13 +98,19 @@ enum NSDataWritingOptions : NSUInteger {
 @property (readonly, copy, atomic) NSString *description;
 - (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
 - (BOOL)writeToFile:(NSString * __strong)arg0 options:(NSDataWritingOptions)arg1 error:(NSError *__autoreleasing *)arg2;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 options:(NSDataWritingOptions)arg1 error:(NSError *__autoreleasing *)arg2;
 @end
 #endif
 #if defined(__OBJC__)
 @interface NSData (StxmacNSDataCreation)
 + (instancetype)data;
 + (instancetype)dataWithBytes:(const void *)arg0 length:(NSUInteger)arg1;
++ (instancetype)dataWithContentsOfFile:(NSString * __strong)arg0;
++ (instancetype)dataWithContentsOfFile:(NSString * __strong)arg0 options:(NSDataReadingOptions)arg1 error:(NSError *__autoreleasing *)arg2;
 - (instancetype)initWithBytes:(const void *)arg0 length:(NSUInteger)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 options:(NSDataReadingOptions)arg1 error:(NSError *__autoreleasing *)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif

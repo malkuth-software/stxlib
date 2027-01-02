@@ -49,6 +49,8 @@ extern "C" {
 - (void)addItem:(NSMenuItem * __strong)arg0;
 - (NSMenuItem *)addItemWithTitle:(NSString * __strong)arg0 action:(SEL)arg1 keyEquivalent:(NSString * __strong)arg2;
 - (instancetype)initWithTitle:(NSString * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (NSMenuItem *)itemAtIndex:(NSInteger)arg0;
+- (NSMenuItem *)itemWithTitle:(NSString * __strong)arg0;
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem * __strong)arg0 atLocation:(NSPoint)arg1 inView:(NSView * __strong)arg2;
 - (void)setSubmenu:(NSMenu * __strong)arg0 forItem:(NSMenuItem * __strong)arg1;
 - (void)update;

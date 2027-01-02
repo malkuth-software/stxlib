@@ -124,6 +124,21 @@ enum NSAutoresizingMaskOptions : NSUInteger {
 };
 #endif
 #if defined(__OBJC__)
+enum NSViewLayerContentsRedrawPolicy : NSInteger;
+#endif
+#if defined(__OBJC__)
+typedef enum NSViewLayerContentsRedrawPolicy NSViewLayerContentsRedrawPolicy;
+#endif
+#if defined(__OBJC__)
+enum NSViewLayerContentsRedrawPolicy : NSInteger {
+    NSViewLayerContentsRedrawNever = 0,
+    NSViewLayerContentsRedrawOnSetNeedsDisplay = 1,
+    NSViewLayerContentsRedrawDuringViewResize = 2,
+    NSViewLayerContentsRedrawBeforeViewResize = 3,
+    NSViewLayerContentsRedrawCrossfade = 4,
+};
+#endif
+#if defined(__OBJC__)
 typedef NSInteger NSToolTipTag;
 #endif
 #if defined(__OBJC__)
@@ -141,6 +156,7 @@ typedef NSInteger NSToolTipTag;
 @property (readonly, atomic) BOOL inLiveResize;
 @property (readonly, strong, atomic) NSTextInputContext *inputContext;
 @property (readwrite, strong, atomic) CALayer *layer;
+@property (readwrite, assign, unsafe_unretained, atomic) NSViewLayerContentsRedrawPolicy layerContentsRedrawPolicy;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL needsDisplay;
 @property (readonly, atomic, getter=isOpaque) BOOL opaque;
 @property (readwrite, copy, atomic) NSShadow *shadow;
@@ -161,6 +177,8 @@ typedef NSInteger NSToolTipTag;
 - (NSRect)convertRect:(NSRect)arg0 toView:(NSView * __strong)arg1;
 - (void)display;
 - (void)displayIfNeeded;
+- (void)displayRectIgnoringOpacity:(NSRect)arg0;
+- (void)displayRectIgnoringOpacity:(NSRect)arg0 inContext:(NSGraphicsContext * __strong)arg1;
 - (void)drawRect:(NSRect)arg0;
 - (void)getRectsBeingDrawn:(const NSRect * *)arg0 count:(NSInteger *)arg1;
 - (instancetype)initWithFrame:(NSRect)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));

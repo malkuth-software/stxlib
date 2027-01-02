@@ -6,9 +6,24 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define __COREFOUNDATION_CFURL__ 1
+#ifdef __cplusplus
+}
+#endif
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFData.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFError.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFString.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct __CFURL;
+typedef const struct __CFURL *CFURLRef;
+#ifdef __cplusplus
+}
+#endif
 
 #endif

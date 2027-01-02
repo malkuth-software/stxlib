@@ -38,6 +38,8 @@ extern "C" {
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL pullsDown;
 - (void)addItemWithTitle:(NSString * __strong)arg0;
 - (instancetype)initWithFrame:(NSRect)arg0 pullsDown:(BOOL)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (NSMenuItem *)itemAtIndex:(NSInteger)arg0;
+- (NSMenuItem *)itemWithTitle:(NSString * __strong)arg0;
 - (void)selectItemAtIndex:(NSInteger)arg0;
 - (void)setTitle:(NSString * __strong)arg0;
 @end

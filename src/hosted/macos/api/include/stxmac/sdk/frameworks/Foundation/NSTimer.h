@@ -25,6 +25,9 @@ extern "C" {
 @property (readonly, atomic, getter=isValid) BOOL valid;
 - (void)fire;
 - (void)invalidate;
++ (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)arg0 invocation:(NSInvocation * __strong)arg1 repeats:(BOOL)arg2;
++ (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)arg0 repeats:(BOOL)arg1 block:(void (^ __strong)(NSTimer * __strong))arg2;
++ (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)arg0 target:(id __strong)arg1 selector:(SEL)arg2 userInfo:(id __strong)arg3 repeats:(BOOL)arg4;
 + (NSTimer *)timerWithTimeInterval:(NSTimeInterval)arg0 invocation:(NSInvocation * __strong)arg1 repeats:(BOOL)arg2;
 + (NSTimer *)timerWithTimeInterval:(NSTimeInterval)arg0 repeats:(BOOL)arg1 block:(void (^ __strong)(NSTimer * __strong))arg2;
 + (NSTimer *)timerWithTimeInterval:(NSTimeInterval)arg0 target:(id __strong)arg1 selector:(SEL)arg2 userInfo:(id __strong)arg3 repeats:(BOOL)arg4;

@@ -132,6 +132,7 @@ enum : NSStringEncoding {
 @property (readonly, copy, atomic) NSString *description;
 @property (readonly, atomic) double doubleValue;
 @property (readonly, atomic) NSUInteger hash;
+@property (readonly, atomic) long long longLongValue;
 - (NSComparisonResult)compare:(NSString * __strong)arg0;
 - (NSComparisonResult)compare:(NSString * __strong)arg0 options:(NSStringCompareOptions)arg1;
 - (NSComparisonResult)compare:(NSString * __strong)arg0 options:(NSStringCompareOptions)arg1 range:(NSRange)arg2;
@@ -140,14 +141,18 @@ enum : NSStringEncoding {
 - (NSData *)dataUsingEncoding:(NSStringEncoding)arg0 allowLossyConversion:(BOOL)arg1;
 - (BOOL)hasSuffix:(NSString * __strong)arg0;
 - (instancetype)initWithBytes:(const void *)arg0 length:(NSUInteger)arg1 encoding:(NSStringEncoding)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 encoding:(NSStringEncoding)arg1 error:(NSError *__autoreleasing *)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 usedEncoding:(NSStringEncoding *)arg1 error:(NSError *__autoreleasing *)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithData:(NSData * __strong)arg0 encoding:(NSStringEncoding)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithString:(NSString * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithUTF8String:(const char *)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)isEqualToString:(NSString * __strong)arg0;
 - (NSUInteger)lengthOfBytesUsingEncoding:(NSStringEncoding)arg0;
 + (instancetype)string;
 + (instancetype)stringWithFormat:(NSString * __strong)arg0, ...;
 + (instancetype)stringWithUTF8String:(const char *)arg0;
 - (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1 encoding:(NSStringEncoding)arg2 error:(NSError *__autoreleasing *)arg3;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 atomically:(BOOL)arg1 encoding:(NSStringEncoding)arg2 error:(NSError *__autoreleasing *)arg3;
 @end
 #endif
 #if defined(__OBJC__)
@@ -159,7 +164,9 @@ enum : NSStringEncoding {
 #endif
 #if defined(__OBJC__)
 @interface NSString (StxmacNSStringDeprecated)
+- (id)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 atomically:(BOOL)arg1;
 @end
 #endif
 #if defined(__OBJC__)

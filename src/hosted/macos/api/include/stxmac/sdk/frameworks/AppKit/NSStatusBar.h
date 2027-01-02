@@ -39,6 +39,7 @@ static const CGFloat NSSquareStatusItemLength = (-0x1.0000000000000p+1);
 #if defined(__OBJC__)
 @interface NSStatusBar : NSObject
 @property (class, readonly, strong, atomic) NSStatusBar *systemStatusBar;
+@property (readonly, atomic) CGFloat thickness;
 @property (readonly, atomic, getter=isVertical) BOOL vertical;
 - (void)removeStatusItem:(NSStatusItem * __strong)arg0;
 - (NSStatusItem *)statusItemWithLength:(CGFloat)arg0;

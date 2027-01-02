@@ -22,12 +22,16 @@ extern "C" {
 @class NSString;
 #endif
 #if defined(__OBJC__)
+typedef NSString *CAMediaTimingFillMode;
+#endif
+#if defined(__OBJC__)
 @protocol CAMediaTiming;
 #endif
 #if defined(__OBJC__)
 @protocol CAMediaTiming
 @optional
 @property (readwrite, assign, unsafe_unretained, atomic) CFTimeInterval duration;
+@property (readwrite, copy, atomic) CAMediaTimingFillMode fillMode;
 @property (readwrite, assign, unsafe_unretained, atomic) float speed;
 @end
 #endif

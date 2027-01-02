@@ -70,6 +70,9 @@
 extern "C" {
 #endif
 #if defined(__OBJC__)
+@class NSParagraphStyle;
+#endif
+#if defined(__OBJC__)
 @class NSValue;
 #endif
 #ifdef __cplusplus

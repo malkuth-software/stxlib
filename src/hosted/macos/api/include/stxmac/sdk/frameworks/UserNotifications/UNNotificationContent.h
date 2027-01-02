@@ -13,6 +13,9 @@
 extern "C" {
 #endif
 #if defined(__OBJC__)
+@class UNNotificationAttachment;
+#endif
+#if defined(__OBJC__)
 @class UNNotificationSound;
 #endif
 #if defined(__OBJC__)
@@ -34,6 +37,7 @@ enum UNNotificationInterruptionLevel : NSUInteger {
 #endif
 #if defined(__OBJC__)
 @interface UNNotificationContent : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
+@property (readonly, copy, atomic) NSArray<UNNotificationAttachment *> *attachments;
 @property (readonly, copy, atomic) NSString *body;
 @property (readonly, copy, atomic) NSString *categoryIdentifier;
 @property (readonly, assign, unsafe_unretained, atomic) UNNotificationInterruptionLevel interruptionLevel;
@@ -47,6 +51,7 @@ enum UNNotificationInterruptionLevel : NSUInteger {
 #endif
 #if defined(__OBJC__)
 @interface UNMutableNotificationContent : UNNotificationContent
+@property (readwrite, copy, atomic) NSArray<UNNotificationAttachment *> *attachments;
 @property (readwrite, copy, atomic) NSString *body;
 @property (readwrite, copy, atomic) NSString *categoryIdentifier;
 @property (readwrite, assign, unsafe_unretained, atomic) UNNotificationInterruptionLevel interruptionLevel;

@@ -99,7 +99,6 @@ extern int pthread_attr_getstacksize(const pthread_attr_t *, size_t *);
 extern int pthread_attr_getstacksize(const pthread_attr_t *restrict, size_t *restrict);
 #endif
 extern int pthread_attr_init(pthread_attr_t *);
-extern int pthread_attr_setdetachstate(pthread_attr_t *, int);
 extern int pthread_attr_setguardsize(pthread_attr_t *, size_t);
 extern int pthread_attr_setstacksize(pthread_attr_t *, size_t);
 extern int pthread_cond_broadcast(pthread_cond_t *);

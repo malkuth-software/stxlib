@@ -61,6 +61,7 @@ extern "C" {
 #endif
 #if defined(__OBJC__)
 @interface NSWorkspace (StxmacNSWorkspaceAccessibilityDisplay)
+@property (readonly, atomic) BOOL accessibilityDisplayShouldDifferentiateWithoutColor;
 @property (readonly, atomic) BOOL accessibilityDisplayShouldIncreaseContrast;
 @property (readonly, atomic) BOOL accessibilityDisplayShouldReduceMotion;
 @property (readonly, atomic) BOOL accessibilityDisplayShouldReduceTransparency;

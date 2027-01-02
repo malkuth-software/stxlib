@@ -41,11 +41,14 @@ extern "C" {
 @interface NSDictionary<KeyType, ObjectType> (StxmacNSExtendedDictionary)
 @property (readonly, copy, atomic) NSString *description;
 - (ObjectType)objectForKeyedSubscript:(KeyType __strong)arg0;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 error:(NSError *__autoreleasing *)arg1;
 @end
 #endif
 #if defined(__OBJC__)
 @interface NSDictionary<KeyType, ObjectType> (StxmacNSDeprecated)
+- (NSDictionary<KeyType,ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 atomically:(BOOL)arg1;
 @end
 #endif
 #if defined(__OBJC__)
@@ -53,6 +56,7 @@ extern "C" {
 + (instancetype)dictionary;
 + (instancetype)dictionaryWithObjects:(NSArray<ObjectType> * __strong)arg0 forKeys:(NSArray<KeyType<NSCopying>> * __strong)arg1;
 + (instancetype)dictionaryWithObjects:(ObjectType const __unsafe_unretained *)arg0 forKeys:(KeyType<NSCopying> const __unsafe_unretained *)arg1 count:(NSUInteger)arg2;
+- (NSDictionary<NSString *,ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 error:(NSError *__autoreleasing *)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif
 #if defined(__OBJC__)
@@ -67,7 +71,13 @@ extern "C" {
 #endif
 #if defined(__OBJC__)
 @interface NSMutableDictionary<KeyType, ObjectType> (StxmacNSExtendedMutableDictionary)
+- (void)removeAllObjects;
 - (void)setObject:(ObjectType __strong)arg0 forKeyedSubscript:(KeyType<NSCopying> __strong)arg1;
+@end
+#endif
+#if defined(__OBJC__)
+@interface NSMutableDictionary<KeyType, ObjectType> (StxmacNSMutableDictionaryCreation)
+- (NSMutableDictionary<KeyType,ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif
 #if defined(__OBJC__)

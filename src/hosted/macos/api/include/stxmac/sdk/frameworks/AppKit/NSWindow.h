@@ -52,7 +52,7 @@
 #include <stxmac/sdk/frameworks/AppKit/NSMenu.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -201,6 +201,21 @@ enum NSWindowCollectionBehavior : NSUInteger {
     NSWindowCollectionBehaviorCanJoinAllApplications = 0x40000,
 };
 #endif
+#if defined(__OBJC__)
+enum NSWindowAnimationBehavior : NSInteger;
+#endif
+#if defined(__OBJC__)
+typedef enum NSWindowAnimationBehavior NSWindowAnimationBehavior;
+#endif
+#if defined(__OBJC__)
+enum NSWindowAnimationBehavior : NSInteger {
+    NSWindowAnimationBehaviorDefault = 0,
+    NSWindowAnimationBehaviorNone = 2,
+    NSWindowAnimationBehaviorDocumentWindow = 3,
+    NSWindowAnimationBehaviorUtilityWindow = 4,
+    NSWindowAnimationBehaviorAlertPanel = 5,
+};
+#endif
 #if defined(__OBJC__) && !defined(__cplusplus)
 enum NSWindowOcclusionState : NSUInteger;
 #endif
@@ -268,6 +283,7 @@ enum NSWindowTitleVisibility : NSInteger {
 #if defined(__OBJC__)
 @interface NSWindow : NSResponder <NSAnimatablePropertyContainer, NSMenuItemValidation, NSUserInterfaceValidations, NSUserInterfaceItemIdentification, NSAppearanceCustomization, NSAccessibilityElement, NSAccessibility>
 @property (readwrite, assign, unsafe_unretained, atomic) CGFloat alphaValue;
+@property (readwrite, assign, unsafe_unretained, atomic) NSWindowAnimationBehavior animationBehavior;
 @property (readwrite, copy, atomic) NSColor *backgroundColor;
 @property (readonly, atomic) CGFloat backingScaleFactor;
 @property (readonly, atomic) BOOL canBecomeKeyWindow;
@@ -325,6 +341,7 @@ enum NSWindowTitleVisibility : NSInteger {
 - (void)invalidateShadow;
 - (BOOL)makeFirstResponder:(NSResponder * __strong)arg0;
 - (void)makeKeyAndOrderFront:(id __strong)arg0;
+- (void)makeKeyWindow;
 - (void)miniaturize:(id __strong)arg0;
 - (void)orderFront:(id __strong)arg0;
 - (void)orderFrontRegardless;

@@ -9,5 +9,14 @@
 #if defined(__OBJC__)
 #include <Foundation/Foundation.h>
 #endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+@class UNNotificationAttachment;
+#endif
+#ifdef __cplusplus
+}
+#endif
 
 #endif

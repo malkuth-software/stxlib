@@ -43,6 +43,18 @@ extern const NSAppearanceName __strong NSAppearanceNameAqua;
 extern const NSAppearanceName __strong NSAppearanceNameDarkAqua;
 #endif
 #if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameVibrantDark;
+#endif
+#if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameVibrantLight;
+#endif
+#if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameAccessibilityHighContrastAqua;
+#endif
+#if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameAccessibilityHighContrastDarkAqua;
+#endif
+#if defined(__OBJC__)
 @protocol NSAppearanceCustomization;
 #endif
 #if defined(__OBJC__)

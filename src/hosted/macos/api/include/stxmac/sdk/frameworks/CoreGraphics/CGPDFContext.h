@@ -14,5 +14,15 @@
 #include <stxmac/sdk/frameworks/CoreGraphics/CGContext.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGDataConsumer.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDictionary.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGContextRef CGPDFContextCreate(CGDataConsumerRef, const CGRect *, CFDictionaryRef);
+extern void CGPDFContextClose(CGContextRef);
+extern void CGPDFContextBeginPage(CGContextRef, CFDictionaryRef);
+extern void CGPDFContextEndPage(CGContextRef);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

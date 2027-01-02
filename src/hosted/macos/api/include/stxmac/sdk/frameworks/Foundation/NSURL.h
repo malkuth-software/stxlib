@@ -45,6 +45,7 @@ extern "C" {
 @property (readonly, atomic, getter=isFileURL) BOOL fileURL;
 @property (readonly, copy, atomic) NSString *fragment;
 @property (readonly, copy, atomic) NSString *host;
+@property (readonly, copy, atomic) NSString *password;
 @property (readonly, copy, atomic) NSString *path;
 @property (readonly, copy, atomic) NSNumber *port;
 @property (readonly, copy, atomic) NSString *query;

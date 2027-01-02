@@ -15,14 +15,12 @@
 #ifndef __ATSDEFINES__
 #include <stxmac/sdk/frameworks/ATS/ATSDefines.h>
 #endif
-#ifndef ATSFONTREF_DEFINED
 #ifdef __cplusplus
 extern "C" {
 #endif
 #define ATSFONTREF_DEFINED 1
 #ifdef __cplusplus
 }
-#endif
 #endif
 
 #endif

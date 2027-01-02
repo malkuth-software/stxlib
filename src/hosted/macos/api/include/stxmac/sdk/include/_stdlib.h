@@ -19,7 +19,7 @@ extern "C" {
 #include <stxmac/sdk/include/_bounds.h>
 #include <stxmac/sdk/include/_types.h>
 #include <sys/wait.h>
-#include <stxmac/sdk/include/alloca.h>
+#include <alloca.h>
 #include <stxmac/sdk/include/sys/_types/_size_t.h>
 #include <stxmac/sdk/include/sys/_types/_ct_rune_t.h>
 #include <stxmac/sdk/include/sys/_types/_rune_t.h>
@@ -114,6 +114,8 @@ extern size_t wcstombs(char *restrict, const wchar_t *restrict, size_t);
 #endif
 extern int wctomb(char *, wchar_t);
 extern void _Exit(int) __attribute__((noreturn));
+extern char *mktemp(char *);
+extern int mkstemp(char *);
 extern char *ptsname(int);
 extern int ptsname_r(int, char *, size_t);
 extern long random(void);
@@ -142,6 +144,7 @@ extern void arc4random_buf(void *, size_t);
 extern char *devname(dev_t, mode_t);
 extern char *devname_r(dev_t, mode_t, char *, int);
 extern int getloadavg(double *, int);
+extern const char *getprogname(void);
 extern void qsort_r(void *, size_t, size_t, void *, int (*)(void *, const void *, const void *));
 extern long long strtonum(const char *, long long, long long, const char **);
 #ifdef __cplusplus

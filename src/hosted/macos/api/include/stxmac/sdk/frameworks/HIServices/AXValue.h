@@ -9,5 +9,44 @@
 #include <AvailabilityMacros.h>
 #include <CoreServices/CoreServices.h>
 #include <CoreFoundation/CoreFoundation.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum AXValueType : UInt32;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum AXValueType AXValueType;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef UInt32 AXValueType;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kAXValueTypeCGPoint = 1,
+    kAXValueTypeCGSize = 2,
+    kAXValueTypeCGRect = 3,
+    kAXValueTypeCFRange = 4,
+    kAXValueTypeAXError = 5,
+    kAXValueTypeIllegal = 0,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum AXValueType : UInt32 {
+    kAXValueTypeCGPoint = 1,
+    kAXValueTypeCGSize = 2,
+    kAXValueTypeCGRect = 3,
+    kAXValueTypeCFRange = 4,
+    kAXValueTypeAXError = 5,
+    kAXValueTypeIllegal = 0,
+};
+#endif
+struct __AXValue;
+typedef const struct __AXValue *AXValueRef;
+extern CFTypeID AXValueGetTypeID(void);
+extern AXValueRef AXValueCreate(AXValueType, const void *);
+extern Boolean AXValueGetValue(AXValueRef, AXValueType, void *);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

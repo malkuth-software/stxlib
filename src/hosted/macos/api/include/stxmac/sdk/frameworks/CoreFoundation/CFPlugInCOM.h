@@ -20,6 +20,7 @@ extern "C" {
 typedef SInt32 HRESULT;
 typedef UInt32 ULONG;
 typedef void *LPVOID;
+typedef CFUUIDBytes REFIID;
 #define SUCCEEDED(Status) ( ( HRESULT ) ( Status ) >= 0 )
 #define FAILED(Status) ( ( HRESULT ) ( Status ) < 0 )
 #define IS_ERROR(Status) ( ( unsigned long ) ( Status ) >> 31 == 1 )
@@ -41,6 +42,7 @@ typedef void *LPVOID;
 #define E_ABORT (-2147483641)
 #define E_FAIL (-2147483640)
 #define E_ACCESSDENIED (-2147483639)
+#define STDMETHODCALLTYPE
 #ifdef __cplusplus
 }
 #endif

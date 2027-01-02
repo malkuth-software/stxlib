@@ -13,7 +13,7 @@
 #include <stxmac/sdk/frameworks/AppKit/AppKitDefines.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #if defined(__OBJC__)
 #include <stxmac/sdk/frameworks/Foundation/NSObjCRuntime.h>
@@ -269,6 +269,7 @@ enum NSEventSubtype : short {
 @property (readonly, atomic, getter=isARepeat) BOOL ARepeat;
 @property (readonly, atomic) NSInteger buttonNumber;
 @property (readonly, copy, atomic) NSString *characters;
+@property (readonly, copy, atomic) NSString *charactersIgnoringModifiers;
 @property (readonly, atomic) NSInteger clickCount;
 @property (readonly, strong, atomic) NSGraphicsContext *context;
 @property (readonly, atomic) NSInteger data1;
@@ -299,6 +300,8 @@ enum NSEventSubtype : short {
 @property (readonly, atomic) void *userData;
 @property (readonly, weak, atomic) NSWindow *window;
 @property (readonly, atomic) NSInteger windowNumber;
++ (NSEvent *)eventWithCGEvent:(CGEventRef)arg0;
++ (NSEvent *)keyEventWithType:(NSEventType)arg0 location:(NSPoint)arg1 modifierFlags:(NSEventModifierFlags)arg2 timestamp:(NSTimeInterval)arg3 windowNumber:(NSInteger)arg4 context:(NSGraphicsContext * __strong)arg5 characters:(NSString * __strong)arg6 charactersIgnoringModifiers:(NSString * __strong)arg7 isARepeat:(BOOL)arg8 keyCode:(unsigned short)arg9;
 + (NSEvent *)mouseEventWithType:(NSEventType)arg0 location:(NSPoint)arg1 modifierFlags:(NSEventModifierFlags)arg2 timestamp:(NSTimeInterval)arg3 windowNumber:(NSInteger)arg4 context:(NSGraphicsContext * __strong)arg5 eventNumber:(NSInteger)arg6 clickCount:(NSInteger)arg7 pressure:(float)arg8;
 + (NSEvent *)otherEventWithType:(NSEventType)arg0 location:(NSPoint)arg1 modifierFlags:(NSEventModifierFlags)arg2 timestamp:(NSTimeInterval)arg3 windowNumber:(NSInteger)arg4 context:(NSGraphicsContext * __strong)arg5 subtype:(short)arg6 data1:(NSInteger)arg7 data2:(NSInteger)arg8;
 @end

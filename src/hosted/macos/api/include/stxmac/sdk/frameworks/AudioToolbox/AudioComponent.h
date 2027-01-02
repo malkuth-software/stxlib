@@ -24,7 +24,6 @@ struct AudioComponentDescription {
 typedef struct AudioComponentDescription AudioComponentDescription;
 struct OpaqueAudioComponent;
 typedef struct OpaqueAudioComponent *AudioComponent;
-struct ComponentInstanceRecord;
 typedef struct ComponentInstanceRecord *AudioComponentInstance;
 extern AudioComponent AudioComponentFindNext(AudioComponent, const AudioComponentDescription *);
 #if defined(__OBJC__)

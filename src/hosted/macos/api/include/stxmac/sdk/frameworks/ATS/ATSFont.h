@@ -15,9 +15,7 @@
 #ifndef __ATSTYPES__
 #include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
 #endif
-#ifndef __SFNTTYPES__
 #include <stxmac/sdk/frameworks/ATS/SFNTTypes.h>
-#endif
 #include <AvailabilityMacros.h>
 
 #endif

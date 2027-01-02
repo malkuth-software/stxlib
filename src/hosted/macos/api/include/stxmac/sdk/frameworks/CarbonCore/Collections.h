@@ -11,5 +11,13 @@
 #endif
 #include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
 #include <Availability.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct OpaqueCollection;
+typedef struct OpaqueCollection *Collection;
+#ifdef __cplusplus
+}
+#endif
 
 #endif

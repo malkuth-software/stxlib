@@ -134,7 +134,13 @@ static inline NSEdgeInsets NSEdgeInsetsMake(CGFloat stxmac_a0, CGFloat stxmac_a1
 }
 #endif
 #if defined(__OBJC__)
+extern BOOL NSEqualRects(NSRect, NSRect);
+#endif
+#if defined(__OBJC__)
 extern BOOL NSIsEmptyRect(NSRect);
+#endif
+#if defined(__OBJC__)
+extern NSRect NSInsetRect(NSRect, CGFloat, CGFloat);
 #endif
 #if defined(__OBJC__)
 extern BOOL NSPointInRect(NSPoint, NSRect);

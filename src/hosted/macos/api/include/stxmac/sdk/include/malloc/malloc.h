@@ -115,6 +115,14 @@ struct malloc_introspection_t {
 #endif
 typedef struct malloc_introspection_t malloc_introspection_t;
 #define MALLOC_VERBOSE_PRINT_LEVEL 2
+struct mstats {
+    size_t bytes_total;
+    size_t chunks_used;
+    size_t bytes_used;
+    size_t chunks_free;
+    size_t bytes_free;
+};
+extern struct mstats mstats(void);
 #ifdef __cplusplus
 }
 #endif

@@ -10,9 +10,27 @@
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct CGPath;
+typedef struct CGPath *CGMutablePathRef;
+typedef const struct CGPath *CGPathRef;
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGBase.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGAffineTransform.h>
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFArray.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGMutablePathRef CGPathCreateMutable(void);
+extern void CGPathRelease(CGPathRef);
+extern void CGPathAddRect(CGMutablePathRef, const CGAffineTransform *, CGRect);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

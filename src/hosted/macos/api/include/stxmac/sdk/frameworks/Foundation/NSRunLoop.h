@@ -47,6 +47,7 @@ extern const NSRunLoopMode __strong NSRunLoopCommonModes;
 @interface NSRunLoop (StxmacNSRunLoopConveniences)
 - (void)run;
 - (BOOL)runMode:(NSRunLoopMode __strong)arg0 beforeDate:(NSDate * __strong)arg1;
+- (void)runUntilDate:(NSDate * __strong)arg0;
 @end
 #endif
 #if defined(__OBJC__)

@@ -36,6 +36,7 @@ struct _NSZone;
 @property (readonly, copy, atomic) NSString *description;
 @property (readonly, atomic) NSUInteger hash;
 - (Class)class;
+- (BOOL)conformsToProtocol:(Protocol *__strong)arg0;
 - (BOOL)isEqual:(__strong id)arg0;
 - (BOOL)isKindOfClass:(__unsafe_unretained Class)arg0;
 - (id)performSelector:(SEL)arg0;
@@ -58,6 +59,7 @@ __attribute__((objc_root_class))
 }
 + (instancetype)alloc __attribute__((ns_returns_retained));
 + (Class)class;
++ (BOOL)conformsToProtocol:(Protocol *__strong)arg0;
 - (id)copy __attribute__((ns_returns_retained));
 - (void)dealloc;
 + (NSString *)description;

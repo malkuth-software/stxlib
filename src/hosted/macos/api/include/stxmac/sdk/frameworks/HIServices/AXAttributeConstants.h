@@ -11,5 +11,36 @@
 #include <stxmac/sdk/include/MacTypes.h>
 #endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define kAXRoleAttribute CFSTR ( "AXRole" )
+#define kAXSubroleAttribute CFSTR ( "AXSubrole" )
+#define kAXValueAttribute CFSTR ( "AXValue" )
+#define kAXEnabledAttribute CFSTR ( "AXEnabled" )
+#define kAXFocusedAttribute CFSTR ( "AXFocused" )
+#define kAXChildrenAttribute CFSTR ( "AXChildren" )
+#define kAXDescriptionAttribute CFSTR ( "AXDescription" )
+#define kAXSelectedTextRangeAttribute CFSTR ( "AXSelectedTextRange" )
+#define kAXNumberOfCharactersAttribute CFSTR ( "AXNumberOfCharacters" )
+#define kAXCloseButtonAttribute CFSTR ( "AXCloseButton" )
+#define kAXModalAttribute CFSTR ( "AXModal" )
+#define kAXWindowsAttribute CFSTR ( "AXWindows" )
+#define kAXExpandedAttribute CFSTR ( "AXExpanded" )
+#define kAXSelectedAttribute CFSTR ( "AXSelected" )
+#define kAXDisclosureLevelAttribute CFSTR ( "AXDisclosureLevel" )
+#define kAXRowCountAttribute CFSTR ( "AXRowCount" )
+#define kAXColumnCountAttribute CFSTR ( "AXColumnCount" )
+#define kAXRowIndexRangeAttribute CFSTR ( "AXRowIndexRange" )
+#define kAXColumnIndexRangeAttribute CFSTR ( "AXColumnIndexRange" )
+#define kAXIdentifierAttribute CFSTR ( "AXIdentifier" )
+#define kAXRangeForLineParameterizedAttribute CFSTR ( "AXRangeForLine" )
+#define kAXStringForRangeParameterizedAttribute CFSTR ( "AXStringForRange" )
+#define kAXRangeForPositionParameterizedAttribute CFSTR ( "AXRangeForPosition" )
+#define kAXRangeForIndexParameterizedAttribute CFSTR ( "AXRangeForIndex" )
+#define kAXBoundsForRangeParameterizedAttribute CFSTR ( "AXBoundsForRange" )
+#ifdef __cplusplus
+}
+#endif
 
 #endif

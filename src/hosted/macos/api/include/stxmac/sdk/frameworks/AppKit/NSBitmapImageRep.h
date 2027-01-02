@@ -19,7 +19,7 @@
 #include <stxmac/sdk/frameworks/AppKit/AppKitDefines.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -92,6 +92,8 @@ typedef NSString *NSBitmapImageRepPropertyKey;
 @property (readonly, strong, atomic) NSColorSpace *colorSpace;
 @property (readonly, atomic, getter=isPlanar) BOOL planar;
 @property (readonly, atomic) NSInteger samplesPerPixel;
+- (NSColor *)colorAtX:(NSInteger)arg0 y:(NSInteger)arg1;
+- (void)getPixel:(NSUInteger *)arg0 atX:(NSInteger)arg1 y:(NSInteger)arg2;
 + (instancetype)imageRepWithData:(NSData * __strong)arg0;
 - (instancetype)initWithBitmapDataPlanes:(unsigned char * *)arg0 pixelsWide:(NSInteger)arg1 pixelsHigh:(NSInteger)arg2 bitsPerSample:(NSInteger)arg3 samplesPerPixel:(NSInteger)arg4 hasAlpha:(BOOL)arg5 isPlanar:(BOOL)arg6 colorSpaceName:(NSColorSpaceName __strong)arg7 bitmapFormat:(NSBitmapFormat)arg8 bytesPerRow:(NSInteger)arg9 bitsPerPixel:(NSInteger)arg10 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithBitmapDataPlanes:(unsigned char * *)arg0 pixelsWide:(NSInteger)arg1 pixelsHigh:(NSInteger)arg2 bitsPerSample:(NSInteger)arg3 samplesPerPixel:(NSInteger)arg4 hasAlpha:(BOOL)arg5 isPlanar:(BOOL)arg6 colorSpaceName:(NSColorSpaceName __strong)arg7 bytesPerRow:(NSInteger)arg8 bitsPerPixel:(NSInteger)arg9 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));

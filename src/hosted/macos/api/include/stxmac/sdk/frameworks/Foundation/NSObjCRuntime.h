@@ -440,6 +440,9 @@ typedef NSString *NSRunLoopMode;
 extern SEL NSSelectorFromString(NSString * __strong);
 #endif
 #if defined(__OBJC__)
+extern NSString *NSStringFromClass(Class __unsafe_unretained);
+#endif
+#if defined(__OBJC__)
 enum NSComparisonResult : NSInteger;
 #endif
 #if defined(__OBJC__)
@@ -458,42 +461,8 @@ static const NSInteger NSNotFound = 0x7fffffffffffffffll;
 #if defined(__OBJC__)
 #define __NSX_PASTE__(A, B) A ## B
 #endif
-#ifdef __cplusplus
-}
-#endif
-#ifndef MIN
-#ifdef __cplusplus
-extern "C" {
-#endif
-#if defined(__OBJC__)
-#define __NSMIN_IMPL__(A, B, L) ( { __typeof__ ( A ) __a ## L = ( A ) ; __typeof__ ( B ) __b ## L = ( B ) ; ( __a ## L < __b ## L ) ? __a ## L : __b ## L ; } )
-#endif
-#ifdef __cplusplus
-}
-#endif
-#endif
-#ifdef __cplusplus
-extern "C" {
-#endif
 #if defined(__OBJC__)
 #define MIN(a, b) ({ __typeof__(a) stxmac_min_a = (a); __typeof__(b) stxmac_min_b = (b); stxmac_min_a < stxmac_min_b ? stxmac_min_a : stxmac_min_b; })
-#endif
-#ifdef __cplusplus
-}
-#endif
-#ifndef MAX
-#ifdef __cplusplus
-extern "C" {
-#endif
-#if defined(__OBJC__)
-#define __NSMAX_IMPL__(A, B, L) ( { __typeof__ ( A ) __a ## L = ( A ) ; __typeof__ ( B ) __b ## L = ( B ) ; ( __a ## L < __b ## L ) ? __b ## L : __a ## L ; } )
-#endif
-#ifdef __cplusplus
-}
-#endif
-#endif
-#ifdef __cplusplus
-extern "C" {
 #endif
 #if defined(__OBJC__)
 #define MAX(a, b) ({ __typeof__(a) stxmac_max_a = (a); __typeof__(b) stxmac_max_b = (b); stxmac_max_a > stxmac_max_b ? stxmac_max_a : stxmac_max_b; })

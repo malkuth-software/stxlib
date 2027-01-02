@@ -262,6 +262,7 @@ The SDK's conditions test these macros, which no SDK header defines. The text ho
 `__MACOS_CLASSIC__`
 `__MATH_LONG_DOUBLE_CONSTANTS`
 `__MEDIUM__`
+`__METAL_CIKERNEL__`
 `__METAL_VERSION__`
 `__MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS_CSTRING_ATTR`
 `__MINGW32__`
@@ -493,6 +494,7 @@ The SDK's conditions were read with these answers of the pinned compiler and SDK
 | `__has_include(<IOSurface/IOSurface.h>)` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | `__has_include(<IOSurface/IOSurfaceRef.h>)` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | `__has_include(<LangAnalysis/LangAnalysis.h>)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `__has_include(<Metal/MTLDrawable.h>)` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | `__has_include(<OpenGLES/gltypes.h>)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `__has_include(<UIFoundation/NSATSTypesetter.h>)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `__has_include(<UIFoundation/NSAdaptiveImageGlyph.h>)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |

@@ -15,5 +15,16 @@
 #if defined(__OBJC__)
 #include <Foundation/Foundation.h>
 #endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+@interface NSString (StxmacUTAdditions)
+- (NSString *)stringByAppendingPathComponent:(NSString * __strong)arg0 conformingToType:(UTType * __strong)arg1;
+@end
+#endif
+#ifdef __cplusplus
+}
+#endif
 
 #endif

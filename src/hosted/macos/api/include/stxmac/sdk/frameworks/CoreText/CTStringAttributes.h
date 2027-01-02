@@ -9,5 +9,13 @@
 #include <stxmac/sdk/frameworks/CoreText/CTDefines.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern const CFStringRef kCTFontAttributeName;
+extern const CFStringRef kCTForegroundColorAttributeName;
+#ifdef __cplusplus
+}
+#endif
 
 #endif
