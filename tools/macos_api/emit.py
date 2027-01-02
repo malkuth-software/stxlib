@@ -49,6 +49,9 @@ UNSIGNED_TYPES = {'unsigned int', 'unsigned long', 'unsigned long long', 'unsign
                   'bool', '_Bool'}
 # Declared by clang itself in Objective-C; a plain C or C++ unit takes the typedefs the SDK gives them.
 OBJC_BUILTIN_TYPES = {'id', 'SEL', 'Class', 'instancetype'}
+# The class clang declares in every Objective-C unit (Sema, for @protocol's type): a use needs no @class
+# before it, though the SDK's objc/runtime.h declares it too, where it is written as the SDK has it.
+OBJC_BUILTIN_CLASSES = {'Protocol'}
 PROTOCOL_LIST = re.compile(r'<([^<>*]*)>')
 FORBIDDEN_TEXT = ('/Applications/', '.sdk/', 'unnamed struct', 'unnamed union', 'unnamed enum',
                   '(anonymous', 'Xcode', 'Copyright')
@@ -271,6 +274,8 @@ class Resolver:
             if name in qualified and protocol:
                 keys.add(('fwd-protocol', name))
             if name in qualified and protocol and name not in outside:
+                continue
+            if name in OBJC_BUILTIN_CLASSES:
                 continue
             if name in self.selection.classes or name in self.selection.forward_classes:
                 keys.add(('fwd-class', name))

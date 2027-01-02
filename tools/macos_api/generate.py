@@ -171,7 +171,11 @@ HELPERS = {
 # the unmangled symbol of a function declared between them in C++; `shift` (a tag packed into a
 # word) by the word each single-bit argument becomes; `oslog` (a unified-logging macro) by the
 # functions its expansion calls, the arguments definitions of ours of those two functions record
-# when the program runs, and the section its format string lands in; `cleanup` (a push/pop pair of
+# when the program runs, and the section its format string lands in; `signpost` (a signpost macro:
+# a log, an id and a name, then an optional format) the same way, by the gate and the emitting
+# function its expansion calls, which argument of the emitting function is which and the signpost
+# type it passes (both read from what our definitions record), the ids it passes on without a call
+# (OS_SIGNPOST_ID_NULL and OS_SIGNPOST_ID_INVALID) and the sections its name and format land in; `cleanup` (a push/pop pair of
 # a thread's cleanup handlers) by what a push and a pop do to the record pthread_self() names.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
@@ -223,6 +227,10 @@ FORMS = {
     # The gate and the logging function are each macro's own, read from its listing (log_functions).
     'os_log': {'family': 'oslog', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
     'os_log_error': {'family': 'oslog', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    # The gate, the emitting function and the signpost type are each macro's own, read as os_log's are.
+    'os_signpost_interval_begin': {'family': 'signpost', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    'os_signpost_interval_end': {'family': 'signpost', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    'os_signpost_event_emit': {'family': 'signpost', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
     'pthread_cleanup_push': {'family': 'cleanup', 'close': 'pthread_cleanup_pop', 'function': 'pthread_self',
                              'record': 'struct __darwin_pthread_handler_rec'},
     # Written with pthread_cleanup_push, whose block holds both.
@@ -247,6 +255,11 @@ UNWRITTEN = {
 # The format and argument every oslog probe logs with, and the format the section probe logs.
 LOG_SAMPLE = ('"stxmac %d"', '7')
 LOG_SECTION_SAMPLE = 'stxmac section probe'
+# The name, format and argument every signpost probe emits with, the id it passes, and the name the
+# format's section probe uses.
+SIGNPOST_SAMPLE = ('"stxmac name"', '"stxmac %d"', '7')
+SIGNPOST_ID = 0x5157
+SIGNPOST_SECTION_NAME = 'stxmac signpost'
 # What the cleanup probe sees when every step does what the family says (cleanup_statement).
 CLEANUP_ALL = 0x7f
 # The function each label or linkage probe declares; its C symbol is '_' + this name.
@@ -389,6 +402,106 @@ def log_text(name: str, form: dict, gate: tuple, impl: tuple, roles: dict, level
             'unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; %s(%s); } })'
             % (name, emit.declarator(gate_parameters[0], '').strip(), form['gate'], gate_parameters[1],
                emit.int_literal(level), section, form['function'], ', '.join(arguments)))
+
+
+def signpost_listing_body(name: str, form: dict) -> str:
+    """The statement whose -O1 listing shows a signpost macro's gate and emitting function."""
+    return '%s(%s, %s, %s, %s, %s);' % ((name, form['log'], emit.int_literal(SIGNPOST_ID)) + SIGNPOST_SAMPLE)
+
+
+def signpost_roles(gate: list, impl: list, observed: dict) -> dict:
+    """Which parameter of the emitting function is which, from what its definition of ours recorded:
+    the image handle the untyped pointer holding the handle, the log the gate's type holding the log,
+    the name and the format the C strings holding the samples, the buffer the other pointer, the id
+    the integer holding SIGNPOST_ID, the size the integer holding the builtin buffer's size, the
+    type the one integer left. {} when the shape or the recorded words are another."""
+    words, texts = observed.get('impl', []), observed.get('texts', {})
+    if len(gate) != 1 or len(impl) != 8 or len(words) != 8:
+        return {}
+    name, format_text = (eval(SIGNPOST_SAMPLE[0]).encode('ascii') + b'\0', eval(SIGNPOST_SAMPLE[1]).encode('ascii') + b'\0')
+    roles = {}
+    integers = []
+    for index, spelling in enumerate(impl):
+        flat = spelling.replace(' ', '')
+        if flat == 'void*' and words[index] == observed.get('handle') and 'handle' not in roles:
+            roles['handle'] = index
+        elif spelling == gate[0] and words[index] == observed.get('log') and 'log' not in roles:
+            roles['log'] = index
+        elif flat in ('constchar*', 'char*'):
+            if texts.get(index) == name and 'name' not in roles:
+                roles['name'] = index
+            elif texts.get(index) == format_text and 'format' not in roles:
+                roles['format'] = index
+            else:
+                return {}
+        elif flat.endswith('*') and 'buffer' not in roles:
+            roles['buffer'] = index
+        elif '*' not in flat:
+            integers.append(index)
+        else:
+            return {}
+    for index in integers:
+        if words[index] == SIGNPOST_ID and 'spid' not in roles:
+            roles['spid'] = index
+        elif words[index] == len(observed.get('expected', b'')) and 'size' not in roles:
+            roles['size'] = index
+        elif 'type' not in roles:
+            roles['type'] = index
+        else:
+            return {}
+    return roles if len(roles) == 8 else {}
+
+
+def signpost_verdict(observed: dict, roles: dict):
+    """The signpost type the emitting function was called with, when the run shows the expansion
+    called the gate once with the log and the function once with the handle, the log, the id and the
+    builtin's buffer and size, and the null and invalid ids called neither; None otherwise."""
+    impl, gate = observed.get('impl', []), observed.get('gate', [])
+    if not roles or observed.get('impl_calls') != 1 or observed.get('gate_calls') != 1 or len(impl) != 8 or not gate:
+        return None
+    if gate[0] != observed.get('log') or impl[roles['log']] != observed.get('log') or \
+            impl[roles['handle']] != observed.get('handle') or impl[roles['spid']] != SIGNPOST_ID:
+        return None
+    if observed.get('buffer') != observed.get('expected') or impl[roles['size']] != len(observed.get('expected', b'')):
+        return None
+    if observed.get('guard_gate_calls') != 1 or observed.get('guard_impl_calls') != 1:
+        return None
+    if observed.get('null') is None or observed.get('invalid') is None:
+        return None
+    return impl[roles['type']]
+
+
+def signpost_text(name: str, form: dict, gate: tuple, impl: tuple, fact: dict) -> str:
+    """Our signpost macro: the format made optional as the SDK's is (\"\" before the arguments), then
+    the null and invalid ids and the gate on the log, then the emitting function with the image
+    handle, the observed type, the name and format in their observed sections and the builtin's
+    buffer."""
+    _, gate_parameters = gate
+    _, parameters = impl
+    roles = fact['roles']
+    spid = emit.declarator(parameters[roles['spid']], '').strip()
+    arguments = [''] * 8
+    arguments[roles['handle']] = '(%s)&%s' % (parameters[roles['handle']], form['handle'])
+    arguments[roles['log']] = 'stxmac_l'
+    arguments[roles['type']] = '(%s)%s' % (parameters[roles['type']], emit.int_literal(fact['type']))
+    arguments[roles['spid']] = 'stxmac_i'
+    arguments[roles['name']] = 'stxmac_n'
+    arguments[roles['format']] = 'stxmac_s'
+    arguments[roles['buffer']] = '(%s)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__)' % \
+        parameters[roles['buffer']]
+    arguments[roles['size']] = '(%s)sizeof stxmac_b' % parameters[roles['size']]
+    helper = 'stxmac_' + name
+    return ('#define %s(stxmac_log, stxmac_id, stxmac_name, ...) %s(stxmac_log, stxmac_id, stxmac_name, "" __VA_ARGS__)\n'
+            '#define %s(stxmac_log, stxmac_id, stxmac_name, stxmac_format, ...) __extension__({ %s stxmac_l = (stxmac_log); '
+            '%s stxmac_i = (%s)(stxmac_id); '
+            'if (stxmac_i != (%s)%s && stxmac_i != (%s)%s && %s(stxmac_l)) { '
+            '__attribute__((section("%s"))) static const char stxmac_n[] = stxmac_name; '
+            '__attribute__((section("%s"))) static const char stxmac_s[] = stxmac_format; '
+            'unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; %s(%s); } })'
+            % (name, helper, helper, emit.declarator(gate_parameters[0], '').strip(), spid, spid,
+               spid, emit.int_literal(fact['null'], 'unsigned long long'),
+               spid, emit.int_literal(fact['invalid'], 'unsigned long long'), form['gate'],
+               fact['name_section'], fact['section'], form['function'], ', '.join(arguments)))
 
 
 def exported_roots(tokens: Iterable[str], exported: set) -> list:
@@ -1197,7 +1310,8 @@ class Run:
         if not forms:
             return {}
         calls = probes.call_lists(self.toolchain, arch, self.umbrella, self.work,
-                                  {name: '%s(%s, %s, %s);' % (name, form['log'], LOG_SAMPLE[0], LOG_SAMPLE[1])
+                                  {name: signpost_listing_body(name, form) if form['family'] == 'signpost' else
+                                   '%s(%s, %s, %s);' % (name, form['log'], LOG_SAMPLE[0], LOG_SAMPLE[1])
                                    for name, form in forms}, 'log-calls')
         result = {}
         for name, _ in forms:
@@ -1542,7 +1656,7 @@ class Run:
 
     def logging_forms(self) -> list:
         return [(name, form) for name, form in sorted(FORMS.items())
-                if name in self.tokens and form['family'] == 'oslog']
+                if name in self.tokens and form['family'] in ('oslog', 'signpost')]
 
     def observe_logging(self, arch: str) -> dict:
         """Per oslog form: the symbols its expansion calls, what definitions of ours of the gate and the
@@ -1562,6 +1676,11 @@ class Run:
                 continue
             usable.append((name, form))
         for name, form in usable:
+            if form['family'] == 'signpost':
+                fact = self.observe_signpost(arch, name, form, built)
+                if fact is not None:
+                    result[name] = fact
+                continue
             gate = parameter_spellings(built.functions[form['gate']]['type'])
             impl = parameter_spellings(built.functions[form['function']]['type'])
             definitions = [recorder_definition(form['gate'], built.functions[form['gate']]['type'], 'gate'),
@@ -1612,6 +1731,76 @@ class Run:
                             'section': '%s,%s%s' % (section[0], section[1],
                                                     ',cstring_literals' if section[2] == 'S_CSTRING_LITERALS' else '')}
         return result
+
+    def observe_signpost(self, arch: str, name: str, form: dict, built):
+        """One signpost form's facts (signpost_roles, signpost_verdict and the two sections), from
+        definitions of ours of its gate and emitting function; None, with a report line, otherwise."""
+        gate = parameter_spellings(built.functions[form['gate']]['type'])
+        impl = parameter_spellings(built.functions[form['function']]['type'])
+        if len(gate[1]) != 1 or len(impl[1]) != 8:
+            self.report.append('form %s on %s: %s has another shape' % (name, arch, form['function']))
+            return None
+        definitions = [recorder_definition(form['gate'], built.functions[form['gate']]['type'], 'gate'),
+                       recorder_definition(form['function'], built.functions[form['function']]['type'], 'impl')]
+        sample_name, sample_format, sample_argument = SIGNPOST_SAMPLE
+        identifier = emit.int_literal(SIGNPOST_ID)
+        buffers = [index for index, spelling in enumerate(impl[1])
+                   if spelling.replace(' ', '').endswith('*')
+                   and spelling.replace(' ', '') not in ('void*', 'constchar*', 'char*') and spelling != gate[1][0]]
+        texts = [index for index, spelling in enumerate(impl[1]) if spelling.replace(' ', '') in ('constchar*', 'char*')]
+        if len(buffers) != 1:
+            self.report.append('form %s on %s: %s has another shape' % (name, arch, form['function']))
+            return None
+        size = '__builtin_os_log_format_buffer_size(%s, %s)' % (sample_format, sample_argument)
+        statements = [
+            signpost_listing_body(name, form),
+            'stxmac_u("gate_calls", stxmac_gate_calls, 0); stxmac_u("impl_calls", stxmac_impl_calls, 0);',
+            'stxmac_u("gate:0", stxmac_gate_words[0], 0);',
+            'for (int i = 0; i < 8; ++i) { char k[16]; snprintf(k, sizeof k, "impl:%d", i); '
+            'stxmac_u(k, stxmac_impl_words[i], 0); }',
+            'stxmac_b("buffer", (const void *)(__UINTPTR_TYPE__)stxmac_impl_words[%d], %s);' % (buffers[0], size),
+        ] + ['{ const char *t = (const char *)(__UINTPTR_TYPE__)stxmac_impl_words[%d]; '
+             'stxmac_s("text:%d", t, strlen(t) + 1); }' % (index, index) for index in texts] + [
+            '{ const void *h = (const void *)&%s; __UINT64_TYPE__ w = 0; memcpy(&w, &h, sizeof h); '
+            'stxmac_u("handle", w, 0); }' % form['handle'],
+            '{ __auto_type l = %s; __UINT64_TYPE__ w = 0; memcpy(&w, &l, sizeof l); stxmac_u("log", w, 0); }'
+            % form['log'],
+            '{ unsigned char b[%s]; __builtin_os_log_format(b, %s, %s); stxmac_b("expected", b, sizeof b); }'
+            % (size, sample_format, sample_argument),
+            'stxmac_u("null", (__UINT64_TYPE__)OS_SIGNPOST_ID_NULL, 0); '
+            'stxmac_u("invalid", (__UINT64_TYPE__)OS_SIGNPOST_ID_INVALID, 0);',
+            '%s(%s, OS_SIGNPOST_ID_NULL, %s); %s(%s, OS_SIGNPOST_ID_INVALID, %s);'
+            % (name, form['log'], sample_name, name, form['log'], sample_name),
+            'stxmac_u("guard_gate_calls", stxmac_gate_calls, 0); stxmac_u("guard_impl_calls", stxmac_impl_calls, 0);',
+        ]
+        values = probes.recorder_values(self.toolchain, arch, self.umbrella, self.work, definitions, statements,
+                                        self.link_flags, 'signpost-' + name)
+        value = lambda key, empty=None: values.get(key, ('', empty))[1]
+        observed = {'gate_calls': value('gate_calls', 0), 'impl_calls': value('impl_calls', 0),
+                    'gate': [value('gate:0')], 'impl': [value('impl:%d' % index) for index in range(8)],
+                    'texts': {index: value('text:%d' % index, b'') for index in texts},
+                    'handle': value('handle'), 'log': value('log'), 'buffer': value('buffer', b''),
+                    'expected': value('expected', b''), 'null': value('null'), 'invalid': value('invalid'),
+                    'guard_gate_calls': value('guard_gate_calls'), 'guard_impl_calls': value('guard_impl_calls')}
+        roles = signpost_roles(gate[1], impl[1], observed)
+        kind = signpost_verdict(observed, roles)
+        if kind is None:
+            self.report.append('form %s on %s: the recorded arguments are not the family\'s' % (name, arch))
+            return None
+        sections = {}
+        for key, body in (('name_section', '%s(%s, %s, "%s");' % (name, form['log'], identifier, LOG_SECTION_SAMPLE)),
+                          ('section', '%s(%s, %s, "%s", "%s");' % (name, form['log'], identifier,
+                                                                    SIGNPOST_SECTION_NAME, LOG_SECTION_SAMPLE))):
+            section = probes.literal_section(self.toolchain, arch, self.umbrella, self.work, body,
+                                             LOG_SECTION_SAMPLE.encode('ascii') + b'\0',
+                                             'signpost-%s-%s' % (key.replace('_', '-'), name))
+            if section is None:
+                self.report.append('form %s on %s: no section holds the %s' % (name, arch, key.replace('_', ' ')))
+                return None
+            sections[key] = '%s,%s%s' % (section[0], section[1],
+                                          ',cstring_literals' if section[2] == 'S_CSTRING_LITERALS' else '')
+        return dict(sections, family='signpost', roles=roles, type=kind, null=observed['null'],
+                    invalid=observed['invalid'], gate=form['gate'], function=form['function'])
 
     def declared_symbols(self, arch: str) -> dict:
         """{form name: the symbol its probe declaration got} for the label and linkage forms used."""
@@ -1778,6 +1967,19 @@ class Run:
                 text = log_text(name, form, parameter_spellings(built.functions[form['gate']]['type']),
                                 parameter_spellings(built.functions[form['function']]['type']), observed['roles'],
                                 observed['level'], observed['section'])
+                out[name] = {'text': text, 'domain': 'system',
+                             'deps': {('function', form['gate']), ('function', form['function']),
+                                      ('variable', form['handle'])}}
+            elif form['family'] == 'signpost':
+                observed = self.facts[arch].get('logging', {}).get(name)
+                built = self.models[(arch, language)]
+                if observed is None:
+                    continue
+                form = dict(form, gate=observed['gate'], function=observed['function'])
+                if form['gate'] not in built.functions or form['function'] not in built.functions:
+                    continue
+                text = signpost_text(name, form, parameter_spellings(built.functions[form['gate']]['type']),
+                                     parameter_spellings(built.functions[form['function']]['type']), observed)
                 out[name] = {'text': text, 'domain': 'system',
                              'deps': {('function', form['gate']), ('function', form['function']),
                                       ('variable', form['handle'])}}

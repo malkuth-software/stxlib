@@ -14,7 +14,7 @@ text, text stub, module map, library or SDK-built object leaves the Mac.
 | File | Role |
 | --- | --- |
 | `scan.py` | the roots: the system headers our sources include and the identifiers of every macOS-facing file (`roots.txt`) |
-| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, the applications that ship a macOS program (Plan Paint, SwiftEdit, PlaySuite, Pocket Library), the image codecs Plan Paint builds from source, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
+| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms and gui_forms_tests, stx, the devkit, the applications that ship a macOS program (Plan Paint, SwiftEdit, PlaySuite, Pocket Library) — GUI.Forms, gui_forms_tests and the applications whole, tests included —, the image codecs Plan Paint builds from source, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
 | `PIN.json` | the minimum macOS (14.0), the architectures, the compiler, the frameworks the probes link |
 | `generate.py` | the generator: reads the SDK through the probes and writes the tree below |
 | `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |

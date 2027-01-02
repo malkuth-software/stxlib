@@ -612,6 +612,85 @@ class FormTests(unittest.TestCase):
         self.assertIn('return (bool)1;', gate)
         self.assertIn('static __UINT64_TYPE__ stxmac_gate_words[2];', gate)
 
+    SIGNPOST_GATE = ('bool', ['os_log_t'])
+    SIGNPOST_IMPL = ('void', ['void *', 'os_log_t', 'os_signpost_type_t', 'os_signpost_id_t', 'const char *',
+                              'const char *', 'uint8_t *', 'uint32_t'])
+
+    def signpost_observed(self, order=range(8), **changes):
+        """A run of the signpost probe as the SDK's expansion gives it, the words in `order`."""
+        expected = bytes([2, 1, 0, 4, 7, 0, 0, 0])
+        words = [0x2000, 0x1000, 0x01, generate.SIGNPOST_ID, 0x3000, 0x3100, 0x4000, len(expected)]
+        texts = {4: b'stxmac name\0', 5: b'stxmac %d\0'}
+        observed = {'gate_calls': 1, 'impl_calls': 1, 'gate': [0x1000], 'impl': [words[index] for index in order],
+                    'texts': {list(order).index(index): text for index, text in texts.items()},
+                    'handle': 0x2000, 'log': 0x1000, 'buffer': expected, 'expected': expected,
+                    'null': 0, 'invalid': 0xffffffffffffffff, 'guard_gate_calls': 1, 'guard_impl_calls': 1}
+        observed.update(changes)
+        return observed
+
+    def test_signpost_roles_come_from_the_recorded_words_in_any_order(self):
+        roles = generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1], self.signpost_observed())
+        self.assertEqual(roles, {'handle': 0, 'log': 1, 'type': 2, 'spid': 3, 'name': 4, 'format': 5,
+                                 'buffer': 6, 'size': 7})
+        order = [7, 5, 3, 6, 1, 4, 2, 0]
+        shuffled = [self.SIGNPOST_IMPL[1][index] for index in order]
+        roles = generate.signpost_roles(self.SIGNPOST_GATE[1], shuffled, self.signpost_observed(order))
+        self.assertEqual(roles, {'size': 0, 'format': 1, 'spid': 2, 'buffer': 3, 'log': 4, 'name': 5,
+                                 'type': 6, 'handle': 7})
+        self.assertEqual(generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1][:7],
+                                                 self.signpost_observed()), {})
+        self.assertEqual(generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1],
+                                                 self.signpost_observed(texts={4: b'other\0', 5: b'stxmac %d\0'})), {})
+        words = self.signpost_observed()['impl']
+        self.assertEqual(generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1],
+                                                 self.signpost_observed(impl=words[:3] + [0x5158] + words[4:])), {})
+
+    def test_signpost_verdict_needs_every_recorded_argument_and_the_id_guard(self):
+        roles = generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1], self.signpost_observed())
+        self.assertEqual(generate.signpost_verdict(self.signpost_observed(), roles), 1)
+        words = self.signpost_observed()['impl']
+        spoiled = [('gate_calls', 0), ('impl_calls', 2), ('gate', [0x1001]), ('handle', 0x2001), ('log', 0x1001),
+                   ('buffer', bytes(8)), ('guard_gate_calls', 2), ('guard_impl_calls', 2), ('null', None),
+                   ('impl', words[:7] + [9])]
+        for key, value in spoiled:
+            self.assertIsNone(generate.signpost_verdict(self.signpost_observed(**{key: value}), roles), key)
+        self.assertIsNone(generate.signpost_verdict(self.signpost_observed(), {}))
+
+    def test_signpost_text_makes_the_format_optional_and_guards_the_ids(self):
+        roles = generate.signpost_roles(self.SIGNPOST_GATE[1], self.SIGNPOST_IMPL[1], self.signpost_observed())
+        form = dict(generate.FORMS['os_signpost_interval_end'], gate='os_signpost_enabled',
+                    function='_os_signpost_emit_with_name_impl')
+        fact = {'roles': roles, 'type': 2, 'null': 0, 'invalid': 0xffffffffffffffff,
+                'name_section': '__TEXT,__oslogstring,cstring_literals', 'section': '__TEXT,__oslogstring,cstring_literals'}
+        text = generate.signpost_text('os_signpost_interval_end', form, self.SIGNPOST_GATE, self.SIGNPOST_IMPL, fact)
+        public, helper = text.split('\n')
+        self.assertEqual(public, '#define os_signpost_interval_end(stxmac_log, stxmac_id, stxmac_name, ...) '
+                                 'stxmac_os_signpost_interval_end(stxmac_log, stxmac_id, stxmac_name, "" __VA_ARGS__)')
+        self.assertTrue(helper.startswith('#define stxmac_os_signpost_interval_end(stxmac_log, stxmac_id, stxmac_name, '
+                                          'stxmac_format, ...) __extension__({ os_log_t stxmac_l = (stxmac_log); '
+                                          'os_signpost_id_t stxmac_i = (os_signpost_id_t)(stxmac_id);'))
+        self.assertIn('if (stxmac_i != (os_signpost_id_t)0ull && stxmac_i != (os_signpost_id_t)0xffffffffffffffffull '
+                      '&& os_signpost_enabled(stxmac_l))', helper)
+        self.assertIn('static const char stxmac_n[] = stxmac_name;', helper)
+        self.assertIn('static const char stxmac_s[] = stxmac_format;', helper)
+        self.assertIn('_os_signpost_emit_with_name_impl((void *)&__dso_handle, stxmac_l, (os_signpost_type_t)2, '
+                      'stxmac_i, stxmac_n, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, '
+                      '##__VA_ARGS__), (uint32_t)sizeof stxmac_b);', helper)
+        for line in (public, helper):
+            self.assertEqual(line.count('('), line.count(')'))
+            self.assertEqual(line.count('{'), line.count('}'))
+
+    def test_signpost_forms_read_their_functions_from_the_listing(self):
+        for name in ('os_signpost_interval_begin', 'os_signpost_interval_end', 'os_signpost_event_emit'):
+            self.assertEqual(generate.FORMS[name]['family'], 'signpost')
+            self.assertNotIn('function', generate.FORMS[name])
+            self.assertEqual(generate.signpost_listing_body(name, generate.FORMS[name]),
+                             '%s(OS_LOG_DEFAULT, 20823, "stxmac name", "stxmac %%d", 7);' % name)
+        calls = probes.call_targets('\n'.join(['_stxmac_cl_0:', '\tbl\t_os_signpost_enabled',
+                                               '\tbl\t__os_signpost_emit_with_name_impl']))
+        self.assertEqual(generate.log_functions(calls['_stxmac_cl_0']),
+                         ('os_signpost_enabled', '_os_signpost_emit_with_name_impl'))
+
     def test_cleanup_names_come_from_the_records_by_type(self):
         built = model.Model()
         handler = 'struct __darwin_pthread_handler_rec'
@@ -2436,6 +2515,16 @@ class FragmentTests(unittest.TestCase):
             keys = emit.Resolver(built, selection).declared(returns)
             self.assertEqual((('fwd-protocol', 'NSAccessibilityElement') in keys,
                               ('fwd-class', 'NSAccessibilityElement') in keys), (protocol, klass), returns)
+
+    def test_the_compilers_own_objc_classes_need_no_declaration_before_a_use(self):
+        built = model.Model()
+        built.add({'kind': 'ObjCInterfaceDecl', 'name': 'Protocol'}, SDK + 'objc/runtime.h', 1)
+        method = {'kind': 'ObjCMethodDecl', 'name': 'conformsToProtocol:', 'returnType': {'qualType': 'BOOL'},
+                  'inner': [{'kind': 'ParmVarDecl', 'name': 'aProtocol', 'type': {'qualType': 'Protocol *'}}]}
+        built.add({'kind': 'ObjCProtocolDecl', 'name': 'NSObject', 'inner': [method]}, SDK + 'objc/NSObject.h', 1)
+        selection = model.select(built, {'NSObject', 'conformsToProtocol', 'Protocol'})
+        self.assertIn('Protocol', selection.classes | selection.forward_classes)
+        self.assertNotIn(('fwd-class', 'Protocol'), emit.Resolver(built, selection).declared('Protocol *'))
 
     # --- the SDK's order-dependent content ----------------------------------------------------------
     def order_case(self, alone: dict, umbrella_tree: tuple, probe_trees: Callable, files_verified=lambda *a: True,
