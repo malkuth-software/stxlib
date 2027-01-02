@@ -24,6 +24,9 @@ struct Pattern {
 };
 #pragma pack(pop)
 typedef struct Pattern Pattern;
+struct OpaqueWindowPtr;
+typedef struct OpaqueWindowPtr *WindowPtr;
+typedef WindowPtr WindowRef;
 #pragma pack(push, 2)
 struct MacPolygon {
     short polySize;

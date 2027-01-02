@@ -18,6 +18,42 @@ extern "C" {
 #if defined(__OBJC__)
 @class NSData;
 #endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum NSJSONReadingOptions : NSUInteger;
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+typedef NSUInteger NSJSONReadingOptions;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum NSJSONReadingOptions NSJSONReadingOptions;
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+enum : NSJSONReadingOptions {
+    NSJSONReadingMutableContainers = 1,
+    NSJSONReadingMutableLeaves = 2,
+    NSJSONReadingFragmentsAllowed = 4,
+    NSJSONReadingJSON5Allowed = 8,
+    NSJSONReadingTopLevelDictionaryAssumed = 16,
+    NSJSONReadingAllowFragments = 4,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum NSJSONReadingOptions : NSUInteger {
+    NSJSONReadingMutableContainers = 1,
+    NSJSONReadingMutableLeaves = 2,
+    NSJSONReadingFragmentsAllowed = 4,
+    NSJSONReadingJSON5Allowed = 8,
+    NSJSONReadingTopLevelDictionaryAssumed = 16,
+    NSJSONReadingAllowFragments = 4,
+};
+#endif
+#if defined(__OBJC__)
+@class NSJSONSerialization;
+#endif
+#if defined(__OBJC__)
+@interface NSJSONSerialization : NSObject
++ (id)JSONObjectWithData:(NSData * __strong)arg0 options:(NSJSONReadingOptions)arg1 error:(NSError *__autoreleasing *)arg2;
+@end
+#endif
 #ifdef __cplusplus
 }
 #endif

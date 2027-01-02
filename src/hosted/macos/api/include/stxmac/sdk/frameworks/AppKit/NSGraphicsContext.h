@@ -48,6 +48,7 @@ typedef NSString *NSGraphicsContextAttributeKey;
 @property (readonly, copy, atomic) NSDictionary<NSGraphicsContextAttributeKey,id> *attributes;
 @property (class, readwrite, strong, atomic) NSGraphicsContext *currentContext;
 @property (readonly, atomic, getter=isFlipped) BOOL flipped;
++ (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)arg0 flipped:(BOOL)arg1;
 @end
 #endif
 #ifdef __cplusplus

@@ -50,6 +50,13 @@ typedef enum : uint8_t {
     OS_LOG_TYPE_ERROR = 16,
     OS_LOG_TYPE_FAULT = 17,
 } os_log_type_t;
+#if defined(__cplusplus)
+extern os_log_t os_log_create(const char *, const char *) __attribute__((nothrow));
+#elif !defined(__cplusplus)
+extern os_log_t os_log_create(const char *, const char *);
+#endif
+#define os_log_info_enabled(log) os_log_type_enabled ( log , OS_LOG_TYPE_INFO )
+#define os_log_debug_enabled(log) os_log_type_enabled ( log , OS_LOG_TYPE_DEBUG )
 #if defined(__OBJC__)
 #define os_log(stxmac_log, stxmac_format, ...) __extension__({ __strong os_log_t stxmac_l = (stxmac_log); if (os_log_type_enabled(stxmac_l, (os_log_type_t)0)) { __attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format; unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; _os_log_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)0, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b); } })
 #elif !defined(__OBJC__)
@@ -79,6 +86,15 @@ extern void _os_log_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t 
 extern void _os_log_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
 #endif
 #if defined(__OBJC__) && defined(__cplusplus)
+extern void _os_log_debug_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__) && defined(__cplusplus)
+extern void _os_log_debug_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+extern void _os_log_debug_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
+#elif defined(__OBJC__) && !defined(__cplusplus)
+extern void _os_log_debug_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
 extern void _os_log_error_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
 #elif !defined(__OBJC__) && defined(__cplusplus)
 extern void _os_log_error_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
@@ -86,6 +102,15 @@ extern void _os_log_error_impl(void *, os_log_t, os_log_type_t, const char *, ui
 extern void _os_log_error_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
 #elif defined(__OBJC__) && !defined(__cplusplus)
 extern void _os_log_error_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
+#endif
+#if defined(__OBJC__) && defined(__cplusplus)
+extern void _os_log_fault_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__) && defined(__cplusplus)
+extern void _os_log_fault_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+extern void _os_log_fault_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
+#elif defined(__OBJC__) && !defined(__cplusplus)
+extern void _os_log_fault_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t);
 #endif
 #ifdef __cplusplus
 }

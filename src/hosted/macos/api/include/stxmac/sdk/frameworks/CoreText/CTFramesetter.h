@@ -8,5 +8,16 @@
 
 #include <stxmac/sdk/frameworks/CoreText/CTFrame.h>
 #include <stxmac/sdk/frameworks/CoreText/CTTypesetter.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct __CTFramesetter;
+typedef const struct __CTFramesetter *CTFramesetterRef;
+extern CTFramesetterRef CTFramesetterCreateWithAttributedString(CFAttributedStringRef);
+extern CTFrameRef CTFramesetterCreateFrame(CTFramesetterRef, CFRange, CGPathRef, CFDictionaryRef);
+extern CGSize CTFramesetterSuggestFrameSizeWithConstraints(CTFramesetterRef, CFRange, CFDictionaryRef, CGSize, CFRange *);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

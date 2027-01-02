@@ -13,5 +13,139 @@
 #include <stxmac/sdk/frameworks/CoreGraphics/CGBase.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGRemoteOperation.h>
 #include <stxmac/sdk/frameworks/IOKit/hidsystem/IOLLEvent.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct __CGEvent;
+typedef struct __CGEvent *CGEventRef;
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGMouseButton : uint32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGMouseButton CGMouseButton;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef uint32_t CGMouseButton;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGMouseButtonLeft = 0,
+    kCGMouseButtonRight = 1,
+    kCGMouseButtonCenter = 2,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGMouseButton : uint32_t {
+    kCGMouseButtonLeft = 0,
+    kCGMouseButtonRight = 1,
+    kCGMouseButtonCenter = 2,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGScrollEventUnit : uint32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGScrollEventUnit CGScrollEventUnit;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef uint32_t CGScrollEventUnit;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGScrollEventUnitPixel = 0,
+    kCGScrollEventUnitLine = 1,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGScrollEventUnit : uint32_t {
+    kCGScrollEventUnitPixel = 0,
+    kCGScrollEventUnitLine = 1,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventType : uint32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGEventType CGEventType;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef uint32_t CGEventType;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGEventNull = 0,
+    kCGEventLeftMouseDown = 1,
+    kCGEventLeftMouseUp = 2,
+    kCGEventRightMouseDown = 3,
+    kCGEventRightMouseUp = 4,
+    kCGEventMouseMoved = 5,
+    kCGEventLeftMouseDragged = 6,
+    kCGEventRightMouseDragged = 7,
+    kCGEventKeyDown = 10,
+    kCGEventKeyUp = 11,
+    kCGEventFlagsChanged = 12,
+    kCGEventScrollWheel = 22,
+    kCGEventTabletPointer = 23,
+    kCGEventTabletProximity = 24,
+    kCGEventOtherMouseDown = 25,
+    kCGEventOtherMouseUp = 26,
+    kCGEventOtherMouseDragged = 27,
+    kCGEventTapDisabledByTimeout = 0xfffffffeu,
+    kCGEventTapDisabledByUserInput = 0xffffffffu,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventType : uint32_t {
+    kCGEventNull = 0,
+    kCGEventLeftMouseDown = 1,
+    kCGEventLeftMouseUp = 2,
+    kCGEventRightMouseDown = 3,
+    kCGEventRightMouseUp = 4,
+    kCGEventMouseMoved = 5,
+    kCGEventLeftMouseDragged = 6,
+    kCGEventRightMouseDragged = 7,
+    kCGEventKeyDown = 10,
+    kCGEventKeyUp = 11,
+    kCGEventFlagsChanged = 12,
+    kCGEventScrollWheel = 22,
+    kCGEventTabletPointer = 23,
+    kCGEventTabletProximity = 24,
+    kCGEventOtherMouseDown = 25,
+    kCGEventOtherMouseUp = 26,
+    kCGEventOtherMouseDragged = 27,
+    kCGEventTapDisabledByTimeout = 0xfffffffeu,
+    kCGEventTapDisabledByUserInput = 0xffffffffu,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventTapLocation : uint32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGEventTapLocation CGEventTapLocation;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef uint32_t CGEventTapLocation;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGHIDEventTap = 0,
+    kCGSessionEventTap = 1,
+    kCGAnnotatedSessionEventTap = 2,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGEventTapLocation : uint32_t {
+    kCGHIDEventTap = 0,
+    kCGSessionEventTap = 1,
+    kCGAnnotatedSessionEventTap = 2,
+};
+#endif
+typedef uint64_t CGEventMask;
+#define CGEventMaskBit(eventType) ( ( CGEventMask ) 1 << ( eventType ) )
+#define kCGEventMaskForAllEvents 0xffffffffffffffffull
+#define kCGNotifyEventTapAdded "com.apple.coregraphics.eventTapAdded"
+#define kCGNotifyEventTapRemoved "com.apple.coregraphics.eventTapRemoved"
+struct __CGEventSource;
+typedef struct __CGEventSource *CGEventSourceRef;
+#define kCGAnyInputEventType 0xffffffffu
+#ifdef __cplusplus
+}
+#endif
 
 #endif

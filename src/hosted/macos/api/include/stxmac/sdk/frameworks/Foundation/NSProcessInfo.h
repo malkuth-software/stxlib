@@ -19,6 +19,13 @@
 extern "C" {
 #endif
 #if defined(__OBJC__)
+typedef struct {
+    NSInteger majorVersion;
+    NSInteger minorVersion;
+    NSInteger patchVersion;
+} NSOperatingSystemVersion;
+#endif
+#if defined(__OBJC__)
 @class NSArray<__covariant ObjectType>;
 #endif
 #if defined(__OBJC__)
@@ -34,6 +41,7 @@ extern "C" {
 @interface NSProcessInfo : NSObject
 @property (readonly, copy, atomic) NSArray<NSString *> *arguments;
 @property (readonly, copy, atomic) NSDictionary<NSString *,NSString *> *environment;
+@property (readonly, atomic) NSOperatingSystemVersion operatingSystemVersion;
 @property (class, readonly, strong, atomic) NSProcessInfo *processInfo;
 @property (readwrite, copy, atomic) NSString *processName;
 @property (readonly, atomic) NSTimeInterval systemUptime;

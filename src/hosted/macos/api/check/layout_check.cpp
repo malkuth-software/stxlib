@@ -11,6 +11,10 @@ static_assert(alignof(AEKeyword) == 4, "alignment");
 static_assert(alignof(AERecord) == 2, "alignment");
 static_assert(alignof(AURenderCallback) == 8, "alignment");
 static_assert(alignof(AURenderCallbackStruct) == 8, "alignment");
+static_assert(alignof(AXError) == 4, "alignment");
+static_assert(alignof(AXUIElementRef) == 8, "alignment");
+static_assert(alignof(AXValueRef) == 8, "alignment");
+static_assert(alignof(AXValueType) == 4, "alignment");
 static_assert(alignof(AppleEvent) == 2, "alignment");
 static_assert(alignof(AreaID) == 8, "alignment");
 static_assert(alignof(AudioBuffer) == 8, "alignment");
@@ -44,6 +48,7 @@ static_assert(alignof(Bytef) == 1, "alignment");
 static_assert(alignof(CFAbsoluteTime) == 8, "alignment");
 static_assert(alignof(CFAllocatorRef) == 8, "alignment");
 static_assert(alignof(CFArrayRef) == 8, "alignment");
+static_assert(alignof(CFAttributedStringRef) == 8, "alignment");
 static_assert(alignof(CFBooleanRef) == 8, "alignment");
 static_assert(alignof(CFCalendarRef) == 8, "alignment");
 static_assert(alignof(CFDataRef) == 8, "alignment");
@@ -65,6 +70,7 @@ static_assert(alignof(CFLocaleIdentifier) == 8, "alignment");
 static_assert(alignof(CFLocaleKey) == 8, "alignment");
 static_assert(alignof(CFLocaleLanguageDirection) == 8, "alignment");
 static_assert(alignof(CFLocaleRef) == 8, "alignment");
+static_assert(alignof(CFMutableDataRef) == 8, "alignment");
 static_assert(alignof(CFMutableDictionaryRef) == 8, "alignment");
 static_assert(alignof(CFNumberRef) == 8, "alignment");
 static_assert(alignof(CFNumberType) == 8, "alignment");
@@ -72,7 +78,11 @@ static_assert(alignof(CFOptionFlags) == 8, "alignment");
 static_assert(alignof(CFPropertyListFormat) == 8, "alignment");
 static_assert(alignof(CFPropertyListRef) == 8, "alignment");
 static_assert(alignof(CFRange) == 8, "alignment");
+static_assert(alignof(CFRunLoopActivity) == 8, "alignment");
 static_assert(alignof(CFRunLoopMode) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverCallBack) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverContext) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverRef) == 8, "alignment");
 static_assert(alignof(CFRunLoopRef) == 8, "alignment");
 static_assert(alignof(CFRunLoopTimerCallBack) == 8, "alignment");
 static_assert(alignof(CFRunLoopTimerContext) == 8, "alignment");
@@ -89,30 +99,55 @@ static_assert(alignof(CFStringRef) == 8, "alignment");
 static_assert(alignof(CFTimeInterval) == 8, "alignment");
 static_assert(alignof(CFTypeID) == 8, "alignment");
 static_assert(alignof(CFTypeRef) == 8, "alignment");
+static_assert(alignof(CFURLRef) == 8, "alignment");
+static_assert(alignof(CFUUIDBytes) == 1, "alignment");
 static_assert(alignof(CGAffineTransform) == 8, "alignment");
 static_assert(alignof(CGBitmapInfo) == 4, "alignment");
 static_assert(alignof(CGBlendMode) == 4, "alignment");
+static_assert(alignof(CGColorRef) == 8, "alignment");
 static_assert(alignof(CGColorRenderingIntent) == 4, "alignment");
 static_assert(alignof(CGColorSpaceRef) == 8, "alignment");
 static_assert(alignof(CGContextRef) == 8, "alignment");
+static_assert(alignof(CGDataConsumerRef) == 8, "alignment");
 static_assert(alignof(CGDataProviderRef) == 8, "alignment");
 static_assert(alignof(CGDataProviderReleaseDataCallback) == 8, "alignment");
 static_assert(alignof(CGError) == 4, "alignment");
 static_assert(alignof(CGEventFilterMask) == 4, "alignment");
+static_assert(alignof(CGEventMask) == 8, "alignment");
+static_assert(alignof(CGEventRef) == 8, "alignment");
+static_assert(alignof(CGEventSourceRef) == 8, "alignment");
 static_assert(alignof(CGEventSuppressionState) == 4, "alignment");
+static_assert(alignof(CGEventTapLocation) == 4, "alignment");
+static_assert(alignof(CGEventType) == 4, "alignment");
 static_assert(alignof(CGFloat) == 8, "alignment");
 static_assert(alignof(CGImageAlphaInfo) == 4, "alignment");
 static_assert(alignof(CGImageRef) == 8, "alignment");
 static_assert(alignof(CGImageSourceRef) == 8, "alignment");
+static_assert(alignof(CGInterpolationQuality) == 4, "alignment");
+static_assert(alignof(CGKeyCode) == 2, "alignment");
+static_assert(alignof(CGMouseButton) == 4, "alignment");
+static_assert(alignof(CGMutablePathRef) == 8, "alignment");
+static_assert(alignof(CGPDFBox) == 4, "alignment");
+static_assert(alignof(CGPDFDocumentRef) == 8, "alignment");
+static_assert(alignof(CGPDFPageRef) == 8, "alignment");
+static_assert(alignof(CGPathRef) == 8, "alignment");
 static_assert(alignof(CGPoint) == 8, "alignment");
 static_assert(alignof(CGRect) == 8, "alignment");
+static_assert(alignof(CGScrollEventUnit) == 4, "alignment");
 static_assert(alignof(CGSize) == 8, "alignment");
+static_assert(alignof(CGWindowID) == 4, "alignment");
+static_assert(alignof(CGWindowImageOption) == 4, "alignment");
+static_assert(alignof(CGWindowListOption) == 4, "alignment");
 static_assert(alignof(CTFontDescriptorRef) == 8, "alignment");
 static_assert(alignof(CTFontRef) == 8, "alignment");
+static_assert(alignof(CTFontSymbolicTraits) == 4, "alignment");
 static_assert(alignof(CTFontTableOptions) == 4, "alignment");
 static_assert(alignof(CTFontTableTag) == 4, "alignment");
+static_assert(alignof(CTFrameRef) == 8, "alignment");
+static_assert(alignof(CTFramesetterRef) == 8, "alignment");
 static_assert(alignof(ChunkHeader) == 2, "alignment");
 static_assert(alignof(Class) == 8, "alignment");
+static_assert(alignof(Collection) == 8, "alignment");
 static_assert(alignof(Component) == 8, "alignment");
 static_assert(alignof(ComponentRecord) == 2, "alignment");
 static_assert(alignof(DIR) == 8, "alignment");
@@ -128,6 +163,35 @@ static_assert(alignof(FTS) == 8, "alignment");
 static_assert(alignof(FTSENT) == 8, "alignment");
 static_assert(alignof(Float64) == 8, "alignment");
 static_assert(alignof(FourCharCode) == 4, "alignment");
+static_assert(alignof(GLbitfield) == 4, "alignment");
+static_assert(alignof(GLboolean) == 1, "alignment");
+static_assert(alignof(GLbyte) == 1, "alignment");
+static_assert(alignof(GLchar) == 1, "alignment");
+static_assert(alignof(GLcharARB) == 1, "alignment");
+static_assert(alignof(GLclampd) == 8, "alignment");
+static_assert(alignof(GLclampf) == 4, "alignment");
+static_assert(alignof(GLdouble) == 8, "alignment");
+static_assert(alignof(GLenum) == 4, "alignment");
+static_assert(alignof(GLfixed) == 4, "alignment");
+static_assert(alignof(GLfloat) == 4, "alignment");
+static_assert(alignof(GLhalf) == 2, "alignment");
+static_assert(alignof(GLhalfARB) == 2, "alignment");
+static_assert(alignof(GLhandleARB) == 8, "alignment");
+static_assert(alignof(GLint) == 4, "alignment");
+static_assert(alignof(GLint64) == 8, "alignment");
+static_assert(alignof(GLint64EXT) == 8, "alignment");
+static_assert(alignof(GLintptr) == 8, "alignment");
+static_assert(alignof(GLintptrARB) == 8, "alignment");
+static_assert(alignof(GLshort) == 2, "alignment");
+static_assert(alignof(GLsizei) == 4, "alignment");
+static_assert(alignof(GLsizeiptr) == 8, "alignment");
+static_assert(alignof(GLsizeiptrARB) == 8, "alignment");
+static_assert(alignof(GLsync) == 8, "alignment");
+static_assert(alignof(GLubyte) == 1, "alignment");
+static_assert(alignof(GLuint) == 4, "alignment");
+static_assert(alignof(GLuint64) == 8, "alignment");
+static_assert(alignof(GLuint64EXT) == 8, "alignment");
+static_assert(alignof(GLushort) == 2, "alignment");
 static_assert(alignof(HRESULT) == 4, "alignment");
 static_assert(alignof(Handle) == 8, "alignment");
 static_assert(alignof(IMP) == 8, "alignment");
@@ -144,6 +208,7 @@ static_assert(alignof(MacPolygon) == 2, "alignment");
 static_assert(alignof(MachineInformation) == 8, "alignment");
 static_assert(alignof(MemoryExceptionInformation) == 8, "alignment");
 static_assert(alignof(MemoryReferenceKind) == 8, "alignment");
+static_assert(alignof(Nanoseconds) == 2, "alignment");
 static_assert(alignof(OSAtomic_int64_aligned64_t) == 8, "alignment");
 static_assert(alignof(OSErr) == 2, "alignment");
 static_assert(alignof(OSFifoQueueHead) == 16, "alignment");
@@ -160,6 +225,7 @@ static_assert(alignof(QElem) == 2, "alignment");
 static_assert(alignof(QElemPtr) == 8, "alignment");
 static_assert(alignof(QHdr) == 2, "alignment");
 static_assert(alignof(QHdrPtr) == 8, "alignment");
+static_assert(alignof(REFIID) == 1, "alignment");
 static_assert(alignof(Rect) == 2, "alignment");
 static_assert(alignof(RegisterInformation) == 8, "alignment");
 static_assert(alignof(ResType) == 4, "alignment");
@@ -183,6 +249,8 @@ static_assert(alignof(UInt8) == 1, "alignment");
 static_assert(alignof(ULONG) == 4, "alignment");
 static_assert(alignof(UnsignedWide) == 2, "alignment");
 static_assert(alignof(VectorInformation) == 8, "alignment");
+static_assert(alignof(WindowPtr) == 8, "alignment");
+static_assert(alignof(WindowRef) == 8, "alignment");
 static_assert(alignof(XDR) == 8, "alignment");
 static_assert(alignof(_RuneCharClass) == 4, "alignment");
 static_assert(alignof(_RuneEntry) == 8, "alignment");
@@ -243,6 +311,7 @@ static_assert(alignof(__uint8_t) == 1, "alignment");
 static_assert(alignof(alloc_func) == 8, "alignment");
 static_assert(alignof(arm_thread_state64_t) == 8, "alignment");
 static_assert(alignof(asl_object_t) == 8, "alignment");
+static_assert(alignof(attrgroup_t) == 4, "alignment");
 static_assert(alignof(audit_token_t) == 4, "alignment");
 static_assert(alignof(blkcnt_t) == 8, "alignment");
 static_assert(alignof(blksize_t) == 4, "alignment");
@@ -361,6 +430,8 @@ static_assert(alignof(off_t) == 8, "alignment");
 static_assert(alignof(os_clockid_t) == 4, "alignment");
 static_assert(alignof(os_log_t) == 8, "alignment");
 static_assert(alignof(os_log_type_t) == 1, "alignment");
+static_assert(alignof(os_signpost_id_t) == 8, "alignment");
+static_assert(alignof(os_signpost_type_t) == 1, "alignment");
 static_assert(alignof(os_sync_wait_on_address_flags_t) == 4, "alignment");
 static_assert(alignof(os_sync_wake_by_address_flags_t) == 4, "alignment");
 static_assert(alignof(os_unfair_lock_flags_t) == 4, "alignment");
@@ -459,6 +530,7 @@ static_assert(alignof(struct _pcred) == 8, "alignment");
 static_assert(alignof(struct _ucred) == 4, "alignment");
 static_assert(alignof(struct addrinfo) == 8, "alignment");
 static_assert(alignof(struct arpreq) == 4, "alignment");
+static_assert(alignof(struct attribute_set) == 4, "alignment");
 static_assert(alignof(struct cmsghdr) == 4, "alignment");
 static_assert(alignof(struct dirent) == 8, "alignment");
 static_assert(alignof(struct dl_info) == 8, "alignment");
@@ -497,6 +569,7 @@ static_assert(alignof(struct malloc_introspection_t) == 8, "alignment");
 static_assert(alignof(struct malloc_statistics_t) == 8, "alignment");
 static_assert(alignof(struct msg) == 8, "alignment");
 static_assert(alignof(struct msghdr) == 8, "alignment");
+static_assert(alignof(struct mstats) == 8, "alignment");
 static_assert(alignof(struct netent) == 8, "alignment");
 static_assert(alignof(struct os_unfair_lock_s) == 4, "alignment");
 static_assert(alignof(struct passwd) == 8, "alignment");
@@ -519,6 +592,7 @@ static_assert(alignof(struct stat) == 8, "alignment");
 static_assert(alignof(struct statfs) == 8, "alignment");
 static_assert(alignof(struct statvfs) == 8, "alignment");
 static_assert(alignof(struct task_basic_info) == 4, "alignment");
+static_assert(alignof(struct task_vm_info) == 4, "alignment");
 static_assert(alignof(struct termios) == 8, "alignment");
 static_assert(alignof(struct thread_basic_info) == 4, "alignment");
 static_assert(alignof(struct thread_identifier_info) == 8, "alignment");
@@ -553,6 +627,7 @@ static_assert(alignof(task_info_t) == 8, "alignment");
 static_assert(alignof(task_inspect_t) == 4, "alignment");
 static_assert(alignof(task_name_t) == 4, "alignment");
 static_assert(alignof(task_t) == 4, "alignment");
+static_assert(alignof(task_vm_info_data_t) == 4, "alignment");
 static_assert(alignof(tcflag_t) == 8, "alignment");
 static_assert(alignof(thread_act_array_t) == 8, "alignment");
 static_assert(alignof(thread_act_t) == 4, "alignment");
@@ -584,6 +659,7 @@ static_assert(alignof(u_quad_t) == 8, "alignment");
 static_assert(alignof(u_short) == 2, "alignment");
 static_assert(alignof(ucontext_t) == 8, "alignment");
 static_assert(alignof(uid_t) == 4, "alignment");
+static_assert(alignof(uint) == 4, "alignment");
 static_assert(alignof(uint16) == 2, "alignment");
 static_assert(alignof(uint16_t) == 2, "alignment");
 static_assert(alignof(uint32) == 4, "alignment");
@@ -608,6 +684,7 @@ static_assert(alignof(union lc_str) == 4, "alignment");
 static_assert(alignof(union sigval) == 8, "alignment");
 static_assert(alignof(union wait) == 4, "alignment");
 static_assert(alignof(useconds_t) == 4, "alignment");
+static_assert(alignof(ushort) == 2, "alignment");
 static_assert(alignof(uuid_t) == 1, "alignment");
 static_assert(alignof(va_list) == 8, "alignment");
 static_assert(alignof(vm32_object_id_t) == 4, "alignment");
@@ -1077,6 +1154,345 @@ static_assert((ATF_USETRAILERS) == 16, "macro value");
 #endif
 #ifdef ATTRIBUTION_NAME_MAX
 static_assert((ATTRIBUTION_NAME_MAX) == 255, "macro value");
+#endif
+#ifdef ATTR_BIT_MAP_COUNT
+static_assert((ATTR_BIT_MAP_COUNT) == 5, "macro value");
+#endif
+#ifdef ATTR_BULK_REQUIRED
+static_assert((ATTR_BULK_REQUIRED) == 2147483649ll, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_ATTRIBUTION_TAG
+static_assert((ATTR_CMNEXT_ATTRIBUTION_TAG) == 2048, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_CLONEID
+static_assert((ATTR_CMNEXT_CLONEID) == 256, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_CLONE_REFCNT
+static_assert((ATTR_CMNEXT_CLONE_REFCNT) == 4096, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_EXT_FLAGS
+static_assert((ATTR_CMNEXT_EXT_FLAGS) == 512, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_LINKID
+static_assert((ATTR_CMNEXT_LINKID) == 16, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_NOFIRMLINKPATH
+static_assert((ATTR_CMNEXT_NOFIRMLINKPATH) == 32, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_PRIVATESIZE
+static_assert((ATTR_CMNEXT_PRIVATESIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_REALDEVID
+static_assert((ATTR_CMNEXT_REALDEVID) == 64, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_REALFSID
+static_assert((ATTR_CMNEXT_REALFSID) == 128, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_RECURSIVE_GENCOUNT
+static_assert((ATTR_CMNEXT_RECURSIVE_GENCOUNT) == 1024, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_RELPATH
+static_assert((ATTR_CMNEXT_RELPATH) == 4, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_SETMASK
+static_assert((ATTR_CMNEXT_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_VALIDMASK
+static_assert((ATTR_CMNEXT_VALIDMASK) == 8188, "macro value");
+#endif
+#ifdef ATTR_CMN_ACCESSMASK
+static_assert((ATTR_CMN_ACCESSMASK) == 131072, "macro value");
+#endif
+#ifdef ATTR_CMN_ACCTIME
+static_assert((ATTR_CMN_ACCTIME) == 4096, "macro value");
+#endif
+#ifdef ATTR_CMN_ADDEDTIME
+static_assert((ATTR_CMN_ADDEDTIME) == 268435456, "macro value");
+#endif
+#ifdef ATTR_CMN_BKUPTIME
+static_assert((ATTR_CMN_BKUPTIME) == 8192, "macro value");
+#endif
+#ifdef ATTR_CMN_CHGTIME
+static_assert((ATTR_CMN_CHGTIME) == 2048, "macro value");
+#endif
+#ifdef ATTR_CMN_CRTIME
+static_assert((ATTR_CMN_CRTIME) == 512, "macro value");
+#endif
+#ifdef ATTR_CMN_DATA_PROTECT_FLAGS
+static_assert((ATTR_CMN_DATA_PROTECT_FLAGS) == 1073741824, "macro value");
+#endif
+#ifdef ATTR_CMN_DEVID
+static_assert((ATTR_CMN_DEVID) == 2, "macro value");
+#endif
+#ifdef ATTR_CMN_DOCUMENT_ID
+static_assert((ATTR_CMN_DOCUMENT_ID) == 1048576, "macro value");
+#endif
+#ifdef ATTR_CMN_ERROR
+static_assert((ATTR_CMN_ERROR) == 536870912, "macro value");
+#endif
+#ifdef ATTR_CMN_EXTENDED_SECURITY
+static_assert((ATTR_CMN_EXTENDED_SECURITY) == 4194304, "macro value");
+#endif
+#ifdef ATTR_CMN_FILEID
+static_assert((ATTR_CMN_FILEID) == 33554432, "macro value");
+#endif
+#ifdef ATTR_CMN_FLAGS
+static_assert((ATTR_CMN_FLAGS) == 262144, "macro value");
+#endif
+#ifdef ATTR_CMN_FNDRINFO
+static_assert((ATTR_CMN_FNDRINFO) == 16384, "macro value");
+#endif
+#ifdef ATTR_CMN_FSID
+static_assert((ATTR_CMN_FSID) == 4, "macro value");
+#endif
+#ifdef ATTR_CMN_FULLPATH
+static_assert((ATTR_CMN_FULLPATH) == 134217728, "macro value");
+#endif
+#ifdef ATTR_CMN_GEN_COUNT
+static_assert((ATTR_CMN_GEN_COUNT) == 524288, "macro value");
+#endif
+#ifdef ATTR_CMN_GRPID
+static_assert((ATTR_CMN_GRPID) == 65536, "macro value");
+#endif
+#ifdef ATTR_CMN_GRPUUID
+static_assert((ATTR_CMN_GRPUUID) == 16777216, "macro value");
+#endif
+#ifdef ATTR_CMN_MODTIME
+static_assert((ATTR_CMN_MODTIME) == 1024, "macro value");
+#endif
+#ifdef ATTR_CMN_NAME
+static_assert((ATTR_CMN_NAME) == 1, "macro value");
+#endif
+#ifdef ATTR_CMN_NAMEDATTRCOUNT
+static_assert((ATTR_CMN_NAMEDATTRCOUNT) == 524288, "macro value");
+#endif
+#ifdef ATTR_CMN_NAMEDATTRLIST
+static_assert((ATTR_CMN_NAMEDATTRLIST) == 1048576, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJID
+static_assert((ATTR_CMN_OBJID) == 32, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJPERMANENTID
+static_assert((ATTR_CMN_OBJPERMANENTID) == 64, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJTAG
+static_assert((ATTR_CMN_OBJTAG) == 16, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJTYPE
+static_assert((ATTR_CMN_OBJTYPE) == 8, "macro value");
+#endif
+#ifdef ATTR_CMN_OWNERID
+static_assert((ATTR_CMN_OWNERID) == 32768, "macro value");
+#endif
+#ifdef ATTR_CMN_PARENTID
+static_assert((ATTR_CMN_PARENTID) == 67108864, "macro value");
+#endif
+#ifdef ATTR_CMN_PAROBJID
+static_assert((ATTR_CMN_PAROBJID) == 128, "macro value");
+#endif
+#ifdef ATTR_CMN_RETURNED_ATTRS
+static_assert((ATTR_CMN_RETURNED_ATTRS) == 2147483648ll, "macro value");
+#endif
+#ifdef ATTR_CMN_SCRIPT
+static_assert((ATTR_CMN_SCRIPT) == 256, "macro value");
+#endif
+#ifdef ATTR_CMN_SETMASK
+static_assert((ATTR_CMN_SETMASK) == 1372061440, "macro value");
+#endif
+#ifdef ATTR_CMN_USERACCESS
+static_assert((ATTR_CMN_USERACCESS) == 2097152, "macro value");
+#endif
+#ifdef ATTR_CMN_UUID
+static_assert((ATTR_CMN_UUID) == 8388608, "macro value");
+#endif
+#ifdef ATTR_CMN_VALIDMASK
+static_assert((ATTR_CMN_VALIDMASK) == 4294967295ll, "macro value");
+#endif
+#ifdef ATTR_CMN_VOLSETMASK
+static_assert((ATTR_CMN_VOLSETMASK) == 26368, "macro value");
+#endif
+#ifdef ATTR_DIR_ALLOCSIZE
+static_assert((ATTR_DIR_ALLOCSIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_DIR_DATALENGTH
+static_assert((ATTR_DIR_DATALENGTH) == 32, "macro value");
+#endif
+#ifdef ATTR_DIR_ENTRYCOUNT
+static_assert((ATTR_DIR_ENTRYCOUNT) == 2, "macro value");
+#endif
+#ifdef ATTR_DIR_IOBLOCKSIZE
+static_assert((ATTR_DIR_IOBLOCKSIZE) == 16, "macro value");
+#endif
+#ifdef ATTR_DIR_LINKCOUNT
+static_assert((ATTR_DIR_LINKCOUNT) == 1, "macro value");
+#endif
+#ifdef ATTR_DIR_MOUNTSTATUS
+static_assert((ATTR_DIR_MOUNTSTATUS) == 4, "macro value");
+#endif
+#ifdef ATTR_DIR_SETMASK
+static_assert((ATTR_DIR_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_DIR_VALIDMASK
+static_assert((ATTR_DIR_VALIDMASK) == 63, "macro value");
+#endif
+#ifdef ATTR_FILE_ALLOCSIZE
+static_assert((ATTR_FILE_ALLOCSIZE) == 4, "macro value");
+#endif
+#ifdef ATTR_FILE_CLUMPSIZE
+static_assert((ATTR_FILE_CLUMPSIZE) == 16, "macro value");
+#endif
+#ifdef ATTR_FILE_DATAALLOCSIZE
+static_assert((ATTR_FILE_DATAALLOCSIZE) == 1024, "macro value");
+#endif
+#ifdef ATTR_FILE_DATAEXTENTS
+static_assert((ATTR_FILE_DATAEXTENTS) == 2048, "macro value");
+#endif
+#ifdef ATTR_FILE_DATALENGTH
+static_assert((ATTR_FILE_DATALENGTH) == 512, "macro value");
+#endif
+#ifdef ATTR_FILE_DEVTYPE
+static_assert((ATTR_FILE_DEVTYPE) == 32, "macro value");
+#endif
+#ifdef ATTR_FILE_FILETYPE
+static_assert((ATTR_FILE_FILETYPE) == 64, "macro value");
+#endif
+#ifdef ATTR_FILE_FORKCOUNT
+static_assert((ATTR_FILE_FORKCOUNT) == 128, "macro value");
+#endif
+#ifdef ATTR_FILE_FORKLIST
+static_assert((ATTR_FILE_FORKLIST) == 256, "macro value");
+#endif
+#ifdef ATTR_FILE_IOBLOCKSIZE
+static_assert((ATTR_FILE_IOBLOCKSIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_FILE_LINKCOUNT
+static_assert((ATTR_FILE_LINKCOUNT) == 1, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCALLOCSIZE
+static_assert((ATTR_FILE_RSRCALLOCSIZE) == 8192, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCEXTENTS
+static_assert((ATTR_FILE_RSRCEXTENTS) == 16384, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCLENGTH
+static_assert((ATTR_FILE_RSRCLENGTH) == 4096, "macro value");
+#endif
+#ifdef ATTR_FILE_SETMASK
+static_assert((ATTR_FILE_SETMASK) == 32, "macro value");
+#endif
+#ifdef ATTR_FILE_TOTALSIZE
+static_assert((ATTR_FILE_TOTALSIZE) == 2, "macro value");
+#endif
+#ifdef ATTR_FILE_VALIDMASK
+static_assert((ATTR_FILE_VALIDMASK) == 14335, "macro value");
+#endif
+#ifdef ATTR_FORK_ALLOCSIZE
+static_assert((ATTR_FORK_ALLOCSIZE) == 2, "macro value");
+#endif
+#ifdef ATTR_FORK_RESERVED
+static_assert((ATTR_FORK_RESERVED) == 4294967295ll, "macro value");
+#endif
+#ifdef ATTR_FORK_SETMASK
+static_assert((ATTR_FORK_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_FORK_TOTALSIZE
+static_assert((ATTR_FORK_TOTALSIZE) == 1, "macro value");
+#endif
+#ifdef ATTR_FORK_VALIDMASK
+static_assert((ATTR_FORK_VALIDMASK) == 3, "macro value");
+#endif
+#ifdef ATTR_MAX_BUFFER
+static_assert((ATTR_MAX_BUFFER) == 8192, "macro value");
+#endif
+#ifdef ATTR_VOL_ALLOCATIONCLUMP
+static_assert((ATTR_VOL_ALLOCATIONCLUMP) == 64, "macro value");
+#endif
+#ifdef ATTR_VOL_ATTRIBUTES
+static_assert((ATTR_VOL_ATTRIBUTES) == 1073741824, "macro value");
+#endif
+#ifdef ATTR_VOL_CAPABILITIES
+static_assert((ATTR_VOL_CAPABILITIES) == 131072, "macro value");
+#endif
+#ifdef ATTR_VOL_DIRCOUNT
+static_assert((ATTR_VOL_DIRCOUNT) == 1024, "macro value");
+#endif
+#ifdef ATTR_VOL_ENCODINGSUSED
+static_assert((ATTR_VOL_ENCODINGSUSED) == 65536, "macro value");
+#endif
+#ifdef ATTR_VOL_FILECOUNT
+static_assert((ATTR_VOL_FILECOUNT) == 512, "macro value");
+#endif
+#ifdef ATTR_VOL_FSSUBTYPE
+static_assert((ATTR_VOL_FSSUBTYPE) == 2097152, "macro value");
+#endif
+#ifdef ATTR_VOL_FSTYPE
+static_assert((ATTR_VOL_FSTYPE) == 1, "macro value");
+#endif
+#ifdef ATTR_VOL_FSTYPENAME
+static_assert((ATTR_VOL_FSTYPENAME) == 1048576, "macro value");
+#endif
+#ifdef ATTR_VOL_INFO
+static_assert((ATTR_VOL_INFO) == 2147483648ll, "macro value");
+#endif
+#ifdef ATTR_VOL_IOBLOCKSIZE
+static_assert((ATTR_VOL_IOBLOCKSIZE) == 128, "macro value");
+#endif
+#ifdef ATTR_VOL_MAXOBJCOUNT
+static_assert((ATTR_VOL_MAXOBJCOUNT) == 2048, "macro value");
+#endif
+#ifdef ATTR_VOL_MINALLOCATION
+static_assert((ATTR_VOL_MINALLOCATION) == 32, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTEDDEVICE
+static_assert((ATTR_VOL_MOUNTEDDEVICE) == 32768, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTEXTFLAGS
+static_assert((ATTR_VOL_MOUNTEXTFLAGS) == 524288, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTFLAGS
+static_assert((ATTR_VOL_MOUNTFLAGS) == 16384, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTPOINT
+static_assert((ATTR_VOL_MOUNTPOINT) == 4096, "macro value");
+#endif
+#ifdef ATTR_VOL_NAME
+static_assert((ATTR_VOL_NAME) == 8192, "macro value");
+#endif
+#ifdef ATTR_VOL_OBJCOUNT
+static_assert((ATTR_VOL_OBJCOUNT) == 256, "macro value");
+#endif
+#ifdef ATTR_VOL_OWNER
+static_assert((ATTR_VOL_OWNER) == 4194304, "macro value");
+#endif
+#ifdef ATTR_VOL_QUOTA_SIZE
+static_assert((ATTR_VOL_QUOTA_SIZE) == 268435456, "macro value");
+#endif
+#ifdef ATTR_VOL_RESERVED_SIZE
+static_assert((ATTR_VOL_RESERVED_SIZE) == 536870912, "macro value");
+#endif
+#ifdef ATTR_VOL_SETMASK
+static_assert((ATTR_VOL_SETMASK) == 2147491840ll, "macro value");
+#endif
+#ifdef ATTR_VOL_SIGNATURE
+static_assert((ATTR_VOL_SIGNATURE) == 2, "macro value");
+#endif
+#ifdef ATTR_VOL_SIZE
+static_assert((ATTR_VOL_SIZE) == 4, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEAVAIL
+static_assert((ATTR_VOL_SPACEAVAIL) == 16, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEFREE
+static_assert((ATTR_VOL_SPACEFREE) == 8, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEUSED
+static_assert((ATTR_VOL_SPACEUSED) == 8388608, "macro value");
+#endif
+#ifdef ATTR_VOL_UUID
+static_assert((ATTR_VOL_UUID) == 262144, "macro value");
+#endif
+#ifdef ATTR_VOL_VALIDMASK
+static_assert((ATTR_VOL_VALIDMASK) == 4043309055ll, "macro value");
 #endif
 #ifdef AT_EACCESS
 static_assert((AT_EACCESS) == 16, "macro value");
@@ -2449,6 +2865,12 @@ static_assert((DICE_KIND_JUMP_TABLE8) == 2, "macro value");
 #ifdef DIRBLKSIZ
 static_assert((DIRBLKSIZ) == 1024, "macro value");
 #endif
+#ifdef DIR_MNTSTATUS_MNTPOINT
+static_assert((DIR_MNTSTATUS_MNTPOINT) == 1, "macro value");
+#endif
+#ifdef DIR_MNTSTATUS_TRIGGER
+static_assert((DIR_MNTSTATUS_TRIGGER) == 2, "macro value");
+#endif
 #ifdef DISPATCH_APPLY_AUTO_AVAILABLE
 static_assert((DISPATCH_APPLY_AUTO_AVAILABLE) == 1, "macro value");
 #endif
@@ -3480,6 +3902,30 @@ static_assert((FP_ZERO) == 3, "macro value");
 #endif
 #ifdef FREAD
 static_assert((FREAD) == 1, "macro value");
+#endif
+#ifdef FSOPT_ATTR_CMN_EXTENDED
+static_assert((FSOPT_ATTR_CMN_EXTENDED) == 32, "macro value");
+#endif
+#ifdef FSOPT_NOFOLLOW
+static_assert((FSOPT_NOFOLLOW) == 1, "macro value");
+#endif
+#ifdef FSOPT_NOFOLLOW_ANY
+static_assert((FSOPT_NOFOLLOW_ANY) == 2048, "macro value");
+#endif
+#ifdef FSOPT_NOINMEMUPDATE
+static_assert((FSOPT_NOINMEMUPDATE) == 2, "macro value");
+#endif
+#ifdef FSOPT_PACK_INVAL_ATTRS
+static_assert((FSOPT_PACK_INVAL_ATTRS) == 8, "macro value");
+#endif
+#ifdef FSOPT_REPORT_FULLSIZE
+static_assert((FSOPT_REPORT_FULLSIZE) == 4, "macro value");
+#endif
+#ifdef FSOPT_RETURN_REALDEV
+static_assert((FSOPT_RETURN_REALDEV) == 512, "macro value");
+#endif
+#ifdef FST_EOF
+static_assert((FST_EOF) == -1, "macro value");
 #endif
 #ifdef FTS_AGAIN
 static_assert((FTS_AGAIN) == 1, "macro value");
@@ -8584,6 +9030,18 @@ static_assert((OS_LOG_TARGET_HAS_10_14_FEATURES) == 1, "macro value");
 #ifdef OS_LOG_TARGET_HAS_10_15_FEATURES
 static_assert((OS_LOG_TARGET_HAS_10_15_FEATURES) == 1, "macro value");
 #endif
+#ifdef OS_SIGNPOST_ID_EXCLUSIVE
+static_assert((OS_SIGNPOST_ID_EXCLUSIVE) == 17216892719917625070ull, "macro value");
+#endif
+#ifdef OS_SIGNPOST_ID_INVALID
+static_assert((OS_SIGNPOST_ID_INVALID) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef OS_SIGNPOST_ID_NULL
+static_assert((OS_SIGNPOST_ID_NULL) == 0, "macro value");
+#endif
+#ifdef OS_SIGNPOST_TYPE_MASK
+static_assert((OS_SIGNPOST_TYPE_MASK) == 3, "macro value");
+#endif
 #ifdef OS_SPINLOCK_INIT
 static_assert((OS_SPINLOCK_INIT) == 0, "macro value");
 #endif
@@ -9799,6 +10257,9 @@ static_assert((SCM_TIMESTAMP_MONOTONIC) == 4, "macro value");
 #ifdef SCOPE_DELIMITER
 static_assert((SCOPE_DELIMITER) == 37, "macro value");
 #endif
+#ifdef SEARCHFS_MAX_SEARCHPARMS
+static_assert((SEARCHFS_MAX_SEARCHPARMS) == 4096, "macro value");
+#endif
 #ifdef SECTION_ATTRIBUTES
 static_assert((SECTION_ATTRIBUTES) == 4294967040ll, "macro value");
 #endif
@@ -10311,6 +10772,36 @@ static_assert((SO_WANTMORE) == 16384, "macro value");
 #endif
 #ifdef SO_WANTOOBFLAG
 static_assert((SO_WANTOOBFLAG) == 32768, "macro value");
+#endif
+#ifdef SRCHFS_MATCHDIRS
+static_assert((SRCHFS_MATCHDIRS) == 4, "macro value");
+#endif
+#ifdef SRCHFS_MATCHFILES
+static_assert((SRCHFS_MATCHFILES) == 8, "macro value");
+#endif
+#ifdef SRCHFS_MATCHPARTIALNAMES
+static_assert((SRCHFS_MATCHPARTIALNAMES) == 2, "macro value");
+#endif
+#ifdef SRCHFS_NEGATEPARAMS
+static_assert((SRCHFS_NEGATEPARAMS) == 2147483648ll, "macro value");
+#endif
+#ifdef SRCHFS_SKIPINAPPROPRIATE
+static_assert((SRCHFS_SKIPINAPPROPRIATE) == 128, "macro value");
+#endif
+#ifdef SRCHFS_SKIPINVISIBLE
+static_assert((SRCHFS_SKIPINVISIBLE) == 32, "macro value");
+#endif
+#ifdef SRCHFS_SKIPLINKS
+static_assert((SRCHFS_SKIPLINKS) == 16, "macro value");
+#endif
+#ifdef SRCHFS_SKIPPACKAGES
+static_assert((SRCHFS_SKIPPACKAGES) == 64, "macro value");
+#endif
+#ifdef SRCHFS_START
+static_assert((SRCHFS_START) == 1, "macro value");
+#endif
+#ifdef SRCHFS_VALIDOPTIONSMASK
+static_assert((SRCHFS_VALIDOPTIONSMASK) == 2147483903ll, "macro value");
 #endif
 #ifdef SRUN
 static_assert((SRUN) == 2, "macro value");
@@ -11769,6 +12260,168 @@ static_assert((VM_REGION_TOP_INFO_COUNT) == 5, "macro value");
 #endif
 #ifdef VM_SWAPUSAGE
 static_assert((VM_SWAPUSAGE) == 5, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_FORMAT
+static_assert((VOL_CAPABILITIES_FORMAT) == 0, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_INTERFACES
+static_assert((VOL_CAPABILITIES_INTERFACES) == 1, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_RESERVED1
+static_assert((VOL_CAPABILITIES_RESERVED1) == 2, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_RESERVED2
+static_assert((VOL_CAPABILITIES_RESERVED2) == 3, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_2TB_FILESIZE
+static_assert((VOL_CAP_FMT_2TB_FILESIZE) == 2048, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_64BIT_OBJECT_IDS
+static_assert((VOL_CAP_FMT_64BIT_OBJECT_IDS) == 131072, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CASE_PRESERVING
+static_assert((VOL_CAP_FMT_CASE_PRESERVING) == 512, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CASE_SENSITIVE
+static_assert((VOL_CAP_FMT_CASE_SENSITIVE) == 256, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CLONE_MAPPING
+static_assert((VOL_CAP_FMT_CLONE_MAPPING) == 67108864, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DECMPFS_COMPRESSION
+static_assert((VOL_CAP_FMT_DECMPFS_COMPRESSION) == 65536, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DIR_HARDLINKS
+static_assert((VOL_CAP_FMT_DIR_HARDLINKS) == 262144, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DOCUMENT_ID
+static_assert((VOL_CAP_FMT_DOCUMENT_ID) == 524288, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_FAST_STATFS
+static_assert((VOL_CAP_FMT_FAST_STATFS) == 1024, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_HARDLINKS
+static_assert((VOL_CAP_FMT_HARDLINKS) == 4, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_HIDDEN_FILES
+static_assert((VOL_CAP_FMT_HIDDEN_FILES) == 8192, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_JOURNAL
+static_assert((VOL_CAP_FMT_JOURNAL) == 8, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_JOURNAL_ACTIVE
+static_assert((VOL_CAP_FMT_JOURNAL_ACTIVE) == 16, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_IMMUTABLE_FILES
+static_assert((VOL_CAP_FMT_NO_IMMUTABLE_FILES) == 2097152, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_PERMISSIONS
+static_assert((VOL_CAP_FMT_NO_PERMISSIONS) == 4194304, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_ROOT_TIMES
+static_assert((VOL_CAP_FMT_NO_ROOT_TIMES) == 32, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_VOLUME_SIZES
+static_assert((VOL_CAP_FMT_NO_VOLUME_SIZES) == 32768, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_OPENDENYMODES
+static_assert((VOL_CAP_FMT_OPENDENYMODES) == 4096, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_PATH_FROM_ID
+static_assert((VOL_CAP_FMT_PATH_FROM_ID) == 16384, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_PERSISTENTOBJECTIDS
+static_assert((VOL_CAP_FMT_PERSISTENTOBJECTIDS) == 1, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SEALED
+static_assert((VOL_CAP_FMT_SEALED) == 33554432, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SHARED_SPACE
+static_assert((VOL_CAP_FMT_SHARED_SPACE) == 8388608, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SPARSE_FILES
+static_assert((VOL_CAP_FMT_SPARSE_FILES) == 64, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SYMBOLICLINKS
+static_assert((VOL_CAP_FMT_SYMBOLICLINKS) == 2, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_VOL_GROUPS
+static_assert((VOL_CAP_FMT_VOL_GROUPS) == 16777216, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_WRITE_GENERATION_COUNT
+static_assert((VOL_CAP_FMT_WRITE_GENERATION_COUNT) == 1048576, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_ZERO_RUNS
+static_assert((VOL_CAP_FMT_ZERO_RUNS) == 128, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ADVLOCK
+static_assert((VOL_CAP_INT_ADVLOCK) == 256, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ALLOCATE
+static_assert((VOL_CAP_INT_ALLOCATE) == 64, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ATTRIBUTION_TAG
+static_assert((VOL_CAP_INT_ATTRIBUTION_TAG) == 4194304, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ATTRLIST
+static_assert((VOL_CAP_INT_ATTRLIST) == 2, "macro value");
+#endif
+#ifdef VOL_CAP_INT_CLONE
+static_assert((VOL_CAP_INT_CLONE) == 65536, "macro value");
+#endif
+#ifdef VOL_CAP_INT_COPYFILE
+static_assert((VOL_CAP_INT_COPYFILE) == 32, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXCHANGEDATA
+static_assert((VOL_CAP_INT_EXCHANGEDATA) == 16, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXTENDED_ATTR
+static_assert((VOL_CAP_INT_EXTENDED_ATTR) == 16384, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXTENDED_SECURITY
+static_assert((VOL_CAP_INT_EXTENDED_SECURITY) == 1024, "macro value");
+#endif
+#ifdef VOL_CAP_INT_FLOCK
+static_assert((VOL_CAP_INT_FLOCK) == 512, "macro value");
+#endif
+#ifdef VOL_CAP_INT_MANLOCK
+static_assert((VOL_CAP_INT_MANLOCK) == 4096, "macro value");
+#endif
+#ifdef VOL_CAP_INT_NAMEDSTREAMS
+static_assert((VOL_CAP_INT_NAMEDSTREAMS) == 8192, "macro value");
+#endif
+#ifdef VOL_CAP_INT_NFSEXPORT
+static_assert((VOL_CAP_INT_NFSEXPORT) == 4, "macro value");
+#endif
+#ifdef VOL_CAP_INT_PUNCHHOLE
+static_assert((VOL_CAP_INT_PUNCHHOLE) == 8388608, "macro value");
+#endif
+#ifdef VOL_CAP_INT_READDIRATTR
+static_assert((VOL_CAP_INT_READDIRATTR) == 8, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_EXCL
+static_assert((VOL_CAP_INT_RENAME_EXCL) == 524288, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_OPENFAIL
+static_assert((VOL_CAP_INT_RENAME_OPENFAIL) == 1048576, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_SECLUDE
+static_assert((VOL_CAP_INT_RENAME_SECLUDE) == 2097152, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_SWAP
+static_assert((VOL_CAP_INT_RENAME_SWAP) == 262144, "macro value");
+#endif
+#ifdef VOL_CAP_INT_SEARCHFS
+static_assert((VOL_CAP_INT_SEARCHFS) == 1, "macro value");
+#endif
+#ifdef VOL_CAP_INT_SNAPSHOT
+static_assert((VOL_CAP_INT_SNAPSHOT) == 131072, "macro value");
+#endif
+#ifdef VOL_CAP_INT_USERACCESS
+static_assert((VOL_CAP_INT_USERACCESS) == 2048, "macro value");
+#endif
+#ifdef VOL_CAP_INT_VOL_RENAME
+static_assert((VOL_CAP_INT_VOL_RENAME) == 128, "macro value");
 #endif
 #ifdef VOUCHER_MACH_MSG_API_VERSION
 static_assert((VOUCHER_MACH_MSG_API_VERSION) == 20140205, "macro value");
@@ -13312,6 +13965,9 @@ static_assert((_XOPEN_XCU_VERSION) == 4, "macro value");
 #ifdef __COREFOUNDATION_CFARRAY__
 static_assert((__COREFOUNDATION_CFARRAY__) == 1, "macro value");
 #endif
+#ifdef __COREFOUNDATION_CFATTRIBUTEDSTRING__
+static_assert((__COREFOUNDATION_CFATTRIBUTEDSTRING__) == 1, "macro value");
+#endif
 #ifdef __COREFOUNDATION_CFBASE__
 static_assert((__COREFOUNDATION_CFBASE__) == 1, "macro value");
 #endif
@@ -13356,6 +14012,12 @@ static_assert((__COREFOUNDATION_CFSET__) == 1, "macro value");
 #endif
 #ifdef __COREFOUNDATION_CFSTRING__
 static_assert((__COREFOUNDATION_CFSTRING__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFURL__
+static_assert((__COREFOUNDATION_CFURL__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFUUID__
+static_assert((__COREFOUNDATION_CFUUID__) == 1, "macro value");
 #endif
 #ifdef __DARWIN_FD_SETSIZE
 static_assert((__DARWIN_FD_SETSIZE) == 1024, "macro value");
@@ -13458,6 +14120,9 @@ static_assert((__MAC_15_0) == 150000, "macro value");
 #endif
 #ifdef __MAC_OS_X_VERSION_MIN_REQUIRED
 static_assert((__MAC_OS_X_VERSION_MIN_REQUIRED) == 140000, "macro value");
+#endif
+#ifdef __NSPARAGRAPH_STYLE_SHARED_SECTION__
+static_assert((__NSPARAGRAPH_STYLE_SHARED_SECTION__) == 1, "macro value");
 #endif
 #ifdef __NSTEXT_ALIGNMENT_SHARED_SECTION__
 static_assert((__NSTEXT_ALIGNMENT_SHARED_SECTION__) == 1, "macro value");
@@ -13609,8 +14274,14 @@ static_assert((kCFCoreFoundationVersionNumber10_11_Max) == 1299, "macro value");
 #ifdef kCFStringEncodingInvalidId
 static_assert((kCFStringEncodingInvalidId) == 4294967295ll, "macro value");
 #endif
+#ifdef kCGAnyInputEventType
+static_assert((kCGAnyInputEventType) == 4294967295ll, "macro value");
+#endif
 #ifdef kCGEventFilterMaskPermitAllEvents
 static_assert((kCGEventFilterMaskPermitAllEvents) == 7, "macro value");
+#endif
+#ifdef kCGEventMaskForAllEvents
+static_assert((kCGEventMaskForAllEvents) == 18446744073709551615ull, "macro value");
 #endif
 #ifdef kCGEventSupressionStateRemoteMouseDrag
 static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
@@ -13618,8 +14289,20 @@ static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
 #ifdef kCGEventSupressionStateSupressionInterval
 static_assert((kCGEventSupressionStateSupressionInterval) == 0, "macro value");
 #endif
+#ifdef kCGNullWindowID
+static_assert((kCGNullWindowID) == 0, "macro value");
+#endif
 #ifdef kCGNumberOfEventSupressionStates
 static_assert((kCGNumberOfEventSupressionStates) == 2, "macro value");
+#endif
+#ifdef kCGWindowBackingCFNumberType
+static_assert((kCGWindowBackingCFNumberType) == 3, "macro value");
+#endif
+#ifdef kCGWindowIDCFNumberType
+static_assert((kCGWindowIDCFNumberType) == 3, "macro value");
+#endif
+#ifdef kCGWindowSharingCFNumberType
+static_assert((kCGWindowSharingCFNumberType) == 3, "macro value");
 #endif
 #ifdef kCacheFunctionFlushDcache
 static_assert((kCacheFunctionFlushDcache) == 2, "macro value");
@@ -13955,6 +14638,11 @@ static_assert(__builtin_offsetof(CFDictionaryValueCallBacks, retain) == 8, "offs
 static_assert(__builtin_offsetof(CFDictionaryValueCallBacks, version) == 0, "offset");
 static_assert(__builtin_offsetof(CFRange, length) == 8, "offset");
 static_assert(__builtin_offsetof(CFRange, location) == 0, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, copyDescription) == 32, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, info) == 8, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, release) == 24, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, retain) == 16, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, version) == 0, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, copyDescription) == 32, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, info) == 8, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, release) == 24, "offset");
@@ -13966,6 +14654,22 @@ static_assert(__builtin_offsetof(CFSetCallBacks, hash) == 40, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, release) == 16, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, retain) == 8, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, version) == 0, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte0) == 0, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte1) == 1, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte10) == 10, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte11) == 11, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte12) == 12, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte13) == 13, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte14) == 14, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte15) == 15, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte2) == 2, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte3) == 3, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte4) == 4, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte5) == 5, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte6) == 6, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte7) == 7, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte8) == 8, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte9) == 9, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_buf) == 24, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_fd) == 0, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_flags) == 56, "offset");
@@ -14394,6 +15098,11 @@ static_assert(__builtin_offsetof(struct arpreq, arp_pa) == 0, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_data) == 2, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_family) == 1, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_len) == 0, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, commonattr) == 0, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, dirattr) == 8, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, fileattr) == 12, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, forkattr) == 16, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, volattr) == 4, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_len) == 0, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_level) == 4, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_type) == 8, "offset");
@@ -14774,6 +15483,11 @@ static_assert(__builtin_offsetof(struct msghdr, msg_iov) == 16, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_iovlen) == 24, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_name) == 0, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_namelen) == 8, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_free) == 32, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_total) == 0, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_used) == 16, "offset");
+static_assert(__builtin_offsetof(struct mstats, chunks_free) == 24, "offset");
+static_assert(__builtin_offsetof(struct mstats, chunks_used) == 8, "offset");
 static_assert(__builtin_offsetof(struct netent, n_addrtype) == 16, "offset");
 static_assert(__builtin_offsetof(struct netent, n_aliases) == 8, "offset");
 static_assert(__builtin_offsetof(struct netent, n_name) == 0, "offset");
@@ -14954,6 +15668,54 @@ static_assert(__builtin_offsetof(struct task_basic_info, suspend_count) == 0, "o
 static_assert(__builtin_offsetof(struct task_basic_info, system_time) == 28, "offset");
 static_assert(__builtin_offsetof(struct task_basic_info, user_time) == 20, "offset");
 static_assert(__builtin_offsetof(struct task_basic_info, virtual_size) == 4, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed) == 120, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed_lifetime) == 136, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed_peak) == 128, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, decompressions) == 344, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, device) == 32, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, device_peak) == 40, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, external) == 64, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, external_peak) == 72, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, internal) == 48, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, internal_peak) == 56, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_phys_footprint_peak) == 168, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_nonvolatile) == 176, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_novolatile_compressed) == 184, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_volatile) == 192, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_volatile_compressed) == 200, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_swapins) == 348, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_footprint) == 272, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_footprint_compressed) == 280, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_nofootprint) == 288, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_nofootprint_compressed) == 296, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_footprint) == 240, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_footprint_compressed) == 248, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_nofootprint) == 256, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_nofootprint_compressed) == 264, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_nonvolatile) == 208, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_nonvolatile_compressed) == 216, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_volatile) == 224, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_volatile_compressed) == 232, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_footprint) == 304, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_footprint_compressed) == 312, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint) == 320, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_compressed) == 328, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_peak) == 364, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_total) == 356, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, limit_bytes_remaining) == 336, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, max_address) == 160, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, min_address) == 152, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, page_size) == 12, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, phys_footprint) == 144, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_pmap) == 96, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_resident) == 104, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_virtual) == 112, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, region_count) == 8, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, resident_size) == 16, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, resident_size_peak) == 24, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, reusable) == 80, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, reusable_peak) == 88, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, virtual_size) == 0, "offset");
 static_assert(__builtin_offsetof(struct termios, c_cc) == 32, "offset");
 static_assert(__builtin_offsetof(struct termios, c_cflag) == 16, "offset");
 static_assert(__builtin_offsetof(struct termios, c_iflag) == 0, "offset");
@@ -15147,6 +15909,10 @@ static_assert(sizeof(AEKeyword) == 4, "size");
 static_assert(sizeof(AERecord) == 12, "size");
 static_assert(sizeof(AURenderCallback) == 8, "size");
 static_assert(sizeof(AURenderCallbackStruct) == 16, "size");
+static_assert(sizeof(AXError) == 4, "size");
+static_assert(sizeof(AXUIElementRef) == 8, "size");
+static_assert(sizeof(AXValueRef) == 8, "size");
+static_assert(sizeof(AXValueType) == 4, "size");
 static_assert(sizeof(AppleEvent) == 12, "size");
 static_assert(sizeof(AreaID) == 8, "size");
 static_assert(sizeof(AudioBuffer) == 16, "size");
@@ -15180,6 +15946,7 @@ static_assert(sizeof(Bytef) == 1, "size");
 static_assert(sizeof(CFAbsoluteTime) == 8, "size");
 static_assert(sizeof(CFAllocatorRef) == 8, "size");
 static_assert(sizeof(CFArrayRef) == 8, "size");
+static_assert(sizeof(CFAttributedStringRef) == 8, "size");
 static_assert(sizeof(CFBooleanRef) == 8, "size");
 static_assert(sizeof(CFCalendarRef) == 8, "size");
 static_assert(sizeof(CFDataRef) == 8, "size");
@@ -15201,6 +15968,7 @@ static_assert(sizeof(CFLocaleIdentifier) == 8, "size");
 static_assert(sizeof(CFLocaleKey) == 8, "size");
 static_assert(sizeof(CFLocaleLanguageDirection) == 8, "size");
 static_assert(sizeof(CFLocaleRef) == 8, "size");
+static_assert(sizeof(CFMutableDataRef) == 8, "size");
 static_assert(sizeof(CFMutableDictionaryRef) == 8, "size");
 static_assert(sizeof(CFNumberRef) == 8, "size");
 static_assert(sizeof(CFNumberType) == 8, "size");
@@ -15208,7 +15976,11 @@ static_assert(sizeof(CFOptionFlags) == 8, "size");
 static_assert(sizeof(CFPropertyListFormat) == 8, "size");
 static_assert(sizeof(CFPropertyListRef) == 8, "size");
 static_assert(sizeof(CFRange) == 16, "size");
+static_assert(sizeof(CFRunLoopActivity) == 8, "size");
 static_assert(sizeof(CFRunLoopMode) == 8, "size");
+static_assert(sizeof(CFRunLoopObserverCallBack) == 8, "size");
+static_assert(sizeof(CFRunLoopObserverContext) == 40, "size");
+static_assert(sizeof(CFRunLoopObserverRef) == 8, "size");
 static_assert(sizeof(CFRunLoopRef) == 8, "size");
 static_assert(sizeof(CFRunLoopTimerCallBack) == 8, "size");
 static_assert(sizeof(CFRunLoopTimerContext) == 40, "size");
@@ -15225,30 +15997,55 @@ static_assert(sizeof(CFStringRef) == 8, "size");
 static_assert(sizeof(CFTimeInterval) == 8, "size");
 static_assert(sizeof(CFTypeID) == 8, "size");
 static_assert(sizeof(CFTypeRef) == 8, "size");
+static_assert(sizeof(CFURLRef) == 8, "size");
+static_assert(sizeof(CFUUIDBytes) == 16, "size");
 static_assert(sizeof(CGAffineTransform) == 48, "size");
 static_assert(sizeof(CGBitmapInfo) == 4, "size");
 static_assert(sizeof(CGBlendMode) == 4, "size");
+static_assert(sizeof(CGColorRef) == 8, "size");
 static_assert(sizeof(CGColorRenderingIntent) == 4, "size");
 static_assert(sizeof(CGColorSpaceRef) == 8, "size");
 static_assert(sizeof(CGContextRef) == 8, "size");
+static_assert(sizeof(CGDataConsumerRef) == 8, "size");
 static_assert(sizeof(CGDataProviderRef) == 8, "size");
 static_assert(sizeof(CGDataProviderReleaseDataCallback) == 8, "size");
 static_assert(sizeof(CGError) == 4, "size");
 static_assert(sizeof(CGEventFilterMask) == 4, "size");
+static_assert(sizeof(CGEventMask) == 8, "size");
+static_assert(sizeof(CGEventRef) == 8, "size");
+static_assert(sizeof(CGEventSourceRef) == 8, "size");
 static_assert(sizeof(CGEventSuppressionState) == 4, "size");
+static_assert(sizeof(CGEventTapLocation) == 4, "size");
+static_assert(sizeof(CGEventType) == 4, "size");
 static_assert(sizeof(CGFloat) == 8, "size");
 static_assert(sizeof(CGImageAlphaInfo) == 4, "size");
 static_assert(sizeof(CGImageRef) == 8, "size");
 static_assert(sizeof(CGImageSourceRef) == 8, "size");
+static_assert(sizeof(CGInterpolationQuality) == 4, "size");
+static_assert(sizeof(CGKeyCode) == 2, "size");
+static_assert(sizeof(CGMouseButton) == 4, "size");
+static_assert(sizeof(CGMutablePathRef) == 8, "size");
+static_assert(sizeof(CGPDFBox) == 4, "size");
+static_assert(sizeof(CGPDFDocumentRef) == 8, "size");
+static_assert(sizeof(CGPDFPageRef) == 8, "size");
+static_assert(sizeof(CGPathRef) == 8, "size");
 static_assert(sizeof(CGPoint) == 16, "size");
 static_assert(sizeof(CGRect) == 32, "size");
+static_assert(sizeof(CGScrollEventUnit) == 4, "size");
 static_assert(sizeof(CGSize) == 16, "size");
+static_assert(sizeof(CGWindowID) == 4, "size");
+static_assert(sizeof(CGWindowImageOption) == 4, "size");
+static_assert(sizeof(CGWindowListOption) == 4, "size");
 static_assert(sizeof(CTFontDescriptorRef) == 8, "size");
 static_assert(sizeof(CTFontRef) == 8, "size");
+static_assert(sizeof(CTFontSymbolicTraits) == 4, "size");
 static_assert(sizeof(CTFontTableOptions) == 4, "size");
 static_assert(sizeof(CTFontTableTag) == 4, "size");
+static_assert(sizeof(CTFrameRef) == 8, "size");
+static_assert(sizeof(CTFramesetterRef) == 8, "size");
 static_assert(sizeof(ChunkHeader) == 8, "size");
 static_assert(sizeof(Class) == 8, "size");
+static_assert(sizeof(Collection) == 8, "size");
 static_assert(sizeof(Component) == 8, "size");
 static_assert(sizeof(ComponentRecord) == 8, "size");
 static_assert(sizeof(DIR) == 136, "size");
@@ -15264,6 +16061,35 @@ static_assert(sizeof(FTS) == 72, "size");
 static_assert(sizeof(FTSENT) == 112, "size");
 static_assert(sizeof(Float64) == 8, "size");
 static_assert(sizeof(FourCharCode) == 4, "size");
+static_assert(sizeof(GLbitfield) == 4, "size");
+static_assert(sizeof(GLboolean) == 1, "size");
+static_assert(sizeof(GLbyte) == 1, "size");
+static_assert(sizeof(GLchar) == 1, "size");
+static_assert(sizeof(GLcharARB) == 1, "size");
+static_assert(sizeof(GLclampd) == 8, "size");
+static_assert(sizeof(GLclampf) == 4, "size");
+static_assert(sizeof(GLdouble) == 8, "size");
+static_assert(sizeof(GLenum) == 4, "size");
+static_assert(sizeof(GLfixed) == 4, "size");
+static_assert(sizeof(GLfloat) == 4, "size");
+static_assert(sizeof(GLhalf) == 2, "size");
+static_assert(sizeof(GLhalfARB) == 2, "size");
+static_assert(sizeof(GLhandleARB) == 8, "size");
+static_assert(sizeof(GLint) == 4, "size");
+static_assert(sizeof(GLint64) == 8, "size");
+static_assert(sizeof(GLint64EXT) == 8, "size");
+static_assert(sizeof(GLintptr) == 8, "size");
+static_assert(sizeof(GLintptrARB) == 8, "size");
+static_assert(sizeof(GLshort) == 2, "size");
+static_assert(sizeof(GLsizei) == 4, "size");
+static_assert(sizeof(GLsizeiptr) == 8, "size");
+static_assert(sizeof(GLsizeiptrARB) == 8, "size");
+static_assert(sizeof(GLsync) == 8, "size");
+static_assert(sizeof(GLubyte) == 1, "size");
+static_assert(sizeof(GLuint) == 4, "size");
+static_assert(sizeof(GLuint64) == 8, "size");
+static_assert(sizeof(GLuint64EXT) == 8, "size");
+static_assert(sizeof(GLushort) == 2, "size");
 static_assert(sizeof(HRESULT) == 4, "size");
 static_assert(sizeof(Handle) == 8, "size");
 static_assert(sizeof(IMP) == 8, "size");
@@ -15280,6 +16106,7 @@ static_assert(sizeof(MacPolygon) == 14, "size");
 static_assert(sizeof(MachineInformation) == 8, "size");
 static_assert(sizeof(MemoryExceptionInformation) == 32, "size");
 static_assert(sizeof(MemoryReferenceKind) == 8, "size");
+static_assert(sizeof(Nanoseconds) == 8, "size");
 static_assert(sizeof(OSAtomic_int64_aligned64_t) == 8, "size");
 static_assert(sizeof(OSErr) == 2, "size");
 static_assert(sizeof(OSFifoQueueHead) == 32, "size");
@@ -15296,6 +16123,7 @@ static_assert(sizeof(QElem) == 12, "size");
 static_assert(sizeof(QElemPtr) == 8, "size");
 static_assert(sizeof(QHdr) == 18, "size");
 static_assert(sizeof(QHdrPtr) == 8, "size");
+static_assert(sizeof(REFIID) == 16, "size");
 static_assert(sizeof(Rect) == 8, "size");
 static_assert(sizeof(RegisterInformation) == 8, "size");
 static_assert(sizeof(ResType) == 4, "size");
@@ -15319,6 +16147,8 @@ static_assert(sizeof(UInt8) == 1, "size");
 static_assert(sizeof(ULONG) == 4, "size");
 static_assert(sizeof(UnsignedWide) == 8, "size");
 static_assert(sizeof(VectorInformation) == 8, "size");
+static_assert(sizeof(WindowPtr) == 8, "size");
+static_assert(sizeof(WindowRef) == 8, "size");
 static_assert(sizeof(XDR) == 48, "size");
 static_assert(sizeof(_RuneCharClass) == 20, "size");
 static_assert(sizeof(_RuneEntry) == 24, "size");
@@ -15379,6 +16209,7 @@ static_assert(sizeof(__uint8_t) == 1, "size");
 static_assert(sizeof(alloc_func) == 8, "size");
 static_assert(sizeof(arm_thread_state64_t) == 272, "size");
 static_assert(sizeof(asl_object_t) == 8, "size");
+static_assert(sizeof(attrgroup_t) == 4, "size");
 static_assert(sizeof(audit_token_t) == 32, "size");
 static_assert(sizeof(blkcnt_t) == 8, "size");
 static_assert(sizeof(blksize_t) == 4, "size");
@@ -15497,6 +16328,8 @@ static_assert(sizeof(off_t) == 8, "size");
 static_assert(sizeof(os_clockid_t) == 4, "size");
 static_assert(sizeof(os_log_t) == 8, "size");
 static_assert(sizeof(os_log_type_t) == 1, "size");
+static_assert(sizeof(os_signpost_id_t) == 8, "size");
+static_assert(sizeof(os_signpost_type_t) == 1, "size");
 static_assert(sizeof(os_sync_wait_on_address_flags_t) == 4, "size");
 static_assert(sizeof(os_sync_wake_by_address_flags_t) == 4, "size");
 static_assert(sizeof(os_unfair_lock_flags_t) == 4, "size");
@@ -15595,6 +16428,7 @@ static_assert(sizeof(struct _pcred) == 104, "size");
 static_assert(sizeof(struct _ucred) == 76, "size");
 static_assert(sizeof(struct addrinfo) == 48, "size");
 static_assert(sizeof(struct arpreq) == 36, "size");
+static_assert(sizeof(struct attribute_set) == 20, "size");
 static_assert(sizeof(struct cmsghdr) == 12, "size");
 static_assert(sizeof(struct dirent) == 1048, "size");
 static_assert(sizeof(struct dl_info) == 32, "size");
@@ -15633,6 +16467,7 @@ static_assert(sizeof(struct malloc_introspection_t) == 136, "size");
 static_assert(sizeof(struct malloc_statistics_t) == 32, "size");
 static_assert(sizeof(struct msg) == 32, "size");
 static_assert(sizeof(struct msghdr) == 48, "size");
+static_assert(sizeof(struct mstats) == 40, "size");
 static_assert(sizeof(struct netent) == 24, "size");
 static_assert(sizeof(struct os_unfair_lock_s) == 4, "size");
 static_assert(sizeof(struct passwd) == 72, "size");
@@ -15655,6 +16490,7 @@ static_assert(sizeof(struct stat) == 144, "size");
 static_assert(sizeof(struct statfs) == 2168, "size");
 static_assert(sizeof(struct statvfs) == 64, "size");
 static_assert(sizeof(struct task_basic_info) == 40, "size");
+static_assert(sizeof(struct task_vm_info) == 372, "size");
 static_assert(sizeof(struct termios) == 72, "size");
 static_assert(sizeof(struct thread_basic_info) == 40, "size");
 static_assert(sizeof(struct thread_identifier_info) == 24, "size");
@@ -15689,6 +16525,7 @@ static_assert(sizeof(task_info_t) == 8, "size");
 static_assert(sizeof(task_inspect_t) == 4, "size");
 static_assert(sizeof(task_name_t) == 4, "size");
 static_assert(sizeof(task_t) == 4, "size");
+static_assert(sizeof(task_vm_info_data_t) == 372, "size");
 static_assert(sizeof(tcflag_t) == 8, "size");
 static_assert(sizeof(thread_act_array_t) == 8, "size");
 static_assert(sizeof(thread_act_t) == 4, "size");
@@ -15720,6 +16557,7 @@ static_assert(sizeof(u_quad_t) == 8, "size");
 static_assert(sizeof(u_short) == 2, "size");
 static_assert(sizeof(ucontext_t) == 56, "size");
 static_assert(sizeof(uid_t) == 4, "size");
+static_assert(sizeof(uint) == 4, "size");
 static_assert(sizeof(uint16) == 2, "size");
 static_assert(sizeof(uint16_t) == 2, "size");
 static_assert(sizeof(uint32) == 4, "size");
@@ -15744,6 +16582,7 @@ static_assert(sizeof(union lc_str) == 4, "size");
 static_assert(sizeof(union sigval) == 8, "size");
 static_assert(sizeof(union wait) == 4, "size");
 static_assert(sizeof(useconds_t) == 4, "size");
+static_assert(sizeof(ushort) == 2, "size");
 static_assert(sizeof(uuid_t) == 16, "size");
 static_assert(sizeof(va_list) == 8, "size");
 static_assert(sizeof(vm32_object_id_t) == 4, "size");
@@ -15783,6 +16622,10 @@ static_assert(alignof(AEKeyword) == 4, "alignment");
 static_assert(alignof(AERecord) == 2, "alignment");
 static_assert(alignof(AURenderCallback) == 8, "alignment");
 static_assert(alignof(AURenderCallbackStruct) == 8, "alignment");
+static_assert(alignof(AXError) == 4, "alignment");
+static_assert(alignof(AXUIElementRef) == 8, "alignment");
+static_assert(alignof(AXValueRef) == 8, "alignment");
+static_assert(alignof(AXValueType) == 4, "alignment");
 static_assert(alignof(AppleEvent) == 2, "alignment");
 static_assert(alignof(AreaID) == 8, "alignment");
 static_assert(alignof(AudioBuffer) == 8, "alignment");
@@ -15816,6 +16659,7 @@ static_assert(alignof(Bytef) == 1, "alignment");
 static_assert(alignof(CFAbsoluteTime) == 8, "alignment");
 static_assert(alignof(CFAllocatorRef) == 8, "alignment");
 static_assert(alignof(CFArrayRef) == 8, "alignment");
+static_assert(alignof(CFAttributedStringRef) == 8, "alignment");
 static_assert(alignof(CFBooleanRef) == 8, "alignment");
 static_assert(alignof(CFCalendarRef) == 8, "alignment");
 static_assert(alignof(CFDataRef) == 8, "alignment");
@@ -15837,6 +16681,7 @@ static_assert(alignof(CFLocaleIdentifier) == 8, "alignment");
 static_assert(alignof(CFLocaleKey) == 8, "alignment");
 static_assert(alignof(CFLocaleLanguageDirection) == 8, "alignment");
 static_assert(alignof(CFLocaleRef) == 8, "alignment");
+static_assert(alignof(CFMutableDataRef) == 8, "alignment");
 static_assert(alignof(CFMutableDictionaryRef) == 8, "alignment");
 static_assert(alignof(CFNumberRef) == 8, "alignment");
 static_assert(alignof(CFNumberType) == 8, "alignment");
@@ -15844,7 +16689,11 @@ static_assert(alignof(CFOptionFlags) == 8, "alignment");
 static_assert(alignof(CFPropertyListFormat) == 8, "alignment");
 static_assert(alignof(CFPropertyListRef) == 8, "alignment");
 static_assert(alignof(CFRange) == 8, "alignment");
+static_assert(alignof(CFRunLoopActivity) == 8, "alignment");
 static_assert(alignof(CFRunLoopMode) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverCallBack) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverContext) == 8, "alignment");
+static_assert(alignof(CFRunLoopObserverRef) == 8, "alignment");
 static_assert(alignof(CFRunLoopRef) == 8, "alignment");
 static_assert(alignof(CFRunLoopTimerCallBack) == 8, "alignment");
 static_assert(alignof(CFRunLoopTimerContext) == 8, "alignment");
@@ -15861,30 +16710,55 @@ static_assert(alignof(CFStringRef) == 8, "alignment");
 static_assert(alignof(CFTimeInterval) == 8, "alignment");
 static_assert(alignof(CFTypeID) == 8, "alignment");
 static_assert(alignof(CFTypeRef) == 8, "alignment");
+static_assert(alignof(CFURLRef) == 8, "alignment");
+static_assert(alignof(CFUUIDBytes) == 1, "alignment");
 static_assert(alignof(CGAffineTransform) == 8, "alignment");
 static_assert(alignof(CGBitmapInfo) == 4, "alignment");
 static_assert(alignof(CGBlendMode) == 4, "alignment");
+static_assert(alignof(CGColorRef) == 8, "alignment");
 static_assert(alignof(CGColorRenderingIntent) == 4, "alignment");
 static_assert(alignof(CGColorSpaceRef) == 8, "alignment");
 static_assert(alignof(CGContextRef) == 8, "alignment");
+static_assert(alignof(CGDataConsumerRef) == 8, "alignment");
 static_assert(alignof(CGDataProviderRef) == 8, "alignment");
 static_assert(alignof(CGDataProviderReleaseDataCallback) == 8, "alignment");
 static_assert(alignof(CGError) == 4, "alignment");
 static_assert(alignof(CGEventFilterMask) == 4, "alignment");
+static_assert(alignof(CGEventMask) == 8, "alignment");
+static_assert(alignof(CGEventRef) == 8, "alignment");
+static_assert(alignof(CGEventSourceRef) == 8, "alignment");
 static_assert(alignof(CGEventSuppressionState) == 4, "alignment");
+static_assert(alignof(CGEventTapLocation) == 4, "alignment");
+static_assert(alignof(CGEventType) == 4, "alignment");
 static_assert(alignof(CGFloat) == 8, "alignment");
 static_assert(alignof(CGImageAlphaInfo) == 4, "alignment");
 static_assert(alignof(CGImageRef) == 8, "alignment");
 static_assert(alignof(CGImageSourceRef) == 8, "alignment");
+static_assert(alignof(CGInterpolationQuality) == 4, "alignment");
+static_assert(alignof(CGKeyCode) == 2, "alignment");
+static_assert(alignof(CGMouseButton) == 4, "alignment");
+static_assert(alignof(CGMutablePathRef) == 8, "alignment");
+static_assert(alignof(CGPDFBox) == 4, "alignment");
+static_assert(alignof(CGPDFDocumentRef) == 8, "alignment");
+static_assert(alignof(CGPDFPageRef) == 8, "alignment");
+static_assert(alignof(CGPathRef) == 8, "alignment");
 static_assert(alignof(CGPoint) == 8, "alignment");
 static_assert(alignof(CGRect) == 8, "alignment");
+static_assert(alignof(CGScrollEventUnit) == 4, "alignment");
 static_assert(alignof(CGSize) == 8, "alignment");
+static_assert(alignof(CGWindowID) == 4, "alignment");
+static_assert(alignof(CGWindowImageOption) == 4, "alignment");
+static_assert(alignof(CGWindowListOption) == 4, "alignment");
 static_assert(alignof(CTFontDescriptorRef) == 8, "alignment");
 static_assert(alignof(CTFontRef) == 8, "alignment");
+static_assert(alignof(CTFontSymbolicTraits) == 4, "alignment");
 static_assert(alignof(CTFontTableOptions) == 4, "alignment");
 static_assert(alignof(CTFontTableTag) == 4, "alignment");
+static_assert(alignof(CTFrameRef) == 8, "alignment");
+static_assert(alignof(CTFramesetterRef) == 8, "alignment");
 static_assert(alignof(ChunkHeader) == 2, "alignment");
 static_assert(alignof(Class) == 8, "alignment");
+static_assert(alignof(Collection) == 8, "alignment");
 static_assert(alignof(Component) == 8, "alignment");
 static_assert(alignof(ComponentRecord) == 2, "alignment");
 static_assert(alignof(DIR) == 8, "alignment");
@@ -15902,6 +16776,35 @@ static_assert(alignof(FTS) == 8, "alignment");
 static_assert(alignof(FTSENT) == 8, "alignment");
 static_assert(alignof(Float64) == 8, "alignment");
 static_assert(alignof(FourCharCode) == 4, "alignment");
+static_assert(alignof(GLbitfield) == 4, "alignment");
+static_assert(alignof(GLboolean) == 1, "alignment");
+static_assert(alignof(GLbyte) == 1, "alignment");
+static_assert(alignof(GLchar) == 1, "alignment");
+static_assert(alignof(GLcharARB) == 1, "alignment");
+static_assert(alignof(GLclampd) == 8, "alignment");
+static_assert(alignof(GLclampf) == 4, "alignment");
+static_assert(alignof(GLdouble) == 8, "alignment");
+static_assert(alignof(GLenum) == 4, "alignment");
+static_assert(alignof(GLfixed) == 4, "alignment");
+static_assert(alignof(GLfloat) == 4, "alignment");
+static_assert(alignof(GLhalf) == 2, "alignment");
+static_assert(alignof(GLhalfARB) == 2, "alignment");
+static_assert(alignof(GLhandleARB) == 8, "alignment");
+static_assert(alignof(GLint) == 4, "alignment");
+static_assert(alignof(GLint64) == 8, "alignment");
+static_assert(alignof(GLint64EXT) == 8, "alignment");
+static_assert(alignof(GLintptr) == 8, "alignment");
+static_assert(alignof(GLintptrARB) == 8, "alignment");
+static_assert(alignof(GLshort) == 2, "alignment");
+static_assert(alignof(GLsizei) == 4, "alignment");
+static_assert(alignof(GLsizeiptr) == 8, "alignment");
+static_assert(alignof(GLsizeiptrARB) == 8, "alignment");
+static_assert(alignof(GLsync) == 8, "alignment");
+static_assert(alignof(GLubyte) == 1, "alignment");
+static_assert(alignof(GLuint) == 4, "alignment");
+static_assert(alignof(GLuint64) == 8, "alignment");
+static_assert(alignof(GLuint64EXT) == 8, "alignment");
+static_assert(alignof(GLushort) == 2, "alignment");
 static_assert(alignof(HRESULT) == 4, "alignment");
 static_assert(alignof(Handle) == 8, "alignment");
 static_assert(alignof(IMP) == 8, "alignment");
@@ -15919,6 +16822,7 @@ static_assert(alignof(MachineInformation) == 8, "alignment");
 static_assert(alignof(MachineInformationIntel64) == 8, "alignment");
 static_assert(alignof(MemoryExceptionInformation) == 8, "alignment");
 static_assert(alignof(MemoryReferenceKind) == 8, "alignment");
+static_assert(alignof(Nanoseconds) == 2, "alignment");
 static_assert(alignof(OSAtomic_int64_aligned64_t) == 8, "alignment");
 static_assert(alignof(OSErr) == 2, "alignment");
 static_assert(alignof(OSFifoQueueHead) == 16, "alignment");
@@ -15935,6 +16839,7 @@ static_assert(alignof(QElem) == 2, "alignment");
 static_assert(alignof(QElemPtr) == 8, "alignment");
 static_assert(alignof(QHdr) == 2, "alignment");
 static_assert(alignof(QHdrPtr) == 8, "alignment");
+static_assert(alignof(REFIID) == 1, "alignment");
 static_assert(alignof(Rect) == 2, "alignment");
 static_assert(alignof(RegisterInformation) == 8, "alignment");
 static_assert(alignof(RegisterInformationIntel64) == 8, "alignment");
@@ -15961,6 +16866,8 @@ static_assert(alignof(UnsignedWide) == 2, "alignment");
 static_assert(alignof(Vector128Intel) == 16, "alignment");
 static_assert(alignof(VectorInformation) == 16, "alignment");
 static_assert(alignof(VectorInformationIntel64) == 16, "alignment");
+static_assert(alignof(WindowPtr) == 8, "alignment");
+static_assert(alignof(WindowRef) == 8, "alignment");
 static_assert(alignof(XDR) == 8, "alignment");
 static_assert(alignof(_RuneCharClass) == 4, "alignment");
 static_assert(alignof(_RuneEntry) == 8, "alignment");
@@ -16020,6 +16927,7 @@ static_assert(alignof(__uint64_t) == 8, "alignment");
 static_assert(alignof(__uint8_t) == 1, "alignment");
 static_assert(alignof(alloc_func) == 8, "alignment");
 static_assert(alignof(asl_object_t) == 8, "alignment");
+static_assert(alignof(attrgroup_t) == 4, "alignment");
 static_assert(alignof(audit_token_t) == 4, "alignment");
 static_assert(alignof(blkcnt_t) == 8, "alignment");
 static_assert(alignof(blksize_t) == 4, "alignment");
@@ -16138,6 +17046,8 @@ static_assert(alignof(off_t) == 8, "alignment");
 static_assert(alignof(os_clockid_t) == 4, "alignment");
 static_assert(alignof(os_log_t) == 8, "alignment");
 static_assert(alignof(os_log_type_t) == 1, "alignment");
+static_assert(alignof(os_signpost_id_t) == 8, "alignment");
+static_assert(alignof(os_signpost_type_t) == 1, "alignment");
 static_assert(alignof(os_sync_wait_on_address_flags_t) == 4, "alignment");
 static_assert(alignof(os_sync_wake_by_address_flags_t) == 4, "alignment");
 static_assert(alignof(os_unfair_lock_flags_t) == 4, "alignment");
@@ -16245,6 +17155,7 @@ static_assert(alignof(struct _pcred) == 8, "alignment");
 static_assert(alignof(struct _ucred) == 4, "alignment");
 static_assert(alignof(struct addrinfo) == 8, "alignment");
 static_assert(alignof(struct arpreq) == 4, "alignment");
+static_assert(alignof(struct attribute_set) == 4, "alignment");
 static_assert(alignof(struct cmsghdr) == 4, "alignment");
 static_assert(alignof(struct dirent) == 8, "alignment");
 static_assert(alignof(struct dl_info) == 8, "alignment");
@@ -16283,6 +17194,7 @@ static_assert(alignof(struct malloc_introspection_t) == 8, "alignment");
 static_assert(alignof(struct malloc_statistics_t) == 8, "alignment");
 static_assert(alignof(struct msg) == 8, "alignment");
 static_assert(alignof(struct msghdr) == 8, "alignment");
+static_assert(alignof(struct mstats) == 8, "alignment");
 static_assert(alignof(struct netent) == 8, "alignment");
 static_assert(alignof(struct os_unfair_lock_s) == 4, "alignment");
 static_assert(alignof(struct passwd) == 8, "alignment");
@@ -16307,6 +17219,7 @@ static_assert(alignof(struct statfs) == 8, "alignment");
 static_assert(alignof(struct statfs64) == 8, "alignment");
 static_assert(alignof(struct statvfs) == 8, "alignment");
 static_assert(alignof(struct task_basic_info) == 4, "alignment");
+static_assert(alignof(struct task_vm_info) == 4, "alignment");
 static_assert(alignof(struct termios) == 8, "alignment");
 static_assert(alignof(struct thread_basic_info) == 4, "alignment");
 static_assert(alignof(struct thread_identifier_info) == 8, "alignment");
@@ -16341,6 +17254,7 @@ static_assert(alignof(task_info_t) == 8, "alignment");
 static_assert(alignof(task_inspect_t) == 4, "alignment");
 static_assert(alignof(task_name_t) == 4, "alignment");
 static_assert(alignof(task_t) == 4, "alignment");
+static_assert(alignof(task_vm_info_data_t) == 4, "alignment");
 static_assert(alignof(tcflag_t) == 8, "alignment");
 static_assert(alignof(thread_act_array_t) == 8, "alignment");
 static_assert(alignof(thread_act_t) == 4, "alignment");
@@ -16372,6 +17286,7 @@ static_assert(alignof(u_quad_t) == 8, "alignment");
 static_assert(alignof(u_short) == 2, "alignment");
 static_assert(alignof(ucontext_t) == 8, "alignment");
 static_assert(alignof(uid_t) == 4, "alignment");
+static_assert(alignof(uint) == 4, "alignment");
 static_assert(alignof(uint16) == 2, "alignment");
 static_assert(alignof(uint16_t) == 2, "alignment");
 static_assert(alignof(uint32) == 4, "alignment");
@@ -16397,6 +17312,7 @@ static_assert(alignof(union lc_str) == 4, "alignment");
 static_assert(alignof(union sigval) == 8, "alignment");
 static_assert(alignof(union wait) == 4, "alignment");
 static_assert(alignof(useconds_t) == 4, "alignment");
+static_assert(alignof(ushort) == 2, "alignment");
 static_assert(alignof(uuid_t) == 1, "alignment");
 static_assert(alignof(va_list) == 8, "alignment");
 static_assert(alignof(vm32_object_id_t) == 4, "alignment");
@@ -16868,6 +17784,345 @@ static_assert((ATF_USETRAILERS) == 16, "macro value");
 #endif
 #ifdef ATTRIBUTION_NAME_MAX
 static_assert((ATTRIBUTION_NAME_MAX) == 255, "macro value");
+#endif
+#ifdef ATTR_BIT_MAP_COUNT
+static_assert((ATTR_BIT_MAP_COUNT) == 5, "macro value");
+#endif
+#ifdef ATTR_BULK_REQUIRED
+static_assert((ATTR_BULK_REQUIRED) == 2147483649ll, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_ATTRIBUTION_TAG
+static_assert((ATTR_CMNEXT_ATTRIBUTION_TAG) == 2048, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_CLONEID
+static_assert((ATTR_CMNEXT_CLONEID) == 256, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_CLONE_REFCNT
+static_assert((ATTR_CMNEXT_CLONE_REFCNT) == 4096, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_EXT_FLAGS
+static_assert((ATTR_CMNEXT_EXT_FLAGS) == 512, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_LINKID
+static_assert((ATTR_CMNEXT_LINKID) == 16, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_NOFIRMLINKPATH
+static_assert((ATTR_CMNEXT_NOFIRMLINKPATH) == 32, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_PRIVATESIZE
+static_assert((ATTR_CMNEXT_PRIVATESIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_REALDEVID
+static_assert((ATTR_CMNEXT_REALDEVID) == 64, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_REALFSID
+static_assert((ATTR_CMNEXT_REALFSID) == 128, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_RECURSIVE_GENCOUNT
+static_assert((ATTR_CMNEXT_RECURSIVE_GENCOUNT) == 1024, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_RELPATH
+static_assert((ATTR_CMNEXT_RELPATH) == 4, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_SETMASK
+static_assert((ATTR_CMNEXT_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_CMNEXT_VALIDMASK
+static_assert((ATTR_CMNEXT_VALIDMASK) == 8188, "macro value");
+#endif
+#ifdef ATTR_CMN_ACCESSMASK
+static_assert((ATTR_CMN_ACCESSMASK) == 131072, "macro value");
+#endif
+#ifdef ATTR_CMN_ACCTIME
+static_assert((ATTR_CMN_ACCTIME) == 4096, "macro value");
+#endif
+#ifdef ATTR_CMN_ADDEDTIME
+static_assert((ATTR_CMN_ADDEDTIME) == 268435456, "macro value");
+#endif
+#ifdef ATTR_CMN_BKUPTIME
+static_assert((ATTR_CMN_BKUPTIME) == 8192, "macro value");
+#endif
+#ifdef ATTR_CMN_CHGTIME
+static_assert((ATTR_CMN_CHGTIME) == 2048, "macro value");
+#endif
+#ifdef ATTR_CMN_CRTIME
+static_assert((ATTR_CMN_CRTIME) == 512, "macro value");
+#endif
+#ifdef ATTR_CMN_DATA_PROTECT_FLAGS
+static_assert((ATTR_CMN_DATA_PROTECT_FLAGS) == 1073741824, "macro value");
+#endif
+#ifdef ATTR_CMN_DEVID
+static_assert((ATTR_CMN_DEVID) == 2, "macro value");
+#endif
+#ifdef ATTR_CMN_DOCUMENT_ID
+static_assert((ATTR_CMN_DOCUMENT_ID) == 1048576, "macro value");
+#endif
+#ifdef ATTR_CMN_ERROR
+static_assert((ATTR_CMN_ERROR) == 536870912, "macro value");
+#endif
+#ifdef ATTR_CMN_EXTENDED_SECURITY
+static_assert((ATTR_CMN_EXTENDED_SECURITY) == 4194304, "macro value");
+#endif
+#ifdef ATTR_CMN_FILEID
+static_assert((ATTR_CMN_FILEID) == 33554432, "macro value");
+#endif
+#ifdef ATTR_CMN_FLAGS
+static_assert((ATTR_CMN_FLAGS) == 262144, "macro value");
+#endif
+#ifdef ATTR_CMN_FNDRINFO
+static_assert((ATTR_CMN_FNDRINFO) == 16384, "macro value");
+#endif
+#ifdef ATTR_CMN_FSID
+static_assert((ATTR_CMN_FSID) == 4, "macro value");
+#endif
+#ifdef ATTR_CMN_FULLPATH
+static_assert((ATTR_CMN_FULLPATH) == 134217728, "macro value");
+#endif
+#ifdef ATTR_CMN_GEN_COUNT
+static_assert((ATTR_CMN_GEN_COUNT) == 524288, "macro value");
+#endif
+#ifdef ATTR_CMN_GRPID
+static_assert((ATTR_CMN_GRPID) == 65536, "macro value");
+#endif
+#ifdef ATTR_CMN_GRPUUID
+static_assert((ATTR_CMN_GRPUUID) == 16777216, "macro value");
+#endif
+#ifdef ATTR_CMN_MODTIME
+static_assert((ATTR_CMN_MODTIME) == 1024, "macro value");
+#endif
+#ifdef ATTR_CMN_NAME
+static_assert((ATTR_CMN_NAME) == 1, "macro value");
+#endif
+#ifdef ATTR_CMN_NAMEDATTRCOUNT
+static_assert((ATTR_CMN_NAMEDATTRCOUNT) == 524288, "macro value");
+#endif
+#ifdef ATTR_CMN_NAMEDATTRLIST
+static_assert((ATTR_CMN_NAMEDATTRLIST) == 1048576, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJID
+static_assert((ATTR_CMN_OBJID) == 32, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJPERMANENTID
+static_assert((ATTR_CMN_OBJPERMANENTID) == 64, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJTAG
+static_assert((ATTR_CMN_OBJTAG) == 16, "macro value");
+#endif
+#ifdef ATTR_CMN_OBJTYPE
+static_assert((ATTR_CMN_OBJTYPE) == 8, "macro value");
+#endif
+#ifdef ATTR_CMN_OWNERID
+static_assert((ATTR_CMN_OWNERID) == 32768, "macro value");
+#endif
+#ifdef ATTR_CMN_PARENTID
+static_assert((ATTR_CMN_PARENTID) == 67108864, "macro value");
+#endif
+#ifdef ATTR_CMN_PAROBJID
+static_assert((ATTR_CMN_PAROBJID) == 128, "macro value");
+#endif
+#ifdef ATTR_CMN_RETURNED_ATTRS
+static_assert((ATTR_CMN_RETURNED_ATTRS) == 2147483648ll, "macro value");
+#endif
+#ifdef ATTR_CMN_SCRIPT
+static_assert((ATTR_CMN_SCRIPT) == 256, "macro value");
+#endif
+#ifdef ATTR_CMN_SETMASK
+static_assert((ATTR_CMN_SETMASK) == 1372061440, "macro value");
+#endif
+#ifdef ATTR_CMN_USERACCESS
+static_assert((ATTR_CMN_USERACCESS) == 2097152, "macro value");
+#endif
+#ifdef ATTR_CMN_UUID
+static_assert((ATTR_CMN_UUID) == 8388608, "macro value");
+#endif
+#ifdef ATTR_CMN_VALIDMASK
+static_assert((ATTR_CMN_VALIDMASK) == 4294967295ll, "macro value");
+#endif
+#ifdef ATTR_CMN_VOLSETMASK
+static_assert((ATTR_CMN_VOLSETMASK) == 26368, "macro value");
+#endif
+#ifdef ATTR_DIR_ALLOCSIZE
+static_assert((ATTR_DIR_ALLOCSIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_DIR_DATALENGTH
+static_assert((ATTR_DIR_DATALENGTH) == 32, "macro value");
+#endif
+#ifdef ATTR_DIR_ENTRYCOUNT
+static_assert((ATTR_DIR_ENTRYCOUNT) == 2, "macro value");
+#endif
+#ifdef ATTR_DIR_IOBLOCKSIZE
+static_assert((ATTR_DIR_IOBLOCKSIZE) == 16, "macro value");
+#endif
+#ifdef ATTR_DIR_LINKCOUNT
+static_assert((ATTR_DIR_LINKCOUNT) == 1, "macro value");
+#endif
+#ifdef ATTR_DIR_MOUNTSTATUS
+static_assert((ATTR_DIR_MOUNTSTATUS) == 4, "macro value");
+#endif
+#ifdef ATTR_DIR_SETMASK
+static_assert((ATTR_DIR_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_DIR_VALIDMASK
+static_assert((ATTR_DIR_VALIDMASK) == 63, "macro value");
+#endif
+#ifdef ATTR_FILE_ALLOCSIZE
+static_assert((ATTR_FILE_ALLOCSIZE) == 4, "macro value");
+#endif
+#ifdef ATTR_FILE_CLUMPSIZE
+static_assert((ATTR_FILE_CLUMPSIZE) == 16, "macro value");
+#endif
+#ifdef ATTR_FILE_DATAALLOCSIZE
+static_assert((ATTR_FILE_DATAALLOCSIZE) == 1024, "macro value");
+#endif
+#ifdef ATTR_FILE_DATAEXTENTS
+static_assert((ATTR_FILE_DATAEXTENTS) == 2048, "macro value");
+#endif
+#ifdef ATTR_FILE_DATALENGTH
+static_assert((ATTR_FILE_DATALENGTH) == 512, "macro value");
+#endif
+#ifdef ATTR_FILE_DEVTYPE
+static_assert((ATTR_FILE_DEVTYPE) == 32, "macro value");
+#endif
+#ifdef ATTR_FILE_FILETYPE
+static_assert((ATTR_FILE_FILETYPE) == 64, "macro value");
+#endif
+#ifdef ATTR_FILE_FORKCOUNT
+static_assert((ATTR_FILE_FORKCOUNT) == 128, "macro value");
+#endif
+#ifdef ATTR_FILE_FORKLIST
+static_assert((ATTR_FILE_FORKLIST) == 256, "macro value");
+#endif
+#ifdef ATTR_FILE_IOBLOCKSIZE
+static_assert((ATTR_FILE_IOBLOCKSIZE) == 8, "macro value");
+#endif
+#ifdef ATTR_FILE_LINKCOUNT
+static_assert((ATTR_FILE_LINKCOUNT) == 1, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCALLOCSIZE
+static_assert((ATTR_FILE_RSRCALLOCSIZE) == 8192, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCEXTENTS
+static_assert((ATTR_FILE_RSRCEXTENTS) == 16384, "macro value");
+#endif
+#ifdef ATTR_FILE_RSRCLENGTH
+static_assert((ATTR_FILE_RSRCLENGTH) == 4096, "macro value");
+#endif
+#ifdef ATTR_FILE_SETMASK
+static_assert((ATTR_FILE_SETMASK) == 32, "macro value");
+#endif
+#ifdef ATTR_FILE_TOTALSIZE
+static_assert((ATTR_FILE_TOTALSIZE) == 2, "macro value");
+#endif
+#ifdef ATTR_FILE_VALIDMASK
+static_assert((ATTR_FILE_VALIDMASK) == 14335, "macro value");
+#endif
+#ifdef ATTR_FORK_ALLOCSIZE
+static_assert((ATTR_FORK_ALLOCSIZE) == 2, "macro value");
+#endif
+#ifdef ATTR_FORK_RESERVED
+static_assert((ATTR_FORK_RESERVED) == 4294967295ll, "macro value");
+#endif
+#ifdef ATTR_FORK_SETMASK
+static_assert((ATTR_FORK_SETMASK) == 0, "macro value");
+#endif
+#ifdef ATTR_FORK_TOTALSIZE
+static_assert((ATTR_FORK_TOTALSIZE) == 1, "macro value");
+#endif
+#ifdef ATTR_FORK_VALIDMASK
+static_assert((ATTR_FORK_VALIDMASK) == 3, "macro value");
+#endif
+#ifdef ATTR_MAX_BUFFER
+static_assert((ATTR_MAX_BUFFER) == 8192, "macro value");
+#endif
+#ifdef ATTR_VOL_ALLOCATIONCLUMP
+static_assert((ATTR_VOL_ALLOCATIONCLUMP) == 64, "macro value");
+#endif
+#ifdef ATTR_VOL_ATTRIBUTES
+static_assert((ATTR_VOL_ATTRIBUTES) == 1073741824, "macro value");
+#endif
+#ifdef ATTR_VOL_CAPABILITIES
+static_assert((ATTR_VOL_CAPABILITIES) == 131072, "macro value");
+#endif
+#ifdef ATTR_VOL_DIRCOUNT
+static_assert((ATTR_VOL_DIRCOUNT) == 1024, "macro value");
+#endif
+#ifdef ATTR_VOL_ENCODINGSUSED
+static_assert((ATTR_VOL_ENCODINGSUSED) == 65536, "macro value");
+#endif
+#ifdef ATTR_VOL_FILECOUNT
+static_assert((ATTR_VOL_FILECOUNT) == 512, "macro value");
+#endif
+#ifdef ATTR_VOL_FSSUBTYPE
+static_assert((ATTR_VOL_FSSUBTYPE) == 2097152, "macro value");
+#endif
+#ifdef ATTR_VOL_FSTYPE
+static_assert((ATTR_VOL_FSTYPE) == 1, "macro value");
+#endif
+#ifdef ATTR_VOL_FSTYPENAME
+static_assert((ATTR_VOL_FSTYPENAME) == 1048576, "macro value");
+#endif
+#ifdef ATTR_VOL_INFO
+static_assert((ATTR_VOL_INFO) == 2147483648ll, "macro value");
+#endif
+#ifdef ATTR_VOL_IOBLOCKSIZE
+static_assert((ATTR_VOL_IOBLOCKSIZE) == 128, "macro value");
+#endif
+#ifdef ATTR_VOL_MAXOBJCOUNT
+static_assert((ATTR_VOL_MAXOBJCOUNT) == 2048, "macro value");
+#endif
+#ifdef ATTR_VOL_MINALLOCATION
+static_assert((ATTR_VOL_MINALLOCATION) == 32, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTEDDEVICE
+static_assert((ATTR_VOL_MOUNTEDDEVICE) == 32768, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTEXTFLAGS
+static_assert((ATTR_VOL_MOUNTEXTFLAGS) == 524288, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTFLAGS
+static_assert((ATTR_VOL_MOUNTFLAGS) == 16384, "macro value");
+#endif
+#ifdef ATTR_VOL_MOUNTPOINT
+static_assert((ATTR_VOL_MOUNTPOINT) == 4096, "macro value");
+#endif
+#ifdef ATTR_VOL_NAME
+static_assert((ATTR_VOL_NAME) == 8192, "macro value");
+#endif
+#ifdef ATTR_VOL_OBJCOUNT
+static_assert((ATTR_VOL_OBJCOUNT) == 256, "macro value");
+#endif
+#ifdef ATTR_VOL_OWNER
+static_assert((ATTR_VOL_OWNER) == 4194304, "macro value");
+#endif
+#ifdef ATTR_VOL_QUOTA_SIZE
+static_assert((ATTR_VOL_QUOTA_SIZE) == 268435456, "macro value");
+#endif
+#ifdef ATTR_VOL_RESERVED_SIZE
+static_assert((ATTR_VOL_RESERVED_SIZE) == 536870912, "macro value");
+#endif
+#ifdef ATTR_VOL_SETMASK
+static_assert((ATTR_VOL_SETMASK) == 2147491840ll, "macro value");
+#endif
+#ifdef ATTR_VOL_SIGNATURE
+static_assert((ATTR_VOL_SIGNATURE) == 2, "macro value");
+#endif
+#ifdef ATTR_VOL_SIZE
+static_assert((ATTR_VOL_SIZE) == 4, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEAVAIL
+static_assert((ATTR_VOL_SPACEAVAIL) == 16, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEFREE
+static_assert((ATTR_VOL_SPACEFREE) == 8, "macro value");
+#endif
+#ifdef ATTR_VOL_SPACEUSED
+static_assert((ATTR_VOL_SPACEUSED) == 8388608, "macro value");
+#endif
+#ifdef ATTR_VOL_UUID
+static_assert((ATTR_VOL_UUID) == 262144, "macro value");
+#endif
+#ifdef ATTR_VOL_VALIDMASK
+static_assert((ATTR_VOL_VALIDMASK) == 4043309055ll, "macro value");
 #endif
 #ifdef AT_EACCESS
 static_assert((AT_EACCESS) == 16, "macro value");
@@ -18240,6 +19495,12 @@ static_assert((DICE_KIND_JUMP_TABLE8) == 2, "macro value");
 #ifdef DIRBLKSIZ
 static_assert((DIRBLKSIZ) == 1024, "macro value");
 #endif
+#ifdef DIR_MNTSTATUS_MNTPOINT
+static_assert((DIR_MNTSTATUS_MNTPOINT) == 1, "macro value");
+#endif
+#ifdef DIR_MNTSTATUS_TRIGGER
+static_assert((DIR_MNTSTATUS_TRIGGER) == 2, "macro value");
+#endif
 #ifdef DISPATCH_APPLY_AUTO_AVAILABLE
 static_assert((DISPATCH_APPLY_AUTO_AVAILABLE) == 1, "macro value");
 #endif
@@ -19271,6 +20532,30 @@ static_assert((FP_ZERO) == 3, "macro value");
 #endif
 #ifdef FREAD
 static_assert((FREAD) == 1, "macro value");
+#endif
+#ifdef FSOPT_ATTR_CMN_EXTENDED
+static_assert((FSOPT_ATTR_CMN_EXTENDED) == 32, "macro value");
+#endif
+#ifdef FSOPT_NOFOLLOW
+static_assert((FSOPT_NOFOLLOW) == 1, "macro value");
+#endif
+#ifdef FSOPT_NOFOLLOW_ANY
+static_assert((FSOPT_NOFOLLOW_ANY) == 2048, "macro value");
+#endif
+#ifdef FSOPT_NOINMEMUPDATE
+static_assert((FSOPT_NOINMEMUPDATE) == 2, "macro value");
+#endif
+#ifdef FSOPT_PACK_INVAL_ATTRS
+static_assert((FSOPT_PACK_INVAL_ATTRS) == 8, "macro value");
+#endif
+#ifdef FSOPT_REPORT_FULLSIZE
+static_assert((FSOPT_REPORT_FULLSIZE) == 4, "macro value");
+#endif
+#ifdef FSOPT_RETURN_REALDEV
+static_assert((FSOPT_RETURN_REALDEV) == 512, "macro value");
+#endif
+#ifdef FST_EOF
+static_assert((FST_EOF) == -1, "macro value");
 #endif
 #ifdef FTS_AGAIN
 static_assert((FTS_AGAIN) == 1, "macro value");
@@ -24375,6 +25660,18 @@ static_assert((OS_LOG_TARGET_HAS_10_14_FEATURES) == 1, "macro value");
 #ifdef OS_LOG_TARGET_HAS_10_15_FEATURES
 static_assert((OS_LOG_TARGET_HAS_10_15_FEATURES) == 1, "macro value");
 #endif
+#ifdef OS_SIGNPOST_ID_EXCLUSIVE
+static_assert((OS_SIGNPOST_ID_EXCLUSIVE) == 17216892719917625070ull, "macro value");
+#endif
+#ifdef OS_SIGNPOST_ID_INVALID
+static_assert((OS_SIGNPOST_ID_INVALID) == 18446744073709551615ull, "macro value");
+#endif
+#ifdef OS_SIGNPOST_ID_NULL
+static_assert((OS_SIGNPOST_ID_NULL) == 0, "macro value");
+#endif
+#ifdef OS_SIGNPOST_TYPE_MASK
+static_assert((OS_SIGNPOST_TYPE_MASK) == 3, "macro value");
+#endif
 #ifdef OS_SPINLOCK_INIT
 static_assert((OS_SPINLOCK_INIT) == 0, "macro value");
 #endif
@@ -25590,6 +26887,9 @@ static_assert((SCM_TIMESTAMP_MONOTONIC) == 4, "macro value");
 #ifdef SCOPE_DELIMITER
 static_assert((SCOPE_DELIMITER) == 37, "macro value");
 #endif
+#ifdef SEARCHFS_MAX_SEARCHPARMS
+static_assert((SEARCHFS_MAX_SEARCHPARMS) == 4096, "macro value");
+#endif
 #ifdef SECTION_ATTRIBUTES
 static_assert((SECTION_ATTRIBUTES) == 4294967040ll, "macro value");
 #endif
@@ -26102,6 +27402,36 @@ static_assert((SO_WANTMORE) == 16384, "macro value");
 #endif
 #ifdef SO_WANTOOBFLAG
 static_assert((SO_WANTOOBFLAG) == 32768, "macro value");
+#endif
+#ifdef SRCHFS_MATCHDIRS
+static_assert((SRCHFS_MATCHDIRS) == 4, "macro value");
+#endif
+#ifdef SRCHFS_MATCHFILES
+static_assert((SRCHFS_MATCHFILES) == 8, "macro value");
+#endif
+#ifdef SRCHFS_MATCHPARTIALNAMES
+static_assert((SRCHFS_MATCHPARTIALNAMES) == 2, "macro value");
+#endif
+#ifdef SRCHFS_NEGATEPARAMS
+static_assert((SRCHFS_NEGATEPARAMS) == 2147483648ll, "macro value");
+#endif
+#ifdef SRCHFS_SKIPINAPPROPRIATE
+static_assert((SRCHFS_SKIPINAPPROPRIATE) == 128, "macro value");
+#endif
+#ifdef SRCHFS_SKIPINVISIBLE
+static_assert((SRCHFS_SKIPINVISIBLE) == 32, "macro value");
+#endif
+#ifdef SRCHFS_SKIPLINKS
+static_assert((SRCHFS_SKIPLINKS) == 16, "macro value");
+#endif
+#ifdef SRCHFS_SKIPPACKAGES
+static_assert((SRCHFS_SKIPPACKAGES) == 64, "macro value");
+#endif
+#ifdef SRCHFS_START
+static_assert((SRCHFS_START) == 1, "macro value");
+#endif
+#ifdef SRCHFS_VALIDOPTIONSMASK
+static_assert((SRCHFS_VALIDOPTIONSMASK) == 2147483903ll, "macro value");
 #endif
 #ifdef SRUN
 static_assert((SRUN) == 2, "macro value");
@@ -27560,6 +28890,168 @@ static_assert((VM_REGION_TOP_INFO_COUNT) == 5, "macro value");
 #endif
 #ifdef VM_SWAPUSAGE
 static_assert((VM_SWAPUSAGE) == 5, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_FORMAT
+static_assert((VOL_CAPABILITIES_FORMAT) == 0, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_INTERFACES
+static_assert((VOL_CAPABILITIES_INTERFACES) == 1, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_RESERVED1
+static_assert((VOL_CAPABILITIES_RESERVED1) == 2, "macro value");
+#endif
+#ifdef VOL_CAPABILITIES_RESERVED2
+static_assert((VOL_CAPABILITIES_RESERVED2) == 3, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_2TB_FILESIZE
+static_assert((VOL_CAP_FMT_2TB_FILESIZE) == 2048, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_64BIT_OBJECT_IDS
+static_assert((VOL_CAP_FMT_64BIT_OBJECT_IDS) == 131072, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CASE_PRESERVING
+static_assert((VOL_CAP_FMT_CASE_PRESERVING) == 512, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CASE_SENSITIVE
+static_assert((VOL_CAP_FMT_CASE_SENSITIVE) == 256, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_CLONE_MAPPING
+static_assert((VOL_CAP_FMT_CLONE_MAPPING) == 67108864, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DECMPFS_COMPRESSION
+static_assert((VOL_CAP_FMT_DECMPFS_COMPRESSION) == 65536, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DIR_HARDLINKS
+static_assert((VOL_CAP_FMT_DIR_HARDLINKS) == 262144, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_DOCUMENT_ID
+static_assert((VOL_CAP_FMT_DOCUMENT_ID) == 524288, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_FAST_STATFS
+static_assert((VOL_CAP_FMT_FAST_STATFS) == 1024, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_HARDLINKS
+static_assert((VOL_CAP_FMT_HARDLINKS) == 4, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_HIDDEN_FILES
+static_assert((VOL_CAP_FMT_HIDDEN_FILES) == 8192, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_JOURNAL
+static_assert((VOL_CAP_FMT_JOURNAL) == 8, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_JOURNAL_ACTIVE
+static_assert((VOL_CAP_FMT_JOURNAL_ACTIVE) == 16, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_IMMUTABLE_FILES
+static_assert((VOL_CAP_FMT_NO_IMMUTABLE_FILES) == 2097152, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_PERMISSIONS
+static_assert((VOL_CAP_FMT_NO_PERMISSIONS) == 4194304, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_ROOT_TIMES
+static_assert((VOL_CAP_FMT_NO_ROOT_TIMES) == 32, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_NO_VOLUME_SIZES
+static_assert((VOL_CAP_FMT_NO_VOLUME_SIZES) == 32768, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_OPENDENYMODES
+static_assert((VOL_CAP_FMT_OPENDENYMODES) == 4096, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_PATH_FROM_ID
+static_assert((VOL_CAP_FMT_PATH_FROM_ID) == 16384, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_PERSISTENTOBJECTIDS
+static_assert((VOL_CAP_FMT_PERSISTENTOBJECTIDS) == 1, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SEALED
+static_assert((VOL_CAP_FMT_SEALED) == 33554432, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SHARED_SPACE
+static_assert((VOL_CAP_FMT_SHARED_SPACE) == 8388608, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SPARSE_FILES
+static_assert((VOL_CAP_FMT_SPARSE_FILES) == 64, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_SYMBOLICLINKS
+static_assert((VOL_CAP_FMT_SYMBOLICLINKS) == 2, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_VOL_GROUPS
+static_assert((VOL_CAP_FMT_VOL_GROUPS) == 16777216, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_WRITE_GENERATION_COUNT
+static_assert((VOL_CAP_FMT_WRITE_GENERATION_COUNT) == 1048576, "macro value");
+#endif
+#ifdef VOL_CAP_FMT_ZERO_RUNS
+static_assert((VOL_CAP_FMT_ZERO_RUNS) == 128, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ADVLOCK
+static_assert((VOL_CAP_INT_ADVLOCK) == 256, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ALLOCATE
+static_assert((VOL_CAP_INT_ALLOCATE) == 64, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ATTRIBUTION_TAG
+static_assert((VOL_CAP_INT_ATTRIBUTION_TAG) == 4194304, "macro value");
+#endif
+#ifdef VOL_CAP_INT_ATTRLIST
+static_assert((VOL_CAP_INT_ATTRLIST) == 2, "macro value");
+#endif
+#ifdef VOL_CAP_INT_CLONE
+static_assert((VOL_CAP_INT_CLONE) == 65536, "macro value");
+#endif
+#ifdef VOL_CAP_INT_COPYFILE
+static_assert((VOL_CAP_INT_COPYFILE) == 32, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXCHANGEDATA
+static_assert((VOL_CAP_INT_EXCHANGEDATA) == 16, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXTENDED_ATTR
+static_assert((VOL_CAP_INT_EXTENDED_ATTR) == 16384, "macro value");
+#endif
+#ifdef VOL_CAP_INT_EXTENDED_SECURITY
+static_assert((VOL_CAP_INT_EXTENDED_SECURITY) == 1024, "macro value");
+#endif
+#ifdef VOL_CAP_INT_FLOCK
+static_assert((VOL_CAP_INT_FLOCK) == 512, "macro value");
+#endif
+#ifdef VOL_CAP_INT_MANLOCK
+static_assert((VOL_CAP_INT_MANLOCK) == 4096, "macro value");
+#endif
+#ifdef VOL_CAP_INT_NAMEDSTREAMS
+static_assert((VOL_CAP_INT_NAMEDSTREAMS) == 8192, "macro value");
+#endif
+#ifdef VOL_CAP_INT_NFSEXPORT
+static_assert((VOL_CAP_INT_NFSEXPORT) == 4, "macro value");
+#endif
+#ifdef VOL_CAP_INT_PUNCHHOLE
+static_assert((VOL_CAP_INT_PUNCHHOLE) == 8388608, "macro value");
+#endif
+#ifdef VOL_CAP_INT_READDIRATTR
+static_assert((VOL_CAP_INT_READDIRATTR) == 8, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_EXCL
+static_assert((VOL_CAP_INT_RENAME_EXCL) == 524288, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_OPENFAIL
+static_assert((VOL_CAP_INT_RENAME_OPENFAIL) == 1048576, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_SECLUDE
+static_assert((VOL_CAP_INT_RENAME_SECLUDE) == 2097152, "macro value");
+#endif
+#ifdef VOL_CAP_INT_RENAME_SWAP
+static_assert((VOL_CAP_INT_RENAME_SWAP) == 262144, "macro value");
+#endif
+#ifdef VOL_CAP_INT_SEARCHFS
+static_assert((VOL_CAP_INT_SEARCHFS) == 1, "macro value");
+#endif
+#ifdef VOL_CAP_INT_SNAPSHOT
+static_assert((VOL_CAP_INT_SNAPSHOT) == 131072, "macro value");
+#endif
+#ifdef VOL_CAP_INT_USERACCESS
+static_assert((VOL_CAP_INT_USERACCESS) == 2048, "macro value");
+#endif
+#ifdef VOL_CAP_INT_VOL_RENAME
+static_assert((VOL_CAP_INT_VOL_RENAME) == 128, "macro value");
 #endif
 #ifdef VOUCHER_MACH_MSG_API_VERSION
 static_assert((VOUCHER_MACH_MSG_API_VERSION) == 20140205, "macro value");
@@ -29103,6 +30595,9 @@ static_assert((_XOPEN_XCU_VERSION) == 4, "macro value");
 #ifdef __COREFOUNDATION_CFARRAY__
 static_assert((__COREFOUNDATION_CFARRAY__) == 1, "macro value");
 #endif
+#ifdef __COREFOUNDATION_CFATTRIBUTEDSTRING__
+static_assert((__COREFOUNDATION_CFATTRIBUTEDSTRING__) == 1, "macro value");
+#endif
 #ifdef __COREFOUNDATION_CFBASE__
 static_assert((__COREFOUNDATION_CFBASE__) == 1, "macro value");
 #endif
@@ -29147,6 +30642,12 @@ static_assert((__COREFOUNDATION_CFSET__) == 1, "macro value");
 #endif
 #ifdef __COREFOUNDATION_CFSTRING__
 static_assert((__COREFOUNDATION_CFSTRING__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFURL__
+static_assert((__COREFOUNDATION_CFURL__) == 1, "macro value");
+#endif
+#ifdef __COREFOUNDATION_CFUUID__
+static_assert((__COREFOUNDATION_CFUUID__) == 1, "macro value");
 #endif
 #ifdef __DARWIN_FD_SETSIZE
 static_assert((__DARWIN_FD_SETSIZE) == 1024, "macro value");
@@ -29249,6 +30750,9 @@ static_assert((__MAC_15_0) == 150000, "macro value");
 #endif
 #ifdef __MAC_OS_X_VERSION_MIN_REQUIRED
 static_assert((__MAC_OS_X_VERSION_MIN_REQUIRED) == 140000, "macro value");
+#endif
+#ifdef __NSPARAGRAPH_STYLE_SHARED_SECTION__
+static_assert((__NSPARAGRAPH_STYLE_SHARED_SECTION__) == 1, "macro value");
 #endif
 #ifdef __NSTEXT_ALIGNMENT_SHARED_SECTION__
 static_assert((__NSTEXT_ALIGNMENT_SHARED_SECTION__) == 1, "macro value");
@@ -29400,8 +30904,14 @@ static_assert((kCFCoreFoundationVersionNumber10_11_Max) == 1299, "macro value");
 #ifdef kCFStringEncodingInvalidId
 static_assert((kCFStringEncodingInvalidId) == 4294967295ll, "macro value");
 #endif
+#ifdef kCGAnyInputEventType
+static_assert((kCGAnyInputEventType) == 4294967295ll, "macro value");
+#endif
 #ifdef kCGEventFilterMaskPermitAllEvents
 static_assert((kCGEventFilterMaskPermitAllEvents) == 7, "macro value");
+#endif
+#ifdef kCGEventMaskForAllEvents
+static_assert((kCGEventMaskForAllEvents) == 18446744073709551615ull, "macro value");
 #endif
 #ifdef kCGEventSupressionStateRemoteMouseDrag
 static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
@@ -29409,8 +30919,20 @@ static_assert((kCGEventSupressionStateRemoteMouseDrag) == 1, "macro value");
 #ifdef kCGEventSupressionStateSupressionInterval
 static_assert((kCGEventSupressionStateSupressionInterval) == 0, "macro value");
 #endif
+#ifdef kCGNullWindowID
+static_assert((kCGNullWindowID) == 0, "macro value");
+#endif
 #ifdef kCGNumberOfEventSupressionStates
 static_assert((kCGNumberOfEventSupressionStates) == 2, "macro value");
+#endif
+#ifdef kCGWindowBackingCFNumberType
+static_assert((kCGWindowBackingCFNumberType) == 3, "macro value");
+#endif
+#ifdef kCGWindowIDCFNumberType
+static_assert((kCGWindowIDCFNumberType) == 3, "macro value");
+#endif
+#ifdef kCGWindowSharingCFNumberType
+static_assert((kCGWindowSharingCFNumberType) == 3, "macro value");
 #endif
 #ifdef kCacheFunctionFlushDcache
 static_assert((kCacheFunctionFlushDcache) == 2, "macro value");
@@ -29746,6 +31268,11 @@ static_assert(__builtin_offsetof(CFDictionaryValueCallBacks, retain) == 8, "offs
 static_assert(__builtin_offsetof(CFDictionaryValueCallBacks, version) == 0, "offset");
 static_assert(__builtin_offsetof(CFRange, length) == 8, "offset");
 static_assert(__builtin_offsetof(CFRange, location) == 0, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, copyDescription) == 32, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, info) == 8, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, release) == 24, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, retain) == 16, "offset");
+static_assert(__builtin_offsetof(CFRunLoopObserverContext, version) == 0, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, copyDescription) == 32, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, info) == 8, "offset");
 static_assert(__builtin_offsetof(CFRunLoopTimerContext, release) == 24, "offset");
@@ -29757,6 +31284,22 @@ static_assert(__builtin_offsetof(CFSetCallBacks, hash) == 40, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, release) == 16, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, retain) == 8, "offset");
 static_assert(__builtin_offsetof(CFSetCallBacks, version) == 0, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte0) == 0, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte1) == 1, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte10) == 10, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte11) == 11, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte12) == 12, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte13) == 13, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte14) == 14, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte15) == 15, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte2) == 2, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte3) == 3, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte4) == 4, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte5) == 5, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte6) == 6, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte7) == 7, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte8) == 8, "offset");
+static_assert(__builtin_offsetof(CFUUIDBytes, byte9) == 9, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_buf) == 24, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_fd) == 0, "offset");
 static_assert(__builtin_offsetof(DIR, __dd_flags) == 56, "offset");
@@ -30403,6 +31946,11 @@ static_assert(__builtin_offsetof(struct arpreq, arp_pa) == 0, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_data) == 2, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_family) == 1, "offset");
 static_assert(__builtin_offsetof(struct arpreq, arp_pa.sa_len) == 0, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, commonattr) == 0, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, dirattr) == 8, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, fileattr) == 12, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, forkattr) == 16, "offset");
+static_assert(__builtin_offsetof(struct attribute_set, volattr) == 4, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_len) == 0, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_level) == 4, "offset");
 static_assert(__builtin_offsetof(struct cmsghdr, cmsg_type) == 8, "offset");
@@ -30783,6 +32331,11 @@ static_assert(__builtin_offsetof(struct msghdr, msg_iov) == 16, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_iovlen) == 24, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_name) == 0, "offset");
 static_assert(__builtin_offsetof(struct msghdr, msg_namelen) == 8, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_free) == 32, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_total) == 0, "offset");
+static_assert(__builtin_offsetof(struct mstats, bytes_used) == 16, "offset");
+static_assert(__builtin_offsetof(struct mstats, chunks_free) == 24, "offset");
+static_assert(__builtin_offsetof(struct mstats, chunks_used) == 8, "offset");
 static_assert(__builtin_offsetof(struct netent, n_addrtype) == 16, "offset");
 static_assert(__builtin_offsetof(struct netent, n_aliases) == 8, "offset");
 static_assert(__builtin_offsetof(struct netent, n_name) == 0, "offset");
@@ -31006,6 +32559,54 @@ static_assert(__builtin_offsetof(struct task_basic_info, suspend_count) == 0, "o
 static_assert(__builtin_offsetof(struct task_basic_info, system_time) == 28, "offset");
 static_assert(__builtin_offsetof(struct task_basic_info, user_time) == 20, "offset");
 static_assert(__builtin_offsetof(struct task_basic_info, virtual_size) == 4, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed) == 120, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed_lifetime) == 136, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, compressed_peak) == 128, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, decompressions) == 344, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, device) == 32, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, device_peak) == 40, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, external) == 64, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, external_peak) == 72, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, internal) == 48, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, internal_peak) == 56, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_phys_footprint_peak) == 168, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_nonvolatile) == 176, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_novolatile_compressed) == 184, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_volatile) == 192, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_purgeable_volatile_compressed) == 200, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_swapins) == 348, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_footprint) == 272, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_footprint_compressed) == 280, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_nofootprint) == 288, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_graphics_nofootprint_compressed) == 296, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_footprint) == 240, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_footprint_compressed) == 248, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_nofootprint) == 256, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_media_nofootprint_compressed) == 264, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_nonvolatile) == 208, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_nonvolatile_compressed) == 216, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_volatile) == 224, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_network_volatile_compressed) == 232, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_footprint) == 304, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_footprint_compressed) == 312, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint) == 320, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_compressed) == 328, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_peak) == 364, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, ledger_tag_neural_nofootprint_total) == 356, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, limit_bytes_remaining) == 336, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, max_address) == 160, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, min_address) == 152, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, page_size) == 12, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, phys_footprint) == 144, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_pmap) == 96, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_resident) == 104, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, purgeable_volatile_virtual) == 112, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, region_count) == 8, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, resident_size) == 16, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, resident_size_peak) == 24, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, reusable) == 80, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, reusable_peak) == 88, "offset");
+static_assert(__builtin_offsetof(struct task_vm_info, virtual_size) == 0, "offset");
 static_assert(__builtin_offsetof(struct termios, c_cc) == 32, "offset");
 static_assert(__builtin_offsetof(struct termios, c_cflag) == 16, "offset");
 static_assert(__builtin_offsetof(struct termios, c_iflag) == 0, "offset");
@@ -31203,6 +32804,10 @@ static_assert(sizeof(AEKeyword) == 4, "size");
 static_assert(sizeof(AERecord) == 12, "size");
 static_assert(sizeof(AURenderCallback) == 8, "size");
 static_assert(sizeof(AURenderCallbackStruct) == 16, "size");
+static_assert(sizeof(AXError) == 4, "size");
+static_assert(sizeof(AXUIElementRef) == 8, "size");
+static_assert(sizeof(AXValueRef) == 8, "size");
+static_assert(sizeof(AXValueType) == 4, "size");
 static_assert(sizeof(AppleEvent) == 12, "size");
 static_assert(sizeof(AreaID) == 8, "size");
 static_assert(sizeof(AudioBuffer) == 16, "size");
@@ -31236,6 +32841,7 @@ static_assert(sizeof(Bytef) == 1, "size");
 static_assert(sizeof(CFAbsoluteTime) == 8, "size");
 static_assert(sizeof(CFAllocatorRef) == 8, "size");
 static_assert(sizeof(CFArrayRef) == 8, "size");
+static_assert(sizeof(CFAttributedStringRef) == 8, "size");
 static_assert(sizeof(CFBooleanRef) == 8, "size");
 static_assert(sizeof(CFCalendarRef) == 8, "size");
 static_assert(sizeof(CFDataRef) == 8, "size");
@@ -31257,6 +32863,7 @@ static_assert(sizeof(CFLocaleIdentifier) == 8, "size");
 static_assert(sizeof(CFLocaleKey) == 8, "size");
 static_assert(sizeof(CFLocaleLanguageDirection) == 8, "size");
 static_assert(sizeof(CFLocaleRef) == 8, "size");
+static_assert(sizeof(CFMutableDataRef) == 8, "size");
 static_assert(sizeof(CFMutableDictionaryRef) == 8, "size");
 static_assert(sizeof(CFNumberRef) == 8, "size");
 static_assert(sizeof(CFNumberType) == 8, "size");
@@ -31264,7 +32871,11 @@ static_assert(sizeof(CFOptionFlags) == 8, "size");
 static_assert(sizeof(CFPropertyListFormat) == 8, "size");
 static_assert(sizeof(CFPropertyListRef) == 8, "size");
 static_assert(sizeof(CFRange) == 16, "size");
+static_assert(sizeof(CFRunLoopActivity) == 8, "size");
 static_assert(sizeof(CFRunLoopMode) == 8, "size");
+static_assert(sizeof(CFRunLoopObserverCallBack) == 8, "size");
+static_assert(sizeof(CFRunLoopObserverContext) == 40, "size");
+static_assert(sizeof(CFRunLoopObserverRef) == 8, "size");
 static_assert(sizeof(CFRunLoopRef) == 8, "size");
 static_assert(sizeof(CFRunLoopTimerCallBack) == 8, "size");
 static_assert(sizeof(CFRunLoopTimerContext) == 40, "size");
@@ -31281,30 +32892,55 @@ static_assert(sizeof(CFStringRef) == 8, "size");
 static_assert(sizeof(CFTimeInterval) == 8, "size");
 static_assert(sizeof(CFTypeID) == 8, "size");
 static_assert(sizeof(CFTypeRef) == 8, "size");
+static_assert(sizeof(CFURLRef) == 8, "size");
+static_assert(sizeof(CFUUIDBytes) == 16, "size");
 static_assert(sizeof(CGAffineTransform) == 48, "size");
 static_assert(sizeof(CGBitmapInfo) == 4, "size");
 static_assert(sizeof(CGBlendMode) == 4, "size");
+static_assert(sizeof(CGColorRef) == 8, "size");
 static_assert(sizeof(CGColorRenderingIntent) == 4, "size");
 static_assert(sizeof(CGColorSpaceRef) == 8, "size");
 static_assert(sizeof(CGContextRef) == 8, "size");
+static_assert(sizeof(CGDataConsumerRef) == 8, "size");
 static_assert(sizeof(CGDataProviderRef) == 8, "size");
 static_assert(sizeof(CGDataProviderReleaseDataCallback) == 8, "size");
 static_assert(sizeof(CGError) == 4, "size");
 static_assert(sizeof(CGEventFilterMask) == 4, "size");
+static_assert(sizeof(CGEventMask) == 8, "size");
+static_assert(sizeof(CGEventRef) == 8, "size");
+static_assert(sizeof(CGEventSourceRef) == 8, "size");
 static_assert(sizeof(CGEventSuppressionState) == 4, "size");
+static_assert(sizeof(CGEventTapLocation) == 4, "size");
+static_assert(sizeof(CGEventType) == 4, "size");
 static_assert(sizeof(CGFloat) == 8, "size");
 static_assert(sizeof(CGImageAlphaInfo) == 4, "size");
 static_assert(sizeof(CGImageRef) == 8, "size");
 static_assert(sizeof(CGImageSourceRef) == 8, "size");
+static_assert(sizeof(CGInterpolationQuality) == 4, "size");
+static_assert(sizeof(CGKeyCode) == 2, "size");
+static_assert(sizeof(CGMouseButton) == 4, "size");
+static_assert(sizeof(CGMutablePathRef) == 8, "size");
+static_assert(sizeof(CGPDFBox) == 4, "size");
+static_assert(sizeof(CGPDFDocumentRef) == 8, "size");
+static_assert(sizeof(CGPDFPageRef) == 8, "size");
+static_assert(sizeof(CGPathRef) == 8, "size");
 static_assert(sizeof(CGPoint) == 16, "size");
 static_assert(sizeof(CGRect) == 32, "size");
+static_assert(sizeof(CGScrollEventUnit) == 4, "size");
 static_assert(sizeof(CGSize) == 16, "size");
+static_assert(sizeof(CGWindowID) == 4, "size");
+static_assert(sizeof(CGWindowImageOption) == 4, "size");
+static_assert(sizeof(CGWindowListOption) == 4, "size");
 static_assert(sizeof(CTFontDescriptorRef) == 8, "size");
 static_assert(sizeof(CTFontRef) == 8, "size");
+static_assert(sizeof(CTFontSymbolicTraits) == 4, "size");
 static_assert(sizeof(CTFontTableOptions) == 4, "size");
 static_assert(sizeof(CTFontTableTag) == 4, "size");
+static_assert(sizeof(CTFrameRef) == 8, "size");
+static_assert(sizeof(CTFramesetterRef) == 8, "size");
 static_assert(sizeof(ChunkHeader) == 8, "size");
 static_assert(sizeof(Class) == 8, "size");
+static_assert(sizeof(Collection) == 8, "size");
 static_assert(sizeof(Component) == 8, "size");
 static_assert(sizeof(ComponentRecord) == 8, "size");
 static_assert(sizeof(DIR) == 136, "size");
@@ -31322,6 +32958,35 @@ static_assert(sizeof(FTS) == 72, "size");
 static_assert(sizeof(FTSENT) == 112, "size");
 static_assert(sizeof(Float64) == 8, "size");
 static_assert(sizeof(FourCharCode) == 4, "size");
+static_assert(sizeof(GLbitfield) == 4, "size");
+static_assert(sizeof(GLboolean) == 1, "size");
+static_assert(sizeof(GLbyte) == 1, "size");
+static_assert(sizeof(GLchar) == 1, "size");
+static_assert(sizeof(GLcharARB) == 1, "size");
+static_assert(sizeof(GLclampd) == 8, "size");
+static_assert(sizeof(GLclampf) == 4, "size");
+static_assert(sizeof(GLdouble) == 8, "size");
+static_assert(sizeof(GLenum) == 4, "size");
+static_assert(sizeof(GLfixed) == 4, "size");
+static_assert(sizeof(GLfloat) == 4, "size");
+static_assert(sizeof(GLhalf) == 2, "size");
+static_assert(sizeof(GLhalfARB) == 2, "size");
+static_assert(sizeof(GLhandleARB) == 8, "size");
+static_assert(sizeof(GLint) == 4, "size");
+static_assert(sizeof(GLint64) == 8, "size");
+static_assert(sizeof(GLint64EXT) == 8, "size");
+static_assert(sizeof(GLintptr) == 8, "size");
+static_assert(sizeof(GLintptrARB) == 8, "size");
+static_assert(sizeof(GLshort) == 2, "size");
+static_assert(sizeof(GLsizei) == 4, "size");
+static_assert(sizeof(GLsizeiptr) == 8, "size");
+static_assert(sizeof(GLsizeiptrARB) == 8, "size");
+static_assert(sizeof(GLsync) == 8, "size");
+static_assert(sizeof(GLubyte) == 1, "size");
+static_assert(sizeof(GLuint) == 4, "size");
+static_assert(sizeof(GLuint64) == 8, "size");
+static_assert(sizeof(GLuint64EXT) == 8, "size");
+static_assert(sizeof(GLushort) == 2, "size");
 static_assert(sizeof(HRESULT) == 4, "size");
 static_assert(sizeof(Handle) == 8, "size");
 static_assert(sizeof(IMP) == 8, "size");
@@ -31339,6 +33004,7 @@ static_assert(sizeof(MachineInformation) == 64, "size");
 static_assert(sizeof(MachineInformationIntel64) == 64, "size");
 static_assert(sizeof(MemoryExceptionInformation) == 32, "size");
 static_assert(sizeof(MemoryReferenceKind) == 8, "size");
+static_assert(sizeof(Nanoseconds) == 8, "size");
 static_assert(sizeof(OSAtomic_int64_aligned64_t) == 8, "size");
 static_assert(sizeof(OSErr) == 2, "size");
 static_assert(sizeof(OSFifoQueueHead) == 32, "size");
@@ -31355,6 +33021,7 @@ static_assert(sizeof(QElem) == 12, "size");
 static_assert(sizeof(QElemPtr) == 8, "size");
 static_assert(sizeof(QHdr) == 18, "size");
 static_assert(sizeof(QHdrPtr) == 8, "size");
+static_assert(sizeof(REFIID) == 16, "size");
 static_assert(sizeof(Rect) == 8, "size");
 static_assert(sizeof(RegisterInformation) == 128, "size");
 static_assert(sizeof(RegisterInformationIntel64) == 128, "size");
@@ -31381,6 +33048,8 @@ static_assert(sizeof(UnsignedWide) == 8, "size");
 static_assert(sizeof(Vector128Intel) == 16, "size");
 static_assert(sizeof(VectorInformation) == 256, "size");
 static_assert(sizeof(VectorInformationIntel64) == 256, "size");
+static_assert(sizeof(WindowPtr) == 8, "size");
+static_assert(sizeof(WindowRef) == 8, "size");
 static_assert(sizeof(XDR) == 48, "size");
 static_assert(sizeof(_RuneCharClass) == 20, "size");
 static_assert(sizeof(_RuneEntry) == 24, "size");
@@ -31440,6 +33109,7 @@ static_assert(sizeof(__uint64_t) == 8, "size");
 static_assert(sizeof(__uint8_t) == 1, "size");
 static_assert(sizeof(alloc_func) == 8, "size");
 static_assert(sizeof(asl_object_t) == 8, "size");
+static_assert(sizeof(attrgroup_t) == 4, "size");
 static_assert(sizeof(audit_token_t) == 32, "size");
 static_assert(sizeof(blkcnt_t) == 8, "size");
 static_assert(sizeof(blksize_t) == 4, "size");
@@ -31558,6 +33228,8 @@ static_assert(sizeof(off_t) == 8, "size");
 static_assert(sizeof(os_clockid_t) == 4, "size");
 static_assert(sizeof(os_log_t) == 8, "size");
 static_assert(sizeof(os_log_type_t) == 1, "size");
+static_assert(sizeof(os_signpost_id_t) == 8, "size");
+static_assert(sizeof(os_signpost_type_t) == 1, "size");
 static_assert(sizeof(os_sync_wait_on_address_flags_t) == 4, "size");
 static_assert(sizeof(os_sync_wake_by_address_flags_t) == 4, "size");
 static_assert(sizeof(os_unfair_lock_flags_t) == 4, "size");
@@ -31665,6 +33337,7 @@ static_assert(sizeof(struct _pcred) == 104, "size");
 static_assert(sizeof(struct _ucred) == 76, "size");
 static_assert(sizeof(struct addrinfo) == 48, "size");
 static_assert(sizeof(struct arpreq) == 36, "size");
+static_assert(sizeof(struct attribute_set) == 20, "size");
 static_assert(sizeof(struct cmsghdr) == 12, "size");
 static_assert(sizeof(struct dirent) == 1048, "size");
 static_assert(sizeof(struct dl_info) == 32, "size");
@@ -31703,6 +33376,7 @@ static_assert(sizeof(struct malloc_introspection_t) == 136, "size");
 static_assert(sizeof(struct malloc_statistics_t) == 32, "size");
 static_assert(sizeof(struct msg) == 32, "size");
 static_assert(sizeof(struct msghdr) == 48, "size");
+static_assert(sizeof(struct mstats) == 40, "size");
 static_assert(sizeof(struct netent) == 24, "size");
 static_assert(sizeof(struct os_unfair_lock_s) == 4, "size");
 static_assert(sizeof(struct passwd) == 72, "size");
@@ -31727,6 +33401,7 @@ static_assert(sizeof(struct statfs) == 2168, "size");
 static_assert(sizeof(struct statfs64) == 2168, "size");
 static_assert(sizeof(struct statvfs) == 64, "size");
 static_assert(sizeof(struct task_basic_info) == 40, "size");
+static_assert(sizeof(struct task_vm_info) == 372, "size");
 static_assert(sizeof(struct termios) == 72, "size");
 static_assert(sizeof(struct thread_basic_info) == 40, "size");
 static_assert(sizeof(struct thread_identifier_info) == 24, "size");
@@ -31761,6 +33436,7 @@ static_assert(sizeof(task_info_t) == 8, "size");
 static_assert(sizeof(task_inspect_t) == 4, "size");
 static_assert(sizeof(task_name_t) == 4, "size");
 static_assert(sizeof(task_t) == 4, "size");
+static_assert(sizeof(task_vm_info_data_t) == 372, "size");
 static_assert(sizeof(tcflag_t) == 8, "size");
 static_assert(sizeof(thread_act_array_t) == 8, "size");
 static_assert(sizeof(thread_act_t) == 4, "size");
@@ -31792,6 +33468,7 @@ static_assert(sizeof(u_quad_t) == 8, "size");
 static_assert(sizeof(u_short) == 2, "size");
 static_assert(sizeof(ucontext_t) == 56, "size");
 static_assert(sizeof(uid_t) == 4, "size");
+static_assert(sizeof(uint) == 4, "size");
 static_assert(sizeof(uint16) == 2, "size");
 static_assert(sizeof(uint16_t) == 2, "size");
 static_assert(sizeof(uint32) == 4, "size");
@@ -31817,6 +33494,7 @@ static_assert(sizeof(union lc_str) == 4, "size");
 static_assert(sizeof(union sigval) == 8, "size");
 static_assert(sizeof(union wait) == 4, "size");
 static_assert(sizeof(useconds_t) == 4, "size");
+static_assert(sizeof(ushort) == 2, "size");
 static_assert(sizeof(uuid_t) == 16, "size");
 static_assert(sizeof(va_list) == 24, "size");
 static_assert(sizeof(vm32_object_id_t) == 4, "size");

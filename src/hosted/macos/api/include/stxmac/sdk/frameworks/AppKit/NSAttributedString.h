@@ -22,6 +22,9 @@ extern "C" {
 @class NSURL;
 #endif
 #if defined(__OBJC__)
+extern NSAttributedStringKey __strong NSParagraphStyleAttributeName;
+#endif
+#if defined(__OBJC__)
 typedef NSString *NSAttributedStringDocumentAttributeKey;
 #endif
 #if defined(__OBJC__)

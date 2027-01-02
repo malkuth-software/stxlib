@@ -228,6 +228,8 @@ extern long double fmal(long double, long double, long double);
 #if defined(__x86_64__)
 extern double __inf(void);
 #endif
+extern double j0(double);
+extern double j1(double);
 extern double y0(double);
 extern double y1(double);
 extern int signgam;

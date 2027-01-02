@@ -14,6 +14,85 @@ extern "C" {
 extern const CFStringRef kCTFontWeightTrait;
 extern const CFStringRef kCTFontWidthTrait;
 extern const CFStringRef kCTFontSlantTrait;
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CTFontSymbolicTraits : uint32_t;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef uint32_t CTFontSymbolicTraits;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum CTFontSymbolicTraits CTFontSymbolicTraits;
+#endif
+#if defined(__cplusplus)
+enum : CTFontSymbolicTraits {
+    kCTFontTraitItalic = 1,
+    kCTFontTraitBold = 2,
+    kCTFontTraitExpanded = 32,
+    kCTFontTraitCondensed = 64,
+    kCTFontTraitMonoSpace = 1024,
+    kCTFontTraitVertical = 2048,
+    kCTFontTraitUIOptimized = 4096,
+    kCTFontTraitColorGlyphs = 8192,
+    kCTFontTraitComposite = 16384,
+    kCTFontTraitClassMask = 0xf0000000u,
+    kCTFontItalicTrait = 1,
+    kCTFontBoldTrait = 2,
+    kCTFontExpandedTrait = 32,
+    kCTFontCondensedTrait = 64,
+    kCTFontMonoSpaceTrait = 1024,
+    kCTFontVerticalTrait = 2048,
+    kCTFontUIOptimizedTrait = 4096,
+    kCTFontColorGlyphsTrait = 8192,
+    kCTFontCompositeTrait = 16384,
+    kCTFontClassMaskTrait = 0xf0000000u,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCTFontTraitItalic = 1,
+    kCTFontTraitBold = 2,
+    kCTFontTraitExpanded = 32,
+    kCTFontTraitCondensed = 64,
+    kCTFontTraitMonoSpace = 1024,
+    kCTFontTraitVertical = 2048,
+    kCTFontTraitUIOptimized = 4096,
+    kCTFontTraitColorGlyphs = 8192,
+    kCTFontTraitComposite = 16384,
+    kCTFontTraitClassMask = 0xf0000000u,
+    kCTFontItalicTrait = 1,
+    kCTFontBoldTrait = 2,
+    kCTFontExpandedTrait = 32,
+    kCTFontCondensedTrait = 64,
+    kCTFontMonoSpaceTrait = 1024,
+    kCTFontVerticalTrait = 2048,
+    kCTFontUIOptimizedTrait = 4096,
+    kCTFontColorGlyphsTrait = 8192,
+    kCTFontCompositeTrait = 16384,
+    kCTFontClassMaskTrait = 0xf0000000u,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CTFontSymbolicTraits : uint32_t {
+    kCTFontTraitItalic = 1,
+    kCTFontTraitBold = 2,
+    kCTFontTraitExpanded = 32,
+    kCTFontTraitCondensed = 64,
+    kCTFontTraitMonoSpace = 1024,
+    kCTFontTraitVertical = 2048,
+    kCTFontTraitUIOptimized = 4096,
+    kCTFontTraitColorGlyphs = 8192,
+    kCTFontTraitComposite = 16384,
+    kCTFontTraitClassMask = 0xf0000000u,
+    kCTFontItalicTrait = 1,
+    kCTFontBoldTrait = 2,
+    kCTFontExpandedTrait = 32,
+    kCTFontCondensedTrait = 64,
+    kCTFontMonoSpaceTrait = 1024,
+    kCTFontVerticalTrait = 2048,
+    kCTFontUIOptimizedTrait = 4096,
+    kCTFontColorGlyphsTrait = 8192,
+    kCTFontCompositeTrait = 16384,
+    kCTFontClassMaskTrait = 0xf0000000u,
+};
+#endif
 #ifdef __cplusplus
 }
 #endif

@@ -10,8 +10,49 @@
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct CGPDFPage;
+typedef struct CGPDFPage *CGPDFPageRef;
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGAffineTransform.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGPDFDictionary.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGPDFDocument.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGPDFBox : int32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGPDFBox CGPDFBox;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef int32_t CGPDFBox;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGPDFMediaBox = 0,
+    kCGPDFCropBox = 1,
+    kCGPDFBleedBox = 2,
+    kCGPDFTrimBox = 3,
+    kCGPDFArtBox = 4,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGPDFBox : int32_t {
+    kCGPDFMediaBox = 0,
+    kCGPDFCropBox = 1,
+    kCGPDFBleedBox = 2,
+    kCGPDFTrimBox = 3,
+    kCGPDFArtBox = 4,
+};
+#endif
+extern CGRect CGPDFPageGetBoxRect(CGPDFPageRef, CGPDFBox);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

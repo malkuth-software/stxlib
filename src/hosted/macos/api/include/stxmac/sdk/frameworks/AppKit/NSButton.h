@@ -38,6 +38,8 @@ extern "C" {
 @property (readwrite, assign, unsafe_unretained, atomic) NSControlStateValue state;
 @property (readwrite, copy, atomic) NSString *title;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isTransparent) BOOL transparent;
++ (instancetype)buttonWithTitle:(NSString * __strong)arg0 image:(NSImage * __strong)arg1 target:(id __strong)arg2 action:(SEL)arg3;
++ (instancetype)buttonWithTitle:(NSString * __strong)arg0 target:(id __strong)arg1 action:(SEL)arg2;
 - (void)highlight:(BOOL)arg0;
 @end
 #endif

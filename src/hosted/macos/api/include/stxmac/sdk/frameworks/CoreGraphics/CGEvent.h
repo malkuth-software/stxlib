@@ -5,11 +5,26 @@
 #define STXMAC_SDK_FRAMEWORKS_COREGRAPHICS_CGEVENT_H
 
 #include <stxmac/supplement.h>
+#if !defined(__cplusplus)
+#include <stdbool.h>
+#endif
 
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGEventTypes.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGEventRef CGEventCreateMouseEvent(CGEventSourceRef, CGEventType, CGPoint, CGMouseButton);
+extern CGEventRef CGEventCreateKeyboardEvent(CGEventSourceRef, CGKeyCode, bool);
+extern CGEventRef CGEventCreateScrollWheelEvent(CGEventSourceRef, CGScrollEventUnit, uint32_t, int32_t, ...);
+extern void CGEventSetLocation(CGEventRef, CGPoint);
+extern void CGEventPost(CGEventTapLocation, CGEventRef);
+extern void CGEventPostToPid(pid_t, CGEventRef);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

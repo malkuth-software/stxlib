@@ -48,6 +48,7 @@ extern "C" {
 + (void)exit;
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (void)main;
++ (void)sleepForTimeInterval:(NSTimeInterval)arg0;
 - (void)start;
 @end
 #endif

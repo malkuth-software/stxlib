@@ -3,7 +3,6 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CORETEXT_CORETEXT_H
 #define STXMAC_SDK_FRAMEWORKS_CORETEXT_CORETEXT_H
-#define __CORETEXT__
 
 #include <stxmac/supplement.h>
 

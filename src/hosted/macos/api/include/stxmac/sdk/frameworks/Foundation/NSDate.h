@@ -35,12 +35,14 @@ typedef double NSTimeInterval;
 #if defined(__OBJC__)
 @interface NSDate (StxmacNSExtendedDate)
 @property (readonly, copy, atomic) NSString *description;
+@property (readonly, atomic) NSTimeInterval timeIntervalSinceNow;
 - (NSComparisonResult)compare:(NSDate * __strong)arg0;
 @end
 #endif
 #if defined(__OBJC__)
 @interface NSDate (StxmacNSDateCreation)
 @property (class, readonly, copy, atomic) NSDate *distantFuture;
+@property (class, readonly, copy, atomic) NSDate *distantPast;
 @property (class, readonly, copy, atomic) NSDate *now;
 + (instancetype)date;
 + (instancetype)dateWithTimeIntervalSinceNow:(NSTimeInterval)arg0;

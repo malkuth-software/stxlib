@@ -9,5 +9,14 @@
 #include <stxmac/sdk/frameworks/CoreText/CTDefines.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct __CTFrame;
+typedef const struct __CTFrame *CTFrameRef;
+extern void CTFrameDraw(CTFrameRef, CGContextRef);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

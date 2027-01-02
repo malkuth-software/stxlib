@@ -54,12 +54,14 @@ extern "C" {
 @property (readonly, copy, atomic) NSString *bundlePath;
 @property (readonly, atomic, getter=isLoaded) BOOL loaded;
 @property (class, readonly, strong, atomic) NSBundle *mainBundle;
+@property (readonly, copy, atomic) NSString *resourcePath;
 + (instancetype)bundleWithPath:(NSString * __strong)arg0;
 - (BOOL)load;
 - (NSAttributedString *)localizedAttributedStringForKey:(NSString * __strong)arg0 value:(NSString * __strong)arg1 table:(NSString * __strong)arg2;
 - (NSString *)localizedStringForKey:(NSString * __strong)arg0 value:(NSString * __strong)arg1 table:(NSString * __strong)arg2;
 - (NSString *)localizedStringForKey:(NSString * __strong)arg0 value:(NSString * __strong)arg1 table:(NSString * __strong)arg2 localizations:(NSArray<NSString *> * __strong)arg3;
 - (id)objectForInfoDictionaryKey:(NSString * __strong)arg0;
+- (BOOL)unload;
 @end
 #endif
 #ifdef __cplusplus

@@ -10,8 +10,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#define CT_AVAILABLE(...) __API_AVAILABLE0 ( __VA_ARGS__ )
+#define CT_UNAVAILABLE(...) __API_UNAVAILABLE0 ( __VA_ARGS__ )
+#define CT_DEPRECATED(...) 0 ( __VA_ARGS__ )
+#define CT_DEPRECATED_WITH_REPLACEMENT(...) 0 ( __VA_ARGS__ )
+#define CT_ENUM_DEPRECATED(...) CT_DEPRECATED ( __VA_ARGS__ )
+#define CT_ENUM_AVAILABLE(...) CT_AVAILABLE ( __VA_ARGS__ )
+#define CT_ENUM_UNAVAILABLE(...) CT_UNAVAILABLE ( __VA_ARGS__ )
 #if defined(__OBJC__)
 @class NSFont;
+#endif
+#if defined(__OBJC__)
+@class NSParagraphStyle;
 #endif
 #ifdef __cplusplus
 }

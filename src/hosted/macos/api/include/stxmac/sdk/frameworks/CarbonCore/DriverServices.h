@@ -21,5 +21,12 @@
 #endif
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef UnsignedWide Nanoseconds;
+#ifdef __cplusplus
+}
+#endif
 
 #endif

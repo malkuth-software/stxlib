@@ -24,11 +24,64 @@ extern "C" {
 typedef CFStringRef CFRunLoopMode;
 struct __CFRunLoop;
 typedef struct __CFRunLoop *CFRunLoopRef;
+struct __CFRunLoopObserver;
+typedef struct __CFRunLoopObserver *CFRunLoopObserverRef;
 struct __CFRunLoopTimer;
 typedef struct __CFRunLoopTimer *CFRunLoopTimerRef;
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CFRunLoopActivity : CFOptionFlags;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef CFOptionFlags CFRunLoopActivity;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum CFRunLoopActivity CFRunLoopActivity;
+#endif
+#if defined(__cplusplus)
+enum : CFRunLoopActivity {
+    kCFRunLoopEntry = 1,
+    kCFRunLoopBeforeTimers = 2,
+    kCFRunLoopBeforeSources = 4,
+    kCFRunLoopBeforeWaiting = 32,
+    kCFRunLoopAfterWaiting = 64,
+    kCFRunLoopExit = 128,
+    kCFRunLoopAllActivities = 0xfffffff,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCFRunLoopEntry = 1,
+    kCFRunLoopBeforeTimers = 2,
+    kCFRunLoopBeforeSources = 4,
+    kCFRunLoopBeforeWaiting = 32,
+    kCFRunLoopAfterWaiting = 64,
+    kCFRunLoopExit = 128,
+    kCFRunLoopAllActivities = 0xfffffff,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CFRunLoopActivity : CFOptionFlags {
+    kCFRunLoopEntry = 1,
+    kCFRunLoopBeforeTimers = 2,
+    kCFRunLoopBeforeSources = 4,
+    kCFRunLoopBeforeWaiting = 32,
+    kCFRunLoopAfterWaiting = 64,
+    kCFRunLoopExit = 128,
+    kCFRunLoopAllActivities = 0xfffffff,
+};
+#endif
 extern const CFRunLoopMode kCFRunLoopCommonModes;
 extern CFRunLoopRef CFRunLoopGetMain(void);
+extern void CFRunLoopAddObserver(CFRunLoopRef, CFRunLoopObserverRef, CFRunLoopMode);
+extern void CFRunLoopRemoveObserver(CFRunLoopRef, CFRunLoopObserverRef, CFRunLoopMode);
 extern void CFRunLoopAddTimer(CFRunLoopRef, CFRunLoopTimerRef, CFRunLoopMode);
+typedef struct {
+    CFIndex version;
+    void *info;
+    const void * (*retain)(const void *);
+    void (*release)(const void *);
+    CFStringRef (*copyDescription)(const void *);
+} CFRunLoopObserverContext;
+typedef void (*CFRunLoopObserverCallBack)(CFRunLoopObserverRef, CFRunLoopActivity, void *);
+extern CFRunLoopObserverRef CFRunLoopObserverCreate(CFAllocatorRef, CFOptionFlags, Boolean, CFIndex, CFRunLoopObserverCallBack, CFRunLoopObserverContext *);
 typedef struct {
     CFIndex version;
     void *info;

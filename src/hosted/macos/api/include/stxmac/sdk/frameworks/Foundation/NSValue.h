@@ -38,6 +38,7 @@ extern "C" {
 #if defined(__OBJC__)
 @interface NSNumber : NSValue
 @property (readonly, atomic) double doubleValue;
+@property (readonly, atomic) long long longLongValue;
 @property (readonly, copy, atomic) NSString *stringValue;
 @property (readonly, atomic) unsigned int unsignedIntValue;
 - (NSComparisonResult)compare:(NSNumber * __strong)arg0;

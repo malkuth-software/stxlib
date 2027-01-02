@@ -41,11 +41,14 @@ typedef NSString *NSSoundName;
 #endif
 #if defined(__OBJC__)
 @interface NSSound : NSObject <NSCopying, NSSecureCoding, NSPasteboardReading, NSPasteboardWriting>
+@property (readwrite, assign, unsafe_unretained, atomic) NSTimeInterval currentTime;
 @property (readwrite, weak, atomic) id<NSSoundDelegate> delegate;
 @property (readonly, atomic) NSTimeInterval duration;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL loops;
 @property (readonly, copy, atomic) NSSoundName name;
+@property (readonly, atomic, getter=isPlaying) BOOL playing;
 @property (readwrite, assign, unsafe_unretained, atomic) float volume;
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 byReference:(BOOL)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithPasteboard:(NSPasteboard * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)pause;

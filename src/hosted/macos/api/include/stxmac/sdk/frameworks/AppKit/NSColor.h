@@ -70,6 +70,7 @@ enum NSColorType : NSInteger {
 #if defined(__OBJC__)
 @interface NSColor : NSObject <NSCopying, NSSecureCoding, NSPasteboardReading, NSPasteboardWriting>
 @property (readonly, atomic) CGFloat alphaComponent;
+@property (class, readonly, strong, atomic) NSColor *blackColor;
 @property (readonly, atomic) CGFloat blueComponent;
 @property (class, readonly, strong, atomic) NSColor *clearColor;
 @property (readonly, strong, atomic) NSColorSpace *colorSpace;

@@ -5,6 +5,7 @@
 #define STXMAC_FRAMEWORKS_H
 
 #include <stxmac/system.h>
+#include <ApplicationServices/ApplicationServices.h>
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <CoreFoundation/CFBase.h>
@@ -20,6 +21,7 @@
 #include <QuartzCore/CADisplayLink.h>
 #include <QuartzCore/CALayer.h>
 #include <QuartzCore/CATransaction.h>
+#include <QuartzCore/QuartzCore.h>
 #if defined(__OBJC__)
 #include <AppKit/AppKit.h>
 #include <Cocoa/Cocoa.h>

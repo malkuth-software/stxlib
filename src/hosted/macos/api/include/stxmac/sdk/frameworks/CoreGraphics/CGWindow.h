@@ -5,14 +5,114 @@
 #define STXMAC_SDK_FRAMEWORKS_COREGRAPHICS_CGWINDOW_H
 
 #include <stxmac/supplement.h>
+#if !defined(__cplusplus)
+#include <stdbool.h>
+#endif
 
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef uint32_t CGWindowID;
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGBase.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGImage.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDictionary.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFArray.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define kCGNullWindowID 0u
+extern const CFStringRef kCGWindowBounds;
+extern const CFStringRef kCGWindowOwnerName;
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGWindowListOption : uint32_t;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef uint32_t CGWindowListOption;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum CGWindowListOption CGWindowListOption;
+#endif
+#if defined(__cplusplus)
+enum : CGWindowListOption {
+    kCGWindowListOptionAll = 0,
+    kCGWindowListOptionOnScreenOnly = 1,
+    kCGWindowListOptionOnScreenAboveWindow = 2,
+    kCGWindowListOptionOnScreenBelowWindow = 4,
+    kCGWindowListOptionIncludingWindow = 8,
+    kCGWindowListExcludeDesktopElements = 16,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGWindowListOptionAll = 0,
+    kCGWindowListOptionOnScreenOnly = 1,
+    kCGWindowListOptionOnScreenAboveWindow = 2,
+    kCGWindowListOptionOnScreenBelowWindow = 4,
+    kCGWindowListOptionIncludingWindow = 8,
+    kCGWindowListExcludeDesktopElements = 16,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGWindowListOption : uint32_t {
+    kCGWindowListOptionAll = 0,
+    kCGWindowListOptionOnScreenOnly = 1,
+    kCGWindowListOptionOnScreenAboveWindow = 2,
+    kCGWindowListOptionOnScreenBelowWindow = 4,
+    kCGWindowListOptionIncludingWindow = 8,
+    kCGWindowListExcludeDesktopElements = 16,
+};
+#endif
+extern CFArrayRef CGWindowListCopyWindowInfo(CGWindowListOption, CGWindowID);
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGWindowImageOption : uint32_t;
+#endif
+#if !(defined(__OBJC__) && !defined(__cplusplus))
+typedef uint32_t CGWindowImageOption;
+#elif defined(__OBJC__) && !defined(__cplusplus)
+typedef enum CGWindowImageOption CGWindowImageOption;
+#endif
+#if defined(__cplusplus)
+enum : CGWindowImageOption {
+    kCGWindowImageDefault = 0,
+    kCGWindowImageBoundsIgnoreFraming = 1,
+    kCGWindowImageShouldBeOpaque = 2,
+    kCGWindowImageOnlyShadows = 4,
+    kCGWindowImageBestResolution = 8,
+    kCGWindowImageNominalResolution = 16,
+};
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGWindowImageDefault = 0,
+    kCGWindowImageBoundsIgnoreFraming = 1,
+    kCGWindowImageShouldBeOpaque = 2,
+    kCGWindowImageOnlyShadows = 4,
+    kCGWindowImageBestResolution = 8,
+    kCGWindowImageNominalResolution = 16,
+};
+#endif
+#if defined(__OBJC__) && !defined(__cplusplus)
+enum CGWindowImageOption : uint32_t {
+    kCGWindowImageDefault = 0,
+    kCGWindowImageBoundsIgnoreFraming = 1,
+    kCGWindowImageShouldBeOpaque = 2,
+    kCGWindowImageOnlyShadows = 4,
+    kCGWindowImageBestResolution = 8,
+    kCGWindowImageNominalResolution = 16,
+};
+#endif
+#define SCREEN_CAPTURE_OBSOLETE(x, y, z) __attribute__ ( ( availability ( macos , introduced = x , deprecated = y , obsoleted = z , message = "Please use ScreenCaptureKit instead." ) ) ) ;
+extern CGImageRef CGWindowListCreateImage(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
+#define kCGWindowIDCFNumberType ((CFNumberType)3)
+#define kCGWindowSharingCFNumberType ((CFNumberType)3)
+#define kCGWindowBackingCFNumberType ((CFNumberType)3)
+extern bool CGPreflightScreenCaptureAccess(void);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

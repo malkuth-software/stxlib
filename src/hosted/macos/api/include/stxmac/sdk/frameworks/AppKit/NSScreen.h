@@ -49,10 +49,16 @@ extern "C" {
 @property (readonly, atomic) NSWindowDepth depth;
 @property (readonly, copy, atomic) NSDictionary<NSDeviceDescriptionKey,id> *deviceDescription;
 @property (readonly, atomic) NSRect frame;
+@property (readonly, copy, atomic) NSString *localizedName;
 @property (class, readonly, strong, atomic) NSScreen *mainScreen;
 @property (readonly, atomic) NSEdgeInsets safeAreaInsets;
 @property (class, readonly, copy, atomic) NSArray<NSScreen *> *screens;
 @property (readonly, atomic) NSRect visibleFrame;
+@end
+#endif
+#if defined(__OBJC__)
+@interface NSScreen (StxmacExtension92)
+@property (readonly, atomic) NSInteger maximumFramesPerSecond;
 @end
 #endif
 #if defined(__OBJC__)

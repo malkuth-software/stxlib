@@ -12,7 +12,9 @@ extern "C" {
 #endif
 struct __CTFont;
 typedef const struct __CTFont *CTFontRef;
+extern CTFontRef CTFontCreateWithName(CFStringRef, CGFloat, const CGAffineTransform *);
 extern CTFontRef CTFontCreateWithFontDescriptor(CTFontDescriptorRef, CGFloat, const CGAffineTransform *);
+extern CTFontRef CTFontCreateCopyWithSymbolicTraits(CTFontRef, CGFloat, const CGAffineTransform *, CTFontSymbolicTraits, CTFontSymbolicTraits);
 #ifdef __cplusplus
 }
 #endif

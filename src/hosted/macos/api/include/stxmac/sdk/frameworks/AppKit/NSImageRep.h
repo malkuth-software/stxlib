@@ -37,7 +37,7 @@
 #include <stxmac/sdk/frameworks/AppKit/NSUserInterfaceLayout.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #ifdef __cplusplus
 extern "C" {

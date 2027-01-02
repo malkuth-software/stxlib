@@ -6,8 +6,23 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#define __COREFOUNDATION_CFATTRIBUTEDSTRING__ 1
+#ifdef __cplusplus
+}
+#endif
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFString.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDictionary.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct __CFAttributedString;
+typedef const struct __CFAttributedString *CFAttributedStringRef;
+#ifdef __cplusplus
+}
+#endif
 
 #endif

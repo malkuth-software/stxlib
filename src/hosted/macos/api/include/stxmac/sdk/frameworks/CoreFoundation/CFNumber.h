@@ -20,6 +20,8 @@ extern "C" {
 struct __CFBoolean;
 typedef const struct __CFBoolean *CFBooleanRef;
 extern const CFBooleanRef kCFBooleanTrue;
+extern CFTypeID CFBooleanGetTypeID(void);
+extern Boolean CFBooleanGetValue(CFBooleanRef);
 #if (defined(__OBJC__) || defined(__cplusplus))
 enum CFNumberType : CFIndex;
 #endif

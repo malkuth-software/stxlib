@@ -19,6 +19,7 @@ extern "C" {
 #endif
 struct __CFData;
 typedef const struct __CFData *CFDataRef;
+typedef struct __CFData *CFMutableDataRef;
 extern CFTypeID CFDataGetTypeID(void);
 extern CFDataRef CFDataCreate(CFAllocatorRef, const UInt8 *, CFIndex);
 extern CFIndex CFDataGetLength(CFDataRef);

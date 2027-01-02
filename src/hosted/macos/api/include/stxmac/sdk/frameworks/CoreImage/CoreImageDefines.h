@@ -6,19 +6,11 @@
 
 #include <stxmac/supplement.h>
 
-#if defined(__OBJC__)
 #include <stdbool.h>
-#endif
-#if defined(__OBJC__)
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
-#endif
-#if defined(__OBJC__)
 #include <stddef.h>
-#endif
-#if defined(__OBJC__)
 #include <CoreGraphics/CoreGraphics.h>
-#endif
 #if defined(__OBJC__)
 #include <Foundation/Foundation.h>
 #endif

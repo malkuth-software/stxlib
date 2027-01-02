@@ -5,6 +5,9 @@
 #define STXMAC_SDK_FRAMEWORKS_COREGRAPHICS_CGCONTEXT_H
 
 #include <stxmac/supplement.h>
+#if !defined(__cplusplus)
+#include <stdbool.h>
+#endif
 
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
@@ -32,6 +35,32 @@ typedef struct CGContext *CGContextRef;
 #include <stxmac/sdk/frameworks/CoreGraphics/CGToneMapping.h>
 #ifdef __cplusplus
 extern "C" {
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGInterpolationQuality : int32_t;
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+typedef enum CGInterpolationQuality CGInterpolationQuality;
+#elif !defined(__OBJC__) && !defined(__cplusplus)
+typedef int32_t CGInterpolationQuality;
+#endif
+#if !defined(__OBJC__) && !defined(__cplusplus)
+enum {
+    kCGInterpolationDefault = 0,
+    kCGInterpolationNone = 1,
+    kCGInterpolationLow = 2,
+    kCGInterpolationMedium = 4,
+    kCGInterpolationHigh = 3,
+};
+#endif
+#if (defined(__OBJC__) || defined(__cplusplus))
+enum CGInterpolationQuality : int32_t {
+    kCGInterpolationDefault = 0,
+    kCGInterpolationNone = 1,
+    kCGInterpolationLow = 2,
+    kCGInterpolationMedium = 4,
+    kCGInterpolationHigh = 3,
+};
 #endif
 #if (defined(__OBJC__) || defined(__cplusplus))
 enum CGBlendMode : int32_t;
@@ -110,10 +139,18 @@ extern void CGContextRestoreGState(CGContextRef);
 extern void CGContextScaleCTM(CGContextRef, CGFloat, CGFloat);
 extern void CGContextTranslateCTM(CGContextRef, CGFloat, CGFloat);
 extern void CGContextSetBlendMode(CGContextRef, CGBlendMode);
+extern void CGContextFillRect(CGContextRef, CGRect);
+extern void CGContextClearRect(CGContextRef, CGRect);
 extern CGRect CGContextGetClipBoundingBox(CGContextRef);
 extern void CGContextClipToRects(CGContextRef, const CGRect *, size_t);
+extern void CGContextSetRGBFillColor(CGContextRef, CGFloat, CGFloat, CGFloat, CGFloat);
 extern void CGContextDrawImage(CGContextRef, CGRect, CGImageRef);
+extern void CGContextSetInterpolationQuality(CGContextRef, CGInterpolationQuality);
+extern void CGContextDrawPDFPage(CGContextRef, CGPDFPageRef);
 extern void CGContextRelease(CGContextRef);
+extern void CGContextSetShouldAntialias(CGContextRef, bool);
+extern void CGContextSetAllowsAntialiasing(CGContextRef, bool);
+extern void CGContextSetShouldSmoothFonts(CGContextRef, bool);
 #ifdef __cplusplus
 }
 #endif

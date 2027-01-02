@@ -78,6 +78,7 @@ extern int deflateReset(z_streamp);
 extern int deflateParams(z_streamp, int, int);
 extern int inflateReset(z_streamp);
 extern int compress(Bytef *, uLongf *, const Bytef *, uLong);
+extern uLong adler32(uLong, const Bytef *, uInt);
 extern uLong crc32(uLong, const Bytef *, uInt);
 extern int deflateInit_(z_streamp, int, const char *, int);
 extern int inflateInit_(z_streamp, const char *, int);

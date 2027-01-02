@@ -40,7 +40,7 @@
 #include <stxmac/sdk/frameworks/AppKit/AppKitDefines.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -83,6 +83,7 @@ typedef NSString *NSImageName;
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3;
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3 respectFlipped:(BOOL)arg4 hints:(NSDictionary<NSImageHintKey,id> * __strong)arg5;
 - (instancetype)initWithCGImage:(CGImageRef)arg0 size:(NSSize)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithPasteboard:(NSPasteboard * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithSize:(NSSize)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
@@ -103,6 +104,7 @@ typedef NSString *NSImageName;
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3;
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3 respectFlipped:(BOOL)arg4 hints:(NSDictionary<NSImageHintKey,id> * __strong)arg5;
 - (instancetype)initWithCGImage:(CGImageRef)arg0 size:(NSSize)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithPasteboard:(NSPasteboard * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithSize:(NSSize)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));

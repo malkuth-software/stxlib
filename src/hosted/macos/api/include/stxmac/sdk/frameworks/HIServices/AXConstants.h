@@ -7,6 +7,7 @@
 #include <stxmac/supplement.h>
 
 #include <stxmac/sdk/frameworks/HIServices/AXAttributeConstants.h>
+#include <stxmac/sdk/frameworks/HIServices/AXActionConstants.h>
 #include <stxmac/sdk/frameworks/HIServices/AXNotificationConstants.h>
 
 #endif

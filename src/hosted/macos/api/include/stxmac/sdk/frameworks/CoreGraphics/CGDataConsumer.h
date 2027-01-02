@@ -10,7 +10,23 @@
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct CGDataConsumer;
+typedef struct CGDataConsumer *CGDataConsumerRef;
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFURL.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGDataConsumerRef CGDataConsumerCreateWithCFData(CFMutableDataRef);
+extern void CGDataConsumerRelease(CGDataConsumerRef);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

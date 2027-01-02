@@ -79,7 +79,9 @@ extern const NSPasteboardReadingOptionKey __strong NSPasteboardURLReadingFileURL
 - (NSInteger)clearContents;
 - (NSData *)dataForType:(NSPasteboardType __strong)arg0;
 + (NSPasteboard *)pasteboardWithName:(NSPasteboardName __strong)arg0;
++ (NSPasteboard *)pasteboardWithUniqueName;
 - (NSArray *)readObjectsForClasses:(NSArray<Class> * __strong)arg0 options:(NSDictionary<NSPasteboardReadingOptionKey,id> * __strong)arg1;
+- (void)releaseGlobally;
 - (BOOL)setData:(NSData * __strong)arg0 forType:(NSPasteboardType __strong)arg1;
 - (BOOL)setString:(NSString * __strong)arg0 forType:(NSPasteboardType __strong)arg1;
 - (NSString *)stringForType:(NSPasteboardType __strong)arg0;

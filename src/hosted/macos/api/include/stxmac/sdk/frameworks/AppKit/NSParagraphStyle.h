@@ -15,6 +15,49 @@
 #if defined(__OBJC__)
 #include <stxmac/sdk/frameworks/AppKit/NSText.h>
 #endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+#define __NSPARAGRAPH_STYLE_SHARED_SECTION__ 1
+#endif
+#if defined(__OBJC__)
+enum NSLineBreakMode : NSUInteger;
+#endif
+#if defined(__OBJC__)
+typedef enum NSLineBreakMode NSLineBreakMode;
+#endif
+#if defined(__OBJC__)
+enum NSLineBreakMode : NSUInteger {
+    NSLineBreakByWordWrapping = 0,
+    NSLineBreakByCharWrapping = 1,
+    NSLineBreakByClipping = 2,
+    NSLineBreakByTruncatingHead = 3,
+    NSLineBreakByTruncatingTail = 4,
+    NSLineBreakByTruncatingMiddle = 5,
+};
+#endif
+#if defined(__OBJC__)
+@class NSParagraphStyle;
+#endif
+#if defined(__OBJC__)
+@interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
+@property (readonly, atomic) NSLineBreakMode lineBreakMode;
+@property (readonly, atomic) CGFloat lineSpacing;
+@end
+#endif
+#if defined(__OBJC__)
+@class NSMutableParagraphStyle;
+#endif
+#if defined(__OBJC__)
+@interface NSMutableParagraphStyle : NSParagraphStyle
+@property (readwrite, assign, unsafe_unretained, atomic) NSLineBreakMode lineBreakMode;
+@property (readwrite, assign, unsafe_unretained, atomic) CGFloat lineSpacing;
+@end
+#endif
+#ifdef __cplusplus
+}
+#endif
 #if defined(__OBJC__)
 #include <Foundation/Foundation.h>
 #endif
@@ -23,6 +66,22 @@
 #endif
 #if defined(__OBJC__)
 #include <stxmac/sdk/frameworks/AppKit/NSText.h>
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(__OBJC__)
+@interface NSParagraphStyle (StxmacExtension163)
+@property (readonly, atomic) NSTextAlignment alignment;
+@end
+#endif
+#if defined(__OBJC__)
+@interface NSMutableParagraphStyle (StxmacExtension176)
+@property (readwrite, assign, unsafe_unretained, atomic) NSTextAlignment alignment;
+@end
+#endif
+#ifdef __cplusplus
+}
 #endif
 
 #endif

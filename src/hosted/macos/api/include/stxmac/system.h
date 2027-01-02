@@ -8,6 +8,7 @@
 #include <AvailabilityMacros.h>
 #include <Block.h>
 #include <TargetConditionals.h>
+#include <alloca.h>
 #include <arm/cpu_capabilities_public.h>
 #include <arpa/inet.h>
 #include <asl.h>
@@ -48,6 +49,7 @@
 #include <machine/limits.h>
 #include <malloc/malloc.h>
 #include <math.h>
+#include <memory.h>
 #include <net/ethernet.h>
 #include <net/if.h>
 #include <net/if_arp.h>
@@ -64,6 +66,7 @@
 #include <os/lock.h>
 #include <os/log.h>
 #include <os/os_sync_wait_on_address.h>
+#include <os/signpost.h>
 #include <poll.h>
 #include <pthread.h>
 #include <pthread/introspection.h>

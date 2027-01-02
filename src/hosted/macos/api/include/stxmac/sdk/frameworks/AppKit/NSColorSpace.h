@@ -16,7 +16,7 @@
 #include <stxmac/sdk/frameworks/AppKit/AppKitDefines.h>
 #endif
 #if defined(__OBJC__)
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -30,6 +30,7 @@ extern "C" {
 #if defined(__OBJC__)
 @interface NSColorSpace : NSObject <NSSecureCoding>
 @property (readonly, atomic) CGColorSpaceRef CGColorSpace;
+@property (readonly, copy, atomic) NSString *localizedName;
 @property (class, readonly, strong, atomic) NSColorSpace *sRGBColorSpace;
 @end
 #endif

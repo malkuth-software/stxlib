@@ -17,6 +17,13 @@
 extern "C" {
 #endif
 struct mach_header;
+extern Class objc_getClass(const char *);
+#if defined(__OBJC__)
+extern const char *class_getImageName(Class __unsafe_unretained);
+#elif !defined(__OBJC__)
+extern const char *class_getImageName(Class);
+#endif
+extern const char * *objc_copyClassNamesForImage(const char *, unsigned int *);
 #if defined(__OBJC__)
 extern void objc_enumerationMutation(id __strong);
 #elif !defined(__OBJC__)

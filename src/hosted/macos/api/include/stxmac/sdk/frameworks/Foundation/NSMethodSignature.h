@@ -17,6 +17,7 @@ extern "C" {
 #endif
 #if defined(__OBJC__)
 @interface NSMethodSignature : NSObject
+@property (readonly, atomic) NSUInteger frameLength;
 @property (readonly, atomic) const char *methodReturnType;
 @end
 #endif

@@ -10,9 +10,7 @@
 #ifndef __CORESERVICES__
 #include <CoreServices/CoreServices.h>
 #endif
-#ifndef __SFNTLAYOUTTYPES__
 #include <stxmac/sdk/frameworks/ATS/SFNTLayoutTypes.h>
-#endif
 #include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
 #include <AvailabilityMacros.h>
 

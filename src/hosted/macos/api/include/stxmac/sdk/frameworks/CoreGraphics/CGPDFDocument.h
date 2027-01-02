@@ -10,9 +10,26 @@
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct CGPDFDocument;
+typedef struct CGPDFDocument *CGPDFDocumentRef;
+#ifdef __cplusplus
+}
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGDataProvider.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGGeometry.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGPDFPage.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFURL.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern CGPDFDocumentRef CGPDFDocumentCreateWithProvider(CGDataProviderRef);
+extern void CGPDFDocumentRelease(CGPDFDocumentRef);
+extern CGPDFPageRef CGPDFDocumentGetPage(CGPDFDocumentRef, size_t);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

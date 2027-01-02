@@ -19,7 +19,16 @@ extern "C" {
 @interface NSString (StxmacNSStringPathExtensions)
 @property (readonly, atomic) const char *fileSystemRepresentation;
 @property (readonly, copy, atomic) NSString *lastPathComponent;
+@property (readonly, copy, atomic) NSString *stringByDeletingLastPathComponent;
+@property (readonly, copy, atomic) NSString *stringByDeletingPathExtension;
+- (NSString *)stringByAppendingPathComponent:(NSString * __strong)arg0;
 @end
+#endif
+#if defined(__OBJC__)
+extern NSString *NSHomeDirectory(void);
+#endif
+#if defined(__OBJC__)
+extern NSString *NSTemporaryDirectory(void);
 #endif
 #ifdef __cplusplus
 }

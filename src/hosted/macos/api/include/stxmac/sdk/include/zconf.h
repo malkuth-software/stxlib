@@ -6,6 +6,18 @@
 
 #include <stxmac/supplement.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if !defined(__cplusplus)
+#define STDC
+#endif
+#if defined(__cplusplus)
+#define STDC
+#endif
+#ifdef __cplusplus
+}
+#endif
 #include <stddef.h>
 #ifdef __cplusplus
 extern "C" {

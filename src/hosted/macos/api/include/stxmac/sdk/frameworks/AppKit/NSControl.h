@@ -50,6 +50,7 @@ extern "C" {
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isEnabled) BOOL enabled;
 @property (readwrite, copy, atomic) NSFont *font;
 @property (readwrite, strong, atomic) __kindof NSFormatter *formatter;
+@property (readwrite, assign, unsafe_unretained, atomic) NSLineBreakMode lineBreakMode;
 @property (readwrite, copy, atomic) NSString *stringValue;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger tag;
 @property (readwrite, weak, atomic) id target;

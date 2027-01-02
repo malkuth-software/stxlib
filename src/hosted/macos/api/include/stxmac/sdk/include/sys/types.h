@@ -17,6 +17,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef unsigned short ushort;
+typedef unsigned int uint;
 typedef u_int64_t u_quad_t;
 typedef int64_t quad_t;
 #ifdef __cplusplus

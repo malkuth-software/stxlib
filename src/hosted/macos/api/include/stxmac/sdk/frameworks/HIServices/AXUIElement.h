@@ -9,6 +9,23 @@
 #include <AvailabilityMacros.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGRemoteOperation.h>
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern Boolean AXIsProcessTrusted(void);
+struct __AXUIElement;
+typedef const struct __AXUIElement *AXUIElementRef;
+extern AXError AXUIElementCopyAttributeValue(AXUIElementRef, CFStringRef, CFTypeRef *);
+extern AXError AXUIElementIsAttributeSettable(AXUIElementRef, CFStringRef, Boolean *);
+extern AXError AXUIElementSetAttributeValue(AXUIElementRef, CFStringRef, CFTypeRef);
+extern AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef, CFStringRef, CFTypeRef, CFTypeRef *);
+extern AXError AXUIElementCopyActionNames(AXUIElementRef, CFArrayRef *);
+extern AXError AXUIElementPerformAction(AXUIElementRef, CFStringRef);
+extern AXUIElementRef AXUIElementCreateApplication(pid_t);
+extern AXError AXUIElementSetMessagingTimeout(AXUIElementRef, float);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

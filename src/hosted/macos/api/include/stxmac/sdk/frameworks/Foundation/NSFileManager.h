@@ -55,6 +55,9 @@ extern "C" {
 @protocol NSFileManagerDelegate;
 #endif
 #if defined(__OBJC__)
+typedef NSString *NSFileAttributeKey;
+#endif
+#if defined(__OBJC__)
 #define NSFoundationVersionWithFileManagerResourceForkSupport 412
 #endif
 #if defined(__OBJC__)
@@ -64,6 +67,9 @@ extern "C" {
 @interface NSFileManager : NSObject
 @property (class, readonly, strong, atomic) NSFileManager *defaultManager;
 @property (readwrite, assign, unsafe_unretained, atomic) id<NSFileManagerDelegate> delegate;
+- (NSArray<NSString *> *)contentsOfDirectoryAtPath:(NSString * __strong)arg0 error:(NSError *__autoreleasing *)arg1;
+- (BOOL)createDirectoryAtPath:(NSString * __strong)arg0 attributes:(NSDictionary * __strong)arg1;
+- (BOOL)createDirectoryAtPath:(NSString * __strong)arg0 withIntermediateDirectories:(BOOL)arg1 attributes:(NSDictionary<NSFileAttributeKey,id> * __strong)arg2 error:(NSError *__autoreleasing *)arg3;
 - (BOOL)fileExistsAtPath:(NSString * __strong)arg0;
 - (BOOL)fileExistsAtPath:(NSString * __strong)arg0 isDirectory:(BOOL *)arg1;
 - (NSString *)stringWithFileSystemRepresentation:(const char *)arg0 length:(NSUInteger)arg1;

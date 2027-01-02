@@ -54,6 +54,7 @@ extern "C" {
 - (BOOL)containsObject:(ObjectType __strong)arg0;
 - (void)enumerateObjectsUsingBlock:(void (^ __strong)(ObjectType __strong, NSUInteger, BOOL *))arg0;
 - (ObjectType)objectAtIndexedSubscript:(NSUInteger)arg0;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 error:(NSError *__autoreleasing *)arg1;
 @end
 #endif
 #if defined(__OBJC__)
@@ -62,11 +63,14 @@ extern "C" {
 + (instancetype)arrayWithArray:(NSArray<ObjectType> * __strong)arg0;
 + (instancetype)arrayWithObjects:(ObjectType __strong)arg0, ...;
 + (instancetype)arrayWithObjects:(ObjectType const __unsafe_unretained *)arg0 count:(NSUInteger)arg1;
+- (NSArray<ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 error:(NSError *__autoreleasing *)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif
 #if defined(__OBJC__)
 @interface NSArray<ObjectType> (StxmacNSDeprecated)
+- (NSArray<ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToURL:(NSURL * __strong)arg0 atomically:(BOOL)arg1;
 @end
 #endif
 #if defined(__OBJC__)
@@ -81,12 +85,14 @@ extern "C" {
 #endif
 #if defined(__OBJC__)
 @interface NSMutableArray<ObjectType> (StxmacNSExtendedMutableArray)
+- (void)removeAllObjects;
 - (void)setObject:(ObjectType __strong)arg0 atIndexedSubscript:(NSUInteger)arg1;
 @end
 #endif
 #if defined(__OBJC__)
 @interface NSMutableArray<ObjectType> (StxmacNSMutableArrayCreation)
 + (instancetype)arrayWithCapacity:(NSUInteger)arg0;
+- (NSMutableArray<ObjectType> *)initWithContentsOfURL:(NSURL * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif
 #ifdef __cplusplus

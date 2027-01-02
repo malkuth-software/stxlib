@@ -3,17 +3,9 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CORETEXT_SFNTTYPES_H
 #define STXMAC_SDK_FRAMEWORKS_CORETEXT_SFNTTYPES_H
-#define __SFNTTYPES__
 
 #include <stxmac/supplement.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-#define __SFNTTYPES__
-#ifdef __cplusplus
-}
-#endif
 #include <stxmac/sdk/include/MacTypes.h>
 
 #endif

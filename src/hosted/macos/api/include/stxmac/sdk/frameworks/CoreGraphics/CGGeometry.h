@@ -18,18 +18,27 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+extern const CGRect CGRectZero;
+extern const CGRect CGRectNull;
 static inline CGPoint CGPointMake(CGFloat stxmac_a0, CGFloat stxmac_a1) {
     CGPoint p; p.x = stxmac_a0; p.y = stxmac_a1; return p;
+}
+static inline CGSize CGSizeMake(CGFloat stxmac_a0, CGFloat stxmac_a1) {
+    CGSize s; s.width = stxmac_a0; s.height = stxmac_a1; return s;
 }
 static inline CGRect CGRectMake(CGFloat stxmac_a0, CGFloat stxmac_a1, CGFloat stxmac_a2, CGFloat stxmac_a3) {
     CGRect r; r.origin.x = stxmac_a0; r.origin.y = stxmac_a1; r.size.width = stxmac_a2; r.size.height = stxmac_a3; return r;
 }
 extern CGFloat CGRectGetMinX(CGRect);
+extern CGFloat CGRectGetMidX(CGRect);
 extern CGFloat CGRectGetMaxX(CGRect);
 extern CGFloat CGRectGetMinY(CGRect);
+extern CGFloat CGRectGetMidY(CGRect);
 extern CGFloat CGRectGetMaxY(CGRect);
 extern bool CGRectIsNull(CGRect);
 extern bool CGRectIsInfinite(CGRect);
+extern bool CGRectIntersectsRect(CGRect, CGRect);
+extern bool CGRectMakeWithDictionaryRepresentation(CFDictionaryRef, CGRect *);
 #ifdef __cplusplus
 }
 #endif

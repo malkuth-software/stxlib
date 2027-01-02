@@ -36,6 +36,9 @@ extern "C" {
 #if defined(__OBJC__)
 typedef NSString *CALayerContentsGravity;
 #endif
+#if defined(__OBJC__)
+typedef NSString *CALayerContentsFilter;
+#endif
 #if defined(__OBJC__) && !defined(__cplusplus)
 enum CAAutoresizingMask : unsigned int;
 #endif
@@ -72,6 +75,7 @@ enum CAAutoresizingMask : unsigned int {
 #if defined(__OBJC__)
 @interface CALayer : NSObject <NSSecureCoding, CAMediaTiming>
 @property (readwrite, copy, atomic) NSDictionary<NSString *,id<CAAction>> *actions;
+@property (readwrite, assign, unsafe_unretained, atomic) CGPoint anchorPoint;
 @property (readwrite, assign, unsafe_unretained, atomic) CAAutoresizingMask autoresizingMask;
 @property (readwrite, assign, unsafe_unretained, atomic) CGColorRef backgroundColor;
 @property (readwrite, assign, unsafe_unretained, atomic) CGRect bounds;
@@ -83,7 +87,10 @@ enum CAAutoresizingMask : unsigned int {
 @property (readwrite, assign, unsafe_unretained, atomic) CGRect frame;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isGeometryFlipped) BOOL geometryFlipped;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isHidden) BOOL hidden;
+@property (readwrite, copy, atomic) CALayerContentsFilter magnificationFilter;
 @property (readwrite, strong, atomic) __kindof CALayer *mask;
+@property (readwrite, assign, unsafe_unretained, atomic) BOOL masksToBounds;
+@property (readwrite, copy, atomic) CALayerContentsFilter minificationFilter;
 @property (readwrite, copy, atomic) NSString *name;
 @property (readwrite, assign, unsafe_unretained, atomic) float opacity;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isOpaque) BOOL opaque;
@@ -102,6 +109,7 @@ enum CAAutoresizingMask : unsigned int {
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 + (instancetype)layer;
 - (BOOL)needsDisplay;
+- (void)removeFromSuperlayer;
 - (void)setNeedsDisplay;
 - (void)setNeedsDisplayInRect:(CGRect)arg0;
 @end
@@ -117,6 +125,9 @@ enum CAAutoresizingMask : unsigned int {
 #endif
 #if defined(__OBJC__)
 extern const CALayerContentsGravity __strong kCAGravityResize;
+#endif
+#if defined(__OBJC__)
+extern const CALayerContentsFilter __strong kCAFilterNearest;
 #endif
 #ifdef __cplusplus
 }

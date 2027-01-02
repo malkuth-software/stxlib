@@ -6,11 +6,7 @@
 
 #include <stxmac/supplement.h>
 
-#if defined(__OBJC__)
 #include <QuartzCore/CABase.h>
-#endif
-#if defined(__OBJC__)
 #include <stdbool.h>
-#endif
 
 #endif

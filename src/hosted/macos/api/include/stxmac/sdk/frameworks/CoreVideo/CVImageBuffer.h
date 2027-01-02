@@ -8,7 +8,7 @@
 
 #include <Availability.h>
 #include <AvailabilityMacros.h>
-#include <stxmac/sdk/frameworks/ApplicationServices/ApplicationServices.h>
+#include <ApplicationServices/ApplicationServices.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGColorSpace.h>
 #include <stxmac/sdk/frameworks/CoreGraphics/CGGeometry.h>
 #include <stxmac/sdk/frameworks/CoreVideo/CVBuffer.h>

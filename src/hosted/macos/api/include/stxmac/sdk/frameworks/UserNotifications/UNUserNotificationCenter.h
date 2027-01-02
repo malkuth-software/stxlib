@@ -16,6 +16,9 @@ extern "C" {
 @class UNNotification;
 #endif
 #if defined(__OBJC__)
+@class UNNotificationAttachment;
+#endif
+#if defined(__OBJC__)
 @class UNNotificationCategory;
 #endif
 #if defined(__OBJC__)
