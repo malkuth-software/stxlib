@@ -1290,6 +1290,26 @@ class BeyondRootsTests(unittest.TestCase):
         self.assertIsNone(generate.null_text('nil', nil, ('int', 8 << 1), 'c'))
         self.assertIsNone(generate.null_text('nil', nil, None, 'c'))
 
+    def test_each_minmax_site_takes_its_own_headers_definition(self):
+        import generate
+        minimum = generate.FORMS['MIN']
+        # sys/param.h alone evaluates the yielded argument twice, Foundation's NSObjCRuntime.h once:
+        # each fragment writes its own, so the one in force follows the include order as the SDK's.
+        observations = {'sys/param.h': ('int', 1 | 2 << 1), 'Foundation/NSObjCRuntime.h': ('int', 1 | 1 << 1)}
+        self.assertEqual(generate.site_include('include/sys/param.h'), 'sys/param.h')
+        self.assertEqual(generate.site_include('frameworks/Foundation/NSObjCRuntime.h'), 'Foundation/NSObjCRuntime.h')
+        self.assertEqual(generate.site_include(''), '')
+        param = generate.minmax_site_text('MIN', minimum, 'include/sys/param.h', observations, 'objc')
+        foundation = generate.minmax_site_text('MIN', minimum, 'frameworks/Foundation/NSObjCRuntime.h', observations, 'objc')
+        self.assertEqual(param, '#define MIN(a, b) (((a) < (b)) ? (a) : (b))')
+        self.assertIn('__typeof__(a) stxmac_min_a = (a);', foundation)
+        self.assertNotEqual(param, foundation)
+        # A site whose header was not read alone has no text of ours: the run fails there.
+        self.assertIsNone(generate.minmax_site_text('MIN', minimum, 'include/sys/cdefs.h', observations, 'objc'))
+        probe = generate.minmax_statement('MAX', generate.FORMS['MAX'])
+        self.assertIn('MAX(3, 5) == 5 && MAX(5, 3) == 5', probe)
+        self.assertIn('stxmac_u("form:MAX"', probe)
+
     def test_a_macro_beyond_roots_is_written_only_in_a_form_that_needs_nothing_new(self):
         import generate
         blocks = {}

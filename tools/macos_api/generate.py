@@ -236,7 +236,9 @@ FORMS = {
     # Written with pthread_cleanup_push, whose block holds both.
     'pthread_cleanup_pop': {'family': 'cleanup-close'},
     # Beyond roots.txt (Q9): written wherever an emitted SDK header defines them. `minmax` by the
-    # order its result keeps and how often it evaluates the argument it yields; `null` by the null
+    # order its result keeps and how often it evaluates the argument it yields, at each site as that
+    # site's own header read alone has it (sys/param.h's twice, Foundation's once), so which one is
+    # in force follows the include order as the SDK's does; `null` by the null
     # pointer its value is and, in C++, whether its type is nullptr's.
     'MIN': {'family': 'minmax', 'operator': '<', 'beyond_roots': True},
     'MAX': {'family': 'minmax', 'operator': '>', 'beyond_roots': True},
@@ -1391,6 +1393,14 @@ class Run:
                                 and ('form', word) not in blocks:
                             failures.append('macro %s at line %d of %s: the SDK\'s definition there names %s, '
                                             'which we do not declare' % (block.name, line, fragments.label(file), word))
+                if FORMS.get(block.name, {}).get('family') == 'minmax':
+                    site = minmax_site_text(block.name, FORMS[block.name], model_module.header_name(file),
+                                            self.minmax_sites(variant[0], block.name, file), variant[1])
+                    if site is None:
+                        failures.append('form %s at line %d of %s: its header read alone is not the family\'s'
+                                        % (block.name, line, fragments.label(file)))
+                    else:
+                        text = site
                 if fragments.undef_site(graph, block.name, file, line):
                     text = '#undef %s\n%s' % (block.name, text)
                 elif differ and guarded.get((block.name, file)):
@@ -1401,6 +1411,22 @@ class Run:
                 if deps is not None:
                     block.site_deps[(file, line)] = deps
         return failures
+
+    def minmax_sites(self, arch: str, name: str, file: str) -> dict:
+        """{include: observed} for a minmax form at one SDK file: the probe read with that header
+        alone, once per architecture and header (facts minmax_sites)."""
+        include = site_include(model_module.header_name(file))
+        seen = self.facts[arch].setdefault('minmax_sites', {})
+        key = '%s %s' % (include, name)
+        if include and key not in seen:
+            umbrella = self.work / ('minmax-site-%s-%d.h' % (arch, len(seen)))
+            umbrella.write_text('#include <%s>\n' % include, encoding='utf-8')
+            values = probes.values(self.toolchain, arch, umbrella, self.work, [minmax_statement(name, FORMS[name])],
+                                   self.link_flags, 'minmax-site-%s-%d' % (arch, len(seen)))
+            observed = values.get('form:' + name)
+            seen[key] = list(observed) if observed else None
+        observed = seen.get(key)
+        return {include: tuple(observed)} if observed else {}
 
     def feature_macros(self) -> dict:
         """{variant: {macro: value or None}}: the configuration macros the SDK's headers test, as our
@@ -1567,11 +1593,7 @@ class Run:
             if not self.wants_form(name):
                 continue
             if form['family'] == 'minmax':
-                # The result both orders keep (3 for MIN, 5 for MAX); the yielded n++ counts its evaluations.
-                kept, other = ('3', '9') if form['operator'] == '<' else ('5', '-9')
-                statements.append('{ int n = 0; int ok = %s(3, 5) == %s && %s(5, 3) == %s; (void)%s(n++, %s); '
-                                  'stxmac_u("form:%s", (__UINT64_TYPE__)(ok | (n << 1)), 0); }'
-                                  % (name, kept, name, kept, name, other, name))
+                statements.append(minmax_statement(name, form))
             elif form['family'] == 'null':
                 statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)(((const void *)(%s) == 0) | (sizeof(%s) << 1) | '
                                   '((__UINT64_TYPE__)__is_same(__typeof__(%s), decltype(nullptr)) << 8)), 0);'
@@ -2483,6 +2505,7 @@ class Run:
                 'canonical': dict(sorted(facts['canonical'].items())),
                 'declared': dict(sorted(facts.get('declared', {}).items())),
                 'logging': dict(sorted(facts.get('logging', {}).items())),
+                'minmax_sites': dict(sorted(facts.get('minmax_sites', {}).items())),
                 'encodings': {'%s %s %s %s' % (owner, 'protocol' if protocol else 'class', '-' if instance else '+', selector): encoding
                               for (owner, protocol, instance, selector), encoding in sorted(facts['encodings'].items())},
             }
@@ -2859,6 +2882,31 @@ def macro_value_literal(value: int) -> str:
     if value < -0x7fffffffffffffff:
         return '(-%dll - 1)' % (-value - 1)
     return '%dll' % value if abs(value) > 0x7fffffff else '%d' % value
+
+
+def minmax_statement(name: str, form: dict) -> str:
+    """The minmax probe: the result both orders keep (3 for MIN, 5 for MAX), and the yielded n++
+    counting its evaluations."""
+    kept, other = ('3', '9') if form['operator'] == '<' else ('5', '-9')
+    return ('{ int n = 0; int ok = %s(3, 5) == %s && %s(5, 3) == %s; (void)%s(n++, %s); '
+            'stxmac_u("form:%s", (__UINT64_TYPE__)(ok | (n << 1)), 0); }' % (name, kept, name, kept, name, other, name))
+
+
+def site_include(header: str) -> str:
+    """The include spelling of a fragment's SDK header (model.header_name): `include/sys/param.h`
+    is <sys/param.h>, `frameworks/Foundation/NSObjCRuntime.h` is <Foundation/NSObjCRuntime.h>;
+    '' for another name."""
+    if header.startswith('include/'):
+        return header[len('include/'):]
+    if header.startswith('frameworks/'):
+        return header[len('frameworks/'):]
+    return ''
+
+
+def minmax_site_text(name: str, form: dict, header: str, observations: dict, language: str) -> Optional[str]:
+    """A minmax form at one site: the text its own SDK header read alone gives ({include: observed}),
+    None when that header was not observed or behaves otherwise."""
+    return minmax_text(name, form, observations.get(site_include(header)), language)
 
 
 def minmax_text(name: str, form: dict, observed, language: str) -> Optional[str]:
